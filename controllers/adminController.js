@@ -7,32 +7,24 @@ const fs = require("fs");
 const PDFDocument = require("pdfkit");
 const { uploadToS3, deleteFromS3 } = require("../config/s3");
 const cacheManager = require("../utils/cacheManager");
-const { sendEmailSafely, sendEmailInBackground, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
+const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
 const { pingSearchEngines } = require("../utils/sitemapPing");
 const { activeStudentSql } = require("../utils/activeStudents");
-const {
-  getCurrencyProfileForRequest,
-  localizeUsdAmount,
-  formatCurrencyAmount,
-} = require("../utils/currencyLocalization");
 const {
   getPaystackSettings,
   upsertPaystackSettings,
   normalizeMode,
 } = require("../utils/paystackConfig");
 const {
-  getPaymentProvider,
   normalizePaymentProvider,
   upsertPaymentProvider,
 } = require("../utils/paymentProviderConfig");
 const {
   getStripeSettings,
-  getStripePlatformCredentials,
   normalizeMode: normalizeStripeMode,
   upsertStripeSettings,
 } = require("../utils/stripeConfig");
 const {
-  getPlatformFeeSettings,
   upsertPlatformFeeSettings,
   normalizePlatformFeePercentage,
 } = require("../utils/platformFee");
@@ -40,7 +32,6 @@ const { formatDisplayName } = require("../utils/organizationDisplayPreferences")
 const { ensurePaymentProviderSchema } = require("../utils/paymentProviderSchema");
 const {
   invalidateOrganizationAccessCache,
-  invalidateAccessForPlan,
 } = require("../utils/accessCache");
 const { ensureEmploymentSchema } = require("../utils/employmentSchema");
 const { ensureInternalWorkerSchema } = require("../utils/internalSchema");
@@ -63,13 +54,6 @@ const {
 } = require("../utils/userFeedback");
 const { ensureEmailSuppressionSchema, unsuppressEmail } = require("../utils/emailSuppression");
 // Dynamic Pricing v2 (Beta) — parallel system, not used by any legacy pricing code path
-const {
-  computeDynamicMonthlyPrice,
-  applyCycle,
-  getRegionForCountry,
-  getPlanRegionPrice,
-} = require("../utils/dynamicPricing");
-const { COUNTRIES_BY_CONTINENT, COUNTRY_NAME_LOOKUP } = require("../utils/countries");
 
 const { BOOKING_URL: EMPLOYMENT_INTERVIEW_INVITE_URL, CAREERS_EMAIL } = require("../utils/bookingLink");
 

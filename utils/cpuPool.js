@@ -4,7 +4,7 @@
 // export never freezes every other signed-in person on the server.
 //   CPU_WORKERS      how many threads may run at once (default 2 on 4+ cores, else 1).
 //                    0 runs the work on the main thread, exactly as before.
-//   CPU_WORKER_MB    each thread's memory ceiling (default 512). A file too big for it stops
+//   CPU_WORKER_MB    each thread's memory ceiling (default 512, at most 40% of the server's memory). A file too big for it stops
 //                    the thread and fails that one request, never the server.
 //   CPU_TASK_MS      longest one task may take (default 120000).
 //   CPU_QUEUE_MAX    most tasks waiting for a free thread (default 40); more get a "busy" error.
@@ -17,7 +17,12 @@ const configured = process.env.CPU_WORKERS;
 const MAX_WORKERS = configured === undefined || configured === ""
   ? (os.availableParallelism ? os.availableParallelism() : os.cpus().length) >= 4 ? 2 : 1
   : Math.max(0, parseInt(configured, 10) || 0);
-const WORKER_MB = Number(process.env.CPU_WORKER_MB) || 512;
+// Never more than 40% of the server's memory: a 512 MB cap on a 512 MB server let one huge export
+// take the whole server down instead of failing that one request.
+const WORKER_MB = Number(process.env.CPU_WORKER_MB) || (() => {
+  const limit = require("./memoryGuard").detectMemoryLimitBytes();
+  return limit ? Math.max(160, Math.min(512, Math.round((limit / 1048576) * 0.4))) : 512;
+})();
 const TASK_MS = Number(process.env.CPU_TASK_MS) || 120000;
 const QUEUE_MAX = Number(process.env.CPU_QUEUE_MAX) || 40;
 const IDLE_MS = Number(process.env.CPU_WORKER_IDLE_MS) || 60000;

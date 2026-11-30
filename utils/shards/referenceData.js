@@ -1,7 +1,7 @@
 // Plans, prices, features and other platform data are managed on the control shard. Every
 // other shard keeps an identical copy, so a school's plan means the same thing everywhere.
 const { connectTo, ident } = require("./catalog");
-const { REFERENCE, SHARED_ROWS } = require("./schoolTables");
+const { SHARED_ROWS, REFERENCE } = require("./schoolTables");
 
 const NOT_FOR_TESTING = new Set(["app_settings", "promo_codes", ...Object.keys(SHARED_ROWS)]);
 

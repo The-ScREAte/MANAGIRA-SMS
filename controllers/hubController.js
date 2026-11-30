@@ -3,7 +3,7 @@ const db = require("../config/db");
 const bcrypt = require("../utils/passwordHashing");
 const crypto = require("crypto");
 const { uploadToS3, deleteFromS3 } = require("../config/s3");
-const { sendEmailSafely, sendEmailInBackground, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
+const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
 const {
   getHubPreferenceMap,
   setHubPreferences,

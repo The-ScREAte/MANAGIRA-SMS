@@ -2,7 +2,6 @@ const { getMessagingChannelStatus } = require("../utils/guardianMessaging");
 const {
   ensureTransportationSchema,
   getTransportationIntegrationStatus,
-  setTransportationMapProvider,
   normalizeMapProvider,
   suggestNearestStop,
 } = require("../utils/transportation");

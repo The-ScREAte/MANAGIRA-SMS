@@ -5391,7 +5391,7 @@ If you've already paid, thank you, and please disregard this message.
       .finally(function(){ busy = false; });
   }
   setTimeout(poll, 2000);
-  setInterval(poll, 15000);
+  setInterval(poll, 45000); // the tab asks again at once when it comes back (visibilitychange below)
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) poll(); });
 })();
 </script>
@@ -5405,7 +5405,7 @@ If you've already paid, thank you, and please disregard this message.
   var KEY = '__paygira_v';
   var lastV = null;
   var busy = false;
-  var INTERVAL = 8000;
+  var INTERVAL = 20000;
 
   function softReload(){
     var path = window.location.pathname + window.location.search;

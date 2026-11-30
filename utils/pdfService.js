@@ -96,17 +96,38 @@ function scheduleIdleClose() {
 
 const pageWaiters = [];
 let pageSlotsInUse = 0;
+// While the server is short of memory, one page at a time: each open page adds to Chrome's memory,
+// which shares the server's allowance.
+function pageLimit() {
+  try {
+    return require("./memoryGuard").currentLevel() === "ok" ? MAX_CONCURRENT_PAGES : 1;
+  } catch (_) {
+    return MAX_CONCURRENT_PAGES;
+  }
+}
 function acquirePageSlot() {
-  if (pageSlotsInUse < MAX_CONCURRENT_PAGES) {
+  if (pageSlotsInUse < pageLimit()) {
     pageSlotsInUse += 1;
     return Promise.resolve();
   }
   return new Promise((resolve) => pageWaiters.push(resolve));
 }
 function releasePageSlot() {
-  const next = pageWaiters.shift();
-  if (next) next(); // hand the slot straight to the next waiter
-  else pageSlotsInUse = Math.max(0, pageSlotsInUse - 1);
+  // Hand the slot straight to the next waiter, unless memory pressure lowered the limit meanwhile.
+  if (pageWaiters.length && pageSlotsInUse <= pageLimit()) {
+    pageWaiters.shift()();
+    return;
+  }
+  pageSlotsInUse = Math.max(0, pageSlotsInUse - 1);
+  while (pageWaiters.length && pageSlotsInUse < pageLimit()) {
+    pageSlotsInUse += 1;
+    pageWaiters.shift()();
+  }
+}
+
+// Whether Chrome is running (for the memory log).
+function browserOpen() {
+  return Boolean(browserPromise);
 }
 
 // Closes the PDF browser now if nothing is rendering (used under memory pressure).
@@ -702,6 +723,7 @@ module.exports = {
   isServerRender,
   withPage,
   closeIdleBrowser,
+  browserOpen,
   renderReportCardsPdf,
   renderReportCardsPerStudent,
   renderTranscriptPdf,

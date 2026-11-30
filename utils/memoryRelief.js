@@ -9,6 +9,7 @@ const { clearAllBoundedMaps } = require("./boundedMap");
 function install() {
   memoryGuard.onPressure(async (level) => {
     clearAllBoundedMaps();
+    require("./sharp").release();
     if (level === "hard") ["admin", "organization", "guardian", "static", "session"].forEach((type) => cacheManager.invalidateAll(type));
     await require("./pdfService").closeIdleBrowser();
   });

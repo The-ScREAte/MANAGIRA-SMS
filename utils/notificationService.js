@@ -851,10 +851,6 @@ async function classStaff(db, { orgId, classId, permission = null, subjectIds = 
   return holders;
 }
 
-async function notifyClassTeachers(db, { orgId, classId, type, title, body, link, refId, permission, subjectIds }) {
-  return notifyPerClassTeachers(db, { orgId, classIds: [classId], type, title, body, linkTemplate: link, refId, permission, subjectIds });
-}
-
 async function notifyMultipleClassTeachers(db, { orgId, classIds, type, title, body, link, refId, permission, subjectIds }) {
   try {
     if (!classIds || classIds.length === 0) return;
@@ -993,7 +989,6 @@ module.exports = {
   markAllRead,
   dismissNotification,
   dismissAll,
-  notifyClassTeachers,
   notifyMultipleClassTeachers,
   notifyPerClassTeachers,
   notifyByPermission,

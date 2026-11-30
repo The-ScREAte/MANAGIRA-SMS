@@ -903,90 +903,6 @@ function parseDateFilter(value, endOfDay = false) {
   return parsed;
 }
 
-async function getActivityLogFilterOptions(database, organizationId) {
-  const result = await database.query(
-    `SELECT
-       ARRAY_REMOVE(ARRAY_AGG(DISTINCT user_name ORDER BY user_name), NULL) AS users,
-       ARRAY_REMOVE(ARRAY_AGG(DISTINCT user_role ORDER BY user_role), NULL) AS roles,
-       ARRAY_REMOVE(ARRAY_AGG(DISTINCT action_type ORDER BY action_type), NULL) AS actions,
-       ARRAY_REMOVE(ARRAY_AGG(DISTINCT module_name ORDER BY module_name), NULL) AS modules
-     FROM organization_activity_logs
-     WHERE organization_id = $1`,
-    [organizationId]
-  );
-
-  return result.rows[0] || { users: [], roles: [], actions: [], modules: [] };
-}
-
-async function getOrganizationActivityLogs(database, options) {
-  const organizationId = Number(options.organizationId);
-  const page = Math.max(1, Number(options.page) || 1);
-  const pageSize = Math.min(200, Math.max(10, Number(options.pageSize) || 20));
-  const offset = (page - 1) * pageSize;
-  const filters = options.filters || {};
-
-  const conditions = ["organization_id = $1"];
-  const params = [organizationId];
-
-  const addParam = (value) => {
-    params.push(value);
-    return `$${params.length}`;
-  };
-
-  if (filters.user) conditions.push(`user_name = ${addParam(filters.user)}`);
-  if (filters.role) conditions.push(`user_role = ${addParam(filters.role)}`);
-  if (filters.action) conditions.push(`action_type = ${addParam(filters.action)}`);
-  if (filters.module) conditions.push(`module_name = ${addParam(filters.module)}`);
-
-  const startDate = parseDateFilter(filters.startDate, false);
-  if (startDate) conditions.push(`created_at >= ${addParam(startDate)}`);
-
-  const endDate = parseDateFilter(filters.endDate, true);
-  if (endDate) conditions.push(`created_at <= ${addParam(endDate)}`);
-
-  if (filters.search) {
-    const like = `%${String(filters.search).trim()}%`;
-    conditions.push(`(
-      user_name ILIKE ${addParam(like)} OR
-      COALESCE(user_role, '') ILIKE ${addParam(like)} OR
-      action_type ILIKE ${addParam(like)} OR
-      module_name ILIKE ${addParam(like)} OR
-      COALESCE(record_label, '') ILIKE ${addParam(like)} OR
-      COALESCE(description, '') ILIKE ${addParam(like)}
-    )`);
-  }
-
-  const whereClause = conditions.join(" AND ");
-  const countResult = await database.query(
-    `SELECT COUNT(*)::int AS total
-     FROM organization_activity_logs
-     WHERE ${whereClause}`,
-    params
-  );
-
-  const pageSizePlaceholder = addParam(pageSize);
-  const offsetPlaceholder = addParam(offset);
-  const logsResult = await database.query(
-    `SELECT log_id, user_name, user_role, action_type, module_name, page_path, record_type, record_id, record_label, description, changed_fields, created_at
-     FROM organization_activity_logs
-     WHERE ${whereClause}
-     ORDER BY created_at DESC, log_id DESC
-     LIMIT ${pageSizePlaceholder}
-     OFFSET ${offsetPlaceholder}`,
-    params
-  );
-
-  const total = Number(countResult.rows[0]?.total || 0);
-
-  return {
-    rows: logsResult.rows,
-    total,
-    page,
-    pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-  };
-}
-
 /**
  * Retention cleanup. Deletes activity log rows older than `retentionDays`.
  * Default is 3 years (1095 days). Called by jobs/scheduler.js weekly.
@@ -1010,8 +926,6 @@ async function purgeOldActivityLogs(database = db, retentionDays = 1095) {
 module.exports = {
   createOrganizationActivityLogMiddleware,
   ensureOrganizationActivityLogSchema,
-  getActivityLogFilterOptions,
-  getOrganizationActivityLogs,
   getLatestIntegrationActivity,
   logOrganizationActivity,
   purgeOldActivityLogs,

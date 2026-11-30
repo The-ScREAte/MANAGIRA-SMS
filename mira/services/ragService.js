@@ -31,8 +31,8 @@ async function embedText(text) {
 
   const OpenAI = require("openai");
   const client = process.env.OPENROUTER_API_KEY
-    ? new OpenAI({ apiKey: process.env.OPENROUTER_API_KEY, baseURL: "https://openrouter.ai/api/v1" })
-    : new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    ? new OpenAI({ apiKey: process.env.OPENROUTER_API_KEY, baseURL: "https://openrouter.ai/api/v1", timeout: 30000 })
+    : new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30000 });
   const model = process.env.OPENROUTER_API_KEY ? "openai/text-embedding-3-small" : "text-embedding-3-small";
   const response = await client.embeddings.create({ model, input: text });
   return response.data[0].embedding;

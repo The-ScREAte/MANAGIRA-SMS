@@ -20,7 +20,9 @@
     "scripts/*",
     "tests/*",
     "mira/*",
-    "*.md"
+    "*.md",
+    ".claude/*",
+    ".git/*"
   ],
   "delay": 2000,
   "quiet": true,

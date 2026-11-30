@@ -534,11 +534,35 @@ async function seedDefaultArticles(database) {
 }
 
 async function syncCanonicalDocumentationArticles(database) {
+  // One statement for every guide (it used to be one per guide, about 250 round trips at the
+  // first help center visit after a start). A row is written only when something differs.
+  const bySlug = new Map();
   for (const article of CANONICAL_ARTICLE_SYNC) {
+    bySlug.set(article.slug, {
+      slug: article.slug,
+      title: article.title,
+      topic: article.topic,
+      subtopic: article.subtopic || null,
+      status: article.status || 'active',
+      featured: Boolean(article.featured),
+      // the corrected tags directly (applyProfessionalTagCorrections would otherwise put them back
+      // after every start, rewriting those rows twice each time)
+      tags: normalizeTags(TAG_CORRECTIONS_BY_SLUG[article.slug] || article.tags || []),
+      seo_description: article.seoDescription || null,
+      content_html: sanitizeArticleContent(article.contentHtml || ''),
+      media: article.media || [],
+    });
+  }
+  if (bySlug.size) {
     await database.query(
       `INSERT INTO documentation_articles (
          slug, title, topic, subtopic, status, featured, tags, seo_description, content_html, media, created_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       )
+       SELECT x.slug, x.title, x.topic, x.subtopic, x.status, x.featured,
+              ARRAY(SELECT jsonb_array_elements_text(x.tags)), x.seo_description, x.content_html, x.media, NULL
+         FROM jsonb_to_recordset($1::jsonb) AS x(
+           slug text, title text, topic text, subtopic text, status text, featured boolean,
+           tags jsonb, seo_description text, content_html text, media jsonb)
        ON CONFLICT (slug) DO UPDATE SET
          title = EXCLUDED.title,
          topic = EXCLUDED.topic,
@@ -554,19 +578,7 @@ async function syncCanonicalDocumentationArticles(database) {
          IS DISTINCT FROM
              (EXCLUDED.title, EXCLUDED.topic, EXCLUDED.subtopic, EXCLUDED.status,
               EXCLUDED.featured, EXCLUDED.tags, EXCLUDED.seo_description, EXCLUDED.content_html)`,
-      [
-        article.slug,
-        article.title,
-        article.topic,
-        article.subtopic || null,
-        article.status || 'active',
-        Boolean(article.featured),
-        article.tags || [],
-        article.seoDescription || null,
-        sanitizeArticleContent(article.contentHtml || ''),
-        JSON.stringify(article.media || []),
-        null,
-      ]
+      [JSON.stringify([...bySlug.values()])]
     );
   }
   // Older copies of a guide now answer with a redirect (docsCatalog.REDIRECTS): keep them out of lists.
@@ -623,6 +635,64 @@ async function ensureDocumentationSchema(database = db) {
   }
 
   schemaPromise = (async () => {
+    // Everything already made (the usual case after the first start): one read instead of about
+    // twenty statements, several of which lock the table. The table setup below runs only when
+    // something is missing.
+    const setupDone = await documentationSetupExists(database);
+    if (!setupDone) await createDocumentationTables(database);
+
+    const existing = await database.query('SELECT id, slug, tags FROM documentation_articles');
+    if (existing.rows.some((row) => !row.slug)) {
+      await database.query(`
+        UPDATE documentation_articles
+        SET slug = COALESCE(NULLIF(slug, ''), 'article-' || id)
+        WHERE slug IS NULL OR slug = ''
+      `);
+    }
+    if (existing.rows.length === 0) {
+      await seedDefaultArticles(database);
+    }
+
+    await syncCanonicalDocumentationArticles(database);
+    await applyProfessionalTagCorrections(database);
+
+    schemaReady = true;
+  })();
+
+  try {
+    await schemaPromise;
+  } finally {
+    schemaPromise = null;
+  }
+}
+
+const DOC_COLUMNS = ['slug', 'topic', 'subtopic', 'status', 'featured', 'tags', 'seo_description', 'content_html', 'media', 'created_by', 'created_at', 'updated_at', 'helpful_yes', 'helpful_no'];
+const DOC_INDEXES = ['idx_documentation_articles_status', 'idx_documentation_articles_topic', 'idx_documentation_articles_updated_at', 'idx_documentation_articles_tags'];
+
+// True when the tables, columns, indexes and the two checks the setup makes are all there.
+async function documentationSetupExists(database) {
+  try {
+    const { rows } = await database.query(
+      `SELECT
+         to_regclass('public.documentation_articles') IS NOT NULL AS articles,
+         to_regclass('public.documentation_article_feedback') IS NOT NULL AS feedback,
+         (SELECT COUNT(*)::int FROM information_schema.columns
+           WHERE table_schema = 'public' AND table_name = 'documentation_articles' AND column_name = ANY($1::text[])) AS columns,
+         (SELECT COUNT(*)::int FROM pg_indexes WHERE schemaname = 'public' AND indexname = ANY($2::text[])) AS indexes,
+         (SELECT COUNT(*)::int FROM pg_constraint
+           WHERE (conname = 'documentation_articles_status_check' AND pg_get_constraintdef(oid) LIKE '%draft%' AND pg_get_constraintdef(oid) LIKE '%active%')
+              OR (conname = 'documentation_article_feedback_vote_check' AND pg_get_constraintdef(oid) LIKE '%yes%' AND pg_get_constraintdef(oid) LIKE '%no%')) AS checks`,
+      [DOC_COLUMNS, DOC_INDEXES]
+    );
+    const r = rows[0] || {};
+    return Boolean(r.articles && r.feedback && r.columns === DOC_COLUMNS.length && r.indexes === DOC_INDEXES.length && r.checks === 2);
+  } catch (_) {
+    return false;
+  }
+}
+
+async function createDocumentationTables(database) {
+  {
     await database.query(`
       CREATE TABLE IF NOT EXISTS documentation_articles (
         id SERIAL PRIMARY KEY,
@@ -766,21 +836,6 @@ async function ensureDocumentationSchema(database = db) {
       END $$
     `);
 
-    const countResult = await database.query('SELECT COUNT(*)::int AS total FROM documentation_articles');
-    if (Number(countResult.rows[0] && countResult.rows[0].total) === 0) {
-      await seedDefaultArticles(database);
-    }
-
-    await syncCanonicalDocumentationArticles(database);
-    await applyProfessionalTagCorrections(database);
-
-    schemaReady = true;
-  })();
-
-  try {
-    await schemaPromise;
-  } finally {
-    schemaPromise = null;
   }
 }
 

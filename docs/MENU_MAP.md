@@ -158,7 +158,7 @@ What is inside each Management panel (observed unless marked)
 | Term reports (group) | termReports (files) | Opens the three items below. | Any of them. |
 | - Terminal reports | reportCard (scroll-text) | Prepare and print report cards. | `reports_terminal` or `manage_school_year_terms`, and a term-report plan feature. |
 | - Transcript | transcript (scroll) | Official transcripts. | `generate_transcripts` and plan feature Official School Transcript. |
-| - Report settings | sliders (sliders-horizontal) | Sections: Report Card Layout, Report remarks, Signature Management, Transcript Design. | `reports_settings` and a term-report plan feature. |
+| - Report settings | sliders (sliders-horizontal) | Five closed sections with a summary each: Grading & promotion by class, Report card layout, Remarks, Signatures, Transcript design. | `reports_settings` and a term-report plan feature. |
 | Report builder | reportBuilder (table-properties) | Five steps: Select report, Columns, Criteria, Run report, Save / export (Excel, Word, CSV, Template; Share, Schedule, Gov/state report, Import). | `reports_builder`. |
 
 Report builder report kinds (12): Students, Admissions & enrollment, Assessments, Merit sheet, Attendance, Parents & guardians, Parent messages, Messages sent, Staff, PayGira, Announcements & events, Activity log. Some columns need transport, fees or attendance to be on.

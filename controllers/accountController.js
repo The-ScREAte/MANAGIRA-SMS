@@ -422,7 +422,7 @@ const axios = require("axios");
 const googleLib = () => require("googleapis").google;
 
 
-const { sendEmailSafely, sendEmailInBackground, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
+const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
 // Links in Managira's own emails point at the public site, never a local address.
 const { BASE_URL: PUBLIC_BASE_URL } = require("../utils/emailLinks");
 const {
@@ -446,7 +446,6 @@ const { isPaystackEnabled } = require("../utils/paystackEnabled");
 const { settleFromPaystackTransaction } = require("../utils/paystackPayout");
 const {
   getPaymentProvider,
-  providerSupportsPaystack,
   providerSupportsStripe,
 } = require("../utils/paymentProviderConfig");
 const {
@@ -482,7 +481,6 @@ const {
   normalizeWeekendDaysInput,
   ensureAttendanceCalendarSchema,
   getHolidayCountryOptions,
-  getTermRecord,
   getAttendanceCalendarProfile,
   getAttendanceCalendarDays,
   upsertAttendanceCalendarProfile,
@@ -495,10 +493,7 @@ const {
   PERMISSIONS,
   PERMISSION_OPTIONS,
   PERMISSIONS_SAVED_KEY,
-  HIGH_RISK_PERMISSIONS,
-  isManagerLikeRole,
   effectivePermissionsForRole,
-  resolvePermissionSelection,
   permissionOptionsFor,
   getUserPermissions,
   invalidateUserPermissionCache,
@@ -549,7 +544,7 @@ const {
 const { invalidateOrganizationAccessCache } = require("../utils/accessCache");
 const { logOrganizationActivity, getLatestIntegrationActivity } = require("../utils/activityLog");
 const cacheManager = require("../utils/cacheManager");
-const { pingSearchEngines, pingSchoolUrl } = require("../utils/sitemapPing");
+const { pingSchoolUrl } = require("../utils/sitemapPing");
 const { autoGeocodeOrg } = require("../utils/geocode");
 const { COUNTRIES_BY_CONTINENT, COUNTRY_NAME_LOOKUP } = require("../utils/countries");
 const {
@@ -593,9 +588,7 @@ const {
   extractSignupSeedFromPayload,
   setWhatsappIntegrationActivation,
   exchangeEmbeddedSignupCodeForToken,
-  registerPhoneNumberForCloudApi,
   ensureWhatsappCloudReady,
-  subscribeAppToWaba,
   saveWhatsappConnection,
   markWhatsappConnectionError,
   clearWhatsappConnectionError,
@@ -623,7 +616,6 @@ const {
   recordDeliveryStatus,
 } = require("../utils/smsIntegration");
 const { checkRateLimit } = require("../utils/rateLimiter");
-const { countActiveStudents } = require("../utils/activeStudents");
 const { isSettingsEncryptionKeyConfigured } = require("../utils/encryption");
 const googleClassroomSync = require("../utils/googleClassroomSync");
 const { createGoogleOauthClient, hasGoogleOauthConfig } = googleClassroomSync;

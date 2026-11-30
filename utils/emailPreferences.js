@@ -295,10 +295,6 @@ function getGuardianPreferences() {
   return GUARDIAN_TOGGLEABLE.slice();
 }
 
-function getHubPreferences() {
-  return HUB_TOGGLEABLE.slice();
-}
-
 function getOrgPreferences() {
   return ORG_TOGGLEABLE.slice();
 }
@@ -704,7 +700,6 @@ module.exports = {
   ORG_TOGGLEABLE,
   getStaffPreferencesForRole,
   getGuardianPreferences,
-  getHubPreferences,
   getOrgPreferences,
   getUserPreferenceMap,
   getGuardianPreferenceMap,

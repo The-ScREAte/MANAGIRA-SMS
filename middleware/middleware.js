@@ -1,4 +1,3 @@
-const multer = require('multer');
 const db = require('../config/db');
 const { hydrateOrganizationSession } = require('../utils/sessionContext');
 const { createShortCache } = require('../utils/shortCache');
@@ -7,17 +6,6 @@ const { createShortCache } = require('../utils/shortCache');
 // is soon enough for a hold or removal to take effect, and a change this school saves
 // applies at once (utils/shortCache.js).
 const accountChecks = createShortCache({ ttlMs: 15000, max: 20000 });
-
-const storage = multer.memoryStorage(); // Store files in memory to send to S3
-
-// Configuring multer to accept multiple fields with file inputs
-const contentUpload = multer({
-    storage,
-    ...require('../utils/uploadSafety').safeUploadOptions({ maxMb: 50, maxFiles: 11 }),
-}).fields([
-    { name: 'files', maxCount: 10 }, // Allow up to 10 slideshow images/videos
-    { name: 'logo', maxCount: 1 },    // Allow 1 logo file
-]);
 
 function destroySessionAndRedirect(req, res, redirectTo) {
     if (!req.session) {
@@ -170,6 +158,5 @@ function blockGuardians(req, res, next) {
 
 module.exports = {
     isAuthenticated,
-    contentUpload,
     blockGuardians
 };

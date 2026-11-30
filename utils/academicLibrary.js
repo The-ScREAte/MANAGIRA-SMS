@@ -180,24 +180,6 @@ async function ensureAcademicLibrarySchema(db) {
   return ready;
 }
 
-// The school's library subjects with how many classes use each.
-async function listSubjectLibrary(db, organizationId) {
-  await ensureAcademicLibrarySchema(db);
-  const { rows } = await db.query(
-    `SELECT sl.id, sl.name, sl.is_active,
-            COUNT(s.subject_id)::int AS class_count,
-            COALESCE(array_agg(c.class_name ORDER BY c.dashboard_sort_order NULLS LAST, c.class_name) FILTER (WHERE c.class_id IS NOT NULL), '{}') AS classes
-       FROM subject_library sl
-       LEFT JOIN subjects s ON s.library_subject_id = sl.id
-       LEFT JOIN classes c ON c.class_id = s.class_id
-      WHERE sl.organization_id = $1
-      GROUP BY sl.id
-      ORDER BY lower(sl.name)`,
-    [organizationId]
-  );
-  return rows;
-}
-
 // The school's library terms with how many school years use each.
 async function listTermDefinitions(db, organizationId) {
   await ensureAcademicLibrarySchema(db);
@@ -244,40 +226,6 @@ async function renameLibrarySubject(db, organizationId, id, name) {
   }
 }
 
-async function addLibrarySubject(db, organizationId, name) {
-  const clean = String(name || "").trim().slice(0, 120);
-  if (!clean) throw new Error("Enter a subject name.");
-  await ensureAcademicLibrarySchema(db);
-  const { rows } = await db.query(
-    `INSERT INTO subject_library (organization_id, name) VALUES ($1, $2)
-     ON CONFLICT (organization_id, (lower(btrim(name)))) DO UPDATE SET is_active = TRUE, updated_at = NOW()
-     RETURNING id`,
-    [organizationId, clean]
-  );
-  return rows[0].id;
-}
-
-async function setLibrarySubjectActive(db, organizationId, id, active) {
-  await db.query(
-    "UPDATE subject_library SET is_active = $3, updated_at = NOW() WHERE organization_id = $1 AND id = $2",
-    [organizationId, id, !!active]
-  );
-}
-
-async function addTermDefinition(db, organizationId, name) {
-  const clean = String(name || "").trim().slice(0, 80);
-  if (!clean) throw new Error("Enter a term name.");
-  await ensureAcademicLibrarySchema(db);
-  const { rows } = await db.query(
-    `INSERT INTO term_definitions (organization_id, name, sort_order)
-     VALUES ($1, $2, COALESCE((SELECT MAX(sort_order) + 1 FROM term_definitions WHERE organization_id = $1), 1))
-     ON CONFLICT (organization_id, (lower(btrim(name)))) DO UPDATE SET is_active = TRUE, updated_at = NOW()
-     RETURNING id`,
-    [organizationId, clean]
-  );
-  return rows[0].id;
-}
-
 // Renames a library term in every school year that uses it.
 async function renameTermDefinition(db, organizationId, id, name) {
   const clean = String(name || "").trim().slice(0, 80);
@@ -306,13 +254,6 @@ async function renameTermDefinition(db, organizationId, id, name) {
   } finally {
     client.release();
   }
-}
-
-async function setTermDefinitionActive(db, organizationId, id, active) {
-  await db.query(
-    "UPDATE term_definitions SET is_active = $3, updated_at = NOW() WHERE organization_id = $1 AND id = $2",
-    [organizationId, id, !!active]
-  );
 }
 
 // Active library names for the suggestion lists on subject and term inputs.
@@ -355,12 +296,7 @@ module.exports = {
   libraryPickLists,
   librarySubjectName,
   ensureAcademicLibrarySchema,
-  listSubjectLibrary,
   listTermDefinitions,
-  addLibrarySubject,
   renameLibrarySubject,
-  setLibrarySubjectActive,
-  addTermDefinition,
   renameTermDefinition,
-  setTermDefinitionActive,
 };

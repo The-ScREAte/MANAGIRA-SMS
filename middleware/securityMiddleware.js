@@ -141,6 +141,8 @@ const SIGNED_IN_PER_MINUTE = Number(process.env.REQUEST_LIMIT_SIGNED_IN || 600);
 // A whole school signs in from one address at 8am, a few requests each, so this is only for floods.
 const VISITOR_PER_MINUTE = Number(process.env.REQUEST_LIMIT_VISITOR || 3000);
 // Health checks and payment/messaging provider callbacks are never limited.
+const PICTURE_PATH = /^\/public-image$/;
+const PICTURE_FACTOR = 5;
 const UNLIMITED_PATHS = /^\/(health|favicon\.ico|service-worker\.js)$|^\/account\/settings\/finance\/webhooks\/|^\/account\/(paystack-webhook|webhook|whatsapp\/webhook)$/;
 
 function requestRateLimit(req, res, next) {
@@ -148,8 +150,13 @@ function requestRateLimit(req, res, next) {
   const s = req.session || {};
   const signedIn = Boolean(s.userId || s.organizationId || s.studentId || s.guardianId || s.hubId);
   const { clientIp, securityLog } = require("../utils/authRateLimit");
-  const key = signedIn ? `req:session:${req.sessionID}` : `req:ip:${clientIp(req)}`;
-  const max = signedIn ? SIGNED_IN_PER_MINUTE : VISITOR_PER_MINUTE;
+  // Pictures (/public-image: a photo per student on report cards, class lists, attendance) have an
+  // allowance of their own, five times the pages': a few saves of Report Settings reload a whole class
+  // of photos, and counting them with the pages refused the person's own pages and session checks.
+  const picture = PICTURE_PATH.test(req.path);
+  const who = signedIn ? `req:session:${req.sessionID}` : `req:ip:${clientIp(req)}`;
+  const key = picture ? `${who}:img` : who;
+  const max = (signedIn ? SIGNED_IN_PER_MINUTE : VISITOR_PER_MINUTE) * (picture ? PICTURE_FACTOR : 1);
   const limit = checkRateLimit(key, { max, windowMs: REQUEST_WINDOW_MS });
   if (limit.allowed) return next();
 

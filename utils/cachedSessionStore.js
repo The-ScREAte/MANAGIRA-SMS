@@ -8,6 +8,10 @@ const { AsyncLocalStorage } = require("node:async_hooks");
 const { BoundedMap } = require("./boundedMap");
 
 const TTL_MS = Number(process.env.SESSION_CACHE_MS) || 10000;
+// Bounded in bytes as well as in count: a session over this size is never copied (it is read
+// from the database, as before), and 2,000 copies of at most 24 KB stay well under 50 MB.
+const MAX_COPY_CHARS = 24 * 1024;
+const MAX_COPIES = 2000;
 const SMALL_REQUESTS = /^\/(transportation\/live\/|transportation\/road-route|notifications\/count|notifications\/new-term-popup|me\/announcements|common\/setupSteps|api\/chatbot\/popular)/;
 const smallRequest = new AsyncLocalStorage();
 
@@ -21,7 +25,14 @@ function withSessionCache(StoreClass) {
   return class CachedSessionStore extends StoreClass {
     constructor(options) {
       super(options);
-      this.sessionCopies = new BoundedMap(5000);
+      this.sessionCopies = new BoundedMap(MAX_COPIES);
+    }
+
+    remember(sid, session) {
+      let json;
+      try { json = JSON.stringify(session); } catch (_) { json = null; }
+      if (!json || json.length > MAX_COPY_CHARS) { this.sessionCopies.delete(sid); return; }
+      this.sessionCopies.set(sid, { json, expires: Date.now() + TTL_MS });
     }
 
     get(sid, callback) {
@@ -34,14 +45,14 @@ function withSessionCache(StoreClass) {
       }
       return super.get(sid, (error, session) => {
         if (!error && session) {
-          this.sessionCopies.set(sid, { json: JSON.stringify(session), expires: Date.now() + TTL_MS });
+          this.remember(sid, session);
         }
         callback(error, session);
       });
     }
 
     set(sid, session, callback) {
-      this.sessionCopies.set(sid, { json: JSON.stringify(session), expires: Date.now() + TTL_MS });
+      this.remember(sid, session);
       return super.set(sid, session, (error) => {
         if (error) this.sessionCopies.delete(sid);
         if (callback) callback(error);

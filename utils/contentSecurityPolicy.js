@@ -42,7 +42,7 @@ function directives({ env = process.env, miraOrigin = "", nonce = "" } = {}) {
     "script-src": ["'self'", nonce ? `'nonce-${nonce}'` : "'unsafe-inline'", ...CDNS, ...stripe, "https://js.paystack.co", "https://connect.facebook.net"],
     "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", ...CDNS],
     "font-src": ["'self'", "data:", "https://fonts.gstatic.com", ...CDNS],
-    "img-src": ["'self'", "data:", "blob:", ...storage, "https://flagcdn.com", "https://www.gstatic.com", "https://i.ytimg.com", ...maps, ...CDNS, "https://js.stripe.com", "https://www.facebook.com"],
+    "img-src": ["'self'", "data:", "blob:", "https://managira.com", ...storage, "https://flagcdn.com", "https://www.gstatic.com", "https://i.ytimg.com", ...maps, ...CDNS, "https://js.stripe.com", "https://www.facebook.com"],
     "media-src": ["'self'", "blob:", "data:", ...storage],
     "connect-src": ["'self'", ...mira, ...storage, "https://nominatim.openstreetmap.org", "https://tiles.openfreemap.org", "https://api.bigdatacloud.net", "https://ipapi.co", "https://ipwho.is", "https://api.stripe.com", "https://checkout.paystack.com", "https://api.paystack.co", "https://www.facebook.com", "https://connect.facebook.net", ...CDNS],
     "frame-src": ["'self'", ...mira, "https://www.youtube.com", "https://www.youtube-nocookie.com", "https://player.vimeo.com", "https://maps.google.com", "https://www.google.com", "https://docs.google.com", "https://js.stripe.com", "https://hooks.stripe.com", "https://checkout.paystack.com", "https://www.facebook.com", "https://web.facebook.com", ...storage],

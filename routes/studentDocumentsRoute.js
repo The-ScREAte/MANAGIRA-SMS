@@ -8,7 +8,7 @@ const db = require("../config/db");
 const { isAuthenticated } = require("../middleware/middleware");
 const checkFeatureAccess = require("../middleware/checkFeatureAccess");
 const { requirePermission, PERMISSIONS } = require("../middleware/permissionMiddleware");
-const { safeUploadOptions, uploadErrorMessage } = require("../utils/uploadSafety");
+const { uploadErrorMessage, safeUploadOptions } = require("../utils/uploadSafety");
 const { redirectToFile } = require("../utils/storedFiles");
 const documents = require("../utils/studentDocuments");
 

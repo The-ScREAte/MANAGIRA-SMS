@@ -74,23 +74,7 @@ const fetchHubInfo = async (req, res, next) => {
   }
 };
 
-// Middleware to block non-hub users from accessing hub routes
-const ensureHub = (req, res, next) => {
-  if (req.session.accountType !== 'Hub') {
-    // Nobody signed in any more: the login page says the session timed out.
-    const ended = require('../utils/sessionTimeout');
-    if (!ended.signedIn(req.session)) {
-      res.set('X-Managira-Signed-Out', ended.endedReason(req) || 'signed-out');
-      return res.redirect(ended.endedLoginUrl(req));
-    }
-    req.flash('error', 'Access denied. Hub access only.');
-    return res.redirect('/account/login');
-  }
-  next();
-};
-
 module.exports = { 
   isHubAuthenticated, 
   fetchHubInfo,
-  ensureHub
 };

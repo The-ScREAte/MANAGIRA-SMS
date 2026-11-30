@@ -4,7 +4,7 @@ function getOrdinalSuffix(n) {
   return s[(v - 20) % 10] || s[v] || s[0];
 }
 
-const { uploadToS3, deleteFromS3 } = require("../middleware/s3Upload");
+const { uploadToS3 } = require("../middleware/s3Upload");
 const { getClassScheduleForTerm } = require("../utils/classScheduleService");
 const {
   notifyStaffOnGuardianReportCreated,

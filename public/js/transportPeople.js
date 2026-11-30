@@ -108,6 +108,20 @@
   /* ---------- students ---------- */
   var list = $('tm-students-table');
   if (list) {
+    // The page sends one small row per student; the table rows are drawn here.
+    var drawRows = function () {
+      var body = $('tm-students-body');
+      if (!body) return;
+      body.innerHTML = (data.students || []).map(function (s) {
+        var yes = s[3] === 1;
+        return '<tr class="ux-row" tabindex="0" data-student-id="' + esc(s[0]) + '" data-name="' + esc(String(s[1]).toLowerCase()) + '" data-class-id="' + esc(s[2]) + '" data-access="' + (yes ? 'yes' : 'no') + '">'
+          + '<td class="tm-check-cell"><input type="checkbox" aria-label="Bus access for ' + esc(s[1]) + '"' + (yes ? ' checked' : '') + ' /></td>'
+          + '<td data-label="Name" class="ws-card-title"><strong data-name>' + esc(s[1]) + '</strong></td>'
+          + '<td data-label="Bus access"><span data-access-pill class="ws-pill ' + (yes ? 'ws-pill--green' : 'tm-pill--none') + '">' + (yes ? 'Bus access' : 'No bus access') + '</span></td>'
+          + '</tr>';
+      }).join('');
+    };
+    drawRows();
     var rows = Array.prototype.slice.call(list.querySelectorAll('tr.ux-row'));
     var nameFilter = $('tm-filter-name');
     var classFilter = $('tm-filter-class');

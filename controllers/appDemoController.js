@@ -1,6 +1,6 @@
 const path = require("path");
 const fsp = require("fs").promises;
-const sharp = (...args) => require("sharp")(...args); // loaded on first use
+const sharp = require("../utils/sharp"); // loaded on first use, tuned for a small server
 const db = require("../config/db");
 const { uploadToS3, deleteFromS3, s3Client, GetObjectCommand, PutObjectCommand } = require("../config/s3");
 const zlib = require("zlib");
@@ -419,8 +419,7 @@ module.exports = {
       const obj = await s3Client.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET_NAME, Key: media.s3_key }));
       res.set("Content-Type", media.mime_type || "application/pdf");
       if (obj.ContentLength) res.set("Content-Length", String(obj.ContentLength));
-      obj.Body.on("error", () => res.end());
-      obj.Body.pipe(res);
+      require("stream").pipeline(obj.Body, res, () => {});
     } catch (err) {
       console.error("[appDemo] file proxy failed:", err.message);
       if (!res.headersSent) res.sendStatus(404);
@@ -450,8 +449,7 @@ module.exports = {
         ? "public, max-age=3600"
         : "private, no-store");
       if (obj.ContentLength) res.set("Content-Length", String(obj.ContentLength));
-      obj.Body.on("error", () => res.end());
-      return obj.Body.pipe(res);
+      return require("stream").pipeline(obj.Body, res, () => {});
     } catch (err) {
       console.error("[appDemo] poster proxy failed:", err.message);
       if (!res.headersSent) res.sendStatus(404);

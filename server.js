@@ -121,6 +121,7 @@ const setAllowedPermissions = require("./middleware/setAllowedPermissions");
 const setThemeColor = require("./middleware/setThemeColor");
 const setMiraStatus = require("./middleware/setMiraStatus");
 const compression = require("compression");
+require("./utils/leanTemplates").install(require("ejs")); // every template is read without its indentation
 const { createRequestLatencyMonitor } = require("./middleware/requestLatencyMonitor");
 const financeController = require("./controllers/financeController");
 const { commonController } = require("./controllers/commonController");
@@ -596,17 +597,30 @@ app.get("/robots.txt", (req, res, next) => {
 `User-agent: *
 Allow: /
 Disallow: /account/
+Allow: /common/publicDashboard
+Allow: /common/publicRegister
 Disallow: /admin/
 Disallow: /api/
+Disallow: /common/
+Disallow: /directory
 Disallow: /documents/
+Disallow: /driver/
+Disallow: /email/
 Disallow: /enrollment/
+Disallow: /files/
+Disallow: /finance/
+Disallow: /gov-report/
 Disallow: /guardian/
 Disallow: /hub/
+Disallow: /internal/
+Disallow: /legal/user-documentation/api/
 Disallow: /notifications/
 Disallow: /print/
 Disallow: /promotion/
 Disallow: /stats/
+Disallow: /student/
 Disallow: /transcript/
+Disallow: /transportation/
 
 Sitemap: ${schoolSitemap}
 Sitemap: https://managira.com/sitemap-schools.xml`
@@ -1211,7 +1225,7 @@ app.get("/public-image", async (req, res) => {
       if (resize) {
         // A phone showing a small round photo shouldn't download a 2 MB picture. Only these sizes,
         // so nobody can make the server produce endless versions.
-        body = await require("sharp")(body, { failOn: "none" }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+        body = await require("./utils/sharp")(body, { failOn: "none" }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
         outType = "image/webp";
       }
       const entry = { type: outType, body };
@@ -1232,16 +1246,16 @@ app.get("/public-image", async (req, res) => {
       else res.destroy();
     });
     if (resize) {
-      const smaller = require("sharp")({ failOn: "none" }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 80 });
+      const smaller = require("./utils/sharp")({ failOn: "none" }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 80 });
       smaller.once("error", (error) => {
         console.error("[Public image] couldn't make a smaller copy:", error.message);
         if (!res.headersSent) res.status(502).end("Image could not be loaded.");
         else res.destroy();
       });
       res.set("Content-Type", "image/webp");
-      return object.Body.pipe(smaller).pipe(res);
+      return require("stream").pipeline(object.Body, smaller, res, () => {});
     }
-    return object.Body.pipe(res);
+    return require("stream").pipeline(object.Body, res, () => {});
   } catch (error) {
     if (error.name === "NoSuchKey" || error.name === "NotFound" || error.$metadata?.httpStatusCode === 404) {
       return res.sendStatus(404);
@@ -1753,6 +1767,8 @@ const logStartupDbStatus = async () => {
       require("./utils/staffRoles").ready(db),
       require("./utils/customForms").ready(db),
       require("./utils/dataMigration").ready(db),
+      // The help center's tables and article sync, once now instead of on the first visitor's request.
+      require("./utils/documentationCenter").ensureDocumentationSchema(db),
     ]);
   } catch (error) {
     console.error(

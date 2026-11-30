@@ -7,7 +7,11 @@ const { Worker } = require("worker_threads");
 
 const IDLE_MS = 60 * 1000;
 const TIMEOUT_MS = 10 * 60 * 1000;
-const MEMORY_MB = Math.max(256, Number(process.env.MIGRATION_READER_MEMORY_MB) || 512);
+// At most half the server's memory unless set (a 512 MB cap on a 512 MB server could take it down).
+const MEMORY_MB = Math.max(256, Number(process.env.MIGRATION_READER_MEMORY_MB) || (() => {
+  const limit = require("../memoryGuard").detectMemoryLimitBytes();
+  return limit ? Math.min(512, Math.round((limit / 1048576) * 0.5)) : 512;
+})());
 
 let worker = null;
 let idleTimer = null;

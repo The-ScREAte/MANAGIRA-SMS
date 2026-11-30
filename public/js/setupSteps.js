@@ -64,8 +64,12 @@
     root.hidden = false;
   }
 
+  var lastLoadAt = 0;
   function load() {
-    if (loading) return;
+    // Steps cross out as the school works, not by the second: at most one look a minute (page
+    // switches, focus and tab changes all ask), and none for a hidden tab.
+    if (loading || document.hidden || (data && Date.now() - lastLoadAt < 60000)) return;
+    lastLoadAt = Date.now();
     loading = true;
     fetch('/common/setupSteps', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })

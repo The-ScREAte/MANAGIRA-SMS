@@ -35,6 +35,6 @@ test("the two copies of the phone block stay identical", () => {
 test("the phone block comes after the type scale that sets fields to 14px, and zoom stays allowed", () => {
   const app = read("public/css/appearance.css");
   assert.ok(app.indexOf("/* ===== Phone forms") > app.indexOf("--fs-body"));
-  assert.match(read("utils/cssBundle.js"), /"guardian", "a11y"\]/); // a11y is last in the bundle
+  assert.match(read("utils/cssBundle.js"), /"guardian", "dialogs", "a11y"\]/); // a11y is last in the bundle (pop-up styles just before it)
   assert.doesNotMatch(read("views/partials/head.ejs"), /maximum-scale|user-scalable\s*=\s*(no|0)/i);
 });

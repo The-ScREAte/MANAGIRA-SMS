@@ -284,6 +284,13 @@ self.addEventListener('fetch', (event) => {
     //    being served indefinitely after a deploy.
     event.respondWith(
       caches.match(request).then((cached) => {
+        // Nothing to ask the server for: a versioned file (?v=<deploy>) never changes, and any other copy
+        // saved within the last hour is as good as a fresh one (that was a request per file per page view).
+        if (cached) {
+          if (url.searchParams.has('v')) return cached;
+          const saved = Date.parse(cached.headers.get('date') || '');
+          if (saved && Date.now() - saved < 60 * 60 * 1000 && /\.(png|jpe?g|webp|gif|svg|ico|woff2?|ttf|otf)$/i.test(url.pathname)) return cached;
+        }
         const networkFetch = fetch(request)
           .then((response) => {
             // Only cache valid responses

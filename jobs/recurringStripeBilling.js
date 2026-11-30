@@ -2,7 +2,6 @@
 // Runs recurring subscription charges using Stripe off-session card billing.
 
 const { monthlyAddonUsd } = require('../utils/apiAllowance');
-const { countActiveStudents } = require("../utils/activeStudents");
 const db = require('../config/db');
 const { tryAdvisoryLock } = require('../utils/dbLock');
 const { getStripeClient } = require('../utils/stripeConfig');
@@ -14,10 +13,7 @@ const {
   formatCurrencyAmount,
 } = require('../utils/currencyLocalization');
 const {
-  computeDynamicMonthlyPrice,
   applyCycle,
-  getRegionForCountry,
-  getBestPlanRegionPrice,
 } = require('../utils/dynamicPricing');
 const { sendEmailSafely, renderCleanEmail, escapeHtml } = require('../utils/emailHelper');
 require('dotenv').config();
@@ -126,7 +122,10 @@ async function convertUsdAmountToCurrency(usdAmount, targetCurrency) {
   return amountUsd * rate;
 }
 
+// Both run at the start of every sweep (every minute): the tables are made once per process, not on each sweep.
+let invoiceSchemaReady = false;
 async function ensureBillingInvoiceSchema() {
+  if (invoiceSchemaReady) return;
   await db.query(`
     CREATE TABLE IF NOT EXISTS billing_invoices (
       id BIGSERIAL PRIMARY KEY,
@@ -151,9 +150,12 @@ async function ensureBillingInvoiceSchema() {
     CREATE UNIQUE INDEX IF NOT EXISTS billing_invoices_unique_precharge_idx
     ON billing_invoices (organization_id, invoice_type, scheduled_charge_at)
   `);
+  invoiceSchemaReady = true;
 }
 
+let retrySchemaReady = false;
 async function ensureBillingRetryAttemptSchema() {
+  if (retrySchemaReady) return;
   await db.query(`
     CREATE TABLE IF NOT EXISTS billing_retry_attempts (
       id BIGSERIAL PRIMARY KEY,
@@ -178,6 +180,7 @@ async function ensureBillingRetryAttemptSchema() {
     CREATE INDEX IF NOT EXISTS billing_retry_attempts_org_created_idx
     ON billing_retry_attempts (organization_id, created_at DESC)
   `);
+  retrySchemaReady = true;
 }
 
 async function logBillingRetryAttempt({
@@ -423,7 +426,9 @@ async function schoolChargeUsd(org) {
   return { monthlyPrice, periodConfig, cycleBreakdown, periodMonths, chargeAmountUsd, bill };
 }
 
+let failureColumnsKnown = null; // columns never go away: once both exist it isn't asked again every minute
 async function getPaymentsFailureColumns() {
+  if (failureColumnsKnown) return failureColumnsKnown;
   const result = await db.query(
     `SELECT column_name
      FROM information_schema.columns
@@ -432,10 +437,12 @@ async function getPaymentsFailureColumns() {
   );
 
   const columnSet = new Set(result.rows.map((row) => row.column_name));
-  return {
+  const found = {
     hasFailedAttempts: columnSet.has('failed_attempts'),
     hasLastFailedPayment: columnSet.has('last_failed_payment'),
   };
+  if (found.hasFailedAttempts && found.hasLastFailedPayment) failureColumnsKnown = found;
+  return found;
 }
 
 // Stripe's decline messages are written for the cardholder ("Your card has expired."); any

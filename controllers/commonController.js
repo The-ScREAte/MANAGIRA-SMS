@@ -1,5 +1,4 @@
 const { BoundedMap } = require("../utils/boundedMap");
-const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
 const { getMessagingChannelStatus } = require("./../utils/guardianMessaging");
 const websiteExtrasUtil = require("../utils/websiteExtras");
 const { saveGuardianBaseInfo } = require("../utils/contacts");
@@ -24,9 +23,7 @@ const {
   PERMISSION_OPTIONS,
   ensurePermissionsSchema,
   normalizePermissionsList,
-  mergePermissionsForRole,
   effectivePermissionsForRole,
-  rolePresetPermissions,
   resolvePermissionSelection,
   driverPermissions,
   permissionFullLabel,
@@ -69,7 +66,6 @@ const {
   WEEKDAY_OPTIONS: CLASS_SCHEDULE_WEEKDAYS,
   canManageClassSchedule,
   getClassScheduleBundle,
-  getClassScheduleForTerm,
   getClassScheduleSubjects,
   getTermContext,
   saveClassSchedule: persistClassSchedule,
@@ -87,15 +83,9 @@ const {
 const { ensurePaymentProviderSchema } = require("../utils/paymentProviderSchema");
 const { resolveSchoolPayoutDestination } = require("../utils/payoutDestination");
 const { settleFromPaystackTransaction } = require("../utils/paystackPayout");
-const { triggerAbsenceAlertsForStudents, broadcastEventAnnouncement, notifyGuardiansOnClassChange, notifyTeacherOnReassignment, notifyTeachersOnAssessmentControl, resolveAssignmentNames, notifyEmployeeOnHoldChange, notifyGuardianAdmissionReceived, notifyGuardianOnStaffReply } = require("../utils/notificationDigestService");
+const { broadcastEventAnnouncement, notifyGuardiansOnClassChange, notifyTeachersOnAssessmentControl, resolveAssignmentNames, notifyEmployeeOnHoldChange, notifyGuardianAdmissionReceived, notifyGuardianOnStaffReply } = require("../utils/notificationDigestService");
 const notifSvc = require("../utils/notificationService");
 const {
-  ensureOrganizationActivityLogSchema,
-} = require("../utils/activityLog");
-const {
-  FEEDBACK_TYPE_OPTIONS,
-  FEEDBACK_AREA_OPTIONS,
-  FEEDBACK_PRIORITY_OPTIONS,
   ensureUserFeedbackSchema,
   normalizeFeedbackType,
   normalizeFeedbackArea,

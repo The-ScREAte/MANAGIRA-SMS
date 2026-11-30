@@ -5,7 +5,7 @@ const { Pool } = require("pg");
 const bcrypt = require("../passwordHashing");
 const localDb = require("../../config/db");
 const { decryptSecretOrThrow, encryptSecret } = require("../encryption");
-const { signCall, testShardSecret } = require("./signing");
+const { testShardSecret, signCall } = require("./signing");
 
 const REGIONS = {
   us: ["US", "CA", "MX", "PR"],

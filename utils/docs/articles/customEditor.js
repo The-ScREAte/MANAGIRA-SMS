@@ -474,7 +474,7 @@ module.exports = [
           ["Open a remark to give it <strong>Suggestions</strong>: your school's ready-made remarks, one per line."],
           "Select <strong>Save</strong>.",
         ],
-        note: "You can also start from <strong>Report settings</strong>: select <strong>+ Add remark</strong> at the top right of Report remarks and the Custom editor opens beside the page.",
+        note: "You can also start from <strong>Report settings</strong>: open <strong>Remarks</strong> and select <strong>+ Add remark</strong> beside Report remarks. The Custom editor opens beside the page.",
       },
       {
         title: "How teachers write them",
@@ -495,7 +495,7 @@ module.exports = [
         ],
         list: [
           "A typed field can print as a remark: open the field and choose <strong>Prints as</strong>, then the remark. The answer prints in that remark's usual place. Each remark can come from one field.",
-          "To leave a form off the report cards, uncheck it in <strong>Report settings › Advanced</strong>. See " + link("report-settings", "Report settings") + ".",
+          "To leave a form off the report cards, uncheck it under <strong>Custom editor forms</strong> in <strong>Report settings › Grading &amp; promotion by class › What prints on report cards</strong>. See " + link("report-settings", "Report settings") + ".",
           "On your own " + link("report-card-templates", "report card template") + ", add the field <code>{{forms.all}}</code> where the answers should print.",
         ],
       },

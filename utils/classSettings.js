@@ -134,9 +134,12 @@ async function schoolRows(db, organizationId) {
 function forget(organizationId) { cache.delete(Number(organizationId)); }
 
 // Whether the class_settings table exists on this database (pages show a note until it does).
+// A "yes" stays a yes (a table is never dropped while the server runs): asked once per process, not on every class page.
+let tableKnown = false;
 async function ready(db) {
+  if (tableKnown) return true;
   if (tableMissingNow()) return false;
-  try { await db.query("SELECT 1 FROM class_settings LIMIT 0"); missingSince = 0; return true; } catch (error) {
+  try { await db.query("SELECT 1 FROM class_settings LIMIT 0"); missingSince = 0; tableKnown = true; return true; } catch (error) {
     if (error && error.code === "42P01") { missingSince = Date.now(); return false; }
     throw error;
   }

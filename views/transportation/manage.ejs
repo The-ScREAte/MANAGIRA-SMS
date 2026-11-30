@@ -1876,15 +1876,7 @@
         <div class="ws-cards-wrap">
           <table class="ws-cards" id="tm-students-table">
             <thead><tr><th class="tm-check-cell"></th><th>Name</th><th class="tm-col-access">Bus access</th></tr></thead>
-            <tbody>
-              <% studentRows.forEach(function (row) { %>
-              <tr class="ux-row" tabindex="0" data-student-id="<%= row.id %>" data-name="<%= row.name.toLowerCase() %>" data-class-id="<%= row.classId %>" data-access="<%= row.access ? 'yes' : 'no' %>">
-                <td class="tm-check-cell"><input type="checkbox" aria-label="Bus access for <%= row.name %>"<%= row.access ? ' checked' : '' %> /></td>
-                <td data-label="Name" class="ws-card-title"><strong data-name><%= row.name %></strong></td>
-                <td data-label="Bus access"><span data-access-pill class="ws-pill <%= row.access ? 'ws-pill--green' : 'tm-pill--none' %>"><%= row.access ? 'Bus access' : 'No bus access' %></span></td>
-              </tr>
-              <% }) %>
-            </tbody>
+            <tbody id="tm-students-body"></tbody>
           </table>
           <p class="ux-empty" id="tm-students-empty" hidden>No students match these filters.</p>
         </div>
@@ -1902,6 +1894,8 @@
   <div class="ux-panel__body" id="tm-panel-body"></div>
 </aside>
 <script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="tm-people-data"><%- safeJson({
+  // One compact row per student, drawn in the browser (public/js/transportPeople.js): id, name, class, bus access.
+  students: studentRows.map(function (row) { return [row.id, row.name, row.classId, row.access ? 1 : 0]; }),
   unit: distanceUnit === 'mi' ? 'mi' : 'km',
   canRiderList: !!transportAccess.riderList,
   canStudentRoutes: !!transportAccess.studentRoutes,

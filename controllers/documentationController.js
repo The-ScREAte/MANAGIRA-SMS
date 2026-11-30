@@ -9,7 +9,6 @@ const {
   duplicateDocumentationArticle,
   ensureDocumentationSchema,
   getDocumentationArticleById,
-  getDocumentationArticleBySlug,
   listDocumentationArticles,
   recordHelpfulVote,
   searchDocumentationArticles,
@@ -381,6 +380,8 @@ async function renderDocumentationArticle(req, res) {
   const documentationAdmin = isDocumentationAdmin(req);
   const headerIdentity = buildDocumentationHeaderIdentity(req, documentationAdmin);
   const requestedSlug = req.params.slug || null;
+  // A link built from a missing value ("/null", "/undefined") is never a guide: answer at once, without reading any articles.
+  if (requestedSlug && /^(null|undefined|nan)$/i.test(requestedSlug)) return res.status(404).type('text/plain').send('Not found');
   // An older address of a guide goes to its current page for good.
   if (requestedSlug && docsCatalog.REDIRECTS[requestedSlug]) {
     return res.redirect(301, `/legal/user-documentation/${docsCatalog.REDIRECTS[requestedSlug]}`);

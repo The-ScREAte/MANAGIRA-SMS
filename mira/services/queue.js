@@ -30,16 +30,4 @@ function getReindexQueue() {
   return queueInstance;
 }
 
-// Enqueues reindexing for one source document; falls back to calling
-// `inlineFallback` immediately if no queue is available.
-async function enqueueReindex(job, inlineFallback) {
-  const queue = getReindexQueue();
-  if (!queue) {
-    if (typeof inlineFallback === "function") await inlineFallback(job);
-    return { queued: false };
-  }
-  await queue.add("reindex", job, { removeOnComplete: 1000, removeOnFail: 1000 });
-  return { queued: true };
-}
-
-module.exports = { REINDEX_QUEUE_NAME, getReindexQueue, enqueueReindex };
+module.exports = { REINDEX_QUEUE_NAME, getReindexQueue };

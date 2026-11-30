@@ -16,18 +16,15 @@ const { callInternalApi } = require("../internalApiClient");
 const { loadAccess, checkTool, describeAccess } = require("./access");
 const { unsupportedFigures, wrongWeekdays, unsupportedDates, unsupportedNames, unsupportedClaims } = require("./grounding");
 const { needsPlan, planTurn, planForModel, toolStepLabel } = require("./planner");
-const {
-  LOAD_TOOLS_NAME,
+const { LOAD_TOOLS_NAME,
   selectAreas,
   areasMentioned,
   asksForAction,
   selectToolSchemas,
   normalizeRequestedAreas,
-  toolNamesForAreas,
   isDestructiveTool,
   destructiveAllowed,
-  blockedIntents,
-} = require("./toolSelector");
+  blockedIntents, toolNamesForAreas } = require("./toolSelector");
 
 const skills = require("./skills");
 const confirmGate = require("./confirmGate");

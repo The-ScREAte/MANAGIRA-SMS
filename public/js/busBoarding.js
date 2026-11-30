@@ -5,7 +5,7 @@
   if (window.BusBoarding) return;
   window.BusBoarding = true;
 
-  var PARENT_EVERY_MS = 20000;
+  var PARENT_EVERY_MS = 40000;
   var CLASS_EVERY_MS = 60000;
   var POPUP_MS = 12000;
   var OLDEST_POPUP_MS = 30 * 60 * 1000;

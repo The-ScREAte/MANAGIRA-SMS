@@ -411,7 +411,7 @@ module.exports = [
         caption: "Reports › Report settings.",
         steps: [
           ["Go to <strong>Reports</strong> and select <strong>Report settings</strong>."],
-          ["Open <strong>Promotion &amp; grading by class</strong>, then choose a class in the list on the left. Under <strong>Grades</strong> you see its <strong>Grade scale</strong>: each grade, its percentage range and its remark."],
+          ["Open <strong>Grading &amp; promotion by class</strong>, then choose a class in the list on the left (with more than eight classes, <strong>Find a class</strong> narrows the list). Open <strong>Grade scale</strong> to see each grade, its percentage range and its remark."],
         ],
       },
       {
@@ -441,7 +441,7 @@ module.exports = [
         title: "Choose how grades show",
         steps: [
           ["<strong>Format</strong>, under the scale, chooses <strong>Letters</strong>, <strong>Numbers</strong> or <strong>Letters + Numbers</strong>. With numbers, <strong>Configure Numbers</strong> opens the rules for the total shown."],
-          "<strong>What prints on report cards</strong>, below, chooses the sections a report card shows. See " + link("report-settings", "Report settings") + ".",
+          "<strong>What prints on report cards</strong>, the part below the scale, chooses the sections a report card shows. See " + link("report-settings", "Report settings") + ".",
         ],
       },
       {
@@ -459,7 +459,7 @@ module.exports = [
     faq: [
       ["Can each class have a different scale?", "Yes. Choose the class on the left, or check only the classes you want under <strong>Apply To Classes</strong>."],
       ["Why does my scale stop at D?", "Only the rows you add are used. Add a row for every grade you give, with no gaps between the ranges."],
-      ["Where do the remarks teachers write on report cards live?", "In <strong>Report remarks</strong>, on the same Report settings page. See " + link("report-settings", "Report settings") + "."],
+      ["Where do the remarks teachers write on report cards live?", "In <strong>Remarks</strong>, on the same Report settings page: <strong>Report remarks</strong> for the types, and <strong>Ready-made remarks</strong> for the lines teachers pick. See " + link("report-settings", "Report settings") + "."],
     ],
     related: ["report-settings", "grading-or-marking-assessment", "report-card"],
   },

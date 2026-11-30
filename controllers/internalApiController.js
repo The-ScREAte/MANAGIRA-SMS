@@ -53,7 +53,6 @@ const { getSmsIntegrationStatus } = require("../utils/smsIntegration");
 const { getMiraIntegrationStatus } = require("../utils/miraIntegration");
 const commonValidation = require("../validation/commonValidation");
 const printController = require("./printController")(db);
-const { formatDisplayName } = require("../utils/organizationDisplayPreferences");
 const notifSvc = require("../utils/notificationService");
 
 const IDLE_TIMEOUT_MS = 4 * 60 * 60 * 1000; // matches server.js's idle-logout window

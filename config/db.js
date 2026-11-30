@@ -186,7 +186,16 @@ function isSessionStoreSql(sql) {
 // any statement is safe to run again on a fresh one.
 const NEVER_SENT = /not queryable|connection terminated due to connection timeout/i;
 
+// "timeout exceeded when trying to connect" also means every connection of this server's own pool was
+// busy for the whole wait: the database refused nothing. Asking again only joins the back of the same
+// queue (one page of 18 queries waited 108 s that way), so then the request fails at once instead.
+function poolWasFull(error) {
+  return /timeout exceeded when trying to connect/i.test(String(error?.message || ''))
+    && pool.totalCount >= pool.options.max && pool.idleCount === 0;
+}
+
 function shouldRetryQuery(error, args) {
+  if (poolWasFull(error)) return false;
   if (isConnectRefusal(error)) return true;
   if (NEVER_SENT.test(String(error?.message || ''))) return true;
   const sql = sqlTextOf(args);

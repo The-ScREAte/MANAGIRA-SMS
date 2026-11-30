@@ -926,6 +926,10 @@
 
         if (!oldScript.parentNode) continue;
 
+        // What this script's top-level code adds to window/document replaces what its last run added (public/js/navGate.js).
+        const runKey = (G && G.supersede && !G.rec) ? (oldScript.src ? oldScript.src.replace(/[?#].*$/, '') : 'inline:' + oldScript.textContent.length + ':' + oldScript.textContent.slice(0, 120) + oldScript.textContent.slice(-120)) : null;
+        if (runKey) newScript.__mgRun = [];
+
         if (oldScript.src) {
           // External script — re-add to trigger load and await completion
           await new Promise(resolve => {
@@ -948,6 +952,7 @@
             oldScript.parentNode.replaceChild(newScript, oldScript);
           }
         }
+        if (runKey) G.supersede(runKey, newScript.__mgRun);
       }
     }
 
@@ -1313,6 +1318,7 @@
     }
 
     _preloadPriorityPages() {
+      if (this._localDev()) return;
       // A visitor on the login page needs that page and nothing else: warming others only slows it.
       if (!this.userType || this.userType === 'public') return;
       // Drivers (battery, data) and students (a test may be running) are not warmed ahead.
@@ -1330,7 +1336,14 @@
     }
 
     // Is it a good moment to fetch pages nobody asked for yet?
+    // A development copy on this computer usually talks to a database far away through a handful of
+    // connections: background page loads there only queue up behind the person's own clicks.
+    _localDev() {
+      return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+    }
+
     _warmAllowed() {
+      if (this._localDev()) return false;
       if (document.visibilityState !== 'visible') return false;
       if (this._slowConnection() || this._lowBattery) return false;
       if (this.isNavigating) return false;
@@ -1411,6 +1424,7 @@
      * respects MAX_CONCURRENT_PRELOADS.
      */
     _warmAllRoutes() {
+      if (this._localDev()) return;
       if (this._warmupStarted) return;
       this._warmupStarted = true;
 
@@ -1735,6 +1749,7 @@
       if (!rec) return;
       this._parkedMap.delete(rec.key);
       rec.dead = true;
+      if (G && G.release) G.release(rec);
       if (rec.main && rec.main.parentNode) rec.main.remove();
       (rec.cleanups || []).forEach((fn) => { try { typeof fn === 'function' && fn(); } catch (_) { /* ignore */ } });
       rec.cleanups = [];

@@ -101,7 +101,6 @@ function neighbours(slug) {
   if (at === -1) return { previous: null, next: null };
   return { previous: ordered[at - 1] || null, next: ordered[at + 1] || null };
 }
-const relatedOf = (slug) => ((bySlug.get(slug) || {}).related || []).map((other) => bySlug.get(other)).filter(Boolean);
 const topicOf = (name) => TOPICS.find((topic) => topic.name === name) || null;
 
-module.exports = { TOPICS, ARTICLES: ordered, REDIRECTS, bySlug, syncRows, neighbours, relatedOf, topicOf, topicIndex, imagesOf };
+module.exports = { TOPICS, ARTICLES: ordered, REDIRECTS, bySlug, syncRows, neighbours, topicOf, topicIndex, imagesOf };

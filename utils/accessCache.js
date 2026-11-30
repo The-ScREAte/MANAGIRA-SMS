@@ -78,10 +78,6 @@ function invalidatePlanFeatureAccess(planId) {
   cacheManager.invalidatePattern("static", `access:plan-feature:${planId}:`);
 }
 
-function invalidateRouteFeatureCache() {
-  cacheManager.invalidatePattern("static", "access:route-feature:");
-}
-
 async function invalidateAccessForPlan(db, planId) {
   if (!planId) {
     return 0;
@@ -124,6 +120,5 @@ module.exports = {
   resolvePlanForOrganization,
   invalidateOrganizationAccessCache,
   invalidatePlanFeatureAccess,
-  invalidateRouteFeatureCache,
   invalidateAccessForPlan,
 };

@@ -20,6 +20,8 @@
     style.id = 'mg-logout-styles';
     style.textContent = [
       '.mg-logout{position:fixed;left:0;right:0;bottom:0;top:var(--mg-logout-top,0);z-index:13000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;transition:opacity .18s ease;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}',
+      // its own display:flex beats [hidden]: without this a closed window stayed over the page and took every click
+      '.mg-logout[hidden]{display:none!important}',
       '.mg-logout.is-in{opacity:1}',
       '.mg-logout-card{width:min(100%,380px);padding:26px 24px 20px;border-radius:20px;background:#fff;color:#0f172a;text-align:center;box-shadow:0 24px 60px rgba(15,23,42,.22),0 2px 6px rgba(15,23,42,.06);transform:translateY(8px) scale(.97);transition:transform .24s cubic-bezier(.2,.8,.2,1)}',
       '.mg-logout.is-in .mg-logout-card{transform:none}',

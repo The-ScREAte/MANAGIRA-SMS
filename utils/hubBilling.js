@@ -10,8 +10,6 @@
 
 const crypto = require('crypto');
 const stripeConfig = require('./stripeConfig');
-const { activeStudentSql } = require('./activeStudents');
-const { ORG_USER_COUNT_SQL } = require('./licenses');
 
 const CYCLES = {
   month: { label: 'Monthly', per: 'month', months: 1, interval: 'month', count: 1 },

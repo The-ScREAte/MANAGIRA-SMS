@@ -9,6 +9,7 @@
 // bytes for, not a model-retyped description of them. Existing tools that
 // don't declare a third parameter are unaffected; JS simply ignores it.
 const { runAsCaller } = require("../internalApiClient");
+const reportBuilderTools = require("./reportBuilder");
 const { checkTool } = require("../services/access");
 const { scrub } = require("../services/secrets");
 const findStudent = require("./findStudent");
@@ -197,7 +198,6 @@ const setDisplayPreferences = require("./setDisplayPreferences");
 const setSchoolNickname = require("./setSchoolNickname");
 const setStudentIdSettings = require("./setStudentIdSettings");
 
-const reportBuilderTools = require("./reportBuilder");
 
 const ALL_TOOLS = [
   workOutDate,

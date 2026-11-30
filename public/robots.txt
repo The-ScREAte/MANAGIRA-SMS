@@ -31,6 +31,11 @@ Disallow: /student/
 Disallow: /transcript/
 Disallow: /transportation/
 Disallow: /driver/
+Disallow: /email/
+Disallow: /files/
+Disallow: /gov-report/
+Disallow: /internal/
+Disallow: /legal/user-documentation/api/
 
 # AI search engines and assistants: same public pages, same private areas.
 User-agent: GPTBot
@@ -80,6 +85,11 @@ Disallow: /student/
 Disallow: /transcript/
 Disallow: /transportation/
 Disallow: /driver/
+Disallow: /email/
+Disallow: /files/
+Disallow: /gov-report/
+Disallow: /internal/
+Disallow: /legal/user-documentation/api/
 
 Sitemap: https://managira.com/sitemap.xml
 Sitemap: https://managira.com/sitemap-schools.xml

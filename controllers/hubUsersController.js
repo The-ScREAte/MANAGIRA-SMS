@@ -7,7 +7,6 @@ const { renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
 const {
   HUB_ROLES,
   HUB_PERMISSION_GROUPS,
-  ALL_HUB_PERMISSIONS,
   DEFAULT_HUB_USER_PERMISSIONS,
   ensureHubAccessSchema,
   permissionsForRole,

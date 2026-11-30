@@ -109,6 +109,7 @@ function storage() {
   const { Upload } = require("@aws-sdk/lib-storage");
   const s3 = new S3Client({
     region: process.env.BACKUP_AWS_REGION || process.env.AWS_REGION,
+    requestHandler: { connectionTimeout: 5000, requestTimeout: 300000, throwOnRequestTimeout: true },
     credentials: {
       accessKeyId: process.env.BACKUP_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID,
       secretAccessKey: process.env.BACKUP_AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY,

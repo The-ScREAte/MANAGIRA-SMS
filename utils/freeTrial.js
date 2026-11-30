@@ -34,25 +34,6 @@ function formatFreeTrialLength(value) {
   return String(value);
 }
 
-async function getPremiumTrialPlan(dbClient = defaultDb) {
-  const premiumResult = await dbClient.query(
-    `
-    SELECT id, plan_name, COALESCE(total_cost, 0) AS total_cost
-    FROM plans
-    WHERE is_active = TRUE
-    ORDER BY
-      CASE
-        WHEN LOWER(plan_name) LIKE '%premium%' OR LOWER(plan_name) LIKE '%business%' THEN 0
-        WHEN LOWER(plan_name) LIKE '%pro%' OR LOWER(plan_name) LIKE '%professional%' THEN 1
-        ELSE 2
-      END,
-      COALESCE(total_cost, 0) DESC
-    LIMIT 1
-  `
-  );
-  return premiumResult.rows[0] || null;
-}
-
 async function hasEmailLockedTrial(email, dbClient = defaultDb) {
   const normalized = normalizeEmail(email);
   if (!normalized) {
@@ -90,6 +71,5 @@ async function hasEmailLockedTrial(email, dbClient = defaultDb) {
 module.exports = {
   getFreeTrialSettings,
   formatFreeTrialLength,
-  getPremiumTrialPlan,
   hasEmailLockedTrial,
 };

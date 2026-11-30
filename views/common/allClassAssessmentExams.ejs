@@ -3744,10 +3744,11 @@
   <script nonce="<%= locals.cspNonce || '' %>">
     (function () {
       var schoolYears = <%- JSON.stringify(schoolYears || []) %>;
-      var termClassSubjects = <%- JSON.stringify(termClassSubjects || []) %>;
+      // Sent as short rows and turned back into objects here: the keys repeated on every row were most of the page's data.
+      var termClassSubjects = <%- JSON.stringify((termClassSubjects || []).map(function (r) { return [r.term_id, r.class_id, r.class_name, r.subject_id, r.subject_name]; })) %>.map(function (r) { return { term_id: r[0], class_id: r[1], class_name: r[2], subject_id: r[3], subject_name: r[4] }; });
       var assessmentsForOrg = <%- JSON.stringify(assessmentsForOrg || []) %>;
       // Only the five fields the page reads (each test used to carry all of its marks and students: megabytes).
-      var assessmentsForTermData = <%- JSON.stringify((assessmentsForTerm || []).map(function (a) { return { term_id: a.term_id, class_id: a.class_id, subject_id: a.subject_id, assessment_id: a.assessment_id !== undefined ? a.assessment_id : a.assessmentId, max_score: a.max_score !== undefined ? a.max_score : a.maxScore }; })) %>;
+      var assessmentsForTermData = <%- JSON.stringify((assessmentsForTerm || []).map(function (a) { return [a.term_id, a.class_id, a.subject_id, a.assessment_id !== undefined ? a.assessment_id : a.assessmentId, a.max_score !== undefined ? a.max_score : a.maxScore]; })) %>.map(function (r) { return { term_id: r[0], class_id: r[1], subject_id: r[2], assessment_id: r[3], max_score: r[4] }; });
       var questionSetsData = <%- JSON.stringify(questionSets || []) %>;
       var selectedSchoolYearId = Number("<%= selectedSchoolYearId || 0 %>");
       var selectedTermId = Number("<%= termId %>");

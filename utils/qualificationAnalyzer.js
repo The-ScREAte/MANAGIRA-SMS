@@ -516,7 +516,7 @@ async function fetchResumeText(url) {
     if (!storedFiles.keyOf(url)) return "";
     const link = await storedFiles.signedUrl(url, { seconds: 120 });
     if (!link || !/^https:\/\//i.test(link)) return "";
-    const res = await fetch(link);
+    const res = await fetch(link, { signal: AbortSignal.timeout(30000) });
     if (!res.ok) return "";
     const ct = (res.headers.get("content-type") || "").toLowerCase();
     const buf = Buffer.from(await res.arrayBuffer());

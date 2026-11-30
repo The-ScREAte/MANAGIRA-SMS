@@ -767,16 +767,6 @@ async function pushOneAssessment(classroom, dbClient, organizationId, row, { top
   return true;
 }
 
-async function pushAssessmentToGoogleClassroom(organizationId, assessmentId, options = {}) {
-  const dbClient = options.dbClient || db;
-  await ensureGoogleClassroomSyncSchema(dbClient);
-  const choices = options.choices || await optionsFor(dbClient, organizationId);
-  const [row] = await assessmentsForGoogle(dbClient, organizationId, { assessmentId, coursework: choices.coursework, limit: 1 });
-  if (!row) return false;
-  const classroom = await googleFor(organizationId, dbClient, options);
-  return pushOneAssessment(classroom, dbClient, organizationId, row, { topics: new Map(), mode: choices.courses });
-}
-
 async function pushPendingAssessmentsForOrganization(organizationId, options = {}) {
   const result = await pushAssessmentsForOrganization(organizationId, options);
   return result.pushed;
@@ -1081,7 +1071,6 @@ module.exports = {
   getGoogleClient,
   syncGoogleClassroomForOrganization,
   syncQueuedGoogleClassroomOrganizations,
-  pushAssessmentToGoogleClassroom,
   pushPendingAssessmentsForOrganization,
   pushAssessmentsForOrganization,
   exchangeGradesForOrganization,

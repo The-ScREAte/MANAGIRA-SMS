@@ -48,13 +48,4 @@ async function search({ tenantId, embedding, limit = 5, sourceType }) {
   return result.rows;
 }
 
-async function deleteEmbedding({ tenantId, sourceType, sourceId }) {
-  await ensureMiraSchema(db);
-  await db.query(`DELETE FROM mira_embeddings WHERE tenant_id = $1 AND source_type = $2 AND source_id = $3`, [
-    tenantId,
-    sourceType,
-    String(sourceId),
-  ]);
-}
-
-module.exports = { upsertEmbedding, search, deleteEmbedding };
+module.exports = { upsertEmbedding, search };

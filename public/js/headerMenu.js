@@ -1,5 +1,10 @@
 // The header's menu. Moved out of the page so browsers keep it between pages.
 function initHeaderMenu() {
+    // This runs again after every page switch: what the last run put on the document and window
+    // belongs to a header that is gone, so take it off before adding this run's.
+    (window.__hmTracked || []).splice(0).forEach(function (t) { t[0].removeEventListener(t[1], t[2], t[3]); });
+    window.__hmTracked = window.__hmTracked || [];
+    const onGlobal = (target, type, fn, opts) => { target.addEventListener(type, fn, opts); window.__hmTracked.push([target, type, fn, opts]); };
     const parseRgbChannels = (value) => {
       if (!value) return null;
       const match = String(value).match(/rgba?\(([^)]+)\)/i);
@@ -317,7 +322,7 @@ function initHeaderMenu() {
 
     // Apply sizing on load and resize
     adjustOrgNameSize();
-    window.addEventListener('resize', adjustOrgNameSize);
+    onGlobal(window, 'resize', adjustOrgNameSize);
 
     // Hamburger menu toggle with stopPropagation to prevent conflicts
     // Only add listeners if elements exist (prevents errors on hub pages)
@@ -416,7 +421,7 @@ function initHeaderMenu() {
         });
       });
 
-      document.addEventListener("click", (e) => {
+      onGlobal(document, "click", (e) => {
         if (!e.target.closest("#header-hamburger") && !e.target.closest("#header-nav-menu")) {
           newHamburger.classList.remove("active");
           toggleNavMenu(false);
@@ -428,9 +433,8 @@ function initHeaderMenu() {
       });
     }
 
-    if (publicHeader && publicHeader.dataset.publicEscapeBound !== '1') {
-      publicHeader.dataset.publicEscapeBound = '1';
-      document.addEventListener('keydown', (event) => {
+    if (publicHeader) {
+      onGlobal(document, 'keydown', (event) => {
         if (event.key === 'Escape') {
           closePublicDesktopMenus();
         }
@@ -469,7 +473,7 @@ function initHeaderMenu() {
 
     syncMobileSearchMode();
     if (typeof mobileSearchBreakpoint.addEventListener === "function") {
-      mobileSearchBreakpoint.addEventListener("change", syncMobileSearchMode);
+      onGlobal(mobileSearchBreakpoint, "change", syncMobileSearchMode);
     } else if (typeof mobileSearchBreakpoint.addListener === "function") {
       mobileSearchBreakpoint.addListener(syncMobileSearchMode);
     }
@@ -683,7 +687,7 @@ function initHeaderMenu() {
         _searchDebounceTimer = setTimeout(() => runSearch(query), 260);
       });
 
-      document.addEventListener("click", (e) => {
+      onGlobal(document, "click", (e) => {
         if (!e.target.closest(".search-bar-container")) {
           if (isMobileCollapsibleSearch()) {
             closeMobileSearch();
@@ -693,7 +697,7 @@ function initHeaderMenu() {
         }
       });
 
-      document.addEventListener("touchstart", (e) => {
+      onGlobal(document, "touchstart", (e) => {
         if (!e.target.closest(".search-bar-container")) {
           if (isMobileCollapsibleSearch()) {
             closeMobileSearch();

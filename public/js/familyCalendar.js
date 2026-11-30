@@ -143,6 +143,8 @@
       eventClick: function (info) { info.jsEvent.preventDefault(); peek(info.event.extendedProps.item, info.el); },
     });
     calendar.render();
+    // Leaving the page (a swap): FullCalendar keeps the whole month in memory until it is destroyed.
+    (window.__spaCleanup = window.__spaCleanup || []).push(function () { try { calendar.destroy(); } catch (e) { /* already gone */ } });
     // After drawing, measure where the calendar really ends and size it to end at the bottom of
     // the window (the page zoom makes a first guess land a little off), as the school calendar does.
     function fitToWindow() {

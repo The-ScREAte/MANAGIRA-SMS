@@ -1,0 +1,217 @@
+/* One look for every pop-up (dialogs, drawers, sheets, confirm windows).
+   Loaded in the shared bundle just before a11y.css (utils/cssBundle.js); with !important it wins over each page's own
+   pop-up styles without renaming a single class that a script relies on.
+
+   The standard
+   - Header: the title (one size everywhere, 17px/700) and ONE small icon close button (32px,
+     no border, grey, soft hover). Never a boxed or oversized "x".
+   - Body: comfortable padding, plain rows split by hairlines (no boxes inside boxes).
+   - Footer: compact buttons (38px, auto width), right aligned, secondary first and the main
+     action last; a destructive action is red and alone on the left. Never a full-width bar,
+     never a column of buttons (phones included, a footer stays one row and wraps if it must).
+   - Sizes: small 420px (.dlg--sm), medium 560px (.dlg--md), large 760px (.dlg--lg); on phones a
+     centred dialog is a full-width sheet at the bottom, under the app header.
+   - Overlay: the same dim shade everywhere; shadow and radius come from the tokens below.
+   - Keyboard focus rings only (:focus-visible, see a11y.css). Escape closes (a11y.js).
+
+   New pop-ups: use the classes at the bottom of this file (.dlg, .dlg-head, .dlg-body,
+   .dlg-foot, .dlg-close, .dlg-list, .dlg-danger); older families get the same look from the
+   selector lists below. Right-side panel footers are in panelFooter.css (.pf-footer). */
+
+:root {
+  --dlg-radius: 14px;
+  --dlg-shadow: 0 24px 64px rgba(15, 23, 42, .22), 0 2px 8px rgba(15, 23, 42, .08);
+  --dlg-overlay: rgba(10, 20, 30, .5);
+  --dlg-line: #e6eaf0;
+  --dlg-ink: #0f172a;
+  --dlg-muted: #64748b;
+  --dlg-hover: #f1f5f9;
+  --dlg-btn-h: 38px;
+  --dlg-danger: #b91c1c;
+}
+html[data-appearance="dark"] {
+  --dlg-line: var(--ap-line, #3a424c);
+  --dlg-ink: var(--ap-text, #e5e7eb);
+  --dlg-muted: #9aa5b1;
+  --dlg-hover: rgba(255, 255, 255, .08);
+  --dlg-danger: #f87171;
+}
+
+/* ---- Overlay shade (centred dialogs; the drawers' backdrops are listed in panelFooter.css) ---- */
+html body :is(.modal-overlay, .tm-modal, .mr-modal-backdrop, .enroll-copy-modal, .sp-modal, .mp-modal-bg,
+  .email-modal-overlay, .delivery-modal-overlay, .paygira-edit-modal-overlay, .student-remark-modal-overlay,
+  .report-modal-overlay, .schedule-modal-overlay, .transport-modal-overlay, .oc-modal-backdrop,
+  .gd-link-overlay, .gd-report-overlay, .mira-modal-overlay, .card-modal-overlay, .fit-modal-backdrop,
+  .superadmin-org-modal, .users-modal, .ann-modal-overlay, .rb-modal, .qm-preview-overlay,
+  .question-modal-overlay, .qm-answer-password-overlay, .ex-modal, .mfb-overlay, .act-modal) {
+  background-color: var(--dlg-overlay);
+}
+
+/* ---- Centred dialog cards: one radius and shadow ---- */
+html body :is(.modal-card, .tm-modal-card, .mr-modal, .sp-modal-card, .enroll-copy-modal-card,
+  .email-modal-card, .student-remark-modal-box, .report-modal-box, .transport-modal-box, .mp-modal,
+  .hub-dialog, .gp-dialog, .oc-modal, .fit-modal, .ex-modal__card, .ade-modal__card, .mira-modal,
+  .card-modal, .ann-modal, .ws-dialog, .tr-dialog, .af-dialog__card, .mg-logout-card, .app-confirm__card,
+  .report-cards-modal-card, .dlg) {
+  border-radius: var(--dlg-radius);
+  box-shadow: var(--dlg-shadow);
+}
+
+/* ---- Titles: one size ---- */
+html body :is(.modal-card > h2, .modal-header h2, .modal-header h3, .modal-title, .tm-modal-title, .sp-modal-title,
+  .student-remark-modal-title, .mr-modal > h3, .fin-modal-head h3, .fin-sheet__title, .pg-modal h3,
+  .hub-dialog__body h2, .gp-dialog__title, .ws-dialog__title, .email-modal-title, .enroll-copy-modal-head h3,
+  .mgr-drawer-header h2, .hub-drawer__title, .as-modal-header h2, .card-modal-header h2, .users-modal-header h2,
+  .dlg-title) {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.005em;
+  color: var(--dlg-ink);
+  margin-top: 0;
+}
+
+/* ---- Close button: one small icon button ---- */
+html body :is([role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog, [class*="modal"], [class*="-dialog"],
+  [class*="__panel"], [class*="drawer"], .fin-sheet, .ux-panel, .rp-panel, .ed-panel, .dlg)
+  :is(button, a, [role="button"], span):is(.modal-close, [class*="-close"], [class*="__close"], [class*="__x"],
+  [aria-label="Close"], [aria-label="Close panel"], [aria-label="Close dialog"], .dlg-close):not([class*="closed"]):not([class*="close-all"])
+  /* close buttons that carry the word "Close" keep their size */
+  :not(.mgds__x):not(.delivery-modal-close):not(.fit-modal-close) {
+  box-sizing: border-box;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--dlg-muted) !important;
+  font-size: 20px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  cursor: pointer;
+  text-transform: none;
+}
+html body :is([role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog, [class*="modal"], [class*="-dialog"],
+  [class*="__panel"], [class*="drawer"], .fin-sheet, .ux-panel, .rp-panel, .ed-panel, .dlg)
+  :is(button, a, [role="button"], span):is(.modal-close, [class*="-close"], [class*="__close"], [class*="__x"],
+  [aria-label="Close"], [aria-label="Close panel"], [aria-label="Close dialog"], .dlg-close):not([class*="closed"]):not([class*="close-all"]):hover {
+  background: var(--dlg-hover) !important;
+  color: var(--dlg-ink) !important;
+}
+html body :is([role="dialog"], [aria-modal="true"], [class*="modal"], [class*="drawer"], .dlg) :is(button, a):is(.modal-close, [class*="-close"], [class*="__close"], [class*="__x"], .dlg-close):not([class*="closed"]):not([class*="close-all"]) svg {
+  width: 18px; height: 18px;
+}
+
+/* ---- Action rows: one row, right aligned, compact buttons ---- */
+html body :is(.modal-actions, .password-modal .form-actions, .modal-card .form-actions, .tm-modal-foot, .mr-modal-actions,
+  .student-remark-modal-actions, .enroll-copy-modal-actions, .enroll-decision-actions, .pg-modal-actions, .mp-modal-actions, .ann-modal-cta,
+  .ann-modal-ctas, .ann-modal-footer, .ex-modal__actions, .af-dialog__actions, .hub-dialog__actions,
+  .gp-dialog__actions, .tr-dialog__actions, .ws-dialog__foot, .oc-modal__foot, .ade-modal__foot,
+  .superadmin-org-modal-actions, .feedback-drawer__foot, .sh-dialog__foot, .ah-dialog__foot, .udoc-panel__foot,
+  .edit-panel__foot, .grade-modal-footer, .mira-modal-actions, .reuse-modal .row-actions, .app-confirm__row,
+  .mg-logout-actions, .dlg-foot) {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  grid-template-columns: none !important;
+  gap: 10px !important;
+}
+/* Cancel left of the main action when the markup lists the main action first */
+html body .reuse-modal .row-actions { flex-direction: row-reverse !important; justify-content: flex-start !important; margin-top: 16px; }
+html body :is(.modal-actions, .password-modal .form-actions, .modal-card .form-actions, .tm-modal-foot, .mr-modal-actions,
+  .student-remark-modal-actions, .enroll-copy-modal-actions, .enroll-decision-actions, .pg-modal-actions, .mp-modal-actions, .ann-modal-cta,
+  .ann-modal-ctas, .ann-modal-footer, .ex-modal__actions, .af-dialog__actions, .hub-dialog__actions,
+  .gp-dialog__actions, .tr-dialog__actions, .ws-dialog__foot, .oc-modal__foot, .ade-modal__foot,
+  .superadmin-org-modal-actions, .feedback-drawer__foot, .sh-dialog__foot, .ah-dialog__foot, .udoc-panel__foot,
+  .edit-panel__foot, .grade-modal-footer, .mira-modal-actions, .reuse-modal .row-actions, .app-confirm__row,
+  .mg-logout-actions, .dlg-foot) > :is(button, a, input[type="submit"], input[type="button"], .btn, [role="button"]):not(.pf-keep) {
+  box-sizing: border-box;
+  width: auto !important;
+  min-width: 0;
+  flex: 0 0 auto !important;
+  height: var(--dlg-btn-h);
+  min-height: var(--dlg-btn-h);
+  margin: 0;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* A destructive action: red, and alone on the left of the row */
+html body .dlg-danger, html body .pf-danger { color: var(--dlg-danger); }
+html body .dlg-foot > .dlg-danger { margin-right: auto; order: -1; background: transparent; border: 1px solid #fca5a5; }
+html body .dlg-foot > .dlg-danger:hover { background: rgba(185, 28, 28, .06); }
+
+/* ---- Body rows: plain lines, not boxes inside boxes ---- */
+html body .dlg-body { padding: 16px 20px; overflow-y: auto; }
+html body .dlg-list { margin: 0; padding: 0; list-style: none; }
+html body .dlg-list > li, html body .dlg-list > .dlg-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 0; margin: 0;
+  border: 0; border-top: 1px solid var(--dlg-line); background: transparent; border-radius: 0;
+}
+html body .dlg-list > li:first-child, html body .dlg-list > .dlg-row:first-child { border-top: 0; }
+html body .dlg-row__actions { margin-left: auto; display: inline-flex; gap: 8px; }
+/* Small row actions (Make obsolete, Delete, Edit): text buttons, never bars */
+html body .dlg-row__actions > :is(button, a) {
+  width: auto !important; height: 30px; min-height: 30px; margin: 0; padding: 0 10px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; line-height: 1; background: transparent; border: 1px solid var(--dlg-line); color: var(--dlg-ink);
+}
+html body .dlg-row__actions > .dlg-danger { color: var(--dlg-danger); border-color: #fca5a5; }
+
+/* ---- A new pop-up: <div class="dlg-overlay"><div class="dlg dlg--sm" role="dialog" aria-modal="true"> ... ---- */
+html body .dlg-overlay {
+  position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: var(--dlg-overlay);
+}
+html body .dlg-overlay[hidden] { display: none; }
+html body .dlg {
+  display: flex; flex-direction: column; width: 100%; max-width: 560px;
+  max-height: calc(var(--app-vh, 100vh) - var(--header-height, 64px) - 24px);
+  background: #fff; color: var(--dlg-ink); overflow: hidden;
+}
+html[data-appearance="dark"] body .dlg { background: var(--ap-surface, #1f2328); }
+html body .dlg--sm { max-width: 420px; }
+html body .dlg--md { max-width: 560px; }
+html body .dlg--lg { max-width: 760px; }
+html body .dlg-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none;
+  padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--dlg-line);
+}
+html body .dlg-foot {
+  flex: none; padding: 12px 20px; border-top: 1px solid var(--dlg-line); margin: 0;
+}
+
+/* ---- Phones: a centred dialog is a full-width sheet at the bottom (below the app header) ---- */
+@media (max-width: 640px) {
+  html body :is(.modal-overlay.show, .tm-modal.is-open, .enroll-copy-modal.is-open, .sp-modal.is-open, .mp-modal-bg.open,
+    .gd-link-overlay.show, .mira-modal-overlay.show, .dlg-overlay) {
+    align-items: flex-end;
+    padding-left: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+  }
+  html body :is(.modal-card, .tm-modal-card, .sp-modal-card, .enroll-copy-modal-card, .mira-modal, .dlg) {
+    width: 100% !important;
+    max-width: none !important;
+    border-radius: var(--dlg-radius) var(--dlg-radius) 0 0;
+    max-height: calc(var(--app-vh, 100vh) - var(--header-height, 56px) - 8px);
+    overflow-y: auto;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}

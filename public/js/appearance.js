@@ -354,9 +354,13 @@
       'border-bottom-color': ['border-bottom', 'border-color', 'border'], 'border-left-color': ['border-left', 'border-color', 'border'],
       'outline-color': ['outline'],
     };
+    // An element that left the page has nothing to put back, and holding it here kept every page it
+    // was on (its whole tree) in memory: forgotten as new ones are added.
+    let addedSince = 0;
+    function forgetRemoved() { changed.forEach((_, el) => { if (!el.isConnected) changed.delete(el); }); }
     function remember(el, prop) {
       let saved = changed.get(el);
-      if (!saved) { saved = {}; changed.set(el, saved); }
+      if (!saved) { saved = {}; changed.set(el, saved); if (++addedSince >= 300) { addedSince = 0; forgetRemoved(); } }
       if (prop in saved) return;
       const value = el.style.getPropertyValue(prop);
       saved[prop] = [value, el.style.getPropertyPriority(prop)];
@@ -706,6 +710,7 @@
       window.addEventListener('spa:pageLoaded', (e) => {
         // A page that was kept alive is already themed: only the header (drawn again) needs the pass.
         if (e && e.detail && e.detail.kept) { const header = document.getElementById('top-header'); if (header) quiet(() => settle(header)); return; }
+        forgetRemoved();
         pass(); quiet(() => settle(document.body)); charts();
       });
 

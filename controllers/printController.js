@@ -394,6 +394,45 @@ function parsePositiveIntArray(value) {
 
 // Phone numbers for WhatsApp: utils/phoneNumber.js (any country).
 
+// The classroom remark pop-up's list is one choice for the whole school: every class's row gets it,
+// and every class of the term has a row holding it.
+async function writeClassroomRemarkTypes(db, organizationId, termId, selectedRemarkTypes) {
+  await db.query(
+    `UPDATE report_settings
+     SET display_settings = jsonb_set(
+       COALESCE(display_settings, '{}'::jsonb),
+       '{sections,classroomRemarkTypes}',
+       to_jsonb($2::text[]),
+       true
+     )
+     WHERE organization_id = $1`,
+    [organizationId, selectedRemarkTypes]
+  );
+
+  // Ensure every class in the selected term has this global value stored.
+  await db.query(
+    `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
+     SELECT
+       $1,
+       c.class_id,
+       $2,
+       jsonb_build_object(
+         'sections',
+         jsonb_build_object('classroomRemarkTypes', to_jsonb($3::text[]))
+       )
+     FROM classes c
+     WHERE c.organization_id = $1
+     ON CONFLICT (organization_id, class_id, term_id)
+     DO UPDATE SET display_settings = jsonb_set(
+       COALESCE(report_settings.display_settings, '{}'::jsonb),
+       '{sections,classroomRemarkTypes}',
+       to_jsonb($3::text[]),
+       true
+     )`,
+    [organizationId, termId, selectedRemarkTypes]
+  );
+}
+
 function normalizeClassroomRemarkTypes(value) {
   const allowedTypes = ["teacher", "conduct", "interest", "attitude"];
   const incoming = Array.isArray(value)
@@ -1545,6 +1584,7 @@ const printController = (db) => ({
 
       // A term with no promotion settings yet starts from the term before it.
       await require("../utils/promotionSettings").carryForwardQuietly(db, organizationId, parsedTermId);
+      await require("../utils/promotionSettings").carryForwardReportSettingsQuietly(db, organizationId, parsedTermId, { defaultScale: buildDefaultScoreRemarkRows() });
 
       // Fetch status settings
       const statusSettingsResult = await db.query(
@@ -2204,6 +2244,7 @@ const printController = (db) => ({
             position: hasScores && subjectPos
               ? `${subjectPos}${getOrdinalSuffix(subjectPos)}`
               : "-",
+            scaledPercent: uniformSubjectScaling.enabled && hasScores ? totalPercentage : null,
           };
         });
 
@@ -2435,6 +2476,23 @@ const printController = (db) => ({
           student.paygiraAutoRows = [];
         });
       }
+      // With Subject scaling on, a subject's position ranks the scaled numbers this card prints (ties share
+      // a place, as the class position below does); without it the stored ranking stands, the same one
+      // the rest of the app shows.
+      if (uniformSubjectScaling.enabled) {
+        allSubjects.forEach((subject) => {
+          const rows = students
+            .map((s) => (s.subjects || []).find((row) => row.subject_id === subject.subject_id))
+            .filter((row) => row && Number.isFinite(row.scaledPercent))
+            .sort((a, b) => b.scaledPercent - a.scaledPercent);
+          let place = 0;
+          rows.forEach((row, index) => {
+            if (index === 0 || row.scaledPercent !== rows[index - 1].scaledPercent) place = index + 1;
+            row.position = `${place}${getOrdinalSuffix(place)}`;
+          });
+        });
+      }
+
       // Assign class position based on overall percentage
       students
         .filter((s) => !isNaN(parseFloat(s.overallPercentage)))
@@ -2715,6 +2773,7 @@ const printController = (db) => ({
     try {
       if (Number.isInteger(Number(termId)) && Number(termId) > 0) {
         await require("../utils/promotionSettings").carryForwardQuietly(db, organizationId, Number(termId));
+        await require("../utils/promotionSettings").carryForwardReportSettingsQuietly(db, organizationId, Number(termId), { defaultScale: buildDefaultScoreRemarkRows() });
       }
       // Obsolete classes only show when they already have report settings.
       const organizationClassesResult = await db.query(
@@ -3421,16 +3480,26 @@ const printController = (db) => ({
         return res.status(400).json({ error: 'Invalid classId or termId' });
       }
 
-      const [scopedClassIds, scopedTerm, organizationClassesResult, activeOrganizationClassesResult] = await Promise.all([
-        getScopedClassIds(db, organizationId, [parsedClassId]),
+      // Every read this save needs, together: the term, the school's classes (one read for all
+      // and active ones), and this class's own two settings rows.
+      const [scopedTerm, organizationClassesResult, existingPrimaryResult, existingScalingResult] = await Promise.all([
         getScopedTermRecord(db, organizationId, parsedTermId),
-        db.query(`SELECT class_id FROM classes WHERE organization_id = $1 ORDER BY class_id ASC`, [organizationId]),
-        db.query(`SELECT class_id FROM classes WHERE organization_id = $1 AND obsolete_at IS NULL ORDER BY class_id ASC`, [organizationId]),
+        db.query(`SELECT class_id, (obsolete_at IS NULL) AS active FROM classes WHERE organization_id = $1 ORDER BY class_id ASC`, [organizationId]),
+        db.query(
+          `SELECT display_settings
+           FROM report_settings
+           WHERE organization_id = $1 AND class_id = $2 AND term_id = $3
+           LIMIT 1`,
+          [organizationId, parsedClassId, parsedTermId]
+        ),
+        db.query(
+          `SELECT display_settings
+           FROM report_settings
+           WHERE organization_id = $1 AND class_id = $2 AND term_id = $3
+           LIMIT 1`,
+          [organizationId, parsedClassId, UNIFORM_SUBJECT_SCALING_TERM_ID]
+        ),
       ]);
-
-      if (!scopedClassIds.length || !scopedTerm) {
-        return res.status(404).json({ error: 'Class or term not found for this organization' });
-      }
 
       const organizationClassIdSet = new Set(
         organizationClassesResult.rows
@@ -3438,10 +3507,15 @@ const printController = (db) => ({
           .filter((classIdValue) => Number.isFinite(classIdValue) && classIdValue > 0)
       );
       const activeOrganizationClassIdSet = new Set(
-        activeOrganizationClassesResult.rows
+        organizationClassesResult.rows
+          .filter((row) => row.active)
           .map((row) => Number(row.class_id))
           .filter((classIdValue) => Number.isFinite(classIdValue) && classIdValue > 0)
       );
+
+      if (!organizationClassIdSet.has(parsedClassId) || !scopedTerm) {
+        return res.status(404).json({ error: 'Class or term not found for this organization' });
+      }
 
       const displaySettings = req.body && typeof req.body === 'object' ? req.body : {};
 
@@ -3477,13 +3551,6 @@ const printController = (db) => ({
         normalizedManualFields.map((field) => field.key)
       );
 
-      const existingPrimaryResult = await db.query(
-        `SELECT display_settings
-         FROM report_settings
-         WHERE organization_id = $1 AND class_id = $2 AND term_id = $3
-         LIMIT 1`,
-        [organizationId, parsedClassId, parsedTermId]
-      );
       const existingPrimaryDisplaySettings = existingPrimaryResult.rows[0]?.display_settings || {};
       const existingPrimarySections = existingPrimaryDisplaySettings.sections && typeof existingPrimaryDisplaySettings.sections === 'object'
         ? existingPrimaryDisplaySettings.sections
@@ -3536,13 +3603,6 @@ const printController = (db) => ({
         applyToClasses: uniformScalingTargets,
       };
 
-      const existingScalingResult = await db.query(
-        `SELECT display_settings
-         FROM report_settings
-         WHERE organization_id = $1 AND class_id = $2 AND term_id = $3
-         LIMIT 1`,
-        [organizationId, parsedClassId, UNIFORM_SUBJECT_SCALING_TERM_ID]
-      );
       const existingScaling = normalizeUniformSubjectScaling(
         existingScalingResult.rows[0]?.display_settings?.sections?.uniformSubjectScaling
       );
@@ -3550,125 +3610,12 @@ const printController = (db) => ({
         organizationClassIdSet.has(targetClassId) && !uniformScalingTargets.includes(targetClassId)
       );
 
-      await db.query(
-        `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (organization_id, class_id, term_id)
-         DO UPDATE SET display_settings = $4`,
-        [organizationId, parsedClassId, parsedTermId, JSON.stringify(normalizedDisplaySettings)]
-      );
-
-      const persistentScalingSettings = JSON.stringify({
-        sections: {
-          uniformSubjectScaling: normalizedDisplaySettings.sections.uniformSubjectScaling,
-        },
-      });
-      for (const targetClassId of uniformScalingTargets) {
-        await db.query(
-          `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (organization_id, class_id, term_id)
-           DO UPDATE SET display_settings = jsonb_set(
-             COALESCE(report_settings.display_settings, '{}'::jsonb),
-             '{sections}',
-             COALESCE(report_settings.display_settings->'sections', '{}'::jsonb)
-               || jsonb_build_object('uniformSubjectScaling', $4::jsonb #> '{sections,uniformSubjectScaling}'),
-             TRUE
-           )`,
-          [organizationId, targetClassId, UNIFORM_SUBJECT_SCALING_TERM_ID, persistentScalingSettings]
-        );
-      }
-      for (const targetClassId of removedScalingTargets) {
-        await db.query(
-          `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (organization_id, class_id, term_id)
-           DO UPDATE SET display_settings = jsonb_set(
-             COALESCE(report_settings.display_settings, '{}'::jsonb),
-             '{sections}',
-             COALESCE(report_settings.display_settings->'sections', '{}'::jsonb)
-               || jsonb_build_object('uniformSubjectScaling', $4::jsonb #> '{sections,uniformSubjectScaling}'),
-             TRUE
-           )`,
-          [
-            organizationId,
-            targetClassId,
-            UNIFORM_SUBJECT_SCALING_TERM_ID,
-            JSON.stringify({
-              sections: {
-                uniformSubjectScaling: {
-                  enabled: false,
-                  baseMaxScore: existingScaling.baseMaxScore,
-                  applyToClasses: [targetClassId],
-                },
-              },
-            }),
-          ]
-        );
-      }
-
+      // The rows this save changes, worked out in memory first and written in a few statements
+      // (it used to read and write each class on its own, one after another: over forty queries
+      // for a school-wide save). Changes to one class are applied in the same order as before:
+      // grade presentation, then uniform scaling, then manual fields.
       const gradePresentationTargets = requestedGradeApplyToClasses.filter((targetClassId) => targetClassId !== parsedClassId);
-      for (const targetClassId of gradePresentationTargets) {
-        const targetExistingResult = await db.query(
-          `SELECT display_settings
-           FROM report_settings
-           WHERE organization_id = $1 AND class_id = $2 AND term_id = $3
-           LIMIT 1`,
-          [organizationId, targetClassId, parsedTermId]
-        );
-
-        const targetExistingDisplaySettings = targetExistingResult.rows[0]?.display_settings || {};
-        const targetExistingSections = targetExistingDisplaySettings.sections && typeof targetExistingDisplaySettings.sections === 'object'
-          ? targetExistingDisplaySettings.sections
-          : {};
-
-        const targetMergedDisplaySettings = {
-          ...targetExistingDisplaySettings,
-          sections: {
-            ...targetExistingSections,
-            gradePresentation: {
-              ...normalizedGradePresentation,
-              applyToClasses: requestedGradeApplyToClasses,
-            },
-          },
-        };
-
-        await db.query(
-          `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (organization_id, class_id, term_id)
-           DO UPDATE SET display_settings = $4`,
-          [organizationId, targetClassId, parsedTermId, JSON.stringify(targetMergedDisplaySettings)]
-        );
-      }
-
-      for (const targetClassId of uniformScalingTargets.filter((targetId) => targetId !== parsedClassId)) {
-        const targetExistingResult = await db.query(
-          `SELECT display_settings
-           FROM report_settings
-           WHERE organization_id = $1 AND class_id = $2 AND term_id = $3
-           LIMIT 1`,
-          [organizationId, targetClassId, parsedTermId]
-        );
-        const targetExistingDisplaySettings = targetExistingResult.rows[0]?.display_settings || {};
-        const targetExistingSections = targetExistingDisplaySettings.sections && typeof targetExistingDisplaySettings.sections === 'object'
-          ? targetExistingDisplaySettings.sections
-          : {};
-        const targetMergedDisplaySettings = {
-          ...targetExistingDisplaySettings,
-          sections: {
-            ...targetExistingSections,
-            uniformSubjectScaling: normalizedDisplaySettings.sections.uniformSubjectScaling,
-          },
-        };
-        await db.query(
-          `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (organization_id, class_id, term_id)
-           DO UPDATE SET display_settings = $4`,
-          [organizationId, targetClassId, parsedTermId, JSON.stringify(targetMergedDisplaySettings)]
-        );
-      }
+      const uniformTargetsToCopy = uniformScalingTargets.filter((targetId) => targetId !== parsedClassId);
 
       // Apply manual field definitions to selected classes per field.
       const fieldCopiesByClass = new Map();
@@ -3683,77 +3630,155 @@ const printController = (db) => ({
         });
       });
 
-      for (const [targetClassId, incomingFields] of fieldCopiesByClass.entries()) {
-        if (!incomingFields.length) continue;
+      const otherClassIds = [...new Set([...gradePresentationTargets, ...uniformTargetsToCopy, ...fieldCopiesByClass.keys()])];
+      const otherExistingResult = otherClassIds.length
+        ? await db.query(
+            `SELECT class_id, display_settings
+               FROM report_settings
+              WHERE organization_id = $1 AND term_id = $3 AND class_id = ANY($2::int[])`,
+            [organizationId, otherClassIds, parsedTermId]
+          )
+        : { rows: [] };
+      const otherExisting = new Map(otherExistingResult.rows.map((row) => [Number(row.class_id), row.display_settings || {}]));
 
-        const existingResult = await db.query(
-          `SELECT display_settings
-           FROM report_settings
-           WHERE organization_id = $1 AND class_id = $2 AND term_id = $3
-           LIMIT 1`,
-          [organizationId, targetClassId, parsedTermId]
-        );
+      const rowClassIds = [parsedClassId];
+      const rowSettings = [JSON.stringify(normalizedDisplaySettings)];
 
-        const existingDisplaySettings = existingResult.rows[0]?.display_settings || {};
-        const existingSections = existingDisplaySettings.sections && typeof existingDisplaySettings.sections === 'object'
-          ? existingDisplaySettings.sections
-          : {};
-        const existingPaygiraBills = existingSections.paygiraBills && typeof existingSections.paygiraBills === 'object'
-          ? existingSections.paygiraBills
-          : {};
-        const existingPaygiraManual = existingPaygiraBills.manual && typeof existingPaygiraBills.manual === 'object'
-          ? existingPaygiraBills.manual
-          : {};
-        const existingFieldsRaw = Array.isArray(existingPaygiraManual.fields) ? existingPaygiraManual.fields : [];
-        const existingFields = normalizePaygiraManualFields(existingFieldsRaw, targetClassId);
+      for (const targetClassId of otherClassIds) {
+        let working = otherExisting.get(targetClassId) || {};
+        const sectionsOf = (settings) => (settings.sections && typeof settings.sections === 'object' ? settings.sections : {});
 
-        const mergedByKey = new Map(existingFields.map((field) => [field.key, field]));
-        incomingFields.forEach((field) => {
-          mergedByKey.set(field.key, field);
-        });
-
-        const mergedFields = Array.from(mergedByKey.values());
-        const existingTotalsRaw = Array.isArray(existingPaygiraManual.totals) ? existingPaygiraManual.totals : [];
-        const incomingTotals = normalizedManualTotals
-          .filter((total) => Array.isArray(total.fieldKeys) && total.fieldKeys.some((fieldKey) => mergedByKey.has(fieldKey)))
-          .map((total) => ({
-            ...total,
-            fieldKeys: total.fieldKeys.filter((fieldKey) => mergedByKey.has(fieldKey)),
-          }));
-        const mergedTotalsByKey = new Map(
-          normalizePaygiraManualTotals(existingTotalsRaw, mergedFields.map((field) => field.key)).map((total) => [total.key, total])
-        );
-        incomingTotals.forEach((total) => {
-          mergedTotalsByKey.set(total.key, total);
-        });
-        const mergedTotals = normalizePaygiraManualTotals(
-          Array.from(mergedTotalsByKey.values()),
-          mergedFields.map((field) => field.key)
-        );
-
-        const mergedDisplaySettings = {
-          ...existingDisplaySettings,
-          sections: {
-            ...existingSections,
-            paygiraBills: {
-              ...existingPaygiraBills,
-              manual: {
-                ...existingPaygiraManual,
-                fields: mergedFields,
-                totals: mergedTotals,
+        if (gradePresentationTargets.includes(targetClassId)) {
+          working = {
+            ...working,
+            sections: {
+              ...sectionsOf(working),
+              gradePresentation: {
+                ...normalizedGradePresentation,
+                applyToClasses: requestedGradeApplyToClasses,
               },
             },
-          },
-        };
+          };
+        }
 
-        await db.query(
-          `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (organization_id, class_id, term_id)
-           DO UPDATE SET display_settings = $4`,
-          [organizationId, targetClassId, parsedTermId, JSON.stringify(mergedDisplaySettings)]
-        );
+        if (uniformTargetsToCopy.includes(targetClassId)) {
+          working = {
+            ...working,
+            sections: {
+              ...sectionsOf(working),
+              uniformSubjectScaling: normalizedDisplaySettings.sections.uniformSubjectScaling,
+            },
+          };
+        }
+
+        const incomingFields = fieldCopiesByClass.get(targetClassId);
+        if (incomingFields && incomingFields.length) {
+          const existingSections = sectionsOf(working);
+          const existingPaygiraBills = existingSections.paygiraBills && typeof existingSections.paygiraBills === 'object'
+            ? existingSections.paygiraBills
+            : {};
+          const existingPaygiraManual = existingPaygiraBills.manual && typeof existingPaygiraBills.manual === 'object'
+            ? existingPaygiraBills.manual
+            : {};
+          const existingFieldsRaw = Array.isArray(existingPaygiraManual.fields) ? existingPaygiraManual.fields : [];
+          const existingFields = normalizePaygiraManualFields(existingFieldsRaw, targetClassId);
+
+          const mergedByKey = new Map(existingFields.map((field) => [field.key, field]));
+          incomingFields.forEach((field) => {
+            mergedByKey.set(field.key, field);
+          });
+
+          const mergedFields = Array.from(mergedByKey.values());
+          const existingTotalsRaw = Array.isArray(existingPaygiraManual.totals) ? existingPaygiraManual.totals : [];
+          const incomingTotals = normalizedManualTotals
+            .filter((total) => Array.isArray(total.fieldKeys) && total.fieldKeys.some((fieldKey) => mergedByKey.has(fieldKey)))
+            .map((total) => ({
+              ...total,
+              fieldKeys: total.fieldKeys.filter((fieldKey) => mergedByKey.has(fieldKey)),
+            }));
+          const mergedTotalsByKey = new Map(
+            normalizePaygiraManualTotals(existingTotalsRaw, mergedFields.map((field) => field.key)).map((total) => [total.key, total])
+          );
+          incomingTotals.forEach((total) => {
+            mergedTotalsByKey.set(total.key, total);
+          });
+          const mergedTotals = normalizePaygiraManualTotals(
+            Array.from(mergedTotalsByKey.values()),
+            mergedFields.map((field) => field.key)
+          );
+
+          working = {
+            ...working,
+            sections: {
+              ...existingSections,
+              paygiraBills: {
+                ...existingPaygiraBills,
+                manual: {
+                  ...existingPaygiraManual,
+                  fields: mergedFields,
+                  totals: mergedTotals,
+                },
+              },
+            },
+          };
+        }
+
+        rowClassIds.push(targetClassId);
+        rowSettings.push(JSON.stringify(working));
       }
+
+      // The classes' own rows for this term: one statement.
+      const writeTermRows = db.query(
+        `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
+         SELECT $1, t.class_id, $2, t.settings::jsonb
+           FROM unnest($3::int[], $4::text[]) AS t(class_id, settings)
+         ON CONFLICT (organization_id, class_id, term_id)
+         DO UPDATE SET display_settings = EXCLUDED.display_settings`,
+        [organizationId, parsedTermId, rowClassIds, rowSettings]
+      );
+
+      // The school-wide uniform scaling choice kept for each class it covers or no longer covers: one statement.
+      const persistentScalingSettings = JSON.stringify({
+        sections: {
+          uniformSubjectScaling: normalizedDisplaySettings.sections.uniformSubjectScaling,
+        },
+      });
+      const scalingClassIds = [];
+      const scalingSettings = [];
+      for (const targetClassId of uniformScalingTargets) {
+        scalingClassIds.push(targetClassId);
+        scalingSettings.push(persistentScalingSettings);
+      }
+      for (const targetClassId of removedScalingTargets) {
+        if (scalingClassIds.includes(targetClassId)) continue;
+        scalingClassIds.push(targetClassId);
+        scalingSettings.push(JSON.stringify({
+          sections: {
+            uniformSubjectScaling: {
+              enabled: false,
+              baseMaxScore: existingScaling.baseMaxScore,
+              applyToClasses: [targetClassId],
+            },
+          },
+        }));
+      }
+      const writeScalingRows = scalingClassIds.length
+        ? db.query(
+            `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
+             SELECT $1, t.class_id, $2, t.settings::jsonb
+               FROM unnest($3::int[], $4::text[]) AS t(class_id, settings)
+             ON CONFLICT (organization_id, class_id, term_id)
+             DO UPDATE SET display_settings = jsonb_set(
+               COALESCE(report_settings.display_settings, '{}'::jsonb),
+               '{sections}',
+               COALESCE(report_settings.display_settings->'sections', '{}'::jsonb)
+                 || jsonb_build_object('uniformSubjectScaling', EXCLUDED.display_settings #> '{sections,uniformSubjectScaling}'),
+               TRUE
+             )`,
+            [organizationId, UNIFORM_SUBJECT_SCALING_TERM_ID, scalingClassIds, scalingSettings]
+          )
+        : Promise.resolve();
+      await Promise.all([writeTermRows, writeScalingRows]);
 
       // Also persist activate_promotion to status_settings if provided
       if (activatePromotion !== undefined) {
@@ -4413,6 +4438,28 @@ const printController = (db) => ({
     }
   },
 
+  // Report Settings › Remarks: the one list. Checked remarks are the ones teachers fill in from the class
+  // (Report remarks' fields, the icon beside each student); the classroom pop-up gets the same list.
+  saveClassRemarks: async (req, res) => {
+    const organizationId = req.session.organizationId;
+    const termId = Number.parseInt(req.body.termId, 10);
+    const raw = Array.isArray(req.body.inClass) ? req.body.inClass : [];
+    const keys = [...new Set(raw.map((key) => String(key || "").trim().toLowerCase()).filter((key) => ["teacher", "conduct", "interest", "attitude"].includes(key) || /^custom:[a-z0-9][a-z0-9_-]{0,59}$/.test(key)))];
+    if (!organizationId || !Number.isInteger(termId)) return res.status(400).json({ success: false, message: "Missing the term." });
+    if (!keys.length) return res.status(400).json({ success: false, message: "Keep at least one remark in class." });
+    try {
+      const term = await getScopedTermRecord(db, organizationId, termId);
+      if (!term) return res.status(404).json({ success: false, message: "Term not found." });
+      const actorId = req.session.userId || (req.session.user && req.session.user.user_id) || null;
+      await require("../utils/customForms").setClassRemarks(db, organizationId, keys, actorId);
+      await writeClassroomRemarkTypes(db, organizationId, termId, keys);
+      return res.json({ success: true, inClass: keys });
+    } catch (error) {
+      console.error("[saveClassRemarks]", error.message);
+      return res.status(500).json({ success: false, message: "Couldn't save the remarks. Try again." });
+    }
+  },
+
   saveClassroomRemarkTypes: async (req, res) => {
     const organizationId = req.session.organizationId;
     const classId = Number.parseInt(req.query.classId || req.body.classId, 10);
@@ -4436,41 +4483,7 @@ const printController = (db) => ({
         return res.redirect(`/print/reportSettings?classId=${classId}&termId=${termId}`);
       }
 
-      // Global behavior: one save applies classroom popup types across this organization.
-      await db.query(
-        `UPDATE report_settings
-         SET display_settings = jsonb_set(
-           COALESCE(display_settings, '{}'::jsonb),
-           '{sections,classroomRemarkTypes}',
-           to_jsonb($2::text[]),
-           true
-         )
-         WHERE organization_id = $1`,
-        [organizationId, selectedRemarkTypes]
-      );
-
-      // Ensure every class in the selected term has this global value stored.
-      await db.query(
-        `INSERT INTO report_settings (organization_id, class_id, term_id, display_settings)
-         SELECT
-           $1,
-           c.class_id,
-           $2,
-           jsonb_build_object(
-             'sections',
-             jsonb_build_object('classroomRemarkTypes', to_jsonb($3::text[]))
-           )
-         FROM classes c
-         WHERE c.organization_id = $1
-         ON CONFLICT (organization_id, class_id, term_id)
-         DO UPDATE SET display_settings = jsonb_set(
-           COALESCE(report_settings.display_settings, '{}'::jsonb),
-           '{sections,classroomRemarkTypes}',
-           to_jsonb($3::text[]),
-           true
-         )`,
-        [organizationId, termId, selectedRemarkTypes]
-      );
+      await writeClassroomRemarkTypes(db, organizationId, termId, selectedRemarkTypes);
 
       req.flash("success", "Classroom remark visibility updated for all classes.");
       return res.redirect(`/print/reportSettings?classId=${classId}&termId=${termId}`);

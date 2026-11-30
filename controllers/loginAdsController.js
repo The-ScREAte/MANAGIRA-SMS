@@ -1,6 +1,6 @@
 const path = require("path");
 const fsp = require("fs").promises;
-const sharp = (...args) => require("sharp")(...args); // loaded on first use
+const sharp = require("../utils/sharp"); // loaded on first use, tuned for a small server
 const db = require("../config/db");
 const { resolveViewerIdentity } = require("./announcementController");
 const { uploadToS3, deleteFromS3, s3Client, GetObjectCommand } = require("../config/s3");
@@ -333,8 +333,8 @@ module.exports = {
       res.set("Content-Type", ad.mime_type || "application/pdf");
       res.set("Cache-Control", ad.is_active ? "public, max-age=3600" : "private, no-store");
       if (obj.ContentLength) res.set("Content-Length", String(obj.ContentLength));
-      obj.Body.on("error", () => res.end());
-      obj.Body.pipe(res);
+      // pipeline stops the storage download when the visitor goes away, so no socket is left waiting.
+      require("stream").pipeline(obj.Body, res, () => {});
     } catch (err) {
       console.error("[loginAds] file proxy failed:", err.message);
       if (!res.headersSent) res.sendStatus(404);

@@ -1,4 +1,6 @@
 // Understanding and planning a message, the Enhance button, and steps in plain words.
+// Never a real model here, even when this file is run on its own (npm test sets it too).
+process.env.MIRA_MOCK_LLM = "true";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { needsPlan, parsePlan, planForModel, planTurn, enhanceDraft, cleanEnhanced, tidyDraft, toolStepLabel } = require("../services/planner");

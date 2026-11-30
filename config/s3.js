@@ -12,6 +12,8 @@ require("dotenv").config();
 
 const s3Client = new S3Client({
   region: process.env.AWS_REGION,
+  // A storage call that never answers must not hold a request, a buffer and a socket for ever.
+  requestHandler: { connectionTimeout: 5000, requestTimeout: 120000, throwOnRequestTimeout: true },
   credentials: {
     accessKeyId: process.env.AWS_ACCESS_KEY_ID,
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,

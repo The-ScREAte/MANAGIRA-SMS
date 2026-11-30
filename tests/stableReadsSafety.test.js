@@ -601,3 +601,21 @@ test("a dropped connection answers 503; only a page the person can safely reload
   assert.match(json.body, /try again/i);
   assert.equal(json.headers["Retry-After"], "15");
 });
+
+test("a wait for this server's own busy connections isn't asked again: it would only rejoin the queue", () => {
+  const timeout = Object.assign(new Error("timeout exceeded when trying to connect"));
+  const retry = () => db.shouldRetryQuery(timeout, ["SELECT 1"]);
+  // the pool has room: the database was slow to open one, so asking again is right
+  assert.equal(retry(), true);
+  // every connection of the pool busy: no retry
+  const max = db.options.max;
+  Object.defineProperty(db, "totalCount", { configurable: true, get: () => max });
+  Object.defineProperty(db, "idleCount", { configurable: true, get: () => 0 });
+  try {
+    assert.equal(retry(), false);
+  } finally {
+    delete db.totalCount;
+    delete db.idleCount;
+  }
+  assert.equal(retry(), true);
+});

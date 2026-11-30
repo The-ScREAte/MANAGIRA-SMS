@@ -1,7 +1,7 @@
 const nodemailer = require('nodemailer');
 const db = require('../config/db');
 const { uploadToS3 } = require('../config/s3');
-const { sendEmailSafely, sendEmailInBackground, renderCleanEmail, escapeHtml } = require('../utils/emailHelper');
+const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require('../utils/emailHelper');
 // Public forms never mail what a visitor typed back out, and mail any one address only a few times a day (utils/humanCheck.js).
 const { emailAllowance } = require('../utils/humanCheck');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

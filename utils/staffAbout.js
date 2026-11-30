@@ -90,7 +90,7 @@ async function addPhoto(db, organizationId, userId, file) {
   if (!PICTURE_TYPES.has(String(file.mimetype || "").toLowerCase())) throw new AboutError("Choose a JPG, PNG, WebP or HEIC photo.");
   let picture;
   try {
-    picture = await require("sharp")(file.buffer, { failOn: "error", limitInputPixels: 50e6 })
+    picture = await require("./sharp")(file.buffer, { failOn: "error", limitInputPixels: 50e6 })
       .rotate()
       .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 82, mozjpeg: true })

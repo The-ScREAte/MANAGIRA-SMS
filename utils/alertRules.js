@@ -144,8 +144,6 @@ async function availableFor(db, organizationId, audience) {
   if (audience === "driver") { available.digest = false; }
   return available;
 }
-const forgetAvailability = (organizationId) => availabilityCache.delete(organizationId);
-
 // The alerts this person may be offered, after the school's own choices (Class settings): a class
 // that doesn't share something with parents or students takes that alert away, and the bus alerts
 // only exist for someone whose child (or who themselves) rides a bus. A parent is offered an alert
@@ -643,7 +641,7 @@ async function markDigested(db, ids) {
 }
 
 module.exports = {
-  KINDS, DEFAULTS, CHANNELS, featureOn, audienceOf, recipientTypeOf, kindsFor, availability, forgetAvailability,
+  KINDS, DEFAULTS, CHANNELS, featureOn, audienceOf, recipientTypeOf, kindsFor, availability,
   COVERED_EMAILS, withoutCovered, syncCoveredEmails, allowedKinds, loadRules, settingsFor, saveRules, choicesFor, ruleFor, onGradesPosted, onAbsent, onRiderNotComing, onBus, digestFor, digestRows, markDigested,
   deliver, schoolOf,
 };

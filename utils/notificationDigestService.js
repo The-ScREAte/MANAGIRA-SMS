@@ -14,8 +14,6 @@ const LOGIN_URL = `${APP_URL}/account/login`;
 const parentMessageUrl = (reportId) => `${APP_URL}/common/parent-messages/${Number(reportId)}`;
 const {
   isUserEmailEnabled,
-  isGuardianEmailEnabled,
-  isHubEmailEnabled,
   isEmailEnabledForRecipient,
   filterEmailsByPreference,
 } = require("./emailPreferences");

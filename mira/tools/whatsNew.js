@@ -1,5 +1,4 @@
 const { callInternalApi } = require("../internalApiClient");
-const { assertIsStaff } = require("./_writeAuth");
 
 module.exports = {
   name: "whats_new",

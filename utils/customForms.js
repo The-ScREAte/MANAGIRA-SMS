@@ -1501,6 +1501,44 @@ async function remarksCard(db, organizationId) {
   };
 }
 
+// Report Settings' one list of remarks: a remark checked "in class" is a field of Report remarks, so
+// teachers write it from the class's Students list (the icon beside each student); an unchecked one is
+// retired (its answers stay with it and come back when it's checked again). The caller saves the
+// classroom pop-up's own list with the same keys, so the classroom never asks for anything else.
+async function setClassRemarks(db, organizationId, keys, actorId) {
+  const org = Number(organizationId);
+  if (!org || !(await ready(db))) return null;
+  await ensureRemarksSection(db, org, actorId);
+  const section = (await listSections(db, org, { fresh: true })).find((item) => item.builtin);
+  if (!section) return null;
+  const remarks = await schoolRemarks(db, org);
+  const wanted = new Set((keys || []).map(remarkSlot).filter(Boolean));
+  const fields = JSON.parse(JSON.stringify(section.fields || []));
+  const isRemark = (field) => field.type === "text" || field.type === "textarea";
+  for (const type of remarks.slots) {
+    const label = String(type.label || "").toLowerCase();
+    const field = fields.find((item) => isRemark(item) && item.printsAs === type.key)
+      || fields.find((item) => isRemark(item) && item.retired && text(item.label, 60).toLowerCase() === label);
+    if (wanted.has(type.key)) {
+      if (field) {
+        field.retired = false;
+        field.printsAs = type.key;
+      } else {
+        const seed = remarks.used.find((item) => item.key === type.key);
+        fields.push({
+          type: "textarea", label: type.label, printsAs: type.key, suggestions: (seed && seed.suggestions) || [],
+          key: REMARK_LABELS[type.key] ? `${type.key}Remarks` : keyFrom(type.key.replace(/^custom:/, "").replace(/[-_]+/g, " ")),
+        });
+      }
+    } else if (field && !field.retired) {
+      field.retired = true;
+    }
+  }
+  const saved = await saveSection(db, org, { ...section, fields }, actorId, { builtin: true });
+  forget(org);
+  return saved && saved.section;
+}
+
 // "Turn on": the school's Report remarks live again (made if it has none).
 async function turnOnRemarks(db, organizationId, actorId) {
   if (!(await ready(db))) return null;
@@ -1553,7 +1591,7 @@ module.exports = {
   FIELD_TYPES, ICONS, OPS, keyFrom,
   normalizeSection, normalizeEntry, conditionMet, isVisible, isEmpty, display,
   ready, readySync, staffReach, sectionsForStaff, inSection, liveFor, tilesFor, ownTile,
-  listSections, getSection, saveSection, deleteSection, saveOrder, entryCounts, forget,
+  listSections, getSection, saveSection, deleteSection, saveOrder, entryCounts, forget, setClassRemarks,
   currentPeriod, periodFor,
   studentsFor, studentInfo, entriesFor, saveEntry, deleteEntry, portalForms, toDoMany,
   afterSave, announce, runReminders, remindMissing, exportRows, reportCardSections, reportCard, studentToDo, studentDashboard,

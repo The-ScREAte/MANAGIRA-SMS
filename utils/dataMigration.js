@@ -25,7 +25,6 @@
 // unless the school confirms a legal need. Every step is logged (migration_events).
 
 const crypto = require("crypto");
-const Papa = require("papaparse");
 const { BoundedMap } = require("./boundedMap");
 const ps = require("./migration/powerschool");
 const roles = require("./migration/roles");
@@ -37,7 +36,7 @@ const documents = require("./migration/documents");
 const tasks = require("./migration/tasks");
 const readerPool = require("./migration/readerPool");
 const schoolRoles = require("./schoolRoles");
-const { featureOf, FEATURES: LIST_FEATURES } = require("./migration/features");
+const { featureOf } = require("./migration/features");
 const feat = require("./migration/features");
 const loadFeatures = require("./migration/loadFeatures");
 const zlib = require("zlib");

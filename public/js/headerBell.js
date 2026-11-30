@@ -134,14 +134,26 @@
     }
   }
 
-  async function refreshCount() {
-    if (!$('notif-bell-wrapper')) return;
+  // One count request at a time; none while the tab is hidden or the last one was under 20 s ago
+  // (page switches ask again); after a failure it waits longer (2, 4 ... up to 10 minutes).
+  let lastCountAt = 0;
+  let countFailures = 0;
+  let countBusy = false;
+  async function refreshCount(force) {
+    if (!$('notif-bell-wrapper') || countBusy) return;
+    if (document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    const wait = countFailures ? Math.min(600000, 60000 * Math.pow(2, countFailures)) : (force === true ? 0 : 20000);
+    if (now - lastCountAt < wait) return;
+    lastCountAt = now;
+    countBusy = true;
     try {
       const r = await fetch('/notifications/count', { credentials: 'same-origin', cache: 'no-store' });
-      if (!r.ok) return;
+      if (!r.ok) { countFailures = Math.min(countFailures + 1, 4); return; }
       const data = await r.json();
+      countFailures = 0;
       updateBadge(data.count || 0);
-    } catch { /* silent */ }
+    } catch { countFailures = Math.min(countFailures + 1, 4); } finally { countBusy = false; }
   }
 
   function openPanel() {
@@ -185,7 +197,7 @@
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notifId: dismissBtn.dataset.dismissId }),
-      }).then(() => refreshCount()).catch(() => {});
+      }).then(() => refreshCount(true)).catch(() => {});
       return;
     }
 
@@ -206,7 +218,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ notifId: item.dataset.notifId }),
       keepalive: true,
-    }).then(() => refreshCount()).catch(() => {});
+    }).then(() => refreshCount(true)).catch(() => {});
 
     if (link && link !== '#') {
       closePanel();
@@ -283,7 +295,8 @@
       if (e.key === 'Escape' && isOpen()) closePanel();
     });
     // Poll for new notifications every 60 s while page is active
-    setInterval(refreshCount, 60000);
+    setInterval(() => refreshCount(), 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshCount(); });
     // After SPA navigation the header is new: re-bind it and refresh the count.
     window.addEventListener('spa:pageLoaded', () => { initNotifBell(); refreshCount(); });
   }

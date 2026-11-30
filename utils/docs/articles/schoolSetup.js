@@ -106,7 +106,7 @@ module.exports = [
           ["Set up this term's assessments and the grading scale", "Management › Assessments; Reports › Report settings", link("create-a-test-or-assessment", "Assessments")],
           ["Invite your teachers and staff", "Management › Users / Employees", link("create-and-manage-employee-accounts-and-permissions", "Add staff")],
           ["Set the school calendar", "Settings › Customize school › School rules", link("customize-your-school", "Customize your school")],
-          ["Add a signature for report cards", "Reports › Report settings", link("report-settings", "Report settings")],
+          ["Add a signature for report cards", "Reports › Report settings › Signatures", link("report-remarks-and-signatures", "Report remarks and signatures")],
           ["Invite parents and guardians", "Management › Parents &amp; guardians", link("create-manage-parent", "Parents and guardians")],
         ],
       },

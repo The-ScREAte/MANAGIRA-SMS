@@ -1,7 +1,6 @@
 
 // Helper to get first class for org
 const { getFirstClassForOrganization } = require("../models/classModel");
-const bcrypt = require("../utils/passwordHashing");
 const { sendEmailSafely, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
 const { getOrganizationWebsiteInfo } = require("../utils/schoolWebsiteAccess");
 const { renderTranscriptPdf, sessionCookieFromHeader, isServerRender } = require('../utils/pdfService');

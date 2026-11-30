@@ -1,4 +1,3 @@
-const bcrypt = require("../utils/passwordHashing");
 const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
 const { isEmailEnabledForRecipient } = require("../utils/emailPreferences");
 const { PERMISSIONS, userHasPermission, sessionActor } = require("../middleware/permissionMiddleware");

@@ -67,20 +67,6 @@ function isValidEmailAddress(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(safeString(value));
 }
 
-// Accepts E.164 ("+2332412345678") or a bare digit string of plausible
-// international length — most guardian numbers in this database were
-// saved through a form that strips the "+" before submit, so requiring
-// one here would reject numbers that are otherwise correct. This only
-// catches the clearly-broken cases (too short, letters, etc.); it can't
-// tell "missing country code" from "has one" without the "+". The Send
-// Report modal's "edit contacts" panel is where a school actually fixes
-// a specific wrong/incomplete number before sending.
-function isValidPhoneNumber(value) {
-  const trimmed = safeString(value).replace(/[()\s-]/g, "");
-  if (/^\+[1-9]\d{7,14}$/.test(trimmed)) return true;
-  return /^\d{9,15}$/.test(trimmed);
-}
-
 // GSM-7 (plain ASCII, the common case after sanitizeForSms) fits 160 chars
 // in one segment, 153/part after that (7 chars reserved per part for the
 // concatenation header). Any remaining non-GSM-7 character forces UCS-2:
@@ -292,7 +278,6 @@ module.exports = {
   sanitizeForSms,
   countSmsSegments,
   isValidEmailAddress,
-  isValidPhoneNumber,
   getMessagingChannelStatus,
   sendGuardianMessages,
 };

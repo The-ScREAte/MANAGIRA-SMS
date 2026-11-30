@@ -88,6 +88,8 @@ async function callInternalApi(path, { method = "GET", body } = {}) {
       "X-Internal-Token": MIRA_SERVICE_TOKEN,
     },
     body: body ? JSON.stringify(method === "GET" ? body : lockBody(body)) : undefined,
+    // The main app is in the same process; a call that never answers must not hold a chat's stream open.
+    signal: AbortSignal.timeout(Number(process.env.MIRA_INTERNAL_API_TIMEOUT_MS) || 90000),
   });
 
   const json = await res.json().catch(() => ({}));

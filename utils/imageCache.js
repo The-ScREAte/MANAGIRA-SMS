@@ -59,4 +59,27 @@ async function set(key, type, body) {
   return true;
 }
 
-module.exports = { get, set, MAX_BYTES };
+// Copies older than DISK_MAX_AGE_MS are never read again: delete them, a little after start and then
+// every six hours, so the temp folder doesn't fill up over weeks of uptime.
+async function prune(now = Date.now()) {
+  let removed = 0;
+  try {
+    for (const name of await fs.promises.readdir(dir)) {
+      const file = path.join(dir, name);
+      try {
+        const stat = await fs.promises.stat(file);
+        if (now - stat.mtimeMs > DISK_MAX_AGE_MS || (name.endsWith(".tmp") && now - stat.mtimeMs > 60 * 60 * 1000)) {
+          await fs.promises.unlink(file);
+          removed += 1;
+        }
+      } catch (_) {}
+    }
+  } catch (_) { /* no folder yet */ }
+  return removed;
+}
+if (process.env.NODE_ENV !== "test") {
+  setTimeout(() => prune().catch(() => {}), 5 * 60 * 1000).unref();
+  setInterval(() => prune().catch(() => {}), 6 * 60 * 60 * 1000).unref();
+}
+
+module.exports = { get, set, prune, MAX_BYTES };

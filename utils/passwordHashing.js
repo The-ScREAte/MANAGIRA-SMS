@@ -18,6 +18,19 @@ const workers = [];
 const pending = new Map(); // job id -> { resolve, reject, worker, op, args }
 let nextId = 1;
 let disabled = false;
+// Each thread is a whole JavaScript engine (tens of MB). They close after a minute with no sign-in
+// and start again on the next one (a few milliseconds), so a quiet server doesn't hold them.
+const IDLE_MS = Number(process.env.PASSWORD_WORKER_IDLE_MS) || 60 * 1000;
+let idleTimer = null;
+function closeWhenIdle() {
+  clearTimeout(idleTimer);
+  if (pending.size) return;
+  idleTimer = setTimeout(() => {
+    if (pending.size) return;
+    for (const worker of workers.splice(0)) worker.terminate().catch(() => {});
+  }, IDLE_MS);
+  if (typeof idleTimer.unref === "function") idleTimer.unref();
+}
 
 const local = (op, args) => (op === "compare" ? bcrypt.compare(args[0], args[1]) : bcrypt.hash(args[0], args[1]));
 
@@ -43,6 +56,7 @@ function spawn() {
     worker.busy -= 1;
     if (error !== undefined) job.reject(new Error(error));
     else job.resolve(result);
+    closeWhenIdle();
   });
   worker.on("error", () => retire(worker));
   worker.on("exit", () => retire(worker));
@@ -52,6 +66,7 @@ function spawn() {
 
 function run(op, args) {
   if (disabled) return local(op, args);
+  clearTimeout(idleTimer);
   let worker;
   try {
     while (workers.length < SIZE) spawn();

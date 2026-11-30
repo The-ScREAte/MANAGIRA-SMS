@@ -76,8 +76,10 @@
       // school's first item; if the person hasn't done anything yet, open their top item instead.
       var touched = false;
       var touch = function () { touched = true; };
+      // Taken off again once the answer is in, so a menu visited fifty times leaves nothing on the document.
       document.addEventListener('pointerdown', touch, { once: true, capture: true });
       document.addEventListener('keydown', touch, { once: true, capture: true });
+      var untouch = function () { document.removeEventListener('pointerdown', touch, true); document.removeEventListener('keydown', touch, true); };
       fetch('/common/ui-preferences/menu-order?menu=' + encodeURIComponent(menu), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
@@ -93,7 +95,7 @@
             var link = li && (li.querySelector(':scope > .nav-link[data-embed-url]') || li.querySelector('.nav-sublink[data-embed-url]'));
             if (link) link.click();
           }
-        }).catch(function () {});
+        }).catch(function () {}).then(untouch);
     }
 
     function save(order) {

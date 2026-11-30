@@ -22,7 +22,7 @@ const prefixesFor = (organizationId) => {
 
 let client = null;
 const s3 = () => {
-  if (!client) client = new S3Client({ region: process.env.AWS_REGION });
+  if (!client) client = new S3Client({ region: process.env.AWS_REGION, requestHandler: { connectionTimeout: 5000, requestTimeout: 120000, throwOnRequestTimeout: true } });
   return client;
 };
 

@@ -128,6 +128,10 @@ test("RUN_JOBS=false or RUN_SCHEDULED_JOBS=false turns this server's jobs off; t
   assert.equal(jobsEnabled({ RUN_JOBS: "true" }), true);
   assert.equal(jobsEnabled({ RUN_JOBS: "false" }), false);
   assert.equal(jobsEnabled({ RUN_SCHEDULED_JOBS: "false" }), false);
+  // a development server runs jobs only when asked
+  assert.equal(jobsEnabled({ NODE_ENV: "development" }), false);
+  assert.equal(jobsEnabled({ NODE_ENV: "development", RUN_SCHEDULED_JOBS: "true" }), true);
+  assert.equal(jobsEnabled({ NODE_ENV: "production" }), true);
 });
 
 test("two servers can't run the same job at once; the second skips it", needsDb, async () => {

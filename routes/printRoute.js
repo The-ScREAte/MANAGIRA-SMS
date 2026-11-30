@@ -1,4 +1,5 @@
 const express = require('express');
+const { safeUploadOptions } = require('../utils/uploadSafety');
 const router = express.Router();
 const { isAuthenticated } = require('../middleware/middleware');
 const multer = require('multer');
@@ -10,7 +11,6 @@ const { requirePermission, PERMISSIONS } = require('../middleware/permissionMidd
 
 // Use memory storage for file uploads (files stored in memory, not disk)
 const storage = multer.memoryStorage(); 
-const { safeUploadOptions } = require('../utils/uploadSafety');
 const upload = multer({ storage: storage, ...safeUploadOptions({ maxMb: 25, maxFiles: 1 }) });
 
 module.exports = (db) => {
@@ -88,6 +88,7 @@ module.exports = (db) => {
     router.post('/createCustomRemarkTypeAjax', isAuthenticated, canManageReports, express.json(), printController.createCustomRemarkTypeAjax); // Create custom remark type via AJAX
     router.post('/deleteCustomRemarkTypeAjax', isAuthenticated, canManageReports, express.json(), printController.deleteCustomRemarkTypeAjax); // Delete custom remark type via AJAX
     router.post('/saveClassroomRemarkTypes', isAuthenticated, canManageReports, printController.saveClassroomRemarkTypes); // Save classroom remark visibility controls
+    router.post('/classRemarks', isAuthenticated, canManageReports, express.json(), printController.saveClassRemarks); // Report Settings › Remarks: which remarks teachers fill in class
     router.get('/meritSheetPage', checkFeatureAccess, isAuthenticated, canOpenReportCards, printController.meritSheetPage); // Render merit sheet page
     // Merit sheet generation (supports GET refresh + POST form submit)
     router.get('/generateMeritSheet', checkFeatureAccess, isAuthenticated, canOpenReportCards, printController.generateMeritSheet);

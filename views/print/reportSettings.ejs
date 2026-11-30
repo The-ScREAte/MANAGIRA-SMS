@@ -1928,8 +1928,10 @@
       flex-shrink: 0;
     }
     .collapsible-card.collapsed .card-collapse-arrow {
-      transform: rotate(-90deg);
+      transform: rotate(0deg);
     }
+    .collapsible-card:not(.collapsed) .card-collapse-arrow { transform: rotate(180deg); }
+    .card-collapse-arrow { font-size: 12px !important; color: #64748b; }
     .collapsible-card:not(.collapsed) .card-collapse-hdr {
       margin-bottom: 12px;
       padding-bottom: 10px;
@@ -2444,17 +2446,205 @@
     /* No descriptions: the page and its cards say what they are by their names */
     .gr-modal-note, .rs-grade-config-note, .rs-card-sub, .rs-psec__sub, .rs-group__sub, .rs-adv-toggle__sub, .rs-opt__text small, .rs-td-desc, .status-overview-note, #gradeNumericTotalConfigHint { display: none !important; }
     @media (max-width: 560px) { .rs-grade-config-card { --rs-pw: 100%; } }
+
+    /* Every part of the page is a closed section with its name and where it stands; it opens on a click
+       and the page remembers what was open (sessionStorage). Inside a class: Promotion, Grade scale,
+       What prints on report cards, GPA weights. Rarely used options sit under Advanced. */
+    .card-collapse-hdr { align-items: baseline; }
+    .card-collapse-sum { flex: 1 1 auto; min-width: 0; font-size: 0.8rem; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+    .card-collapse-hdr > h2, .card-collapse-hdr > .section-title { flex: 0 0 auto; margin: 0; font-size: 1.05rem; font-weight: 700; color: #0f172a; }
+    .card-collapse-sum, .rs-fold__sum, .rs-more > summary span { color: #64748b !important; }
+    .rs-fold, #advancedDsAccordion.rs-adv { margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
+    .class-panel > .rs-fold:first-child { margin-top: 0; }
+    .rs-fold__head, .rs-adv-toggle { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin: 0; background: #f8fafc; border: 0; border-radius: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; box-shadow: none; }
+    .rs-fold__head:hover, .rs-adv-toggle:hover { background: #f1f5f9; }
+    .rs-fold__head:focus-visible, .rs-adv-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .rs-fold__title, .rs-adv-toggle__title { flex: 0 0 auto; font-weight: 700; font-size: 0.92rem; color: #0f172a; }
+    .rs-adv-toggle__text { flex: 1 1 auto; }
+    .rs-fold__sum { flex: 1 1 auto; min-width: 0; text-align: right; font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rs-fold__arrow, .rs-adv-toggle__arrow { flex: none; margin-left: auto; font-size: 12px; color: var(--muted); transition: transform 0.2s; }
+    .card-collapse-arrow { margin-left: auto; }
+    .rs-fold__head[aria-expanded="true"] .rs-fold__arrow { transform: rotate(180deg); }
+    .rs-fold__body { padding: 16px; border-top: 1px solid var(--border); }
+    .rs-fold__links { display: flex; justify-content: flex-end; margin: -4px 0 10px; font-size: 0.84rem; font-weight: 700; }
+    .rs-fold__links a { color: var(--primary); text-decoration: none; }
+    .rs-fold__links a:hover { text-decoration: underline; }
+    /* the section already names these */
+    .rs-fold .status-overview-title, .rs-fold[data-fold="grades"] .rs-psec__head { display: none; }
+    .rs-fold .status-overview-card { border: 0; padding: 0; box-shadow: none; background: transparent; }
+    .rs-fold[data-fold="grades"] .rs-psec { margin: 0; padding: 0; border: 0; }
+    .rs-fold[data-fold="grades"] .rs-psec > div > div { border: 0 !important; padding: 0 !important; background: transparent !important; }
+    .rs-fold[data-fold="grades"] .rs-score-header-row { justify-content: flex-end; }
+    .rs-fold[data-fold="grades"] .rs-score-header-row > div:first-child { display: none; }
+    .rs-fold .status-overview-toolbar { justify-content: flex-end; margin-bottom: 10px; }
+    .rs-fold .status-overview-actions { display: flex; gap: 16px; }
+    #advancedDsArrow { font-size: 12px !important; color: #64748b !important; }
+    #gpaFoldPanel .rs-gpa-note { margin: 0 0 12px; color: var(--muted); font-size: 0.82rem; }
+    /* Advanced, inside a section */
+    .rs-more { margin-top: 14px; border: 1px dashed var(--border); border-radius: 10px; background: #fff; }
+    .rs-more > summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; font-weight: 700; font-size: 0.86rem; color: #0f172a; list-style: none; }
+    .rs-more > summary::-webkit-details-marker { display: none; }
+    .rs-more > summary::after { content: "▾"; margin-left: auto; font-size: 12px; color: var(--muted); transition: transform 0.2s; }
+    .rs-more[open] > summary::after { transform: rotate(180deg); }
+    .rs-more > summary span { font-weight: 500; font-size: 0.8rem; color: var(--muted); }
+    .rs-more > .rs-groups { padding: 0 14px 14px; }
+    .rs-adv-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+    .rs-adv-row:first-child { border-top: 0; padding-top: 0; }
+    .rs-adv-row--stack { display: block; }
+    .rs-adv-row--stack > b { display: block; margin-bottom: 10px; }
+    .rs-adv-row b { font-size: 0.88rem; color: #0f172a; }
+    #globalRemarksCard .rr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    #globalRemarksCard .rr-title { margin: 0; font-size: 0.92rem; font-weight: 700; color: #0f172a; }
+    #globalRemarksCard .rs-fold { margin-top: 12px; }
+    #globalRemarksForm { margin-bottom: 14px; }
+    /* A long class list scrolls inside its own box, with a search at the top. */
+    #classList { max-height: min(70vh, 620px); overflow-y: auto; align-content: flex-start; }
+    #classList .rs-classlist-head, #classList .rs-class-search { position: sticky; z-index: 1; background: #fff; }
+    #classList .rs-classlist-head { top: -12px; padding-top: 12px; margin-top: -12px; }
+    .rs-class-search { top: 18px; width: 100%; margin: 0 0 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.86rem; }
+    @media (max-width: 960px) { #classList { max-height: 240px; } }
+
+    /* Calm settings look: one level of boxes, plain rows divided by hairlines, small buttons at the
+       right, quiet grey labels. The app styles buttons full width; on this page they size to their words. */
+    .card .btn, .card button[type="submit"], .gr-modal-card .btn { width: auto !important; min-width: 0; margin: 0; padding: 8px 16px; font-size: 0.86rem; border-radius: 8px; }
+    .rs-adv-foot, .gr-inline-actions, .rs-td-actions, #classroomRemarkTypeForm > div:last-child, #dsGpaWeights > div:last-child { display: flex !important; justify-content: flex-end !important; align-items: center; gap: 10px; }
+    .rs-adv-foot { flex-direction: row-reverse; justify-content: flex-start !important; }
+    .card-collapse-hdr:focus, .rs-fold__head:focus, .rs-adv-toggle:focus { outline: none; }
+    .card-collapse-hdr:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 6px; }
+    .card-collapse-hdr > .section-title, .card-collapse-hdr > h2 { font-size: 1rem !important; }
+    /* Report remarks: its name, the remark types as small tags, one quiet Add button */
+    #rrOn .rr-line, #globalRemarksCard > .card-collapse-body > .notice { display: none; }
+    #globalRemarksCard .rr-head { margin-bottom: 8px; }
+    #globalRemarksCard .rr-head .rr-add { height: 30px; padding: 0 12px; background: transparent; color: var(--primary); border: 1px solid var(--border); font-size: 0.84rem; }
+    #globalRemarksCard .rr-head .rr-add:hover { border-color: var(--primary); }
+    #globalRemarksCard .rr-chip { padding: 2px 9px; background: transparent; color: #475569; font-size: 12px; }
+    /* Ready-made remarks: a list, not boxes */
+    #globalRemarksCard .table-wrapper { border: 0 !important; padding: 0 !important; margin: 0 !important; background: transparent !important; box-shadow: none !important; }
+    .rm-detail .remark-row { margin: 0; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; align-items: center; font-size: 0.9rem; }
+    .rm-detail .remark-row.is-obsolete { border-style: solid; }
+    .rm-detail .kebab { opacity: 0.55; }
+    .rm-detail .remark-row:hover .kebab { opacity: 1; }
+    .rs-fold__links { margin: 0 0 6px; }
+    #globalRemarksForm { padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+    .rs-check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 18px; }
+    .rs-check { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.88rem; color: #0f172a; font-weight: 500; cursor: pointer; }
+    .rs-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
+    .rs-adv-row[hidden] { display: none !important; }
+    #globalRemarksCard .rs-adv-row b, .rs-adv-row--stack > b { font-weight: 600; }
+    /* Remark types window */
+    #customRemarkTypeModal .gr-modal-card { padding: 20px; }
+    #customRemarkTypeModal .gr-modal-head { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+    #customRemarkTypeModal .gr-modal-close { width: 32px; height: 32px; padding: 0; border-radius: 8px; }
+    .rt-add { display: flex; gap: 8px; }
+    .rt-add input { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.9rem; }
+    .rt-add .btn { flex: none; height: 38px; }
+    #customRemarkTypeList { margin-top: 10px; border: 0; padding: 0; }
+    #customRemarkTypeList .gr-type-list-title { margin: 8px 0 4px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; }
+    #customRemarkTypeList .gr-type-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; margin: 0; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }
+    #customRemarkTypeList .gr-type-row-label { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 0.9rem; }
+    #customRemarkTypeList .gr-type-obsolete-btn, #customRemarkTypeList .gr-type-delete-btn { flex: none; width: auto !important; height: auto; margin: 0; padding: 4px 8px; border: 0 !important; background: transparent !important; box-shadow: none; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; border-radius: 6px; }
+    #customRemarkTypeList .gr-type-obsolete-btn { color: #64748b; }
+    #customRemarkTypeList .gr-type-delete-btn { color: #b91c1c; }
+    #customRemarkTypeList .gr-type-obsolete-btn:hover, #customRemarkTypeList .gr-type-delete-btn:hover { background: #f1f5f9 !important; }
+    #customRemarkTypeMsg { min-height: 0 !important; margin: 6px 0 0 !important; }
+    #customRemarkTypeMsg:empty { display: none; }
+    #customRemarkTypeList .gr-type-empty { border: 0; padding: 8px 2px; background: transparent; color: #64748b; font-size: 0.86rem; }
+    #customRemarkTypeModal .pf-footer { display: flex; justify-content: flex-end; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+    /* One level of boxes inside a class too: the panel isn't a card of its own, promotion values are a
+       plain list, the "What prints" groups are titled columns, not framed boxes. */
+    .class-panel { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: transparent !important; }
+    #classList { box-shadow: none !important; }
+    .rs-fold .status-overview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border: 1px solid var(--border); border-radius: 10px; }
+    .rs-fold .status-overview-item { border: 0 !important; border-left: 1px solid var(--border) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; padding: 12px 14px !important; }
+    .rs-fold .status-overview-item:first-child { border-left: 0 !important; }
+    .rs-fold .status-overview-item-label { font-size: 0.7rem !important; color: #64748b !important; }
+    @media (max-width: 720px) { .rs-fold .status-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rs-fold .status-overview-item:nth-child(3) { border-left: 0 !important; } .rs-fold .status-overview-item:nth-child(n+3) { border-top: 1px solid var(--border) !important; } }
+    #advancedDsPanel .rs-groups { gap: 22px 28px; }
+    #advancedDsPanel .rs-group { border: 0; border-radius: 0; background: transparent; }
+    #advancedDsPanel .rs-group__head { padding: 0 0 6px; border-bottom: 0; }
+    #advancedDsPanel .rs-group__title { font-size: 0.72rem !important; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b !important; }
+    #advancedDsPanel .rs-group__body { padding: 0; }
+    #advancedDsPanel .rs-col { display: flex; flex-direction: column; gap: 22px; }
+    #advancedDsPanel .ds-adv-masterrow { border: 0; border-radius: 6px !important; padding: 5px 6px; background: transparent; }
+    #advancedDsPanel .ds-adv-masterrow:hover { background: #f8fafc; }
+    #advancedDsPanel .ds-adv-lbl { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+    #advancedDsPanel .ds-arrow { flex: none; margin-left: 8px; font-size: 11px !important; color: #64748b !important; }
+    #advancedDsPanel .ds-adv-sub { padding: 2px 0 6px 26px; }
+    #dsGpaWeights .ds-adv-flat-lbl { border: 0; padding: 0 14px 0 0; background: transparent; font-size: 0.86rem; }
+    #dsGpaWeights .ds-adv-flat-lbl input { height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; }
+
+    /* Remarks: "All remarks", one line each: name (and its count), the In class switch, a ⋮ menu at the far right */
+    .rm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .rm-bar__title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; }
+    .rm-new { width: auto !important; height: 32px; margin: 0; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff !important; color: var(--primary); font: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer; box-shadow: none; }
+    .rm-new:hover { border-color: var(--primary); }
+    .rm-list { list-style: none; margin: 0 0 10px; padding: 0; }
+    .rm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; align-items: center; gap: 14px; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+    .rm-name { min-width: 0; font-size: 0.92rem; font-weight: 600; color: #0f172a; }
+    .rm-name small { display: block; margin-top: 1px; font-size: 0.76rem; font-weight: 500; color: #64748b; }
+    .rm-row.is-off .rm-name, .rm-row.is-retired .rm-name { color: #64748b; }
+    .rm-row.is-retired .rm-name { text-decoration: line-through; text-decoration-color: #cbd5e1; }
+    .rm-toggle { display: inline-flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; font-size: 0.84rem; color: #0f172a; white-space: nowrap; }
+    .rm-toggle input { appearance: none; -webkit-appearance: none; position: relative; width: 36px; height: 20px; margin: 0; flex: none; border-radius: 999px; background: #cbd5e1; cursor: pointer; transition: background .15s; }
+    .rm-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.25); transition: transform .15s; }
+    .rm-toggle input:checked { background: var(--primary); }
+    .rm-toggle input:checked::after { transform: translateX(16px); }
+    .rm-toggle input:disabled { opacity: .6; cursor: progress; }
+    .rm-toggle input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .rm-toggle .rm-state { min-width: 78px; }
+    .rm-row.is-off .rm-state { color: #64748b; }
+    .rm-menu { justify-self: end; position: relative; }
+    .rm-menu .kebab { width: 32px !important; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent !important; color: #64748b; font-size: 18px; line-height: 1; cursor: pointer; box-shadow: none; }
+    .rm-menu .kebab:hover { background: #f1f5f9 !important; color: #0f172a; }
+    .rm-menu ul { right: 0; left: auto; min-width: 150px; }
+    .rm-menu .rm-danger { color: #b91c1c !important; }
+    .rm-link { width: auto !important; height: auto; margin: 0; padding: 0; border: 0; background: none !important; color: var(--primary); font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer; box-shadow: none; }
+    .rm-note { margin: 4px 0 12px; font-size: 0.86rem; color: #475569; }
+    /* the Edit / New remark panel: a drawer at the right, under the app header, styled here in full
+       (this page doesn't load the shared pop-up styles, and the app's buttons are otherwise full width) */
+    .rm-panel-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 13000; display: flex; justify-content: flex-end; background: rgba(10, 20, 30, .35); animation: dsFadeIn .15s ease; }
+    .rm-panel { display: flex; flex-direction: column; width: min(480px, 100%); height: 100%; background: #fff; box-shadow: -12px 0 40px rgba(15,23,42,.18); outline: none; }
+    .rm-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--border); }
+    .rm-panel__title { margin: 0; font-size: 1.0625rem; font-weight: 700; color: #0f172a; }
+    .rm-panel__close { flex: none; width: 32px !important; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent !important; color: #64748b; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: none; }
+    .rm-panel__close:hover { background: #f1f5f9 !important; color: #0f172a; }
+    .rm-panel__body { flex: 1 1 auto; overflow-y: auto; padding: 16px 20px; }
+    .rm-panel__foot { display: flex; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--border); }
+    .rm-panel__done { width: auto !important; height: 38px; margin: 0; padding: 0 18px; border: 1px solid var(--border); border-radius: 8px; background: #fff !important; color: #0f172a; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; box-shadow: none; }
+    .rm-panel__done:hover { border-color: #94a3b8; }
+    .rm-panel__line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); font-size: 0.9rem; font-weight: 600; color: #0f172a; }
+    .rm-panel__label { display: block; margin: 0 0 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; }
+    .rm-panel__hint { margin: 8px 0 0; font-size: 0.84rem; color: #b91c1c; }
+    .rm-detail .remarks-list { margin-bottom: 14px; }
+    .rm-empty { margin: 6px 0 14px; color: #64748b; font-size: 0.88rem; }
+    .rm-add { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .rm-add textarea { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.9rem; resize: vertical; }
+    .rm-add .btn, .rm-panel .rt-add .btn { width: auto !important; height: 36px; margin: 0; padding: 0 18px; font-size: 0.86rem; }
+    .rm-panel .rt-add { display: flex; gap: 8px; }
+    .rm-panel .rt-add input { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+    @media (max-width: 560px) { .rm-toggle .rm-state { display: none; } }
+    html[data-appearance="dark"] .rm-name, html[data-appearance="dark"] .rm-toggle, html[data-appearance="dark"] .rm-panel__line { color: var(--ap-text, #f1f5f9); }
+    html[data-appearance="dark"] .rm-panel, html[data-appearance="dark"] .rm-new { background: var(--ap-surface, #1f2933) !important; }
+    @media (max-width: 560px) { .card-collapse-sum, .rs-fold__sum { display: none; } }
+    html[data-appearance="dark"] .rs-fold, html[data-appearance="dark"] .rs-more, html[data-appearance="dark"] #classList .rs-classlist-head, html[data-appearance="dark"] #classList .rs-class-search { background: var(--ap-surface, #1f2933); }
+    html[data-appearance="dark"] .rs-fold__head { background: var(--ap-surface-2, #26313d); }
+    html[data-appearance="dark"] .rs-fold__title, html[data-appearance="dark"] .rs-more > summary, html[data-appearance="dark"] .rs-adv-row b, html[data-appearance="dark"] #globalRemarksCard .rr-title { color: var(--ap-text, #f1f5f9); }
     </style>
     <header class="gp-head gp-scope">
       <div>
         <h1 class="gp-title">Report Settings</h1>
-        <p class="gp-sub"><% var _canPromote = typeof workspaceAccess === 'function' && workspaceAccess().management.promotion; %><% if (_canPromote) { %><a href="/common/management?panel=promotion&page=%2Fpromotion%2Fapply&label=Promotion" data-no-spa target="_top">Go to Promotion &rarr;</a><% } %></p>
       </div>
     </header>
     <% const currentClass = (enrolledClasses && enrolledClasses.find(c => String(c.class_id) === String(classId))) || (enrolledClasses && enrolledClasses[0]); %>
     <% const classOrderIndexMap = {}; (enrolledClasses || []).forEach((cls, idx) => { classOrderIndexMap[String(cls.class_id)] = idx; }); %>
     <% const hasTranscriptFeature = Array.isArray(allowedFeatures) && (allowedFeatures.includes('Official School Transcript') || allowedFeatures.includes('Official Transcript')); %>
     <% const hasSavedRemarks = Array.isArray(remarks) && remarks.length > 0; %>
+    <% const _canPromote = typeof workspaceAccess === 'function' && workspaceAccess().management.promotion; %>
+    <%# One line under each section's name, so a closed section still says where things stand. %>
+    <% const _promoSet = (enrolledClasses || []).filter((cls) => (groupedStatusSettings || []).some((s) => s.classes && s.classes.includes(cls.class_id) && (s.promoted_class || s.repeated_class || (s.cut_off_point !== null && s.cut_off_point !== undefined) || s.school_reopen_date))).length; %>
+    <% const _activeRemarks = (remarks || []).filter((r) => !r.obsolete_at).length; %>
+    <% const _plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`; %>
 
     <% if (setupRequired) { %>
       <div class="empty-panel">
@@ -2463,13 +2653,14 @@
       </div>
     <% } else { %>
 
-    <div class="card" style="margin-bottom:14px;">
-      <div class="section-title">Promotion &amp; grading by class</div>
+    <div class="card" id="rsClassesCard" data-summary="<%= _promoSet %> of <%= _plural((enrolledClasses || []).length, 'class', 'classes') %> have promotion set" style="margin-bottom:14px;">
+      <div class="section-title">Grading &amp; promotion by class</div>
       <div class="class-layout">
         <div class="class-list" id="classList">
           <div class="rs-classlist-head">Classes</div>
-          <% enrolledClasses.forEach((cls, idx) => { const hasSetting = groupedStatusSettings.some(s => s.classes && s.classes.includes(cls.class_id)); %>
-            <button type="button" class="class-button" data-class-id="<%= cls.class_id %>" <%= idx===0 ? 'aria-current="true"' : '' %>>
+          <% if ((enrolledClasses || []).length > 8) { %><input type="search" class="rs-class-search" id="rsClassSearch" placeholder="Find a class" aria-label="Find a class" autocomplete="off"><% } %>
+          <% enrolledClasses.forEach((cls, idx) => { const hasSetting = groupedStatusSettings.some(s => s.classes && s.classes.includes(cls.class_id) && (s.promoted_class || s.repeated_class || (s.cut_off_point !== null && s.cut_off_point !== undefined) || s.school_reopen_date)); %>
+            <button type="button" class="class-button" data-class-id="<%= cls.class_id %>"<% if (idx === 0) { %> aria-current="true"<% } %>>
               <span><%= cls.class_name %></span>
               <span class="rs-cls-status<%= hasSetting ? ' is-set' : '' %>" title="<%= hasSetting ? 'Promotion is set for this class' : 'Promotion isn\'t set for this class yet' %>"><%= hasSetting ? 'Set' : 'Not set' %></span>
             </button>
@@ -2477,6 +2668,9 @@
         </div>
 
         <div class="class-panel">
+          <section class="rs-fold" data-fold="promotion">
+            <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">Promotion</span><span class="rs-fold__sum" data-fold-sum="promotion"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
+            <div class="rs-fold__body" hidden>
           <div id="settingsFormContainer">
             <form id="statusSettingsForm" action="/print/savePromotionSettings" method="POST">
               <input type="hidden" name="classId" id="statusClassId" value="<%= currentClass ? currentClass.class_id : '' %>" />
@@ -2530,7 +2724,7 @@
                       <select class="status-row-field" name="statusRowRepeatedClass[]" data-lazy-classes>
                         <option value="">Select class</option>
                         <% const _pickedRepeated = enrolledClasses.find((optionClass) => rowRepeated === Number(optionClass.class_id)); %>
-                        <% if (_pickedRepeated) { %><option value="<%= _pickedRepeated.class_id %>" selected><%= _picked.class_name %></option><% } %>
+                        <% if (_pickedRepeated) { %><option value="<%= _pickedRepeated.class_id %>" selected><%= _pickedRepeated.class_name %></option><% } %>
                       </select>
 
                       <div class="status-row-cutoff-cell">
@@ -2627,14 +2821,20 @@
                   <div class="status-overview-note">Where this class's students go next, the pass mark and when school reopens.</div>
                 </div>
                 <div class="status-overview-actions rs-action-links">
+                  <% if (_canPromote) { %><a href="/common/management?panel=promotion&page=%2Fpromotion%2Fapply&label=Promotion" data-no-spa target="_top" class="rs-action-link">Run promotion &rarr;</a><% } %>
                   <a href="#" data-noop id="bulkStatusSettingsBtn" class="rs-action-link">Edit</a>
                 </div>
               </div>
               <div id="currentSettingsDisplay" class="status-overview-grid"></div>
             </div>
           </div>
+            </div>
+          </section>
 
 
+          <section class="rs-fold" data-fold="grades">
+            <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">Grade scale</span><span class="rs-fold__sum" data-fold-sum="grades"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
+            <div class="rs-fold__body" hidden>
           <div class="rs-psec">
             <div class="rs-psec__head">
               <h3 class="rs-psec__title">Grades</h3>
@@ -2804,6 +3004,8 @@
 
             </div>
           </div>
+            </div>
+          </section>
           <!-- ── Advanced Display Settings Accordion ── -->
           <div id="advancedDsAccordion" class="rs-adv">
             <button type="button" id="advancedDsToggleBtn" class="rs-adv-toggle" data-onclick="print-reportSettings.1" aria-controls="advancedDsPanel">
@@ -2811,20 +3013,25 @@
                 <span class="rs-adv-toggle__title">What prints on report cards</span>
                 <span class="rs-adv-toggle__sub">Scores, promotion, attendance &amp; lunch, remarks, fees and GPA for this class</span>
               </span>
-              <span id="advancedDsArrow" class="rs-adv-toggle__arrow" aria-hidden="true">▼</span>
+              <span id="advancedDsArrow" class="rs-adv-toggle__arrow" aria-hidden="true">▾</span>
             </button>
             <div id="advancedDsPanel" class="rs-adv__panel" style="display:none;">
               <!-- Populated by renderAdvancedDs(classId) -->
             </div>
           </div>
           <!-- ── /Advanced Display Settings Accordion ── -->
+          <section class="rs-fold" data-fold="gpa" id="gpaFold" hidden>
+            <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">GPA weights &amp; credits</span><span class="rs-fold__sum" data-fold-sum="gpa"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
+            <div class="rs-fold__body" hidden><div id="gpaFoldPanel"></div></div>
+          </section>
         </div>
       </div>
     </div>
 
     <div class="rs-stack">
-      <div class="card" id="reportLayoutCard">
-        <h2>Report Card Layout</h2>
+      <% const _rtCount = ((typeof reportTemplates !== 'undefined' && reportTemplates) || []).length; %>
+      <div class="card" id="reportLayoutCard" data-summary="<%= _rtCount ? _plural(_rtCount, 'layout') + ' to choose from' : 'Standard layout' %>">
+        <h2>Report card layout</h2>
         <div class="notice">Choose how each class's report card looks. Make your own in <a href="/documents" target="_blank" rel="noopener">Docs &amp; sheets</a>.</div>
         <% const _rtList = (typeof reportTemplates !== 'undefined' && reportTemplates) || []; const _rtMap = (typeof reportTemplateMap !== 'undefined' && reportTemplateMap) || {}; %>
         <% if (!_rtList.length) { %>
@@ -2884,130 +3091,88 @@
           Custom editor as a drawer on that section (public/js ... inline script below). reportRemarks.state:
           on, off (the school left it out) or unavailable (the Custom editor isn't set up yet). %>
       <% const rr = locals.reportRemarks || { state: 'unavailable', fields: [] }; %>
-      <div class="card" id="globalRemarksCard">
-        <div class="rr-head">
-          <h2>Report remarks</h2>
-          <% if (rr.state !== 'unavailable') { %>
-          <button type="button" class="rr-add" id="rrAddBtn"<%= rr.state === 'on' ? '' : ' hidden' %><%= locals.canBuildForms ? '' : ' disabled title="Ask your admin for access"' %> data-section="<%= rr.id || '' %>">+ Add remark</button>
-          <% } %>
+      <%# Remarks: one list, "All remarks". Each remark is one line: its name, how many ready-made remarks it
+          has, the "In class" switch (teachers write it from the class: Report remarks' fields, the icon beside
+          each student, and the remark pop-up all follow it; saved at once by /print/classRemarks) and a ⋮ menu
+          (Edit: in class, its ready-made remarks; Retire / Restore and Delete for the school's own). %>
+      <% const _classroomTypes = Array.isArray(classroomRemarkTypes) && classroomRemarkTypes.length ? classroomRemarkTypes : ['teacher']; %>
+      <% const _sectionKeys = new Set(rr.state === 'on' && rr.beside !== false ? (rr.fields || []).map((f) => f.printsAs).filter(Boolean) : []); %>
+      <% const _inClass = (key) => _sectionKeys.has(key) || _classroomTypes.includes(key); %>
+      <% const _rmTypes = [{ key: 'teacher', label: "Teacher's Remarks" }, { key: 'conduct', label: 'Conduct Remarks' }, { key: 'interest', label: 'Interest Remarks' }, { key: 'attitude', label: 'Attitude Remarks' }]
+           .concat((customRemarkTypes || []).filter((t) => !t.obsolete).map((t) => ({ key: t.type_key, label: t.label, custom: true })))
+           .concat((customRemarkTypes || []).filter((t) => t.obsolete).map((t) => ({ key: t.type_key, label: t.label, custom: true, retired: true }))); %>
+      <% const _rmActive = _rmTypes.filter((t) => !t.retired); %>
+      <% const _rmCount = (key) => (remarks || []).filter((r) => r.remark_type === key && !r.obsolete_at).length; %>
+      <div class="card" id="globalRemarksCard" data-summary="<%= _rmActive.filter((t) => _inClass(t.key)).length %> of <%= _plural(_rmActive.length, 'remark') %> in class">
+        <h2>Remarks</h2>
+        <div class="rm-bar">
+          <span class="rm-bar__title">All remarks</span>
+          <button type="button" class="rm-new" id="rmNew">+ New remark</button>
         </div>
-        <% if (rr.state !== 'unavailable') { %>
-        <div class="rr-state" id="rrOn"<%= rr.state === 'on' ? '' : ' hidden' %>>
-          <p class="rr-line">Teachers write these each term. Each one prints on the report card.</p>
-          <div class="rr-chips" id="rrChips"><% rr.fields.forEach(function (f) { %><span class="rr-chip"><%= f.label %></span><% }); %></div>
-        </div>
-        <div class="rr-state" id="rrOff"<%= rr.state === 'off' ? '' : ' hidden' %>>
-          <p class="rr-line">Report remarks is off. <button type="button" class="rr-link" id="rrTurnOn"<%= locals.canBuildForms ? '' : ' disabled title="Ask your admin for access"' %>>Turn on</button></p>
-        </div>
+        <ul class="rm-list" id="rmList" data-term-id="<%= termId %>">
+          <% _rmTypes.forEach((t) => { const on = !t.retired && _inClass(t.key); const n = _rmCount(t.key); %>
+          <li class="rm-row<%= t.retired ? ' is-retired' : (on ? '' : ' is-off') %>" data-remark-key="<%= t.key %>" data-label="<%= t.label %>">
+            <span class="rm-name"><%= t.label %><small><%= t.retired ? 'Retired' : (n ? _plural(n, 'ready-made remark') : 'No ready-made remarks') %></small></span>
+            <% if (!t.retired) { %>
+            <label class="rm-toggle" title="Teachers fill it in class">
+              <input type="checkbox" data-remark-key="<%= t.key %>" aria-label="<%= t.label %>: in class" <%= on ? 'checked' : '' %>>
+              <span class="rm-state"><%= on ? 'In class' : 'Not in class' %></span>
+            </label>
+            <% } else { %><span></span><% } %>
+            <div class="kebab-menu rm-menu">
+              <button type="button" class="kebab" aria-label="More for <%= t.label %>" aria-expanded="false">⋮</button>
+              <ul>
+                <% if (!t.retired) { %><li><a href="#" data-rm-edit>Edit</a></li><% } %>
+                <% if (t.custom) { %>
+                <li><a href="#" class="gr-type-obsolete-btn" data-type-key="<%= t.key %>" data-action="<%= t.retired ? 'restore' : 'obsolete' %>"><%= t.retired ? 'Restore' : 'Retire' %></a></li>
+                <li><a href="#" class="rm-danger" data-rm-delete>Delete</a></li>
+                <% } %>
+              </ul>
+            </div>
+          </li>
+          <% }); %>
+        </ul>
+        <% if (rr.state === 'off') { %>
+        <p class="rm-note" id="rrOff">The icon beside each student is off, so teachers use the remark pop-up. <button type="button" class="rm-link" id="rrTurnOn"<%= locals.canBuildForms ? '' : ' disabled title="Ask your admin for access"' %>>Turn on</button></p>
         <% } %>
-        <div class="notice">Ready-made remarks teachers can pick on report cards.</div>
-        <div class="gr-toolbar">
-          <div class="gr-toolbar-item">
-            <div class="rs-action-links">
-              <a href="#" data-noop id="openCustomRemarkTypeModalBtn" class="rs-action-link">Custom Remarks</a>
-            </div>
-          </div>
-          <div class="gr-toolbar-item">
-          <button type="button" class="gr-accordion-trigger" id="toggleClassroomRemarkTypesBtn" aria-expanded="false">
-            <span>Class Remark Types</span>
-            <span class="gr-arrow">▼</span>
-          </button>
-          </div>
-        </div>
-        <div id="classroomRemarkTypesWrap" class="gr-accordion-panel">
-        <form id="classroomRemarkTypeForm" action="/print/saveClassroomRemarkTypes?classId=<%= classId %>&termId=<%= termId %>" method="POST" style="margin-bottom:0;">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
-            <% const classroomTypes = Array.isArray(classroomRemarkTypes) && classroomRemarkTypes.length ? classroomRemarkTypes : ['teacher']; %>
-            <label style="display:flex;align-items:center;gap:7px;font-size:0.83rem;color:var(--text);"><input type="checkbox" name="classroomRemarkTypes[]" value="teacher" <%= classroomTypes.includes('teacher') ? 'checked' : '' %> /> Teacher's Remarks</label>
-            <label style="display:flex;align-items:center;gap:7px;font-size:0.83rem;color:var(--text);"><input type="checkbox" name="classroomRemarkTypes[]" value="conduct" <%= classroomTypes.includes('conduct') ? 'checked' : '' %> /> Conduct Remarks</label>
-            <label style="display:flex;align-items:center;gap:7px;font-size:0.83rem;color:var(--text);"><input type="checkbox" name="classroomRemarkTypes[]" value="interest" <%= classroomTypes.includes('interest') ? 'checked' : '' %> /> Interest Remarks</label>
-            <label style="display:flex;align-items:center;gap:7px;font-size:0.83rem;color:var(--text);"><input type="checkbox" name="classroomRemarkTypes[]" value="attitude" <%= classroomTypes.includes('attitude') ? 'checked' : '' %> /> Attitude Remarks</label>
-            <% (customRemarkTypes || []).forEach(function(customType){ %>
-              <label style="display:flex;align-items:center;gap:7px;font-size:0.83rem;color:var(--text);"><input type="checkbox" name="classroomRemarkTypes[]" value="<%= customType.type_key %>" <%= classroomTypes.includes(customType.type_key) ? 'checked' : '' %> /> <%= customType.label %></label>
-            <% }); %>
-          </div>
-          <div style="margin-top:8px;display:flex;justify-content:flex-end;">
-            <button type="submit" class="btn btn-secondary" id="saveClassroomRemarkTypesBtn">Save Classroom Popup Types</button>
-          </div>
-        </form>
-        </div>
-        <form id="globalRemarksForm" action="/print/saveRemarks?classId=<%= classId %>&termId=<%= termId %>" method="POST">
-          <div class="gr-remark-head">
-            <div class="gr-remark-title">Ready-made remarks</div>
-            <div class="rs-action-links">
-              <a href="#" data-noop id="add-remark-btn" class="rs-action-link gr-remark-add-link">+ Add another</a>
-            </div>
-          </div>
-          <div id="remarks-container">
-            <div class="form-group remark-item">
-              <div class="remark-item-head">
-                <a href="#" data-noop class="remark-item-remove" aria-label="Remove remark entry">Remove</a>
-              </div>
-              <textarea class="global-remark-textarea" name="remarks[]" required maxlength="150" placeholder="Enter remark (max 150 characters)"></textarea>
-              <div class="form-group">
-                <label>Select Remark Type:</label>
-                <select name="remarkType[]" required>
-                  <option value="teacher">Teacher's Remark</option>
-                  <option value="conduct">Conduct Remark</option>
-                  <option value="interest">Interest Remark</option>
-                  <option value="attitude">Attitude Remark</option>
-                  <% (customRemarkTypes || []).filter(function(customType){ return !customType.obsolete; }).forEach(function(customType){ %>
-                    <option value="<%= customType.type_key %>"><%= customType.label %></option>
-                  <% }); %>
-                </select>
-              </div>
-            </div>
-          </div>
-          <div class="gr-inline-actions">
-            <button type="submit" class="btn" id="saveRemarksBtn">Save Remarks</button>
-          </div>
-        </form>
-        <div class="table-wrapper">
-          <button type="button" class="gr-accordion-trigger" id="toggleSavedRemarksBtn" aria-expanded="false" style="margin-top:14px;">
-            <span>Saved Remarks</span>
-            <span class="gr-arrow">▼</span>
-          </button>
-          <div class="gr-accordion-panel" id="savedRemarksWrap">
-          <div class="remarks-list" id="savedRemarksList">
-            <% if (!hasSavedRemarks) { %>
-              <div class="empty-inline">No remarks saved yet.</div>
-            <% } else { %>
-              <% const builtinRemarkTypes = [
-                { type_key: 'teacher', label: "Teacher's Remarks" },
-                { type_key: 'conduct', label: 'Conduct Remarks' },
-                { type_key: 'interest', label: 'Interest Remarks' },
-                { type_key: 'attitude', label: 'Attitude Remarks' },
-              ];
-              const allRemarkTypeRows = [...builtinRemarkTypes, ...((customRemarkTypes || []).map(function(customType){ return { type_key: customType.type_key, label: customType.label }; }))];
-              %>
-              <% allRemarkTypeRows.forEach(function(typeRow){ const type = typeRow.type_key; const label = typeRow.label; if(remarks.some(r=>r.remark_type===type)){ %>
-                <h3 style="margin:10px 0 6px;color:var(--primary);"><%= label %></h3>
-                <% remarks.filter(r=>r.remark_type===type).sort(function(a, b){ return (a.obsolete_at ? 1 : 0) - (b.obsolete_at ? 1 : 0); }).forEach(function(remark){ %>
-                  <div class="remark-row<%= remark.obsolete_at ? ' is-obsolete' : '' %>">
-                    <span class="remark-text"><span class="remark-text__body"><%= remark.remark %></span><% if (remark.obsolete_at) { %> <span class="obs-tag" title="Kept on report cards that use it; not offered to teachers">Obsolete</span><% } %></span>
-                    <div class="kebab-menu" data-remark-id="<%= remark.id %>">
-                      <button type="button" class="kebab" aria-label="More actions" aria-expanded="false">⋮</button>
-                      <ul>
-                        <li><a href="#" data-obsolete-kind="remark" data-obsolete-id="<%= remark.id %>" data-obsolete-action="<%= remark.obsolete_at ? 'restore' : 'obsolete' %>"><%= remark.obsolete_at ? 'Restore' : 'Make obsolete' %></a></li>
-                        <li><a href="/print/deleteRemark/<%= remark.id %>?classId=<%= classId %>&termId=<%= termId %>" data-no-spa data-confirm-message="Delete this remark permanently?&#10;&#10;A remark already on report cards can't be deleted; make it obsolete instead.">Delete</a></li>
-                      </ul>
-                    </div>
-                  </div>
-                <% }); %>
-              <% } }); %>
-            <% } %>
-          </div>
-          </div>
-        </div>
 
+        <%# What Edit shows for each remark: its ready-made remarks and a box to add one. Moved into the
+            Edit panel while it's open (the menus and forms in it keep working there). %>
+        <div id="rmDetails" hidden>
+          <% _rmActive.forEach((t) => { const own = (remarks || []).filter((r) => r.remark_type === t.key).sort((a, b) => (a.obsolete_at ? 1 : 0) - (b.obsolete_at ? 1 : 0)); %>
+          <div class="rm-detail" data-remark-key="<%= t.key %>">
+            <div class="remarks-list">
+              <% if (!own.length) { %><p class="rm-empty">No ready-made remarks yet.</p><% } %>
+              <% own.forEach(function (remark) { %>
+              <div class="remark-row<%= remark.obsolete_at ? ' is-obsolete' : '' %>">
+                <span class="remark-text"><span class="remark-text__body"><%= remark.remark %></span><% if (remark.obsolete_at) { %> <span class="obs-tag" title="Kept on report cards that use it; not offered to teachers">Obsolete</span><% } %></span>
+                <div class="kebab-menu" data-remark-id="<%= remark.id %>">
+                  <button type="button" class="kebab" aria-label="More actions" aria-expanded="false">⋮</button>
+                  <ul>
+                    <li><a href="#" data-obsolete-kind="remark" data-obsolete-id="<%= remark.id %>" data-obsolete-action="<%= remark.obsolete_at ? 'restore' : 'obsolete' %>"><%= remark.obsolete_at ? 'Restore' : 'Make obsolete' %></a></li>
+                    <li><a href="/print/deleteRemark/<%= remark.id %>?classId=<%= classId %>&termId=<%= termId %>" data-no-spa data-confirm-message="Delete this remark permanently?&#10;&#10;A remark already on report cards can't be deleted; make it obsolete instead.">Delete</a></li>
+                  </ul>
+                </div>
+              </div>
+              <% }); %>
+            </div>
+            <form class="rm-add" action="/print/saveRemarks?classId=<%= classId %>&termId=<%= termId %>" method="POST" data-no-spa>
+              <input type="hidden" name="remarkType[]" value="<%= t.key %>">
+              <textarea name="remarks[]" maxlength="150" rows="2" required placeholder="Add a ready-made remark (up to 150 characters)" aria-label="New ready-made remark"></textarea>
+              <button type="submit" class="btn">Add</button>
+            </form>
+          </div>
+          <% }); %>
+        </div>
         <div id="customRemarkTypeModal" class="gr-modal-overlay" data-popup-lift aria-hidden="true">
           <div class="gr-modal-card" role="dialog" aria-modal="true" aria-labelledby="customRemarkTypeModalTitle">
             <div class="gr-modal-head">
-              <h3 id="customRemarkTypeModalTitle" class="gr-modal-title">Custom remark type</h3>
+              <h3 id="customRemarkTypeModalTitle" class="gr-modal-title">Remark types</h3>
               <button type="button" class="gr-modal-close" id="closeCustomRemarkTypeModalBtn" aria-label="Close">x</button>
             </div>
-            <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center;">
-              <input type="text" id="customRemarkTypeInput" maxlength="60" placeholder="Name" style="min-width:0;padding:6px 10px;font-size:0.86rem;" />
+            <div class="rt-add">
+              <input type="text" id="customRemarkTypeInput" maxlength="60" placeholder="New remark type, e.g. Principal's remarks" aria-label="New remark type" />
+              <button type="button" class="btn" id="createCustomRemarkTypeBtn">Add</button>
             </div>
             <div id="customRemarkTypeMsg" style="min-height:16px;margin-top:6px;font-size:0.76rem;color:var(--muted);"></div>
             <div id="customRemarkTypeList" class="gr-type-list">
@@ -3025,8 +3190,7 @@
               <% } %>
             </div>
             <div class="pf-footer">
-              <button type="button" class="btn btn-secondary" id="cancelCustomRemarkTypeBtn">Cancel</button>
-              <button type="button" class="btn" id="createCustomRemarkTypeBtn">Save</button>
+              <button type="button" class="btn btn-secondary" id="cancelCustomRemarkTypeBtn">Done</button>
             </div>
           </div>
         </div>
@@ -3034,8 +3198,10 @@
 
 
 
-      <div class="card">
-        <h2>Signature Management</h2>
+      <% const _sigCount = signatureGroups ? Object.values(signatureGroups).filter((g) => !g.obsolete).length : 0; %>
+      <% const _tsigCount = (hasTranscriptFeature && transcriptSignatureGroups) ? Object.values(transcriptSignatureGroups).filter((g) => !g.obsolete).length : 0; %>
+      <div class="card" id="rsSignaturesCard" data-summary="<%= _plural(_sigCount, 'report card signature') %><%= hasTranscriptFeature ? ' · ' + _plural(_tsigCount, 'transcript signature') : '' %>">
+        <h2>Signatures</h2>
         <div class="rs-sig-cols">
         <section class="rs-sig-col" aria-label="Report card signatures">
         <h3 class="rs-sig-col__title">Report cards</h3>
@@ -3221,8 +3387,9 @@
 
       <% if (hasTranscriptFeature && Array.isArray(locals.transcriptDesigns) && locals.featureOn && featureOn('transcript_designs')) { %>
       <%- include('../partials/transcriptDesignThumbs') %>
-      <div class="card" id="transcriptDesignCard">
-        <h2>Transcript Design</h2>
+      <% const _tdCurrent = (transcriptDesigns || []).find((d) => d.key === transcriptDesign); %>
+      <div class="card" id="transcriptDesignCard" data-summary="<%= _tdCurrent ? _tdCurrent.name + ' design' : '' %>">
+        <h2>Transcript design</h2>
         <div class="rs-td-grid" role="radiogroup" aria-label="Transcript design">
           <% transcriptDesigns.forEach((d) => { %>
             <label class="rs-td-option">
@@ -3493,8 +3660,9 @@
       setAccordionOpen(toggleSavedRemarksBtn, savedRemarksWrap, nextOpen);
     });
 
-    setAccordionOpen(toggleClassroomRemarkTypesBtn, classroomRemarkTypesWrap, false);
-    setAccordionOpen(toggleSavedRemarksBtn, savedRemarksWrap, false);
+    // Their sections (Ready-made remarks, Advanced) open and close them now.
+    if (classroomRemarkTypesWrap) classroomRemarkTypesWrap.style.display = 'block';
+    if (savedRemarksWrap) savedRemarksWrap.style.display = 'block';
 
     document.getElementById('createCustomRemarkTypeBtn')?.addEventListener('click', async () => {
       const inputEl = document.getElementById('customRemarkTypeInput');
@@ -3663,7 +3831,8 @@
         drawer.remove();
         drawer = null;
         frame = null;
-        refreshReportRemarks();
+        // The one list on this page is drawn from the section: show it as it is now.
+        window.location.reload();
       }
       async function refreshReportRemarks() {
         try {
@@ -3798,12 +3967,10 @@
       <% }); %>
     <% }); %>
 
-    const scoreRemarksMap = {};
-    <% const allScoreRemarks = JSON.parse(JSON.stringify(scoreRemarks)); %>
-    <% allScoreRemarks.forEach(function(remark){ %>
-      if(!scoreRemarksMap['<%= remark.class_id %>']) scoreRemarksMap['<%= remark.class_id %>'] = [];
-      scoreRemarksMap['<%= remark.class_id %>'].push(<%- JSON.stringify(remark) %>);
-    <% }); %>
+    // Each remark is sent once, grouped by class (not one statement per remark).
+    const scoreRemarksMap = <%- JSON.stringify((scoreRemarks || []).reduce(function (groups, remark) { (groups[String(remark.class_id)] = groups[String(remark.class_id)] || []).push(remark); return groups; }, {})) %>;
+    // The classes the school has, sent once for the score, signature and transcript pickers.
+    const enrolledClassesShared = <%- JSON.stringify(enrolledClasses) %>;
 
     // ---- Display Settings data (must be defined before loadClassSettings is called) ----
     const allDisplaySettingsMap = <%- JSON.stringify(allDisplaySettingsMap) %>;
@@ -3823,9 +3990,8 @@
           <select class="ds-gpa-level" data-subject-id="${subject.subject_id}" aria-label="Level of ${dsEsc(subject.subject_name)}">${opt('', 'Regular', current)}${opt('honors', 'Honors', current)}${opt('ap', 'AP / IB', current)}</select>
           ${creditsOn ? `<input type="number" class="ds-gpa-credits" data-subject-id="${subject.subject_id}" min="0" max="20" step="0.25" placeholder="1" value="${credits}" aria-label="Credits of ${dsEsc(subject.subject_name)}" title="Credits (empty: 1)">` : ''}</div>`;
       }).join('');
-      return `<div id="dsGpaWeights" style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;">
-        <p class="ds-adv-section-label">GPA weights</p>
-        <p style="margin:0 0 8px;color:var(--muted);font-size:12.5px;">A passing grade in an Honors or AP / IB subject adds these points to the weighted GPA, shown beside the unweighted one on report cards and transcripts. The weights are the school's; the levels below are this class's subjects.${creditsOn ? ' Each subject counts toward GPA by its credits (empty counts as 1): GPA is grade points × credits, divided by credits.' : ''}</p>
+      return `<div id="dsGpaWeights">
+        <p class="rs-gpa-note">Honors and AP / IB add these points to a passing grade in the weighted GPA. Subject levels and credits are this class's.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <label class="ds-adv-flat-lbl">Honors adds <input type="number" id="dsGpaHonors" min="0" max="2" step="0.05" value="${Number(gpaWeights.honors)}" style="width:72px;" ${gpaWeights.canSetBonuses ? '' : 'disabled'}></label>
           <label class="ds-adv-flat-lbl">AP / IB adds <input type="number" id="dsGpaAp" min="0" max="2" step="0.05" value="${Number(gpaWeights.ap)}" style="width:72px;" ${gpaWeights.canSetBonuses ? '' : 'disabled'}></label>
@@ -5023,7 +5189,11 @@
       applyGradePresentationStateToControls(gradeState);
 
       focusStatusRow(classId);
-      classButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.classId === String(classId)));
+      classButtons.forEach((btn) => {
+        const chosen = btn.dataset.classId === String(classId);
+        btn.classList.toggle('active', chosen);
+        if (chosen) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current');
+      });
       
       // Update selected class name for grade/score rules
       const selectedClass = enrolledClassesData.find(c => c.class_id == classId);
@@ -5792,7 +5962,7 @@
     const gradeRuleRowTemplate = document.getElementById('gradeRuleRowTemplate');
     const addGradeRuleRowBtn = document.getElementById('addGradeRuleRowBtn');
 
-    const enrolledClassesForScore = <%- JSON.stringify(enrolledClasses) %>;
+    const enrolledClassesForScore = enrolledClassesShared;
     const activeClassesForUniformScaling = enrolledClassesForScore.filter((cls) => !cls.obsolete_at);
     const sortedEnrolledClassesForScore = [...enrolledClassesForScore];
     const classOrderIndexById = new Map(
@@ -6858,7 +7028,7 @@
     // Populate signature class checkboxes with only unassigned classes
     function populateSignatureCheckboxes(excludeClasses = []) {
       const signatureClassCheckboxes = document.getElementById('signatureClassCheckboxes');
-      const enrolledClassesForSig = <%- JSON.stringify(enrolledClasses) %>;
+      const enrolledClassesForSig = enrolledClassesShared;
       const assignedClassIds = <%- JSON.stringify(Object.values(signatureGroups || {}).flatMap(sig => sig.classes.map(c => c.class_id))) %>;
       
       const availableClasses = enrolledClassesForSig.filter(cls => 
@@ -6917,7 +7087,7 @@
     document.querySelectorAll('.add-classes-link').forEach(link => {
       link.addEventListener('click', async () => {
         const signaturePath = link.dataset.signaturePath;
-        const enrolledClassesForSig = <%- JSON.stringify(enrolledClasses) %>;
+        const enrolledClassesForSig = enrolledClassesShared;
         const assignedClassIds = <%- JSON.stringify(Object.values(signatureGroups || {}).flatMap(sig => sig.classes.map(c => c.class_id))) %>;
         const availableClasses = enrolledClassesForSig.filter(cls => !assignedClassIds.includes(cls.class_id));
         
@@ -7021,7 +7191,7 @@
 
     function populateTranscriptSignatureCheckboxes() {
       const transcriptSigCheckboxes = document.getElementById('transcriptSignatureClassCheckboxes');
-      const enrolledClassesForTranscript = <%- JSON.stringify(enrolledClasses) %>;
+      const enrolledClassesForTranscript = enrolledClassesShared;
       const assignedTranscriptClassIds = <%- JSON.stringify(Object.values(transcriptSignatureGroups || {}).flatMap(sig => sig.classes.map(c => c.class_id))) %>;
       
       const availableClasses = enrolledClassesForTranscript.filter(cls => 
@@ -7078,7 +7248,7 @@
     document.querySelectorAll('.add-transcript-classes-link').forEach(link => {
       link.addEventListener('click', async () => {
         const signaturePath = link.dataset.signaturePath;
-        const enrolledClassesForTranscript = <%- JSON.stringify(enrolledClasses) %>;
+        const enrolledClassesForTranscript = enrolledClassesShared;
         const assignedTranscriptClassIds = <%- JSON.stringify(Object.values(transcriptSignatureGroups || {}).flatMap(sig => sig.classes.map(c => c.class_id))) %>;
         const availableClasses = enrolledClassesForTranscript.filter(cls => !assignedTranscriptClassIds.includes(cls.class_id));
         
@@ -7451,7 +7621,9 @@
         .join('');
     }
 
-    const _dsXIcon = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+    // A function, not a const: the panel can be drawn before this line has run, and a column
+    // switched off made the whole panel come up blank.
+    function dsXIcon() { return '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'; }
 
     function buildMasterGroupHtml(cat, label, items, masterOn, itemsState) {
       if (items.length === 0) {
@@ -7464,7 +7636,7 @@
       }
       const subOpen = !masterOn;
       const banner = !masterOn
-        ? `<div class="ds-master-off-banner" style="display:flex;align-items:center;gap:5px;margin-bottom:5px;padding:4px 8px;font-size:11px;color:#b91c1c;font-weight:600;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;">${_dsXIcon} Column disabled — all excluded</div>`
+        ? `<div class="ds-master-off-banner" style="display:flex;align-items:center;gap:5px;margin-bottom:5px;padding:4px 8px;font-size:11px;color:#b91c1c;font-weight:600;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;">${dsXIcon()} Column disabled — all excluded</div>`
         : '';
       const itemsHtml = items.map(a => {
         const checked = masterOn && itemsState[a.title] !== false;
@@ -7479,7 +7651,7 @@
             <input type="checkbox" class="ds-adv-master" data-cat="${cat}" style="accent-color:var(--primary);cursor:pointer;" ${masterOn ? 'checked' : ''}>
             <span>${dsEsc(label)}</span>
           </label>
-          <span class="ds-arrow" style="font-size:10px;color:var(--muted);transition:transform 0.2s;${subOpen ? 'transform:rotate(180deg)' : ''}">▼</span>
+          <span class="ds-arrow" style="font-size:10px;color:var(--muted);transition:transform 0.2s;${subOpen ? 'transform:rotate(180deg)' : ''}">▾</span>
         </div>
         <div class="ds-adv-sub" style="display:${subOpen ? 'block' : 'none'};">
           ${banner}${itemsHtml}
@@ -7568,7 +7740,7 @@
         gradeKey: ['Grade key', 'What each grade letter means.'],
         attendance: ['Attendance', 'Days present out of school days.'],
         lunch: ['Overall lunch', 'Days with lunch out of the days it was taken.'],
-        promotion: ['Promotion', 'Promoted, repeated, or the class they move to.'],
+        promotion: ['Promotion status', 'Promoted, repeated, or the class they move to.'],
         choiceResults: ['Choice results', 'Answers like Yes / No from assessments.'],
         customSections: ['Custom editor forms', 'Forms from the Custom editor that print on report cards.'],
         gpa: ['GPA', '4.0 scale: A 4 · B 3 · C 2 · D 1 · F 0.'],
@@ -7796,8 +7968,6 @@
         <div class="rs-groups">
           <div class="rs-col">
             ${group('Scores', 'The columns of the scores table.', scoresHtml)}
-            ${group('Subject scaling', 'Give every subject the same maximum score.', uniformScalingHtml)}
-            ${group('Fees (PayGira)', 'Bills and payments on the report card.', paygiraHtml)}
           </div>
           <div class="rs-col">
             ${group('Promotion', '', activatePromotionRow + secRow('promotion'))}
@@ -7806,21 +7976,34 @@
             ${group('Also on the report card', '', secRow('gradeKey') + secRow('choiceResults') + secRow('gpa') + secRow('customSections') + cfSectionsHtml)}
           </div>
         </div>
+        ${(String(uniformScalingHtml).trim() || String(paygiraHtml).trim()) ? `
+        <details class="rs-more" data-fold-details="prints-advanced">
+          <summary>Advanced<span>Subject scaling and fees</span></summary>
+          <div class="rs-groups">
+            <div class="rs-col">${group('Subject scaling', 'Give every subject the same maximum score.', uniformScalingHtml)}</div>
+            <div class="rs-col">${group('Fees (PayGira)', 'Bills and payments on the report card.', paygiraHtml)}</div>
+          </div>
+        </details>` : ''}
         <div class="rs-adv-foot">
           <button type="button" id="advDsSaveBtn" class="btn">Save</button>
           <span id="advDsSaveMsg" style="font-size:12px;color:#16a34a;font-weight:600;display:none;animation:dsFadeIn 0.3s ease;">✓ Saved</span>
-        </div>${gpaHtml ? `<section class="rs-group rs-group--gpa">${gpaHtml}</section>` : ''}`;
+        </div>`;
+      const gpaRoot = document.getElementById('gpaFoldPanel');
+      const gpaFold = document.getElementById('gpaFold');
+      if (gpaRoot) gpaRoot.innerHTML = gpaHtml || '';
+      if (gpaFold) gpaFold.hidden = !gpaHtml;
+      window.rsFoldSummaries && window.rsFoldSummaries();
 
       // GPA weights save on their own (the school's bonuses, this class's subject levels).
-      panel.querySelector('#dsGpaSave')?.addEventListener('click', async () => {
+      gpaRoot?.querySelector('#dsGpaSave')?.addEventListener('click', async () => {
         const levels = {};
-        panel.querySelectorAll('.ds-gpa-level').forEach((select) => { levels[select.dataset.subjectId] = select.value; });
+        gpaRoot.querySelectorAll('.ds-gpa-level').forEach((select) => { levels[select.dataset.subjectId] = select.value; });
         const credits = {};
-        panel.querySelectorAll('.ds-gpa-credits').forEach((input) => { credits[input.dataset.subjectId] = input.value.trim(); });
-        const msg = panel.querySelector('#dsGpaMsg');
+        gpaRoot.querySelectorAll('.ds-gpa-credits').forEach((input) => { credits[input.dataset.subjectId] = input.value.trim(); });
+        const msg = gpaRoot.querySelector('#dsGpaMsg');
         try {
           const response = await fetch('/print/gpaSettings', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ ...(gpaWeights.canSetBonuses ? { honors: panel.querySelector('#dsGpaHonors').value, ap: panel.querySelector('#dsGpaAp').value } : {}), levels, ...(Object.keys(credits).length ? { credits } : {}) }) });
+            body: JSON.stringify({ ...(gpaWeights.canSetBonuses ? { honors: gpaRoot.querySelector('#dsGpaHonors').value, ap: gpaRoot.querySelector('#dsGpaAp').value } : {}), levels, ...(Object.keys(credits).length ? { credits } : {}) }) });
           const result = await response.json();
           if (!result.success) throw new Error(result.error || 'Not saved.');
           gpaWeights.honors = result.honors; gpaWeights.ap = result.ap;
@@ -8419,7 +8602,7 @@
       if (!banner) {
         banner = document.createElement('div'); banner.className = 'ds-master-off-banner';
         banner.style.cssText = 'display:flex;align-items:center;gap:5px;margin-bottom:5px;padding:4px 8px;font-size:11px;color:#b91c1c;font-weight:600;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;';
-        banner.innerHTML = _dsXIcon + ' Column disabled — all excluded';
+        banner.innerHTML = dsXIcon() + ' Column disabled — all excluded';
         sub.insertBefore(banner, sub.firstChild);
       } else { banner.style.display = 'flex'; }
     }
@@ -8961,45 +9144,277 @@
       }
     });
 
-    // ── Collapsible cards ──
-    (function initCardCollapse() {
-      const isLarge = window.innerWidth >= 960;
+
+    // ── Remarks: "All remarks", one line each: the In class switch saves at once; ⋮ › Edit opens a panel ──
+    (function initRemarkList() {
+      const list = document.getElementById('rmList');
+      if (!list) return;
+      const termId = list.dataset.termId;
+      const toast = (text, bad) => { if (typeof showToast === 'function') showToast(text, bad); };
+      const switches = () => Array.from(list.querySelectorAll('input[data-remark-key]'));
+      const paint = (box) => {
+        const row = box.closest('.rm-row');
+        row.classList.toggle('is-off', !box.checked);
+        const state = row.querySelector('.rm-state');
+        if (state) state.textContent = box.checked ? 'In class' : 'Not in class';
+      };
+      const summary = () => {
+        const sum = document.querySelector('#globalRemarksCard .card-collapse-sum');
+        const all = switches();
+        if (sum) sum.textContent = `${all.filter((b) => b.checked).length} of ${all.length} remark${all.length === 1 ? '' : 's'} in class`;
+      };
+      async function saveInClass(extraKey) {
+        const keys = switches().filter((box) => box.checked).map((box) => box.dataset.remarkKey);
+        if (extraKey && !keys.includes(extraKey)) keys.push(extraKey);
+        const response = await fetch('/print/classRemarks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ inClass: keys, termId }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success) throw new Error(result.message || 'Not saved.');
+      }
+      // In class: saved straight away; the last one can't be switched off.
+      list.addEventListener('change', async (event) => {
+        const box = event.target.closest('input[data-remark-key]');
+        if (!box) return;
+        if (!switches().some((b) => b.checked)) { box.checked = true; toast('Keep at least one remark in class.', true); return; }
+        paint(box); summary();
+        switches().forEach((b) => { b.disabled = true; });
+        try { await saveInClass(); toast(box.checked ? 'In class: teachers fill it in.' : 'Not in class any more.'); }
+        catch (error) { box.checked = !box.checked; paint(box); summary(); toast(error.message, true); }
+        finally { switches().forEach((b) => { b.disabled = false; }); }
+        syncPanelSwitch();
+      });
+
+      // The Edit panel (and the New remark panel): the app's standard side panel, under the header.
+      let panel = null;
+      let detail = null;
+      const details = document.getElementById('rmDetails');
+      function closePanel() {
+        if (!panel) return;
+        if (detail && details) details.appendChild(detail);
+        detail = null;
+        panel.remove();
+        panel = null;
+        try { sessionStorage.removeItem('rm-edit'); } catch (_) {}
+      }
+      function openPanel(title, build) {
+        closePanel();
+        const header = window.parent === window ? document.getElementById('top-header') : null;
+        panel = document.createElement('div');
+        panel.className = 'rm-panel-wrap';
+        panel.style.top = (header ? Math.round(header.getBoundingClientRect().bottom) : 0) + 'px';
+        panel.innerHTML = '<div class="rm-panel" role="dialog" aria-modal="true" aria-labelledby="rmPanelTitle">'
+          + '<div class="rm-panel__head"><h3 class="rm-panel__title" id="rmPanelTitle"></h3><button type="button" class="rm-panel__close" aria-label="Close">&times;</button></div>'
+          + '<div class="rm-panel__body"></div><div class="rm-panel__foot"><button type="button" class="rm-panel__done" data-rm-done>Done</button></div></div>';
+        panel.querySelector('#rmPanelTitle').textContent = title;
+        build(panel.querySelector('.rm-panel__body'));
+        panel.addEventListener('click', (event) => {
+          if (event.target === panel || event.target.closest('.rm-panel__close, [data-rm-done]')) closePanel();
+        });
+        document.body.appendChild(panel);
+        // Focus goes to the panel itself (keyboard users start there), or to the name box of a new remark.
+        const box = panel.querySelector('.rm-panel');
+        box.tabIndex = -1;
+        (panel.querySelector('#rmNewName') || box).focus({ preventScroll: true });
+      }
+      document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && panel) closePanel(); });
+      function syncPanelSwitch() {
+        if (!panel) return;
+        const mirror = panel.querySelector('[data-rm-mirror]');
+        if (!mirror) return;
+        const box = list.querySelector(`input[data-remark-key="${CSS.escape(mirror.dataset.rmMirror)}"]`);
+        if (box) { mirror.checked = box.checked; mirror.nextElementSibling.textContent = box.checked ? 'In class' : 'Not in class'; }
+      }
+      function openEdit(key) {
+        const row = list.querySelector(`.rm-row[data-remark-key="${CSS.escape(key)}"]`);
+        if (!row) return;
+        openPanel(row.dataset.label, (body) => {
+          const box = row.querySelector('input[data-remark-key]');
+          if (box) {
+            const line = document.createElement('div');
+            line.className = 'rm-panel__line';
+            line.innerHTML = '<span>Teachers fill it in class</span><label class="rm-toggle"><input type="checkbox" data-rm-mirror=""><span class="rm-state"></span></label>';
+            const mirror = line.querySelector('input');
+            mirror.dataset.rmMirror = key;
+            mirror.addEventListener('change', () => { box.checked = mirror.checked; box.dispatchEvent(new Event('change', { bubbles: true })); });
+            body.appendChild(line);
+          }
+          const heading = document.createElement('p');
+          heading.className = 'rm-panel__label';
+          heading.textContent = 'Ready-made remarks teachers can pick';
+          body.appendChild(heading);
+          detail = details && details.querySelector(`.rm-detail[data-remark-key="${CSS.escape(key)}"]`);
+          if (detail) body.appendChild(detail);
+        });
+        syncPanelSwitch();
+        try { sessionStorage.setItem('rm-edit', key); } catch (_) {}
+      }
+      list.addEventListener('click', async (event) => {
+        const edit = event.target.closest('[data-rm-edit]');
+        const del = event.target.closest('[data-rm-delete]');
+        if (!edit && !del) return;
+        event.preventDefault();
+        event.target.closest('.kebab-menu')?.classList.remove('open');
+        const row = event.target.closest('.rm-row');
+        if (edit) return openEdit(row.dataset.remarkKey);
+        // Delete one of the school's own remarks (one in use can only be retired)
+        if (!await window.appConfirm(`Delete "${row.dataset.label}"?`)) return;
+        try {
+          const response = await fetch('/print/deleteCustomRemarkTypeAjax', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ typeKey: row.dataset.remarkKey }) });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 409 && result.canObsolete) {
+            if (await window.appConfirm(result.message + '\n\nRetire it instead?')) await setObsoleteState('/print/obsolete', { kind: 'remarkType', id: row.dataset.remarkKey, action: 'obsolete' });
+            return;
+          }
+          if (!response.ok || !result.success) throw new Error(result.message || 'Not deleted.');
+          window.location.reload();
+        } catch (error) { toast(error.message, true); }
+      });
+      // New remark: a name, then it's in class straight away.
+      document.getElementById('rmNew')?.addEventListener('click', () => {
+        openPanel('New remark', (body) => {
+          body.innerHTML = '<label class="rm-panel__label" for="rmNewName">Name</label>'
+            + '<div class="rt-add"><input type="text" id="rmNewName" maxlength="60" placeholder="e.g. Principal\'s remarks" autocomplete="off"><button type="button" class="btn" id="rmNewAdd">Add</button></div>'
+            + '<p class="rm-panel__hint" id="rmNewMsg" role="status"></p>';
+          const name = body.querySelector('#rmNewName');
+          const add = body.querySelector('#rmNewAdd');
+          const msg = body.querySelector('#rmNewMsg');
+          const create = async () => {
+            const label = name.value.trim();
+            if (label.length < 3) { msg.textContent = 'Use at least 3 characters.'; return; }
+            add.disabled = true; add.textContent = 'Adding…';
+            try {
+              const response = await fetch('/print/createCustomRemarkTypeAjax', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ label }) });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok || !result.success) throw new Error(result.message || 'Not added.');
+              const key = result.created && result.created.type_key;
+              if (key) await saveInClass(key);
+              window.location.reload();
+            } catch (error) { msg.textContent = error.message; add.disabled = false; add.textContent = 'Add'; }
+          };
+          add.addEventListener('click', create);
+          name.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); create(); } });
+        });
+      });
+      // Back after adding a ready-made remark (the form reloads the page): the same remark's panel.
+      try { const again = sessionStorage.getItem('rm-edit'); if (again) openEdit(again); } catch (_) {}
+    })();
+
+    // ── Sections ──
+    // Every card and every part inside a class starts closed, with its name and where it stands on
+    // its header line; it opens on a click. What was open is remembered for the tab (sessionStorage),
+    // so a save that reloads the page comes back to the same place.
+    (function initSections() {
+      const KEY = 'rs-open:v1';
+      let open;
+      try { open = new Set(JSON.parse(sessionStorage.getItem(KEY) || '[]')); } catch (_) { open = new Set(); }
+      const remember = (key, isOpen) => {
+        if (!key) return;
+        if (isOpen) open.add(key); else open.delete(key);
+        try { sessionStorage.setItem(KEY, JSON.stringify([...open])); } catch (_) {}
+      };
+
+      // Cards
       document.querySelectorAll('.card').forEach((card, index) => {
         if (card.classList.contains('collapsible-card')) return;
-        // First card = "Class-specific Status Settings" — keep open on large screens
-        const isStatusCard = index === 0;
         const header = card.querySelector(':scope > h2, :scope > .section-title');
         if (!header) return;
-
+        const key = 'card:' + (card.id || index);
         card.classList.add('collapsible-card');
-
-        // Arrow indicator
-        const arrow = document.createElement('span');
-        arrow.className = 'card-collapse-arrow';
-        arrow.textContent = '▼';
-
-        // Wrap header in clickable div
         const hdr = document.createElement('div');
         hdr.className = 'card-collapse-hdr';
+        hdr.setAttribute('role', 'button');
+        hdr.tabIndex = 0;
         header.parentNode.insertBefore(hdr, header);
         hdr.appendChild(header);
+        const sum = document.createElement('span');
+        sum.className = 'card-collapse-sum';
+        sum.textContent = card.dataset.summary || '';
+        hdr.appendChild(sum);
+        const arrow = document.createElement('span');
+        arrow.className = 'card-collapse-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = '▾';
         hdr.appendChild(arrow);
-
-        // Wrap remaining card content in a collapsible body div
         const body = document.createElement('div');
         body.className = 'card-collapse-body';
-        while (hdr.nextSibling) {
-          body.appendChild(hdr.nextSibling);
-        }
+        while (hdr.nextSibling) body.appendChild(hdr.nextSibling);
         card.appendChild(body);
+        const set = (isOpen) => {
+          card.classList.toggle('collapsed', !isOpen);
+          hdr.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        };
+        const flip = () => { const isOpen = card.classList.contains('collapsed'); set(isOpen); remember(key, isOpen); };
+        hdr.addEventListener('click', flip);
+        hdr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+        set(open.has(key));
+      });
 
-        // Toggle on click
-        hdr.addEventListener('click', () => card.classList.toggle('collapsed'));
+      // Parts inside a card
+      const setFold = (fold, isOpen) => {
+        const head = fold.querySelector(':scope > .rs-fold__head');
+        const body = fold.querySelector(':scope > .rs-fold__body');
+        if (!head || !body) return;
+        head.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        body.hidden = !isOpen;
+      };
+      document.addEventListener('click', (e) => {
+        const head = e.target.closest('.rs-fold__head');
+        if (!head) return;
+        const fold = head.closest('.rs-fold');
+        const isOpen = head.getAttribute('aria-expanded') !== 'true';
+        setFold(fold, isOpen);
+        remember('fold:' + fold.dataset.fold, isOpen);
+      });
+      document.querySelectorAll('.rs-fold').forEach((fold) => setFold(fold, open.has('fold:' + fold.dataset.fold)));
 
-        // Initial state: large screen keeps status card open, all others collapsed everywhere
-        if (!isLarge || !isStatusCard) {
-          card.classList.add('collapsed');
-        }
+      // "What prints on report cards" keeps its own opener (toggleAdvancedDsPanel)
+      const printsBtn = document.getElementById('advancedDsToggleBtn');
+      if (printsBtn) {
+        printsBtn.setAttribute('aria-expanded', 'false');
+        printsBtn.addEventListener('click', () => setTimeout(() => remember('fold:prints', printsBtn.getAttribute('aria-expanded') === 'true'), 0));
+        if (open.has('fold:prints') && typeof window.toggleAdvancedDsPanel === 'function') window.toggleAdvancedDsPanel();
+      }
+      // Advanced, inside "What prints" (drawn again for each class)
+      document.addEventListener('toggle', (e) => {
+        const details = e.target;
+        if (details && details.matches && details.matches('details[data-fold-details]')) remember('fold:' + details.dataset.foldDetails, details.open);
+      }, true);
+      const reopenDetails = () => document.querySelectorAll('details[data-fold-details]').forEach((d) => { if (open.has('fold:' + d.dataset.foldDetails)) d.open = true; });
+      new MutationObserver(reopenDetails).observe(document.getElementById('advancedDsPanel') || document.body, { childList: true });
+      reopenDetails();
+
+      // Where each part inside a class stands
+      window.rsFoldSummaries = function () {
+        const put = (name, text) => { const el = document.querySelector(`[data-fold-sum="${name}"]`); if (el) el.textContent = text || ''; };
+        const status = document.querySelector('.class-button.active .rs-cls-status, .class-button[aria-current="true"] .rs-cls-status');
+        put('promotion', status ? (status.classList.contains('is-set') ? 'Set' : 'Not set yet') : '');
+        const grades = Array.from(document.querySelectorAll('.rs-fold[data-fold="grades"] .rs-grade-row')).filter((row) => row.offsetParent !== null || row.closest('[hidden]'));
+        put('grades', grades.length ? `${grades.length} grade${grades.length === 1 ? '' : 's'}` : 'No grades yet');
+        const levels = Array.from(document.querySelectorAll('#gpaFoldPanel .ds-gpa-level')).filter((sel) => sel.value).length;
+        put('gpa', levels ? `${levels} Honors or AP / IB subject${levels === 1 ? '' : 's'}` : '');
+      };
+      document.addEventListener('click', (e) => { if (e.target.closest('.class-button')) setTimeout(window.rsFoldSummaries, 60); });
+      window.rsFoldSummaries();
+
+      // Find a class
+      const search = document.getElementById('rsClassSearch');
+      search?.addEventListener('input', () => {
+        const q = search.value.trim().toLowerCase();
+        document.querySelectorAll('#classList .class-button').forEach((btn) => { btn.hidden = Boolean(q) && !btn.textContent.toLowerCase().includes(q); });
+      });
+
+      // Ready-made remarks: the form shows when asked for
+      const addLink = document.getElementById('rsShowAddRemarks');
+      const addForm = document.getElementById('globalRemarksForm');
+      addLink?.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (!addForm) return;
+        addForm.hidden = false;
+        addLink.closest('.rs-fold__links').hidden = true;
+        addForm.querySelector('textarea')?.focus();
       });
     })();
 
