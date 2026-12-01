@@ -694,7 +694,8 @@
   }
 
   function renderResults(result) {
-    const numeric = (column) => ["number", "money"].includes(column.type);
+    // Numbers, and short codes such as a subject's grade, sit in the middle of their column.
+    const numeric = (column) => ["number", "money"].includes(column.type) || column.align === "center";
     $(".rb-table").style.minWidth = `${result.columns.length * 170}px`;
     $("#rb-table-head").replaceChildren(el("tr", {}, result.columns.map((column) => {
       const active = result.sort?.key === column.key;

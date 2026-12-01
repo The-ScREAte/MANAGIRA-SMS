@@ -211,7 +211,7 @@ async function toWorkbook(rows, columns, report, { title = report.title, header 
   const spec = {
     reportTitle: report.title,
     title,
-    columns: columns.map((key) => ({ key, label: headingOf(report.columns[key]), type: report.columns[key].type })),
+    columns: columns.map((key) => ({ key, label: headingOf(report.columns[key]), type: report.columns[key].type, align: report.columns[key].align })),
     header,
   };
   const values = rows.map((record) => columns.map((key) => exportValue(record[key], report.columns[key].type)));
@@ -229,9 +229,11 @@ async function toDocx(rows, columns, report, title, header = null) {
     `<w:r><w:rPr>${bold ? "<w:b/>" : ""}${color ? `<w:color w:val="${color}"/>` : ""}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xmlText(text)}</w:t></w:r>`;
   const paragraph = (text, options = {}) =>
     `<w:p><w:pPr>${options.center ? '<w:jc w:val="center"/>' : ""}<w:spacing w:before="0" w:after="${options.after ?? 60}"/></w:pPr>${run(text, options)}</w:p>`;
-  const cell = (text, isHeader) => `<w:tc><w:tcPr>${isHeader ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF1F4"/>' : ""}</w:tcPr>`
-    + `<w:p><w:pPr><w:spacing w:after="0"/></w:pPr>${run(text, { bold: isHeader, size: 17 })}</w:p></w:tc>`;
-  const row = (cells, isHeader = false) => `<w:tr>${isHeader ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells.map((value) => cell(value, isHeader)).join("")}</w:tr>`;
+  // Headings, numbers and short codes (a subject's grade) are centred; text sits on the left.
+  const centred = columns.map((key) => ["number", "money"].includes(report.columns[key].type) || report.columns[key].align === "center");
+  const cell = (text, isHeader, center) => `<w:tc><w:tcPr>${isHeader ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF1F4"/>' : ""}<w:vAlign w:val="center"/></w:tcPr>`
+    + `<w:p><w:pPr>${isHeader || center ? '<w:jc w:val="center"/>' : ""}<w:spacing w:after="0"/></w:pPr>${run(text, { bold: isHeader, size: 17 })}</w:p></w:tc>`;
+  const row = (cells, isHeader = false) => `<w:tr>${isHeader ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells.map((value, index) => cell(value, isHeader, centred[index])).join("")}</w:tr>`;
   const line = '<w:top w:val="single" w:sz="4" w:color="D1D5DB"/><w:left w:val="single" w:sz="4" w:color="D1D5DB"/><w:bottom w:val="single" w:sz="4" w:color="D1D5DB"/><w:right w:val="single" w:sz="4" w:color="D1D5DB"/><w:insideH w:val="single" w:sz="4" w:color="D1D5DB"/><w:insideV w:val="single" w:sz="4" w:color="D1D5DB"/>';
   const none = '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>';
 
@@ -625,6 +627,7 @@ function reportBuilderController(db, options = {}) {
             key,
             label: headingOf(input.report.columns[key]),
             type: input.report.columns[key].type || "text",
+            align: input.report.columns[key].align || undefined,
           })),
           rows,
           total,

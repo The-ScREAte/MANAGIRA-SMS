@@ -390,7 +390,8 @@
 .report-builder-page .rb-sort.is-active { color: var(--rb-primary); }
 .rb-table td { height: 40px; padding: 8px 12px; border-bottom: 1px solid var(--rb-line); vertical-align: middle; }
 .rb-table tbody tr:nth-child(even) td { background: rgba(17, 24, 39, 0.025); }
-.rb-table .is-number { text-align: right; font-variant-numeric: tabular-nums; }
+.rb-table .is-number { text-align: center; font-variant-numeric: tabular-nums; }
+.rb-table th.is-number .rb-sort { justify-content: center; text-align: center; width: 100%; }
 /* Long values wrap (up to three lines) instead of being cut off. */
 .rb-cell { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 /* A link column: opens the record's page in Managira. */
@@ -584,7 +585,7 @@ a.rb-link:focus-visible { outline: 2px solid var(--org-primary-color, #0f766e); 
    the table box while scrolling; the overall total is the biggest row. */
 .rb-table tfoot .rb-total-row th,
 .rb-table tfoot .rb-total-row td { position: sticky; bottom: 0; z-index: 1; padding: 10px 14px; border-top: 1px solid var(--rb-border, #e5e7eb); background: color-mix(in srgb, var(--rb-primary, #01535b) 7%, var(--rb-surface, #fff)); vertical-align: top; text-align: left; }
-.rb-table tfoot .rb-total-row td.is-number { text-align: right; }
+.rb-table tfoot .rb-total-row td.is-number { text-align: center; }
 .rb-table tfoot .rb-total-row:not(.is-grand) th,
 .rb-table tfoot .rb-total-row:not(.is-grand) td { position: static; font-size: 13px; }
 .rb-table tfoot .rb-total-row.is-grand th,

@@ -6,10 +6,15 @@
 // right here, as they always did. Nothing in this file touches the database.
 
 // ---- Report Builder: the Excel file ----
-// spec: { reportTitle, title, columns: [{ key, label, type }], header }
+// spec: { reportTitle, title, columns: [{ key, label, type, align }], header }
 // values: one array per row, already formatted for export, in the columns' order.
-// With a header, the school's details sit above the table: logo top-left, then name, address,
-// phone and date beside it.
+// The sheet is made to read and print well: columns as wide as their contents (long headings wrap),
+// numbers stored as numbers and centred, light borders instead of gridlines, and a print setup of
+// landscape, one page wide (one page in all for a list that fits), centred, the column headings on
+// every page. With a header, the school's details sit above the table: centred over it (logo,
+// name, address, phone, the report's name, the date), or logo top-left with the details beside it.
+const NUMBER_TEXT = /^-?(0|[1-9]\d{0,8})(\.\d+)?$/;
+
 async function buildReportWorkbook({ spec, values }) {
   const ExcelJS = require("exceljs");
   const { reportTitle, title, columns, header } = spec;
@@ -17,39 +22,79 @@ async function buildReportWorkbook({ spec, values }) {
   // freak request from asking the thread for more memory than it has.
   if (values.length * Math.max(columns.length, 1) > 3000000) throw Object.assign(new Error("That report is too big for one Excel file. Add a filter or download it as CSV."), { status: 413 });
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(reportTitle.slice(0, 31));
-  sheet.columns = columns.map((column) => ({
-    key: column.key,
-    width: Math.min(Math.max(column.label.length + 4, 14), 48),
-  }));
+  const sheet = workbook.addWorksheet(String(reportTitle || "Report").replace(/[\\/?*[\]:]/g, " ").slice(0, 31), { views: [{ showGridLines: false }] });
 
+  // A text column whose values are all short plain numbers (a grade "9", an ID "1641") is stored as
+  // numbers, so Excel doesn't flag "number stored as text". Leading zeros and long numbers (phones)
+  // stay text.
+  const numeric = columns.map((column, index) => {
+    if (["number", "money"].includes(column.type)) return true;
+    if (column.type === "link") return false;
+    let seen = false;
+    for (const record of values) {
+      const value = record[index];
+      if (value === null || value === undefined || value === "") continue;
+      if (typeof value === "number") { seen = true; continue; }
+      if (typeof value !== "string" || !NUMBER_TEXT.test(value.trim())) return false;
+      seen = true;
+    }
+    return seen;
+  });
+  const cellValue = (value, index) => {
+    if (value === null || value === undefined || value === "") return null;
+    if (numeric[index] && typeof value === "string" && NUMBER_TEXT.test(value.trim())) return Number(value);
+    // Text that looks like a formula is stored as plain text.
+    return typeof value === "string" && /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
+  };
+  const centred = (index) => numeric[index] || columns[index].align === "center";
+
+  // Widths from the contents: a heading wraps over up to three lines rather than widening a column
+  // of short numbers.
+  const widths = columns.map((column, index) => {
+    let longest = 0;
+    const sample = values.length > 2000 ? values.slice(0, 2000) : values;
+    sample.forEach((record) => {
+      const value = record[index];
+      const text = column.type === "link" ? "Open in Managira" : value === null || value === undefined ? "" : String(value);
+      longest = Math.max(longest, text.length);
+    });
+    const headingWord = Math.max(...String(column.label).split(/\s+/).map((word) => word.length), 0);
+    const min = centred(index) ? 6 : 10;
+    // Letters are wider than digits: text gets a little more room so a name stays on one line.
+    const room = centred(index) ? longest + 2 : Math.ceil(longest * 1.15) + 3;
+    return Math.min(Math.max(room, headingWord + 2, min), 46);
+  });
+  sheet.columns = columns.map((column, index) => ({ key: column.key, width: widths[index] }));
+
+  const thin = { style: "thin", color: { argb: "FFCBD5E1" } };
+  const box = { top: thin, left: thin, bottom: thin, right: thin };
   let headerRow = 1;
   if (header) {
     const logo = header.logo ? { ...header.logo, buffer: Buffer.from(header.logo.buffer) } : null;
     const lines = [
-      header.orgName && { text: header.orgName, font: { bold: true, size: 15 } },
-      header.address && { text: header.address, font: { size: 10, color: { argb: "FF4B5563" } } },
-      header.phone && { text: header.phone, font: { size: 10, color: { argb: "FF4B5563" } } },
-      { text: title, font: { bold: true, size: 12 } },
-      header.date && { text: `Generated ${header.date}`, font: { size: 10, color: { argb: "FF6B7280" } } },
+      header.orgName && { text: header.orgName, font: { bold: true, size: 16 }, height: 24 },
+      header.address && { text: header.address, font: { size: 10, color: { argb: "FF4B5563" } }, height: 15 },
+      header.phone && { text: header.phone, font: { size: 10, color: { argb: "FF4B5563" } }, height: 15 },
+      { text: title, font: { bold: true, size: 13 }, height: 20 },
+      header.date && { text: `Generated ${header.date}`, font: { size: 9, color: { argb: "FF6B7280" } }, height: 14 },
     ].filter(Boolean);
     const centered = header.align === "center";
-    const logoHeight = 56;
+    const logoHeight = 60;
     const logoWidth = logo ? Math.round((logo.width / logo.height) * logoHeight) : 0;
     let firstTextRow = 1;
     if (logo) {
       const imageId = workbook.addImage({ buffer: logo.buffer, extension: logo.extension });
       if (centered) {
-        // Logo above the text, in the middle of the table's width.
-        const widths = columns.map((_, index) => (sheet.getColumn(index + 1).width || 14) * 7);
-        let x = Math.max(widths.reduce((sum, width) => sum + width, 0) / 2 - logoWidth / 2, 0);
+        // Logo above the text, in the middle of the table's width (Excel's column unit is ~7px).
+        const pixels = widths.map((width) => width * 7 + 5);
+        let x = Math.max(pixels.reduce((sum, width) => sum + width, 0) / 2 - logoWidth / 2, 0);
         let col = 0;
-        while (col < widths.length - 1 && x > widths[col]) { x -= widths[col]; col += 1; }
-        sheet.addImage(imageId, { tl: { col: col + x / widths[col], row: 0.1 }, ext: { width: logoWidth, height: logoHeight }, editAs: "oneCell" });
-        sheet.getRow(1).height = 46;
+        while (col < pixels.length - 1 && x > pixels[col]) { x -= pixels[col]; col += 1; }
+        sheet.addImage(imageId, { tl: { col: col + x / pixels[col], row: 0.1 }, ext: { width: logoWidth, height: logoHeight }, editAs: "oneCell" });
+        sheet.getRow(1).height = 50;
         firstTextRow = 2;
       } else {
-        sheet.getColumn(1).width = Math.max(sheet.getColumn(1).width || 14, Math.ceil(logoWidth / 7) + 2);
+        sheet.getColumn(1).width = Math.max(sheet.getColumn(1).width || 10, Math.ceil(logoWidth / 7) + 2);
         sheet.addImage(imageId, { tl: { col: 0.15, row: 0.15 }, ext: { width: logoWidth, height: logoHeight }, editAs: "oneCell" });
       }
     }
@@ -61,39 +106,71 @@ async function buildReportWorkbook({ spec, values }) {
       const cell = row.getCell(textColumn);
       cell.value = line.text;
       cell.font = line.font;
-      if (centered) cell.alignment = { horizontal: "center" };
-      row.height = index === 0 ? 22 : 16;
+      cell.alignment = { horizontal: centered ? "center" : "left", vertical: "middle" };
+      row.height = line.height;
     });
     headerRow = centered
       ? firstTextRow + lines.length + 1
       : Math.max(lines.length, logo ? 4 : 0) + 2;
   }
 
+  // Column headings: bold on a light band, centred, wrapping.
   const head = sheet.getRow(headerRow);
-  columns.forEach((column, index) => { head.getCell(index + 1).value = column.label; });
-  head.font = { bold: true };
-  head.eachCell((cell) => { cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } }; });
+  let headingLines = 1;
+  columns.forEach((column, index) => {
+    const cell = head.getCell(index + 1);
+    cell.value = column.label;
+    cell.font = { bold: true, size: 10 };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cell.border = box;
+    headingLines = Math.max(headingLines, Math.ceil(String(column.label).length / Math.max(widths[index] - 1, 1)));
+  });
+  head.height = Math.min(headingLines, 4) * 13 + 6;
+
   values.forEach((record, rowIndex) => {
     const row = sheet.getRow(headerRow + 1 + rowIndex);
     columns.forEach((column, index) => {
+      const cell = row.getCell(index + 1);
       const value = record[index];
       if (column.type === "link") {
         // A clickable "Open in Managira" in the sheet.
         if (value) {
-          row.getCell(index + 1).value = { text: "Open in Managira", hyperlink: value };
-          row.getCell(index + 1).font = { color: { argb: "FF0F766E" }, underline: true };
+          cell.value = { text: "Open in Managira", hyperlink: value };
+          cell.font = { color: { argb: "FF0F766E" }, underline: true };
         }
-        return;
+      } else {
+        cell.value = cellValue(value, index);
       }
-      // Text that looks like a formula is stored as plain text.
-      row.getCell(index + 1).value = typeof value === "string" && /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
+      cell.border = box;
+      cell.alignment = { horizontal: centred(index) ? "center" : "left", vertical: "middle", wrapText: !centred(index) };
+      if (column.type === "money") cell.numFmt = "#,##0.00";
+      if (rowIndex % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
     });
   });
+
   columns.forEach((column, index) => {
     if (column.type === "money") sheet.getColumn(index + 1).numFmt = "#,##0.00";
   });
-  sheet.views = [{ state: "frozen", ySplit: headerRow }];
-  sheet.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow, column: columns.length } };
+
+  // Printing: landscape A4, narrow margins, centred, one page wide; a list short enough for one page
+  // fits on one page, a longer one runs down several with the headings repeated.
+  const lastRow = headerRow + values.length;
+  sheet.pageSetup = {
+    paperSize: 9,
+    orientation: columns.length > 6 ? "landscape" : "portrait",
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: values.length <= 45 ? 1 : 0,
+    horizontalCentered: true,
+    margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+    printArea: `A1:${sheet.getColumn(columns.length).letter}${Math.max(lastRow, headerRow)}`,
+    printTitlesRow: `${headerRow}:${headerRow}`,
+  };
+  sheet.headerFooter = { oddFooter: "&L&8&A&R&8Page &P of &N" };
+  sheet.views = [{ state: "frozen", ySplit: headerRow, showGridLines: false }];
+  // Filters belong to a data sheet; a sheet with the school's header is made to be printed.
+  if (!header) sheet.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow, column: columns.length } };
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 

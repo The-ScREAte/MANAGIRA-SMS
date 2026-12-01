@@ -64,7 +64,27 @@ test("the report workbook builds on a worker, with the same cells, links and hea
     assert.equal(sheet.getCell("C8").value.hyperlink, "https://x.test/1");
     assert.equal(sheet.getCell("A9").value, "'=HYPERLINK()");
     assert.equal(sheet.getColumn(2).numFmt, "#,##0.00");
+    // Made to print: one page wide, centred, headings repeated, no gridlines; numbers centred.
+    assert.equal(sheet.pageSetup.fitToWidth, 1);
+    assert.equal(sheet.pageSetup.horizontalCentered, true);
+    assert.equal(sheet.pageSetup.printTitlesRow, "7:7");
+    assert.equal(sheet.views[0].showGridLines, false);
+    assert.equal(sheet.getCell("B8").alignment.horizontal, "center");
   }
+});
+
+test("a column of plain numbers stored as text becomes numbers; leading zeros and phones stay text", async () => {
+  const tasks = require("../utils/spreadsheetTasks");
+  const spec = { reportTitle: "Results", title: "Results", header: null,
+    columns: [{ key: "id", label: "Student ID" }, { key: "g", label: "Grade", align: "center" }, { key: "p", label: "Phone" }] };
+  const values = [["1641", "9", "0244000000"], ["0012", "2", "233244000000"]];
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await tasks.buildReportWorkbook({ spec, values }));
+  const sheet = wb.worksheets[0];
+  assert.equal(sheet.getCell("A2").value, "1641", "an ID column with a leading zero stays text");
+  assert.equal(sheet.getCell("B2").value, 9);
+  assert.equal(sheet.getCell("B2").alignment.horizontal, "center");
+  assert.equal(sheet.getCell("C2").value, "0244000000");
 });
 
 test("a bad file fails that one request and the worker keeps serving", async () => {
