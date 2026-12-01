@@ -842,7 +842,7 @@ const REPORTS = {
     defaultColumns: ["position", "student_name", "student_id", "class_name", "total", "average", "percentage", "overall_grade", "remark"],
     defaultSort: { key: "position", dir: "asc" },
     columns: {
-      row_no: { label: "No", expression: `ROW_NUMBER() OVER (ORDER BY ${STUDENT_NAME_SURNAME_FIRST}, m.student_id)`, type: "number", total: "none" },
+      row_no: { label: "No", expression: `ROW_NUMBER() OVER (ORDER BY ${STUDENT_NAME_SURNAME_FIRST}, m.student_id)`, type: "number", total: "none", rowNumber: true },
       position: { label: "Position", expression: "m.position", type: "number" },
       class_size: { label: "Class size", expression: "m.class_size", type: "number" },
       ...STUDENT_COLUMNS,
@@ -2819,13 +2819,18 @@ function buildQueries(report, { columns, criteria = {}, organizationId, allowedC
   const joinSql = (names) => [...names].map((name) => String(report.joins[name]).split("/*ATT_OFF*/").join(attOffSql)).join("\n");
 
   // Plain dates are returned as text so they never shift with the server's time zone.
+  const direction = order.dir === "desc" ? "DESC" : "ASC";
+  const stableOrder = report.stableOrderExpressions.map((expression) => `${expression} ${direction}`).join(", ");
   const selections = columns.map((key) => {
     const column = report.columns[key];
+    // A row number ("No") counts down the rows in the order they're shown; sorted by itself, it is
+    // its own order (names).
+    if (column.rowNumber && order.key !== key) {
+      return `ROW_NUMBER() OVER (ORDER BY ${report.columns[order.key].expression} ${direction} NULLS LAST, ${stableOrder}) AS "${key}"`;
+    }
     const expression = column.type === "date" ? `TO_CHAR(${column.expression}, 'YYYY-MM-DD')` : column.expression;
     return `${expression} AS "${key}"`;
   }).join(", ");
-  const direction = order.dir === "desc" ? "DESC" : "ASC";
-  const stableOrder = report.stableOrderExpressions.map((expression) => `${expression} ${direction}`).join(", ");
 
   const countSql = `SELECT COUNT(*)::int AS total ${fromSql} ${joinSql(criteriaJoins)} WHERE ${whereSql}`;
   let dataSql = `SELECT ${selections} ${fromSql} ${joinSql(dataJoins)} WHERE ${whereSql}

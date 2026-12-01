@@ -347,6 +347,9 @@ test("the merit sheet has each subject's grade, a best-six aggregate and a numbe
   const grade = Object.values(extra.columns).find((column) => column.label === "Mathematics grade");
   assert.match(grade.expression, /m\.subject_grades ->> 'Mathematics'/);
   assert.equal(grade.heading, "Grade", "headed just Grade on the results and in exports");
+  // "No" counts down the rows in the order shown.
+  const byAggregate = buildQueries(report, { columns: ["row_no", "aggregate"], criteria: { class: [7], term: [9] }, organizationId: 63, sort: { key: "aggregate", dir: "asc" } });
+  assert.match(byAggregate.data.sql, /ROW_NUMBER\(\) OVER \(ORDER BY m\.aggregate ASC NULLS LAST, m\.student_id ASC\) AS "row_no"/);
 });
 
 test("scheduled emails give each shared person only their own access, or no copy", async () => {
