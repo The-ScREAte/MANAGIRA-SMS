@@ -204,6 +204,31 @@
     // every single time.
     const loadedPanelUrls = {};
 
+    // A kept panel is shown again only if nothing was saved since it loaded: a save in one panel
+    // (Report settings) changes what another shows (Terminal reports), so that one loads afresh.
+    let lastSaveAt = 0;
+    const panelLoadedAt = {};
+    function watchForSaves(frameWindow) {
+      try {
+        if (!frameWindow || frameWindow.__mgSaveWatch) return;
+        frameWindow.__mgSaveWatch = true;
+        const mark = () => { lastSaveAt = Date.now(); };
+        const realFetch = frameWindow.fetch;
+        if (typeof realFetch === 'function') {
+          frameWindow.fetch = function (input, init) {
+            const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+            const result = realFetch.apply(this, arguments);
+            if (method !== 'GET' && method !== 'HEAD') result.then((r) => { if (r && r.ok) mark(); }, () => {});
+            return result;
+          };
+        }
+        frameWindow.document.addEventListener('submit', (e) => {
+          const form = e.target;
+          if (form && String(form.method || 'get').toLowerCase() === 'post') mark();
+        }, true);
+      } catch (_) { /* a page from elsewhere: nothing to watch */ }
+    }
+
     // Remembers the sidebar label for whichever URL is currently loaded in
     // each panel, so the polling backstop below can rebuild a proper hub
     // URL (with a human-readable label) without having to guess one.
@@ -252,7 +277,8 @@
 
       // Already loaded in this panel — just make sure it's the visible/
       // active one and skip straight past the fetch + spinner entirely.
-      if (loadedPanelUrls[group] === url && panel.querySelector('.embed-iframe') && !paneMovedAway(panel.querySelector('.embed-iframe'), url)) {
+      if (loadedPanelUrls[group] === url && panel.querySelector('.embed-iframe') && !paneMovedAway(panel.querySelector('.embed-iframe'), url)
+          && !(lastSaveAt > (panelLoadedAt[group] || 0) && !background)) {
         if (!background) {
           setEmbedLinkActive(url);
           if (pushHistory !== false) {
@@ -286,7 +312,8 @@
       const inFlightIframe = panel.querySelector('.embed-iframe');
       const inFlightMatchesTarget = inFlightIframe
         && inFlightIframe.src === new URL(withEmbedFlag(url), window.location.href).href
-        && !paneMovedAway(inFlightIframe, url);
+        && !paneMovedAway(inFlightIframe, url)
+        && !(loadedPanelUrls[group] === url && lastSaveAt > (panelLoadedAt[group] || 0) && !background);
       if (inFlightMatchesTarget) {
         if (!background) {
           setEmbedLinkActive(url);
@@ -332,6 +359,8 @@
           return;
         }
 
+        panelLoadedAt[group] = Date.now();
+        watchForSaves(iframe.contentWindow);
         const frameDocument = iframe.contentDocument;
         if (frameDocument && !menuCloseFrameDocuments.has(frameDocument)) {
           menuCloseFrameDocuments.add(frameDocument);

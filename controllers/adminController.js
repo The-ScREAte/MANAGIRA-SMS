@@ -4740,6 +4740,8 @@ const adminController = {
                              AND sr.class_id = ar.class_id
                              AND sr.term_id = ar.term_id
                              AND NULLIF(TRIM(sr.grade_label), '') IS NOT NULL
+                             -- a letter only for a real percentage: nothing scored (or only Yes / No answers) has no grade
+                             AND ar.total_percentage IS NOT NULL
                            ORDER BY
                              CASE
                                WHEN ar.total_percentage IS NULL THEN 1000000000

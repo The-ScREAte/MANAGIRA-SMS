@@ -43,7 +43,6 @@
 
 <style>
   .od-crow[hidden] { display: none !important; }
-  .od-pager { padding: 8px 0 0; }
   :root {
     --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", sans-serif;
   }
@@ -726,7 +725,6 @@
             <h2 class="od-card__title"><%- navIcon('classroom') %> Enrolled classes <span class="od-count"><%= uniqueSortedClasses.length %></span></h2>
           </div>
           <% if (uniqueSortedClasses.length) { %>
-            <% let _crowN = 0; %>
             <% classSections.forEach(function(section, sectionIndex) { %>
               <% classRowGroupsFor(section).forEach(function(group) { %>
                 <div class="od-cols">
@@ -738,7 +736,7 @@
                         const lead = teachers[0];
                         const leadFirst = lead ? (String(lead.first_name || '').trim() || String(lead.name).split(/[ ,]+/).filter(Boolean).pop() || lead.name) : '';
                       %>
-                        <li class="od-crow"<%= (_crowN++) >= 20 ? ' hidden' : '' %>>
+                        <li class="od-crow">
                           <a class="od-crow__name" href="/common/classDashboard?classId=<%= cls.class_id %>" title="Open <%= cls.class_name %>"><%= cls.class_name %></a>
                           <% if (teachers.length) { %>
                             <details class="od-teachers">
@@ -775,22 +773,6 @@
               <% }) %>
               <% if (sectionIndex < classSections.length - 1) { %><hr class="od-divider" /><% } %>
             <% }) %>
-            <% if (uniqueSortedClasses.length > 10) { %>
-            <div class="od-pager" data-od-pager></div>
-            <link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>" />
-            <script src="<%= assetUrl('/js/listPager.js') %>"></script>
-            <script nonce="<%= locals.cspNonce || '' %>">
-              // The class list shows a page at a time (Rows per page: 10 to 200), like every long list.
-              (function () {
-                var host = document.querySelector('[data-od-pager]'); if (!host || !window.ManagiraPager) return;
-                var rows = Array.prototype.slice.call(document.querySelectorAll('[data-od-classes] .od-crow'));
-                var pager = ManagiraPager.create({ mount: host, key: 'home-classes', total: rows.length, label: 'Classes', onChange: function (st) {
-                  rows.forEach(function (li, i) { li.hidden = !(i >= st.from - 1 && i < st.to); });
-                } });
-                pager.refresh();
-              })();
-            </script>
-            <% } %>
           <% } else if (['teacher', 'supervisor', 'superviser'].includes(_roleKey)) { %>
             <%# Teachers and supervisors see the classes they are assigned to. %>
             <p class="od-empty">You are not assigned to any classes yet. A manager can add you to your classes.</p>

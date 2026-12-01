@@ -136,10 +136,23 @@
     .ed-panel__foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); }
     .ed-panel__foot .ed-note { flex: 1; min-width: 0; margin: 0; }
     .ed-sec { margin-bottom: 18px; }
+    /* Settings: a narrow panel, one setting per line, label left and its control right. */
+    #settingsPanel .ed-sec .ed-grid, #settingsPanel .ed-sec.ed-cols3 .ed-grid { grid-template-columns: 1fr !important; gap: 0 !important; }
+    #settingsPanel .ed-grid.ed-grid--3 { grid-template-columns: 1fr !important; }
+    #settingsPanel .ed-grid--3 .ed-set { flex-direction: row; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
+    #settingsPanel .ed-grid--3 .ed-set select { width: auto; }
+    #settingsPanel .ed-kv { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13.5px; }
+    #settingsPanel .ed-kv span { color: var(--muted); }
+    #settingsPanel .ed-sub { margin: 12px 0 6px; font-size: 13px; font-weight: 600; }
+    #settingsPanel .ed-savebar[hidden] { display: none; }
+    #settingsPanel .ed-savebar { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    #settingsPanel .ed-savebar .ed-note { margin: 0; }
+    #settingsPanel .ed-actions-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    #settingsPanel .ed-actions-row .btn { width: auto; }
 
     /* Wider panels for the lists; two columns where the width allows. */
     #sharePanel { width: min(1040px, 100vw); }
-    #settingsPanel { width: min(1040px, 100vw); }
+    #settingsPanel { width: min(560px, 100vw); }
     #fieldsPanel, #insertPanel { width: min(1040px, 100vw); }
     #sharePanel .ed-panel__body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; align-content: start; }
     #settingsPanel .ed-sec.ed-cols3 .ed-grid, #settingsPanel .ed-sec .ed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; }
@@ -267,7 +280,13 @@
 
     .ed-size { height: 32px; margin: 0 2px; padding: 0 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 12.5px; }
     .ed-fgroup { margin-bottom: 14px; }
-    .ed-fgroup h4 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+    .ed-fgroup > summary { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ed-fgroup > summary::-webkit-details-marker { display: none; }
+    .ed-fgroup > summary::after { content: '+'; font-size: 15px; font-weight: 700; }
+    .ed-fgroup[open] > summary::after { content: '\2212'; }
+    .ed-fgroup > summary small { font-weight: 600; letter-spacing: 0; text-transform: none; margin-left: auto; }
+    .ed-fld__main em { display: block; font-style: normal; font-size: 11.5px; color: var(--muted); }
+    .ed-fld__main > span { min-width: 0; }
     .ed-fld { display: flex; align-items: center; gap: 4px; }
     .ed-fld[hidden], .ed-fgroup[hidden] { display: none !important; }
     .ed-fld__main { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1; min-width: 0; padding: 7px 8px; border: 0; border-radius: 8px; background: none; font-size: 13.5px; text-align: left; cursor: pointer; }
@@ -295,7 +314,7 @@
     }
     @media print {
       body.is-report-layout > * { display: none !important; }
-      body.is-report-layout::after { content: 'Report card layouts can’t be printed from here. Print report cards from Reports → Terminal Report.'; display: block; padding: 40px; font-size: 16px; }
+      body.is-report-layout::after { content: 'Report templates can’t be printed from here. Print report cards from Reports → Terminal Report.'; display: block; padding: 40px; font-size: 16px; }
       html, body { height: auto; overflow: visible; background: #fff; }
       .ed-top, .ed-foot, .ql-toolbar, .ed-ribbon, .ed-fx, .ed-panel, .ed-backdrop, .ed-toast { display: none !important; }
       #doc-editor.ql-container.ql-snow { overflow: visible; background: #fff; }
@@ -322,7 +341,7 @@
       <div class="ed-menu">
         <button type="button" class="btn" id="dlBtn" aria-haspopup="true" aria-expanded="false" title="Import, download or print"><i class="fa-regular fa-folder-open"></i><span class="label">File</span></button>
         <div class="ed-menu__list" id="dlMenu" hidden>
-          <%# Report card layouts are filled with student data, so they aren't downloadable. %>
+          <%# Report templates are filled with student data, so they aren't downloadable. %>
           <div class="ed-dl" data-dl-group<%= _tplOn ? ' hidden' : '' %>>
             <% if (isDoc) { %>
               <button type="button" data-dl="word"><i class="fa-solid fa-file-word"></i> Word document (.doc)</button>
@@ -333,7 +352,7 @@
             <% } %>
             <button type="button" data-dl="print"><i class="fa-solid fa-print"></i> Print or save as PDF</button>
           </div>
-          <p class="ed-dl-note" data-dl-locked<%= _tplOn ? '' : ' hidden' %>><i class="fa-solid fa-lock"></i> This is a report card layout, so it can’t be downloaded. Print report cards from Terminal Report.</p>
+          <p class="ed-dl-note" data-dl-locked<%= _tplOn ? '' : ' hidden' %>><i class="fa-solid fa-lock"></i> This is a report template, so it can’t be downloaded. Print report cards from Terminal Report.</p>
           <% if (!isDoc && canEdit) { %>
             <div class="ed-menu__sep"></div>
             <label><i class="fa-solid fa-file-arrow-up"></i> Upload Excel (.xlsx)<input type="file" id="xlsxImport" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden /></label>
@@ -389,16 +408,11 @@
               <button type="button" class="ed-tool" data-pop="delete" title="Delete, clear or hide"><i class="fa-regular fa-trash-can"></i> Delete <i class="fa-solid fa-caret-down"></i></button>
             </div>
             <div class="ed-group">
-              <button type="button" class="ed-tool" data-fn="SUM" title="Sum of the selected cells"><span class="ed-tool__sigma">Σ</span> Sum</button>
-              <button type="button" class="ed-tool" data-fn="AVERAGE" title="Average of the selection">Avg</button>
-              <button type="button" class="ed-tool" data-fn="COUNT" title="Count numbers in the selection">Count</button>
-              <button type="button" class="ed-tool" data-fn="MIN" title="Smallest value">Min</button>
-              <button type="button" class="ed-tool" data-fn="MAX" title="Largest value">Max</button>
+              <button type="button" class="ed-tool" data-pop="fns" title="Add a sum, average, count, smallest or largest of the selected cells"><span class="ed-tool__sigma">Σ</span> Function <i class="fa-solid fa-caret-down"></i></button>
             </div>
             <div class="ed-group">
               <button type="button" class="ed-tool" data-act="sort-asc" title="Sort rows by this column, A to Z (row 1 stays as the header)" aria-label="Sort A to Z"><i class="fa-solid fa-arrow-down-a-z"></i></button>
               <button type="button" class="ed-tool" data-act="sort-desc" title="Sort rows by this column, Z to A (row 1 stays as the header)" aria-label="Sort Z to A"><i class="fa-solid fa-arrow-down-z-a"></i></button>
-              <button type="button" class="ed-tool" data-act="freeze-row" title="Keep row 1 in view while scrolling"><i class="fa-solid fa-thumbtack"></i> Freeze</button>
             </div>
           </div>
         <% } %>
@@ -411,7 +425,6 @@
       </div>
       <footer class="ed-foot">
         <span id="sheetSize"></span>
-        <span class="ed-foot__hide">Copy and paste ranges from Excel or Google Sheets</span>
         <span class="ed-foot__right" id="sheetStats">Select cells to see Sum and Average</span>
       </footer>
     <% } %>
@@ -488,6 +501,28 @@
           <div class="ed-kv"><span>Last saved</span><strong id="setSaved"><%= _when(document.updated_at) %></strong></div>
         </div>
       </section>
+      <% if (canInsert) { %>
+        <section class="ed-sec" id="rtSec">
+          <h3>Report template</h3>
+          <div class="ed-set"><span>Use as a report template</span><label class="ed-switch"><input type="checkbox" id="rtOn"<%= _tplOn ? ' checked' : '' %> aria-label="Use as a report template" /><span></span></label></div>
+          <div id="rtMore"<%= _tplOn ? '' : ' hidden' %>>
+            <p class="ed-sub">Classes that print with it</p>
+            <div class="cd" id="rtClasses"></div>
+            <p class="ed-note" id="rtMoveNote"></p>
+            <p class="ed-sub">Preview with a class</p>
+            <div class="ed-row">
+              <select class="ed-field" id="rtPreviewClass" aria-label="Class to preview with">
+                <% classes.forEach((c) => { %><option value="<%= c.class_id %>"><%= c.class_name %></option><% }) %>
+              </select>
+              <button type="button" class="btn" id="rtPreview"><i class="fa-regular fa-eye"></i> Preview</button>
+            </div>
+          </div>
+          <div class="ed-savebar" id="rtSaveBar" hidden>
+            <button type="button" class="btn btn--primary btn--sm" id="rtSave">Save</button>
+            <span class="ed-note" id="rtNote"></span>
+          </div>
+        </section>
+      <% } %>
       <% if (isDoc) { %>
         <section class="ed-sec">
           <h3>Page</h3>
@@ -514,34 +549,11 @@
         </section>
       <% } %>
       <% if (canInsert) { %>
-        <section class="ed-sec" id="rtSec">
-          <h3>Report card</h3>
-          <div class="ed-set"><span>Use as a report card</span><label class="ed-switch"><input type="checkbox" id="rtOn"<%= _tplOn ? ' checked' : '' %> aria-label="Use as a report card" /><span></span></label></div>
-          <div id="rtMore"<%= _tplOn ? '' : ' hidden' %>>
-            <p class="ed-note" style="margin:10px 0 6px;font-weight:700">Classes</p>
-            <div class="cd" id="rtClasses"></div>
-            <p class="ed-note" id="rtMoveNote"></p>
-            <p class="ed-note" style="margin:12px 0 6px;font-weight:700">Preview</p>
-            <div class="ed-row">
-              <select class="ed-field" id="rtPreviewClass" aria-label="Class to preview with">
-                <% classes.forEach((c) => { %><option value="<%= c.class_id %>"><%= c.class_name %></option><% }) %>
-              </select>
-              <button type="button" class="btn" id="rtPreview"><i class="fa-regular fa-eye"></i> Preview</button>
-            </div>
-
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
-            <button type="button" class="btn btn--primary btn--sm" id="rtSave">Save</button>
-            <span class="ed-note" id="rtNote" style="margin:0"></span>
-          </div>
-        </section>
-      <% } %>
-      <% if (canInsert) { %>
         <section class="ed-sec">
           <h3>More</h3>
-          <div class="ed-actions-col">
-            <button type="button" class="btn" id="setCopy"><i class="fa-regular fa-copy"></i> Make a copy</button>
-            <button type="button" class="btn btn--danger" id="setDelete"><i class="fa-regular fa-trash-can"></i> Delete this file</button>
+          <div class="ed-actions-row">
+            <button type="button" class="btn btn--danger btn--sm" id="setDelete"><i class="fa-regular fa-trash-can"></i> Delete this file</button>
+            <button type="button" class="btn btn--sm" id="setCopy"><i class="fa-regular fa-copy"></i> Make a copy</button>
           </div>
         </section>
       <% } %>
@@ -557,21 +569,21 @@
       <div class="ed-row" style="margin-bottom:12px;flex-wrap:wrap">
         <button type="button" class="btn btn--sm" data-sample="scores"><i class="fa-solid fa-wand-magic-sparkles"></i> Scores</button>
         <button type="button" class="btn btn--sm" data-sample="ticks"><i class="fa-solid fa-wand-magic-sparkles"></i> Tick boxes</button>
-        <% if (!isDoc) { %><button type="button" class="btn btn--sm" data-sample="nursery"><i class="fa-solid fa-wand-magic-sparkles"></i> Nursery card</button><% } %>
+        <% if (!isDoc) { %><button type="button" class="btn btn--sm" data-sample="nursery"><i class="fa-solid fa-wand-magic-sparkles"></i> Kindergarten card</button><% } %>
       </div>
       <input type="search" class="ed-field" id="fieldSearch" placeholder="Search fields" aria-label="Search fields" style="margin-bottom:10px" />
       <div id="fieldList">
-        <% _fields.forEach((g) => { %>
-          <section class="ed-fgroup">
-            <h4><%= g.group %></h4>
+        <% _fields.forEach((g, gi) => { %>
+          <details class="ed-fgroup"<%= gi < 3 ? ' open' : '' %> data-was="<%= gi < 3 ? '1' : '' %>">
+            <summary><%= g.group %> <small><%= g.fields.length %></small></summary>
             <% if (g.note) { %><p class="ed-note" style="margin:-2px 0 6px"><%= g.note %></p><% } %>
-            <% g.fields.forEach(([key, label]) => { %>
-              <div class="ed-fld" data-search="<%= (key + ' ' + label).toLowerCase() %>">
-                <button type="button" class="ed-fld__main" data-field="<%= key %>" title="Insert"><span><%= label %></span><code>{{<%= key %>}}</code></button>
+            <% g.fields.forEach(([key, label, example]) => { %>
+              <div class="ed-fld" data-search="<%= (key + ' ' + label + ' ' + (example || '') + ' ' + g.group).toLowerCase() %>">
+                <button type="button" class="ed-fld__main" data-field="<%= key %>" title="Insert"><span><%= label %><% if (example) { %><em>e.g. <%= example %></em><% } %></span><code>{{<%= key %>}}</code></button>
                 <button type="button" class="ed-x" data-copy-field="<%= key %>" title="Copy" aria-label="Copy {{<%= key %>}}"><i class="fa-regular fa-copy"></i></button>
               </div>
             <% }) %>
-          </section>
+          </details>
         <% }) %>
       </div>
     </div>
@@ -1424,6 +1436,7 @@
       if (!b) return;
       closePop();
       if (b.dataset.do.startsWith('bd-')) { applyBorders(b.dataset.do.slice(3)); return; }
+      if (b.dataset.do.startsWith('fn-')) { insertFn(b.dataset.do.slice(3)); return; }
       if (b.dataset.do === 'paste') { pasteFromClipboard(); return; }
       if (b.dataset.do === 'copy') { const r = curRange(); const lines = []; for (let i = r.sr; i <= r.er; i++) { const row = []; for (let j = r.sc; j <= r.ec; j++) row.push(String(display(cellId(i, j)))); lines.push(row.join('\t')); } navigator.clipboard && navigator.clipboard.writeText(lines.join('\n')).then(() => toast('Copied'), () => toast('Use Ctrl+C to copy')); return; }
       act(b.dataset.do);
@@ -1433,7 +1446,7 @@
         if (!pop.hidden && popOwner === b) { closePop(); return; }
         const rect = b.getBoundingClientRect();
         const kind = b.dataset.pop;
-        const html = kind === 'insert' ? INSERT_MENU() : kind === 'delete' ? DELETE_MENU() : kind === 'borders' ? BORDER_MENU() : kind === 'fill' ? swatches(FILLS, 'bg') : swatches(INKS, 'color');
+        const html = kind === 'fns' ? FN_MENU() : kind === 'insert' ? INSERT_MENU() : kind === 'delete' ? DELETE_MENU() : kind === 'borders' ? BORDER_MENU() : kind === 'fill' ? swatches(FILLS, 'bg') : swatches(INKS, 'color');
         openPop(html, rect.left, rect.bottom + 6, b);
       }));
       table.addEventListener('contextmenu', (e) => {
@@ -1447,9 +1460,13 @@
       });
     }
     document.querySelectorAll('.ed-ribbon [data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act)));
-    document.querySelectorAll('.ed-ribbon [data-fn]').forEach((b) => b.addEventListener('click', () => {
+    // Σ Function: Sum, Average, Count, Smallest or Largest of the selected cells, written just past them.
+    const FN_NAMES = { SUM: 'Sum', AVERAGE: 'Average', COUNT: 'Count', MIN: 'Smallest', MAX: 'Largest' };
+    const FN_MENU = () => Object.keys(FN_NAMES).map((fn) => '<button type="button" data-do="fn-' + fn + '"><i class="fa-solid fa-calculator"></i>' + FN_NAMES[fn] + '</button>').join('');
+    function insertFn(fn) {
+      const label = FN_NAMES[fn] || fn;
       const r = selectedRange;
-      if (!isMulti(r)) { toast('Select the cells first, then press ' + b.textContent.trim() + '.'); return; }
+      if (!isMulti(r)) { toast('Select the cells first, then choose ' + label + '.'); return; }
       // The result goes just below a column selection, or right of a row selection.
       const target = r.sc === r.ec ? cellId(r.er + 1, r.sc) : r.sr === r.er ? cellId(r.sr, r.ec + 1) : cellId(r.er + 1, r.sc);
       const tp = parseCellRef(target);
@@ -1457,12 +1474,12 @@
       snapshot();
       if (tp.r >= rowCount) rowCount = tp.r + 1;
       if (tp.c >= colCount) colCount = tp.c + 1;
-      sheetData[target] = '=' + b.dataset.fn + '(' + rangeRef(r) + ')';
+      sheetData[target] = '=' + fn + '(' + rangeRef(r) + ')';
       renderSheet();
       focusCell(target);
       triggerAutoSave();
-      toast(b.textContent.trim() + ' added in ' + target);
-    }));
+      toast(label + ' added in ' + target);
+    }
 
     function pasteFromClipboard() {
       if (!navigator.clipboard || !navigator.clipboard.readText) { toast('Use Ctrl+V to paste.'); return; }
@@ -1787,6 +1804,8 @@
         let any = false;
         g.querySelectorAll('.ed-fld').forEach((f) => { const hit = !q || f.dataset.search.indexOf(q) !== -1; f.hidden = !hit; if (hit) any = true; });
         g.hidden = !any;
+        // While searching, every group with a hit is open; clearing the search puts them back.
+        g.open = q ? any : g.dataset.was === '1';
       });
     });
     const copyText = (text, note) => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast(note || 'Copied'), () => toast('Could not copy'));
@@ -1822,71 +1841,98 @@
     <% if (!isDoc) { %>
     // Nursery / lower primary card: crest on both sides, "please tick" skills,
     // a subject tick grid, results, remarks, school bills and signatures.
-    function nurserySheet() {
+    // Kindergarten / nursery report card. Everything fills itself: the "Please tick" rows are the class's
+    // Yes / No assessments (one row each, ticked from the gradebook), the rating columns are the class's
+    // grade words with each subject ticked under its own, "I can read … from … to" from a Custom editor section named Reading, and the bills
+    // from the fees on the report card (a fee named Canteen is placed by name, the rest list and add up), the class teacher's
+    // name and phone. A row holding a repeating field repeats on its own, so nothing else shares those rows; with nothing
+    // to list, its heading goes too (a pupil without Yes / No rows prints no "Please tick").
+    function nurserySheet(opts) {
+      // opts.yesNoSubjects: subjects marked by one Yes / No assessment ("Final exams") instead of grade words.
+      // opts.money: the text before an amount (default the school's currency code).
+      opts = opts || {};
+      const money = opts.money || '{{school.currency}} ';
       const cells = {}, st = {}, mg = [];
       const put = (id, v, style) => { if (v !== undefined && v !== null && v !== '') cells[id] = v; if (style) st[id] = Object.assign({}, st[id], style); };
-      const range = (ref, fn) => { const [a, b] = ref.split(':'); const p = parseCellRef(a), q = parseCellRef(b || a); for (let i = p.r; i <= q.r; i++) for (let j = p.c; j <= q.c; j++) fn(cellId(i, j), i, j, p, q); };
+      const range = (ref, fn) => { const [a, b] = ref.split(':'); const p = parseCellRef(a), q = parseCellRef(b || a); for (let i = p.r; i <= q.r; i++) for (let j = p.c; j <= q.c; j++) fn(cellId(i, j)); };
       const merge = (ref) => { const [a, b] = ref.split(':'); const p = parseCellRef(a), q = parseCellRef(b); mg.push({ r: p.r, c: p.c, rs: q.r - p.r + 1, cs: q.c - p.c + 1 }); };
-      const grid = (ref, extra) => range(ref, (id) => put(id, undefined, Object.assign({ bd: 'tblr' }, extra || {})));
-      const outline = (ref) => put(ref.split(':')[0], undefined, { bd: 'tblr' }); // merged box: its first cell draws the frame
+      const grid = (ref) => range(ref, (id) => put(id, undefined, { bd: 'tblr' }));
       const line = (ref) => range(ref, (id) => put(id, undefined, { bd: 'b' }));
-      const lab = (id, text) => put(id, text, { b: 1, fs: 12 });
-      const field = (ref, value, extra) => { const a = ref.split(':')[0]; put(a, value, Object.assign({ fs: 13 }, extra || {})); if (ref.includes(':')) merge(ref); line(ref); };
-      // Header
-      put('A1', '{{school.logo:85}}', { align: 'center' }); merge('A1:A3');
-      put('B1', '{{school.name}}', { b: 1, u: 1, fs: 19, align: 'center' }); merge('B1:G1');
-      put('H1', '{{school.logo:85}}', { align: 'center' }); merge('H1:H3');
-      put('B2', 'Motto : {{school.motto}}', { b: 1, fs: 12 }); merge('B2:D2');
-      put('E2', '{{school.address}}', { b: 1, fs: 12, align: 'right' }); merge('E2:G2');
-      put('B3', 'Email : {{school.email}}', { b: 1, fs: 12 }); merge('B3:D3');
-      put('E3', 'Contacts: {{school.phone}}', { b: 1, u: 1, fs: 12, align: 'right' }); merge('E3:G3');
+      const lab = (id, text) => put(id, text, { b: 1, fs: 11 });
+      const field = (ref, value, extra) => { put(ref.split(':')[0], value, Object.assign({ fs: 12 }, extra || {})); if (ref.includes(':')) merge(ref); line(ref); };
+      const head = { b: 1, align: 'center', bg: '#f1f5f9', fs: 11 };
+      const tick = { align: 'center', b: 1, fs: 12 };
+      // Header: crest, school name, motto, address, phone, and the student's photo (or the crest again)
+      put('A1', '{{school.logo:80}}', { align: 'center' }); merge('A1:A4');
+      put('B1', '{{school.name}}', { b: 1, fs: 18, align: 'center' }); merge('B1:G1');
+      put('B2', 'Motto: {{school.motto}}', { i: 1, fs: 11, align: 'center' }); merge('B2:G2');
+      put('B3', '{{school.address}}', { fs: 11, align: 'center' }); merge('B3:G3');
+      put('B4', 'Contacts: {{school.phone}}', { fs: 11, align: 'center' }); merge('B4:G4');
+      put('H1', opts.logoBoth ? '{{school.logo:80}}' : '{{student.photo:80}}', { align: 'center' }); merge('H1:H4');
       // Pupil
-      lab('A5', 'NAME:'); field('B5:E5', '{{student.name}}', { b: 1 });
-      lab('F5', 'CLASS:'); field('G5:H5', '{{student.class}}', { b: 1 });
-      lab('A6', 'TERM:'); field('B6:C6', '{{term.name}}');
-      lab('D6', 'DATE:'); field('E6', '{{report.date}}', { fs: 12 });
-      lab('F6', 'NEXT TERM BEGINS:'); field('G6:H6', '{{term.next_begins}}');
-      // Please tick (filled by hand on the printed card)
-      put('A8', 'PLEASE TICK', { b: 1, align: 'center', bg: '#f1f5f9' }); merge('A8:D8');
-      put('E8', 'YES', { b: 1, align: 'center', bg: '#f1f5f9' }); merge('E8:F8');
-      put('G8', 'NO', { b: 1, align: 'center', bg: '#f1f5f9' }); merge('G8:H8');
-      ['I CAN RECOGNIZE LETTER A-Z', 'I CAN RECOGNIZE NUMBERS', 'I CAN TAKE PART IN CLASS ACTIVITY', 'I DO MY WORK QUIETLY', 'I CAN CONVERSE WITH OTHERS', 'I RESPECT MY SENIORS AND TEACHERS'].forEach((t, i) => {
-        const r = 9 + i;
-        put('A' + r, t, { fs: 12 }); merge('A' + r + ':D' + r); merge('E' + r + ':F' + r); merge('G' + r + ':H' + r);
-      });
-      grid('A8:H14');
-      put('A16', 'I CAN READ LETTERS FROM:', { b: 1, fs: 11 }); line('B16:D16'); merge('B16:D16'); put('E16', 'TO', { b: 1, align: 'center' }); line('F16:H16'); merge('F16:H16');
-      put('A17', 'I CAN READ NUMBERS FROM:', { b: 1, fs: 11 }); line('B17:D17'); merge('B17:D17'); put('E17', 'TO', { b: 1, align: 'center' }); line('F17:H17'); merge('F17:H17');
-      // Subjects: one row, repeated for every subject, ticked from the subject's remark
-      put('A19', 'SUBJECT', { b: 1, bg: '#f1f5f9' }); merge('A19:B19');
-      ['EXCELLENT', 'VERY GOOD', 'GOOD', 'PASS', 'WEAK', 'FAIL'].forEach((h, j) => put(cellId(18, 2 + j), h, { b: 1, align: 'center', bg: '#f1f5f9', fs: 10 }));
-      put('A20', '{{subject.name}}', { fs: 12 }); merge('A20:B20');
-      ['Excellent', 'Very Good', 'Good', 'Pass', 'Weak', 'Fail'].forEach((h, j) => put(cellId(19, 2 + j), '{{subject.mark:' + h + '}}', { align: 'center', b: 1, fs: 15 }));
-      grid('A19:H20');
+      lab('A7', 'NAME:'); field('B7:E7', '{{student.name}}', { b: 1 });
+      lab('F7', 'CLASS:'); field('G7:H7', '{{student.class}}', { b: 1 });
+      lab('A8', 'TERM:'); field('B8:D8', '{{term.name}}  {{term.year}}');
+      lab('E8', 'DATE:'); field('F8:H8', '{{report.date}}', { fs: 11 });
+      lab('A9', 'NEXT TERM BEGINS:'); field('B9:D9', '{{term.next_begins}}');
+      // Please tick: one row per Yes / No assessment (of one subject when named); no rows, no heading
+      const only = opts.tickSubject ? '[' + opts.tickSubject + ']' : '';
+      put('A11', 'PLEASE TICK', head); merge('A11:D11');
+      put('E11', 'YES', head); merge('E11:F11');
+      put('G11', 'NO', head); merge('G11:H11');
+      put('A12', '{{choice' + only + '.title}}', { fs: 11 }); merge('A12:D12');
+      put('E12', '{{choice' + only + '.mark:Yes}}', tick); merge('E12:F12');
+      put('G12', '{{choice' + only + '.mark:No}}', tick); merge('G12:H12');
+      grid('A11:H12');
+      // Reading (a Custom editor section named "Reading" with these fields, shown on report cards)
+      lab('A14', 'I CAN READ LETTERS FROM:'); field('B14:D14', '{{form[Reading].Letters from}}', { align: 'center' });
+      put('E14', 'TO', { b: 1, align: 'center', fs: 11 }); field('F14:H14', '{{form[Reading].Letters to}}', { align: 'center' });
+      lab('A15', 'I CAN READ NUMBERS FROM:'); field('B15:D15', '{{form[Reading].Numbers from}}', { align: 'center' });
+      put('E15', 'TO', { b: 1, align: 'center', fs: 11 }); field('F15:H15', '{{form[Reading].Numbers to}}', { align: 'center' });
+      // Subjects: one row per subject
+      put('A17', 'SUBJECT', Object.assign({}, head, { align: 'left' })); merge(opts.yesNoSubjects ? 'A17:D17' : 'A17:B17');
+      if (opts.yesNoSubjects) {
+        // Each subject marked by one Yes / No assessment ("Final exams"): the row lists the subjects that have it.
+        const a = opts.yesNoSubjects;
+        put('E17', 'YES', head); merge('E17:F17'); put('G17', 'NO', head); merge('G17:H17');
+        put('A18', '{{subject.name}}', { fs: 11 }); merge('A18:D18');
+        put('E18', '{{subject.choice:' + a + '=Yes}}', tick); merge('E18:F18');
+        put('G18', '{{subject.choice:' + a + '=No}}', tick); merge('G18:H18');
+      } else {
+        // The class's own grade words head the columns (best first); a class with fewer words prints fewer columns.
+        [1, 2, 3, 4, 5, 6].forEach((n, j) => put(cellId(16, 2 + j), '{{grades.remark:' + n + '}}', Object.assign({}, head, { fs: 10 })));
+        put('A18', '{{subject.name}}', { fs: 11 }); merge('A18:B18');
+        [1, 2, 3, 4, 5, 6].forEach((n, j) => put(cellId(17, 2 + j), '{{subject.mark:#' + n + '}}', tick));
+      }
+      grid('A17:H18');
       // Results
-      lab('A22', 'NUMBERS ON ROLL:'); field('B22', '{{student.class_size}}', { align: 'center' });
-      lab('C22', 'POSITION:'); field('D22', '{{student.position}}', { align: 'center' });
-      lab('E22', 'PROMOTED TO:'); merge('E22:F22'); field('G22:H22', '{{student.promoted_to}}');
-      lab('A23', 'ATTENDANCE:'); field('B23', '{{attendance.present}}', { align: 'center' });
-      lab('C23', 'OUT OF:'); field('D23', '{{attendance.total}}', { align: 'center' });
-      lab('A25', 'CONDUCT:'); field('B25:E25', '{{remarks.conduct}}');
-      lab('A26', 'REMARKS:'); field('B26:E26', '{{remarks.teacher}}');
-      // School bills (amounts are typed in; arrears come from Paygira)
-      put('G24', 'SCHOOL BILLS', { b: 1, align: 'center', bg: '#f1f5f9' }); merge('G24:H24');
-      [['TUITION FEE', 'GHC 450.00'], ['FIRST AID', 'GHC 5.00'], ['P.T.A DUES', 'GHC 5.00'], ['SPORTS DUES', 'GHC 5.00'], ['MAINTENANCE', 'GHC 5.00'], ['ARREARS', '{{fees.outstanding}}'], ['TOTAL', '']].forEach(([l, v], i) => {
-        const r = 25 + i;
-        put('G' + r, l, { fs: 11, b: l === 'TOTAL' ? 1 : 0 });
-        put('H' + r, v, { fs: 11, align: 'right', b: l === 'TOTAL' ? 1 : 0 });
-      });
-      grid('G24:H31');
+      lab('A20', 'NUMBERS ON ROLL:'); field('B20', '{{student.class_size}}', { align: 'center' });
+      lab('C20', 'POSITION:'); field('D20', '{{student.position}}', { align: 'center' });
+      lab('E20', 'PROMOTED TO:'); merge('E20:F20'); field('G20:H20', '{{student.promoted_to}}');
+      lab('A21', 'ATTENDANCE:'); field('B21', '{{attendance.present}}', { align: 'center' });
+      lab('C21', 'OUT OF:'); field('D21', '{{attendance.total}}', { align: 'center' });
+      lab('E21', 'CANTEEN:'); merge('E21:F21'); field('G21:H21', money + '{{fee[Canteen].amount}}', { align: 'center' });
+      lab('A22', 'CONDUCT:'); field('B22:H22', '{{remarks.conduct}}');
+      lab('A23', 'REMARKS:'); field('B23:H23', '{{remarks.teacher}}');
+      // Class teacher (the phone follows Class settings › Share with › Teacher's phone)
+      lab('A25', 'CLASS TEACHER:'); field('B25:D25', '{{teacher.main}}');
+      lab('E25', 'CONTACT:'); field('F25:H25', '{{teacher.main_phone}}');
+      // School bills: one row per fee on the report card (typed-in, per class and per pupil, or from PayGira), then the total
+      put('A27', 'SCHOOL BILLS', head); merge('A27:H27');
+      put('A28', '{{fee.name}}', { fs: 11 }); merge('A28:F28');
+      put('G28', money + '{{fee.amount}}', { fs: 11, align: 'right' }); merge('G28:H28');
+      put('A29', 'TOTAL', { b: 1, fs: 11 }); merge('A29:F29');
+      put('G29', money + '{{fees.total}}', { b: 1, fs: 11, align: 'right' }); merge('G29:H29');
+      grid('A27:H29');
       // Signatures
-      merge('A28:B30'); outline('A28:B30');
-      put('A31', "CLASS TEACHER'S SIGNATURE", { b: 1, align: 'center', fs: 11 }); merge('A31:B31'); outline('A31:B31');
-      put('C28', '{{signature.image:55}}', { align: 'center' }); merge('C28:E30'); outline('C28:E30');
-      put('C31', "HEAD TEACHER'S SIGNATURE", { b: 1, align: 'center', fs: 11 }); merge('C31:E31'); outline('C31:E31');
-      put('A33', 'CANTEEN: GHC 10.00', { b: 1, fs: 15 }); merge('A33:C33');
-      lab('A34', 'CLASS TEACHER CONTACT:'); line('B34:D34'); merge('B34:D34');
-      return { cells, styles: st, merges: mg, colWidths: { 0: 190, 1: 80, 2: 82, 3: 82, 4: 82, 5: 82, 6: 105, 7: 95 }, rowCount: 40, colCount: 10, settings: { grid: true } };
+      put('A31', '\n\n ', {}); merge('A31:C33'); // blank lines keep the box tall enough to sign in
+      grid('A31:C33');
+      put('A34', "CLASS TEACHER'S SIGNATURE", { b: 1, align: 'center', fs: 10 }); merge('A34:C34'); grid('A34:C34');
+      put('E31', '{{signature.image:55}}', { align: 'center' }); merge('E31:H33'); grid('E31:H33');
+      put('E34', "HEAD TEACHER'S SIGNATURE", { b: 1, align: 'center', fs: 10 }); merge('E34:H34'); grid('E34:H34');
+      put('E35', '{{signature.name}}', { align: 'center', fs: 11, b: 1 }); merge('E35:H35');
+      put('E36', '{{signature.title}}', { align: 'center', fs: 10 }); merge('E36:H36');
+      return { cells, styles: st, merges: mg, colWidths: { 0: 190, 1: 80, 2: 82, 3: 82, 4: 82, 5: 82, 6: 95, 7: 100 }, rowCount: 38, colCount: 10, settings: { grid: true, fontSize: 11, padding: 2 } };
     }
 
     function sampleSheet(kind) {
@@ -1975,11 +2021,11 @@
     const otherOf = new Map(RT.others.map((o) => [o.classId, o.title]));
     const rtClasses = checkDrop($('rtClasses'), { all: 'All classes', placeholder: 'Choose classes', search: true, onChange: () => {
       const moved = rtClasses.values().filter((id) => otherOf.has(id));
-      $('rtMoveNote').textContent = moved.length ? moved.length + ' of these classes use another layout now (' + Array.from(new Set(moved.map((id) => otherOf.get(id)))).join(', ') + '). Saving moves them to this one.' : '';
-      $('rtNote').textContent = 'Unsaved';
+      $('rtMoveNote').textContent = moved.length ? moved.length + ' of these classes use another template now (' + Array.from(new Set(moved.map((id) => otherOf.get(id)))).join(', ') + '). Saving moves them to this one.' : '';
+      $('rtNote').textContent = 'Not saved yet'; $('rtSaveBar').hidden = false;
     } });
     rtClasses.set(JSON.parse($('insClassesData').textContent).map((c) => ({ value: c.value, label: c.label + (otherOf.has(c.value) ? ' — uses “' + otherOf.get(c.value) + '”' : ''), checked: RT.mine.includes(c.value) })));
-    $('rtOn').addEventListener('change', function () { $('rtMore').hidden = !this.checked; $('rtNote').textContent = 'Unsaved'; });
+    $('rtOn').addEventListener('change', function () { $('rtMore').hidden = !this.checked; $('rtNote').textContent = 'Not saved yet'; $('rtSaveBar').hidden = false; });
     $('rtSave').addEventListener('click', async function () {
       const on = $('rtOn').checked, classIds = on ? rtClasses.values() : [];
       if (on && !classIds.length && !await window.appConfirm('No classes chosen yet. Save it as a template anyway?')) return;
@@ -1994,8 +2040,8 @@
         document.body.classList.toggle('is-report-layout', on);
         document.querySelector('[data-dl-locked]').hidden = !on;
         $('rtMoveNote').textContent = '';
-        $('rtNote').textContent = on ? (classIds.length ? 'Saved — ' + classIds.length + ' class' + (classIds.length === 1 ? '' : 'es') + ' use this report card' : 'Saved as a template') : 'Saved — classes use the standard report card';
-        toast('Report card settings saved');
+        $('rtNote').textContent = on ? (classIds.length ? 'Saved · ' + (classIds.length === 1 ? '1 class prints' : classIds.length + ' classes print') + ' with it' : 'Saved · no classes yet') : 'Saved · classes print the standard report card';
+        toast('Report template saved');
       } catch (e) { $('rtNote').textContent = (e && e.message) || 'Could not save. Try again.'; }
       this.disabled = false;
     });

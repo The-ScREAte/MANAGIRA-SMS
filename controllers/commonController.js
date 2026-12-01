@@ -8471,7 +8471,13 @@ const commonController = {
           INNER JOIN subjects s ON ss.subject_id = s.subject_id
           WHERE ss.student_id = $1 AND ss.organization_id = $2
             AND ($4::int IS NULL OR s.class_id IS NULL OR s.class_id = $4::int)
-          ORDER BY s.subject_name
+          UNION
+          -- a subject nobody is listed for belongs to every student of the class (utils/studentSubjects.js)
+          SELECT s.subject_id, s.subject_name
+          FROM subjects s
+          WHERE $4::int IS NOT NULL AND s.class_id = $4::int AND s.organization_id = $2
+            AND ${require("../utils/studentSubjects").takesSql("$1::int", "s.subject_id", "$3")}
+          ORDER BY subject_name
         `;
         subjectsParams = [studentId, organizationId, Number.parseInt(termId, 10) || null, Number.parseInt(classId, 10) || null];
       }
@@ -8496,7 +8502,7 @@ const commonController = {
       // **Fetch assessments and scores for the student for the specified term**
       const assessmentsResult = await db.query(
         `
-          SELECT DISTINCT ON (a.assessment_id) a.assessment_id, a.title, a.weight, ar.score, ar.choice_label, a.subject_id, a.max_score, a.category,
+          SELECT DISTINCT ON (a.assessment_id) a.assessment_id, a.title, a.weight, ar.score, ar.choice_label, ${assessmentEntry.bandedSql("a")}, a.subject_id, a.max_score, a.category,
                  ar.total_subject_score,
                  ar.total_percentage,
                  COALESCE(
@@ -8515,6 +8521,8 @@ const commonController = {
                        AND sr.class_id = $2
                        AND sr.term_id = $4
                        AND NULLIF(TRIM(sr.grade_label), '') IS NOT NULL
+                       -- a letter only for a real percentage: nothing scored (or only Yes / No answers) has no grade
+                       AND ar.total_percentage IS NOT NULL
                      ORDER BY
                        CASE
                          WHEN ar.total_percentage IS NULL THEN 1000000000
@@ -11705,9 +11713,12 @@ const commonController = {
                   AND e.organization_id = $3
                   AND s.organization_id = $3
                   AND (s.graduated = FALSE OR NOT $4::boolean)
+                  -- A subject given to particular students (Edit student › Subjects) lists only them, plus
+                  -- anyone who already has a result in it; a subject nobody is listed for lists the class.
+                  AND ${require("../utils/studentSubjects").takesSql("s.student_id", "$5::int", "$2")}
                 ORDER BY s.last_name ASC, s.first_name ASC
             `,
-        [classId, currentTerm.term_id, organizationId, currentTerm.is_current !== false]
+        [classId, currentTerm.term_id, organizationId, currentTerm.is_current !== false, Number(subjectId) || 0]
       );
 
       const students = studentsResult.rows;
@@ -11724,7 +11735,7 @@ const commonController = {
       const assessmentsResult = await db.query(
         `
                 SELECT assessment_id, group_id, title, weight, max_score, category,
-                       COALESCE(entry_mode, 'score') AS entry_mode, choice_options,
+                       COALESCE(entry_mode, 'score') AS entry_mode, choice_options, ${assessmentEntry.bandsSql("assessments")},
                        COALESCE(scale_base, 100) AS scale_base,
                       COALESCE(open_book, FALSE) AS open_book,
                       time_limit_minutes,
@@ -11750,17 +11761,15 @@ const commonController = {
           is_choice: assessmentEntry.isChoice(assessmentRow),
           choice_labels: assessmentEntry.optionsOf(assessmentRow).map((o) => o.label),
           choice_counts: assessmentEntry.choiceCountsInTotal(assessmentRow),
+          // A score that also gives an answer (Yes from 50%...): the answer shows beside the number.
+          is_banded: assessmentEntry.isBanded(assessmentRow),
+          bands: assessmentEntry.isBanded(assessmentRow) ? assessmentEntry.bandsOf(assessmentRow) : null,
         };
       });
 
       const manageAssessmentUrl = `/common/manageAssessment?organizationId=${organizationId}&termId=${currentTerm.term_id}`;
       const noAssessmentsUrl = `/common/management?panel=assessment-scores&page=${encodeURIComponent(manageAssessmentUrl)}&label=${encodeURIComponent("Assessments")}`;
-      if (assessments.length === 0) {
-        req.flash(
-          "error",
-          "No assessments found for this term, subject, and class. Go to Management Tools to add assessments."
-        );
-      }
+      // No assessments yet: the page says so under the table, beside its own "+ Assessment" button.
 
       // Fetch scores and positions for the students in this subject
       const resultsResult = await db.query(
@@ -12164,7 +12173,7 @@ const commonController = {
       const assessmentControlResult = await db.query(
         `
           SELECT assessment_id, title, weight, max_score, category,
-                 COALESCE(entry_mode, 'score') AS entry_mode, choice_options,
+                 COALESCE(entry_mode, 'score') AS entry_mode, choice_options, ${assessmentEntry.bandsSql("assessments")},
                  obsolete_at, COALESCE(is_locked, FALSE) AS is_locked,
                  COALESCE(is_active, TRUE) AS is_active,
                  edit_window_start,
@@ -12258,7 +12267,8 @@ const commonController = {
             outOfRangeTitles.add(`${assessmentControl.title} (0-${allowedMax})`);
             continue;
           }
-          submittedCells.get(parsedStudentId).set(parsedAssessmentId, { score: numericScore, choice: null });
+          // A score with an answer (bands): the answer is worked out here, whatever the browser showed.
+          submittedCells.get(parsedStudentId).set(parsedAssessmentId, { score: numericScore, choice: assessmentEntry.answerForScore(assessmentControl, numericScore) });
         }
       }
 
@@ -14917,7 +14927,7 @@ NUMBERING:
 
       const scopeResult = await db.query(
         `SELECT qs.assessment_id, qs.term_id, qs.class_id, qs.subject_id, a.category, a.title,
-                COALESCE(a.entry_mode, 'score') AS entry_mode, a.choice_options, a.max_score
+                COALESCE(a.entry_mode, 'score') AS entry_mode, a.choice_options, a.max_score, ${assessmentEntry.bandsSql("a")}
          FROM assessment_question_sets qs
          LEFT JOIN assessments a ON a.assessment_id = qs.assessment_id AND a.organization_id = qs.organization_id
          WHERE qs.organization_id = $1 AND qs.question_set_id = $2
@@ -14954,7 +14964,8 @@ NUMBERING:
         // assessment's points, earns the choice with the most points at or
         // below it. Without points the teacher picks it on the score sheet.
         let postedScore = attempt.score;
-        let postedChoice = null;
+        // A score with an answer (bands): the mark earns its answer.
+        let postedChoice = assessmentEntry.answerForScore(scope, postedScore);
         if (choiceAssessment) {
           const attemptMax = Number(attempt.max_score) || 0;
           const scaled = attemptMax > 0 ? (Number(attempt.score) / attemptMax) * Number(scope.max_score || 0) : Number(attempt.score);
@@ -15287,7 +15298,7 @@ NUMBERING:
       const attemptResult = await db.query(
         `SELECT saa.attempt_id, saa.student_id, saa.assessment_id, saa.posted_at, saa.max_score AS attempt_max_score,
                 a.class_id, a.subject_id, a.term_id, a.category,
-                COALESCE(a.entry_mode, 'score') AS entry_mode, a.choice_options, a.max_score,
+                COALESCE(a.entry_mode, 'score') AS entry_mode, a.choice_options, a.max_score, ${assessmentEntry.bandsSql("a")},
                 a.is_locked, a.is_active, a.obsolete_at, a.edit_window_start, a.edit_window_end
          FROM student_assessment_attempts saa
          JOIN assessments a ON a.assessment_id = saa.assessment_id AND a.organization_id = saa.organization_id
@@ -15376,7 +15387,7 @@ NUMBERING:
         // A choice assessment (Yes / No ...): the new mark earns a choice
         // (only when the choices have points; otherwise the teacher picks it).
         let postedScore = newScore;
-        let postedChoice = null;
+        let postedChoice = assessmentEntry.answerForScore(attempt, postedScore); // a score with an answer (bands)
         let canRepost = wasAlreadyPosted;
         if (assessmentEntry.isChoice(attempt)) {
           const attemptMax = Number(attempt.attempt_max_score) || 0;
@@ -16226,7 +16237,7 @@ NUMBERING:
       // Fetch assessment details for the group
       const assessmentQuery = `
                 SELECT title, weight, max_score, category,
-                       COALESCE(entry_mode, 'score') AS entry_mode, choice_options,
+                       COALESCE(entry_mode, 'score') AS entry_mode, choice_options, ${assessmentEntry.bandsSql("assessments")},
                        EXISTS (SELECT 1 FROM assessment_results ar
                                  JOIN assessments ga ON ga.assessment_id = ar.assessment_id
                                 WHERE ga.group_id = $1 AND ga.organization_id = $2) AS has_results,
@@ -16295,6 +16306,7 @@ NUMBERING:
       const subjects = subjectsResult.rows;
 
       res.render("common/modifyAssessment", {
+        answersOn: require("../utils/shards/features").isOn("assessment_answers", { organizationId }) && (await assessmentEntry.bandsReady(db)),
         lateUntilAvailable: assessmentSimple.ready(),
         title: "Modify Assessment",
         assessment,
@@ -16360,9 +16372,15 @@ NUMBERING:
       (entryModeGiven && requestedEntryMode === "score" && (!(Number(weightValue) > 0) || !(Number(maxScoreValue) > 0))) ||
       !category
     ) {
-            return res
-        .status(400)
-        .json({ error: "Organization ID and Term ID are required." });
+      // Say which part is missing (the form shows this as it is).
+      let why = "Organization ID and Term ID are required.";
+      if (organizationId && termId && groupId) {
+        if (!testName) why = "Add a name for the assessment.";
+        else if (weightValue === undefined || weightValue === null || weightValue === "" || (entryModeGiven && requestedEntryMode === "score" && !(Number(weightValue) > 0))) why = "Enter a weight above 0.";
+        else if (maxScoreValue === undefined || maxScoreValue === null || maxScoreValue === "" || (entryModeGiven && requestedEntryMode === "score" && !(Number(maxScoreValue) > 0))) why = "Enter the score it is out of.";
+        else if (!category) why = "Choose a category.";
+      }
+      return res.status(400).json({ error: why });
     }
 
     const normalizedClassIds = (Array.isArray(classes) ? classes : [classes])
@@ -16460,6 +16478,25 @@ NUMBERING:
           return res.status(409).json({
             error: `These choices are already given to students, so keep them: ${missing.map((m) => `"${m}"`).join(", ")}. You can add choices or change points.`,
           });
+        }
+      }
+      // A score with an answer (feature assessment_answers): "set" saves the typed bands, "clear" makes it a
+      // plain score again, "keep" (an older form, or a school without the feature) leaves them as they are.
+      let bandsAction = "keep";
+      let requestedBands = null;
+      if (entryModeGiven && require("../utils/shards/features").isOn("assessment_answers", { organizationId }) && (await assessmentEntry.bandsReady(client))) {
+        if (requestedEntryMode === "choice") {
+          bandsAction = "clear";
+        } else if (req.body.choiceBands !== undefined) {
+          const typed = req.body.choiceBands;
+          if (!typed || (Array.isArray(typed) ? !typed.length : !String(typed).trim())) {
+            bandsAction = "clear";
+          } else {
+            const checked = assessmentEntry.normalizeBands(typed);
+            if (!checked.ok) return res.status(400).json({ error: checked.error });
+            bandsAction = "set";
+            requestedBands = checked.bands;
+          }
         }
       }
       const googleIntegration = await getGoogleIntegrationStatus(client, organizationId);
@@ -16806,6 +16843,20 @@ NUMBERING:
               requestedChoices ? JSON.stringify(requestedChoices) : null,
             ]
           );
+        }
+      }
+
+      // Bands: every assessment of the group gets them, and saved scores take the answer they now earn
+      // (also when "Score out of" changed). The totals don't change: only the answer does.
+      if (bandsAction !== "keep") {
+        await client.query(
+          "UPDATE assessments SET choice_bands = $1::jsonb WHERE group_id = $2 AND organization_id = $3",
+          [bandsAction === "set" ? JSON.stringify(requestedBands) : null, groupId, organizationId]
+        );
+      }
+      if (bandsAction !== "keep" || scoreRelevantMetadataChanged) {
+        if (bandsAction !== "keep" || (await assessmentEntry.bandsReady(client))) {
+          await assessmentEntry.refreshAnswers(client, { groupId, organizationId });
         }
       }
 
@@ -17192,6 +17243,7 @@ NUMBERING:
 
       // Render the createTest view with enrolled classes only
       res.render("common/createTest", {
+        answersOn: require("../utils/shards/features").isOn("assessment_answers", { organizationId }) && (await assessmentEntry.bandsReady(db)),
         lateUntilAvailable: await assessmentSimple.whenChecked().catch(() => false),
         flow,
         prefillClassId,
@@ -17244,8 +17296,24 @@ NUMBERING:
       // choices. Choices with points count like a score ("Score out of" is the
       // highest choice); choices without points weigh 0% with nothing to score
       // out of, so they never change a total.
+      if (!Array.isArray(tests) || !tests.length) {
+        return res.status(400).json({ error: "Add at least one test." });
+      }
+      for (const test of tests) {
+        if (!test || typeof test !== "object") return res.status(400).json({ error: "Add at least one test." });
+        test.testName = String(test.testName || "").trim().replace(/\s+/g, " ");
+        if (!test.testName) return res.status(400).json({ error: "Every test needs a name." });
+        // Only the three categories the form offers: anything else would be missing from the report card's columns.
+        if (!["Class Assessment", "Exams Assessment", "Other"].includes(test.category)) test.category = "Class Assessment";
+      }
       for (const test of tests || []) {
         test.entryMode = assessmentEntry.normalizeMode(test.entryMode);
+        if (test.entryMode !== "choice") {
+          const weight = Number(test.testWeight);
+          const outOf = Number(test.maxScore);
+          if (!Number.isFinite(weight) || weight <= 0) return res.status(400).json({ error: `"${test.testName}": enter a weight above 0.` });
+          if (!Number.isFinite(outOf) || outOf <= 0) return res.status(400).json({ error: `"${test.testName}": enter the score it is out of.` });
+        }
         const typedChoices = test.choiceOptions;
         test.choiceOptions = null;
         if (test.entryMode !== "choice") continue;
@@ -17260,6 +17328,19 @@ NUMBERING:
           test.maxScore = 0;
           test.testWeight = 0;
         }
+      }
+
+      // A score that also gives an answer (feature assessment_answers): bands turn the score into
+      // Yes / No or the school's own answers. Never for a school without the feature, or before the
+      // column exists; the assessment is then an ordinary score one.
+      for (const test of tests || []) {
+        const typedBands = test.choiceBands;
+        test.choiceBands = null;
+        if (test.entryMode !== "score" || !typedBands || !(Array.isArray(typedBands) ? typedBands.length : String(typedBands).trim())) continue;
+        if (!require("../utils/shards/features").isOn("assessment_answers", { organizationId }) || !(await assessmentEntry.bandsReady(client))) continue;
+        const bands = assessmentEntry.normalizeBands(typedBands);
+        if (!bands.ok) return res.status(400).json({ error: `"${String(test.testName || "This test").trim()}": ${bands.error}` });
+        test.choiceBands = bands.bands;
       }
 
       // Every term, class and subject named must be this school's: ids are numbered across all
@@ -17299,6 +17380,7 @@ NUMBERING:
       // Track the classes for which tests were added
       const addedClasses = new Set();
       const createdAssessments = [];
+      const skippedAssessments = []; // same name already in that class, subject and term
       const pendingTeacherNotifications = [];
 
       for (const test of tests) {
@@ -17395,12 +17477,16 @@ NUMBERING:
                 await client.query("UPDATE assessments SET " + settingSql.join(", ") + " WHERE assessment_id = ANY($1::int[])", settingValues);
               }
             }
+            if (test.choiceBands && insertedAssessment.rows.length) {
+              await client.query("UPDATE assessments SET choice_bands = $2::jsonb WHERE assessment_id = ANY($1::int[])", [insertedAssessment.rows.map((row) => Number(row.assessment_id)), JSON.stringify(test.choiceBands)]);
+            }
             if (test.lateUntil && insertedAssessment.rows.length && (await assessmentSimple.whenChecked())) {
               const lateAt = parseDateTimeValue(test.lateUntil);
               if (lateAt && (!parsedWindowEnd || lateAt > parsedWindowEnd)) {
                 await client.query("UPDATE assessments SET late_until = $1 WHERE assessment_id = ANY($2::int[])", [lateAt, insertedAssessment.rows.map((row) => Number(row.assessment_id))]);
               }
             }
+            if (!insertedAssessment.rows.length) skippedAssessments.push({ title: test.testName, classId: Number(cls), subjectId: Number(subj) });
             insertedAssessment.rows.forEach((row) => createdAssessments.push({
               assessmentId: Number(row.assessment_id),
               classId: Number(row.class_id),
@@ -17441,6 +17527,19 @@ NUMBERING:
       const classNames = classResult.rows.map((row) => row.class_name);
 
       await client.query("COMMIT"); // Commit the transaction
+
+      // Never say "added" when nothing was: a test with that name is already in the class, subject and term.
+      let skippedNote = "";
+      if (skippedAssessments.length) {
+        const names = await db.query(
+          `SELECT subject_id, subject_name FROM subjects WHERE subject_id = ANY($1::int[]) AND organization_id = $2`,
+          [skippedAssessments.map((row) => row.subjectId), organizationId]
+        ).catch(() => ({ rows: [] }));
+        const subjectName = (id) => (names.rows.find((r) => Number(r.subject_id) === id) || {}).subject_name || "that subject";
+        const list = skippedAssessments.slice(0, 3).map((row) => `"${row.title}" (${subjectName(row.subjectId)})`).join(", ");
+        skippedNote = `${list}${skippedAssessments.length > 3 ? " and more" : ""} already ${skippedAssessments.length === 1 ? "exists" : "exist"} this term, so ${skippedAssessments.length === 1 ? "it was" : "they were"} not added again. Rename it or edit the one already there.`;
+        if (!createdAssessments.length) return res.status(400).json({ error: skippedNote });
+      }
 
       // Names for "Add questions now?" when one test went to several classes or subjects.
       if (createdAssessments.length) {
@@ -17520,7 +17619,7 @@ NUMBERING:
       res.status(200).json({
         message: `Tests added successfully to Term: ${termName} for Classes: ${classNames.join(
           ", "
-        )}`,
+        )}${skippedNote ? `\n\n${skippedNote}` : ""}`,
         created: createdAssessments,
       });
     } catch (error) {

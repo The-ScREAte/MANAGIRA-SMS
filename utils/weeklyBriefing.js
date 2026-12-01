@@ -290,7 +290,7 @@ async function gradesFor(db, organizationId, studentIds, past, timeZone) {
   if (!approval.flowOn(organizationId)) return new Map();
   // Posted this week: approved in the window and not changed since (what the portal shows now).
   const { rows } = await safe(db.query(
-    `SELECT ar.student_id, a.title, s.subject_name, ar.score, ar.choice_label, a.max_score
+    `SELECT ar.student_id, a.title, s.subject_name, ar.score, ar.choice_label, a.max_score, ${require("./assessmentEntry").bandedSql("a")}
        FROM assessment_results ar
        JOIN assessments a ON a.assessment_id = ar.assessment_id AND a.organization_id = ar.organization_id
        LEFT JOIN subjects s ON s.subject_id = a.subject_id
@@ -306,7 +306,7 @@ async function gradesFor(db, organizationId, studentIds, past, timeZone) {
   const out = new Map();
   for (const row of rows) {
     const grade = row.choice_label && String(row.choice_label).trim()
-      ? String(row.choice_label).trim()
+      ? (row.banded && row.score !== null ? require("./assessmentEntry").resultText({ score: row.score, max: row.max_score, choice: String(row.choice_label).trim(), banded: true }) : String(row.choice_label).trim())
       : `${trimNumber(row.score)}${Number(row.max_score) > 0 ? `${NBSP}/${NBSP}${trimNumber(row.max_score)}` : ""}`;
     const list = out.get(Number(row.student_id)) || [];
     list.push({ title: row.title, subject: row.subject_name || "", grade });

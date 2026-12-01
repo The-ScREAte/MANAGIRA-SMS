@@ -623,7 +623,7 @@
             </label>
           </div>
           <div id="maEntryModeHost"
-               data-initial='<%= JSON.stringify({ entryMode: assessment.entry_mode || "score", choiceOptions: assessment.choice_options || null }) %>'
+               data-initial='<%= JSON.stringify({ entryMode: assessment.entry_mode || "score", choiceOptions: assessment.choice_options || null, choiceBands: locals.answersOn && Array.isArray(assessment.choice_bands) ? assessment.choice_bands : null }) %>'
                data-locked="<%= assessment.has_results ? '1' : '' %>"></div>
         </section>
 
@@ -870,6 +870,7 @@
     window.AssessmentEntryMode.attach(host, {
       initial: initial,
       locked: host.getAttribute('data-locked') === '1',
+      answers: <%= locals.answersOn ? 'true' : 'false' %>,
       weightInput: form.querySelector('input[name="testWeight"]'),
       maxInput: form.querySelector('input[name="maxScore"]'),
     });

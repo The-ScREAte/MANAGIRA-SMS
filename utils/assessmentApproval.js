@@ -5,6 +5,7 @@
 // the teacher approves it on the gradebook. A result without pending_since is what everyone
 // sees, so scores from before the flow, or from a school without it, need nothing done.
 const { createNotifications } = require("./notificationService");
+const assessmentEntry = require("./assessmentEntry");
 
 // The flow needs the columns from database/migrations/2026-11-12_assessment_flow.sql. Until
 // they exist on this server's database everything works as before (checked again each
@@ -154,11 +155,10 @@ async function tellFamilies(db, organizationId, approved) {
 // A finished online test goes on the gradebook as new, waiting for the teacher (who can
 // change it, then approve it). Its attempt counts as posted, so it isn't posted twice.
 async function placeOnlineResult(db, { organizationId, attemptId }) {
-  const assessmentEntry = require("./assessmentEntry");
   const { rows } = await db.query(
     `SELECT saa.attempt_id, saa.student_id, saa.score, saa.max_score, saa.assessment_id,
             a.subject_id, a.term_id, a.class_id, a.category, a.max_score AS assessment_max,
-            COALESCE(a.entry_mode, 'score') AS entry_mode, a.choice_options
+            COALESCE(a.entry_mode, 'score') AS entry_mode, a.choice_options, ${assessmentEntry.bandsSql("a")}
        FROM student_assessment_attempts saa
        JOIN assessments a ON a.assessment_id = saa.assessment_id AND a.organization_id = saa.organization_id
       WHERE saa.organization_id = $1 AND saa.attempt_id = $2 AND saa.status = 'submitted'`,
@@ -178,6 +178,8 @@ async function placeOnlineResult(db, { organizationId, attemptId }) {
   }
   // Scores are NUMERIC(5,2).
   if (score !== null) score = Math.min(Math.round(score * 100) / 100, 999.99);
+  // A score with an answer (bands): the mark earns its answer.
+  if (!choice) choice = assessmentEntry.answerForScore(attempt, score);
   await db.query(
     `INSERT INTO assessment_results (student_id, assessment_id, score, subject_id, term_id, organization_id, class_id, category, choice_label,
                                      pending_since, pending_source)

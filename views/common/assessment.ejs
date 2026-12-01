@@ -1312,6 +1312,14 @@ select.choice-input {
 }
 select.choice-input:focus { border-color: var(--primary); outline: none; }
 select.choice-input:disabled { opacity: .65; }
+/* Up to three choices (Yes / No): one tap each; the select stays underneath and is what gets saved. */
+.choice-input--tap { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; }
+.choice-tap { display: inline-flex; gap: 4px; }
+.choice-tap button.choice-tap__btn { margin: 0 !important; padding: 6px 10px !important; min-width: 44px; height: auto !important; border: 1px solid #cbd5e1 !important; border-radius: 6px !important; background: transparent !important; color: inherit !important; font-size: 13px !important; font-weight: 600 !important; line-height: 1.2 !important; box-shadow: none !important; cursor: pointer; opacity: .85; }
+.choice-tap button.choice-tap__btn[aria-pressed="true"] { background: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; opacity: 1; }
+.choice-tap button.choice-tap__btn:disabled { cursor: default; opacity: .5; }
+.ans-chip { display: block; min-height: 16px; margin-top: 3px; font-size: 12px; font-weight: 700; text-align: center; color: var(--primary); }
+.ans-chip:empty { visibility: hidden; }
 .choice-kind { display: inline-block; margin-top: 2px; font-size: 11px; font-weight: 600; opacity: .75; }
 
 input[type="number"].score-input-invalid {
@@ -1508,6 +1516,36 @@ input[type="number"].score-input-invalid {
     </style>
   <link rel="stylesheet" href="<%= assetUrl('/css/assessmentFlow.css') %>" /><link rel="stylesheet" href="<%= assetUrl('/css/gradebookFlow.css') %>" /><link rel="stylesheet" href="<%= assetUrl('/css/classroomPhone.css') %>" /><link rel="stylesheet" href="<%= assetUrl('/css/classroomPages.css') %>" />
 <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
+<script src="<%= assetUrl('/js/assessmentAnswers.js') %>"></script>
+<script nonce="<%= locals.cspNonce || '' %>">
+  // Yes / No taps: a tap picks that choice, a second tap on it clears it. The hidden select is what is saved.
+  // (bound once: the page-switcher runs a page's scripts again)
+  if (!window.__gbChoiceTap) document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.choice-tap__btn');
+    if (!btn || btn.disabled) return;
+    var group = btn.closest('.choice-tap');
+    var select = group && group.parentNode.querySelector('select.choice-input');
+    if (!select) return;
+    var on = btn.getAttribute('aria-pressed') === 'true';
+    select.value = on ? '' : btn.getAttribute('data-choice');
+    Array.prototype.forEach.call(group.querySelectorAll('.choice-tap__btn'), function (b) { b.setAttribute('aria-pressed', !on && b === btn ? 'true' : 'false'); });
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  window.__gbChoiceTap = true;
+</script>
+<script nonce="<%= locals.cspNonce || '' %>">
+  // A score that also gives an answer (Yes from 50%...): the answer shows beside the score as it is typed.
+  if (!window.__gbAnswerChip) document.addEventListener('input', function (e) {
+    var input = e.target;
+    if (!input || !input.getAttribute || !input.getAttribute('data-bands') || !window.AssessmentAnswers) return;
+    var chip = input.parentNode && input.parentNode.querySelector('[data-ans-chip]');
+    if (!chip) return;
+    var bands = [];
+    try { bands = JSON.parse(input.getAttribute('data-bands')); } catch (err) { bands = []; }
+    chip.textContent = window.AssessmentAnswers.answerFor(bands, input.value, input.getAttribute('data-max')) || '';
+  });
+  window.__gbAnswerChip = true;
+</script>
   </head>
   <body<%- isEmbedded ? ' data-cw-embed="1"' : '' %>>
     <main>
@@ -1520,11 +1558,7 @@ input[type="number"].score-input-invalid {
           Go to Admissions to add a student
         </a>
         <% } %>
-        <% if (assessments.length === 0) { %>
-        <a href="<%= noAssessmentsUrl %>" target="_top" data-no-spa style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; background:#0f5a66; color:#fff; border-radius:6px; text-decoration:none; font-weight:600; font-size:0.76rem;">
-          Go to Management Tools to add assessments
-        </a>
-        <% } %>
+        <%# No assessments yet: the page's own "+ Assessment" button adds one (said under the table). %>
       </div>
       <% } %>
 
@@ -1566,7 +1600,7 @@ input[type="number"].score-input-invalid {
           >
             Edit Questions
           </button>
-          <button type="button" class="header-save-btn" id="header-save-scores-button" <%= hasEditableAssessments ? '' : 'disabled' %> title="<%= hasEditableAssessments ? 'Save scores' : 'All assessments are closed' %>">
+          <button type="button" class="header-save-btn" id="header-save-scores-button" <%= hasEditableAssessments ? '' : 'disabled' %> title="<%= hasEditableAssessments ? 'Save scores' : (assessments.length ? 'All assessments are closed' : 'Add an assessment first') %>">
             <%- navIcon('save', { className: 'cw-save-ico' }) %>
             <span>Save</span>
             <span class="unsaved-dot" aria-hidden="true"></span>
@@ -1628,6 +1662,7 @@ input[type="number"].score-input-invalid {
                 <th class="<%= _isObsolete ? 'is-obsolete' : '' %> gb-col<%= _gbIndex < _gbHideBefore ? ' gb-off' : '' %>"<% if (_isObsolete) { %> title="Obsolete: kept on report cards, closed to new scores"<% } %> data-gb-col="<%= _gbIndex %>" data-assessment-id="<%= assessment.assessment_id %>">
                   <span class="gb-th__name" title="<%= assessment.title %>"<%- _isObsolete ? ' style="text-decoration:line-through;opacity:.65"' : '' %>><%= assessment.title %><br />
                   <span class="gb-th__meta"><%= assessment.category %><% if (!assessment.is_choice || assessment.choice_counts) { %> <small class="gb-weight" title="How much it counts toward the subject total on a report card that scales subjects (Report Settings). Weights are relative: weight 2 counts twice as much as weight 1.">· Weight <%= assessment.weight %></small><% } %></span></span><br />
+                  <% if (assessment.is_banded) { %><small class="choice-kind" title="The score also gives an answer: <%= assessment.bands.map(function (b) { return b.label + ' ' + b.from + '–' + b.to + '%'; }).join(', ') %>"><%= assessment.bands.slice().sort(function (a, b) { return b.from - a.from; }).map(function (b) { return b.label; }).join(' / ') %> from the score</small><br /><% } %>
                   <% if (assessment.is_choice) { %><small class="choice-kind" title="<%= assessment.choice_counts ? 'Each choice has points that count in the total' : 'Recorded as a choice; doesn’t change the total' %>"><%= assessment.choice_labels.join(' / ') %><%= assessment.choice_counts ? '' : ' · not in total' %></small><br /><% } %>
                   <%
                     // Plain-English status: "Open" or "Closed" with the reason.
@@ -1668,7 +1703,7 @@ input[type="number"].score-input-invalid {
                   </a>
                   <% } %>
                   <hr />
-                  <span class="gb-th__out"><span class="gb-out-long">Score Out Of: </span><span class="gb-out-short">Out of </span><%= assessment.max_score %></span>
+                  <% if (assessment.is_choice && !assessment.choice_counts) { %><span class="gb-th__out">Choice only</span><% } else { %><span class="gb-th__out"><span class="gb-out-long">Score Out Of: </span><span class="gb-out-short">Out of </span><%= assessment.max_score %></span><% } %>
                 </th>
                 <% }); %>
                 <%# Totals the person hid; at least one always shows, since its header holds the ≡ (top right of the last one shown). %>
@@ -1708,7 +1743,11 @@ input[type="number"].score-input-invalid {
                   <% if (_gbState) { %><span class="gb-dot gb-dot--<%= _gbState %>" title="<%= _gbState === 'posted' ? 'Posted: parents and the student see it' : (_gbState === 'new' ? 'New from the online test: waiting for your approval' : 'Waiting for your approval: parents don’t see it yet') %>"></span><% } %>
                   <% if (assessment.is_choice) { %>
                   <% const _picked = student.choices ? student.choices[assessment.assessment_id] : ''; %>
-                  <select class="choice-input" name="scores[<%= student.student_id %>][<%= assessment.assessment_id %>]"
+                  <% const _tap = assessment.choice_labels.length <= 3; %>
+                  <% if (_tap) { %><div class="choice-tap" role="group" aria-label="<%= assessmentStudentName %>: <%= assessment.title %>">
+                    <% assessment.choice_labels.forEach(function (label) { %><button type="button" class="choice-tap__btn" data-choice="<%= label %>" aria-pressed="<%= _picked && String(_picked).toLowerCase() === String(label).toLowerCase() ? 'true' : 'false' %>" <%= assessment.can_edit_scores ? '' : 'disabled' %>><%= label %></button><% }) %>
+                  </div><% } %>
+                  <select class="choice-input<%= _tap ? ' choice-input--tap' : '' %>" name="scores[<%= student.student_id %>][<%= assessment.assessment_id %>]"
                           aria-label="<%= assessmentStudentName %>: <%= assessment.title %>" <%= assessment.can_edit_scores ? '' : 'disabled' %>>
                     <option value="">–</option>
                     <% assessment.choice_labels.forEach(function (label) { %>
@@ -1724,8 +1763,10 @@ input[type="number"].score-input-invalid {
                     max="<%= assessment.max_score + 10 %>"
                     step="0.1"
                     value="<%= student.scores ? student.scores[assessment.assessment_id] : '' %>"
+                    <% if (assessment.is_banded) { %>data-bands="<%= JSON.stringify(assessment.bands) %>" data-max="<%= Number(assessment.max_score) %>"<% } %>
                     <%= assessment.can_edit_scores ? '' : 'disabled' %>
                   />
+                  <% if (assessment.is_banded) { %><span class="ans-chip" data-ans-chip><%= student.choices ? (student.choices[assessment.assessment_id] || '') : '' %></span><% } %>
                   <% } %>
                 </td>
                 <% }); %>
@@ -1750,7 +1791,11 @@ input[type="number"].score-input-invalid {
             </tbody>
           </table>
         </div>
-        <% if (!hasEditableAssessments) { %>
+        <% if (!assessments.length) { %>
+          <p style="margin: 10px 0; color: var(--muted, #64748b); font-weight: 600; text-align:center;">
+            No assessments yet. Press <strong>+ Assessment</strong> to add one.
+          </p>
+        <% } else if (!hasEditableAssessments) { %>
           <p style="margin: 0 0 10px 0; color: #b91c1c; font-weight: 600; text-align:center;">
             All assessments here are closed, so scores can't be changed right now.
           </p>

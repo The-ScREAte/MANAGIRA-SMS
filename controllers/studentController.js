@@ -889,18 +889,17 @@ module.exports = {
                   COALESCE(SUM(a.max_score), 0) AS total_max_score,
                   CASE WHEN BOOL_OR(${assessmentApproval.waitingSql("ar", gradeFlow)}) THEN NULL ELSE MAX(ar.total_percentage) END AS total_percentage,
                   CASE WHEN BOOL_OR(${assessmentApproval.waitingSql("ar", gradeFlow)}) THEN NULL ELSE MAX(ar.grade) END AS grade
-             FROM student_subjects_in_term($3::int) ss
-             JOIN subjects subj ON subj.subject_id = ss.subject_id AND subj.organization_id = ss.organization_id
+             FROM subjects subj
              LEFT JOIN assessments a
                ON a.subject_id = subj.subject_id
-              AND a.organization_id = ss.organization_id
+              AND a.organization_id = subj.organization_id
               AND a.term_id = $3
              LEFT JOIN assessment_results ar
                ON ar.assessment_id = a.assessment_id
-              AND ar.student_id = ss.student_id
-            WHERE ss.organization_id = $1
-              AND ss.student_id = $2
+              AND ar.student_id = $2
+            WHERE subj.organization_id = $1
               AND subj.class_id = $4
+              AND ${require("../utils/studentSubjects").takesSql("$2::int", "subj.subject_id", "$3")}
             GROUP BY subj.subject_id, subj.subject_name
             ORDER BY subj.subject_name ASC`,
           [organizationId, studentId, selectedTerm.term_id, effectiveClassId]
@@ -934,14 +933,12 @@ module.exports = {
                       a.max_score,
                       COALESCE(a.scale_base, 100) AS scale_base,
                       ${assessmentApproval.visibleScore("ar", gradeFlow)} AS score,
-                      ${assessmentApproval.visibleChoice("ar", gradeFlow)} AS choice_label
-                 FROM student_subjects_in_term($3::int) ss
-                 JOIN subjects subj
-                   ON subj.subject_id = ss.subject_id
-                  AND subj.organization_id = ss.organization_id
+                      ${assessmentApproval.visibleChoice("ar", gradeFlow)} AS choice_label,
+                      ${require("../utils/assessmentEntry").bandedSql("a")}
+                 FROM subjects subj
                  LEFT JOIN assessments a
                    ON a.subject_id = subj.subject_id
-                  AND a.organization_id = ss.organization_id
+                  AND a.organization_id = subj.organization_id
                   AND a.term_id = $3
                   AND a.class_id = $4
                  LEFT JOIN terms t
@@ -949,13 +946,13 @@ module.exports = {
                   AND t.organization_id = a.organization_id
                  LEFT JOIN assessment_results ar
                    ON ar.assessment_id = a.assessment_id
-                  AND ar.organization_id = ss.organization_id
+                  AND ar.organization_id = subj.organization_id
                   AND ar.student_id = $2
                   AND ar.term_id = $3
                   AND ar.class_id = $4
-                WHERE ss.organization_id = $1
-                  AND ss.student_id = $2
+                WHERE subj.organization_id = $1
                   AND subj.class_id = $4
+                  AND ${require("../utils/studentSubjects").takesSql("$2::int", "subj.subject_id", "$3")}
                   AND (a.assessment_id IS NULL OR t.school_year_id = $5)
                 ORDER BY subj.subject_name ASC, a.assessment_id ASC`,
               [organizationId, studentId, selectedTerm.term_id, effectiveClassId, selectedTerm.school_year_id]
@@ -1149,7 +1146,7 @@ module.exports = {
             summary.assessment_scores[headerKey] = numericScore;
           }
           // Recorded as a choice (Yes / No ...): show the choice.
-          if (row.choice_label) summary.assessment_scores[headerKey] = row.choice_label;
+          if (row.choice_label) summary.assessment_scores[headerKey] = row.banded ? require("../utils/assessmentEntry").resultText({ score: numericScore, max: numericMaxScore, choice: row.choice_label, banded: true }) : row.choice_label;
           if (Number.isFinite(numericMaxScore)) {
             summary.total_max_score += numericMaxScore;
           }

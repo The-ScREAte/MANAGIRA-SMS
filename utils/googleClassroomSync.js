@@ -829,7 +829,7 @@ async function exchangeGradesForOrganization(organizationId, options = {}) {
 
   const { rows: assessments } = await dbClient.query(
     `SELECT a.assessment_id, a.subject_id, a.term_id, a.class_id, a.category, a.max_score, a.is_locked,
-            a.google_coursework_id, COALESCE(a.entry_mode, 'score') AS entry_mode, a.choice_options,
+            a.google_coursework_id, COALESCE(a.entry_mode, 'score') AS entry_mode, a.choice_options, ${assessmentEntry.bandsSql("a")},
             gcm.google_course_id
        FROM assessments a
        JOIN google_classroom_course_mappings gcm
@@ -917,6 +917,8 @@ async function exchangeGradesForOrganization(organizationId, options = {}) {
         if (!picked) continue;
         score = picked.points;
         choice = picked.label;
+      } else {
+        choice = assessmentEntry.answerForScore(assessment, score); // a score with an answer (bands)
       }
       take.push([studentId, score, choice, theirs]);
     }

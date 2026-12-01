@@ -503,6 +503,28 @@ const enrollmentController = {
             }
           }
 
+          // A class that already has assessments in this term stays enrolled in it: taking it out would hide
+          // those assessments from Management > Assessments and Create test while its gradebook and report
+          // cards still show them.
+          {
+            const keeping = [...ownedClassIds];
+            const dropped = await txClient.query(
+              `SELECT c.class_name, COUNT(a.assessment_id)::int AS n
+                 FROM enrolled_classes ec
+                 JOIN enrollments e ON e.enrollment_id = ec.enrollment_id
+                 JOIN classes c ON c.class_id = ec.class_id
+                 JOIN assessments a ON a.class_id = ec.class_id AND a.term_id = e.term_id AND a.organization_id = e.organization_id
+                WHERE ec.enrollment_id = $1 AND e.organization_id = $2 AND NOT (ec.class_id = ANY($3::int[]))
+                GROUP BY c.class_name ORDER BY c.class_name LIMIT 5`,
+              [enrollmentId, organizationId, keeping]
+            );
+            if (dropped.rows.length) {
+              await txClient.query('ROLLBACK').catch(() => {});
+              const names = dropped.rows.map((r) => `${r.class_name} (${r.n} assessment${r.n === 1 ? '' : 's'})`).join(', ');
+              return res.status(409).json({ success: false, message: `${names} can't leave this term: it already has assessments here. Delete those assessments first, or keep the class enrolled.` });
+            }
+          }
+
           // No conflicts or confirmed to move. Clear existing data and re-insert.
           // Org-bound: the enrollment is already validated above, and the
           // class/student ids being reinserted have all been validated to

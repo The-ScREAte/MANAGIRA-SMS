@@ -1,0 +1,8 @@
+<%# The overall of a report card: the score out of the total and/or its percentage, as the class chose
+    (Report Settings › What prints › Overall). printController: all marks earned over all marks possible. %>
+<% const _total = Number(student.totalScoreSum); const _max = Number(student.totalMaxScoreSum); %>
+<% const _fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2)); %>
+<% const _secs = (typeof displaySettings !== 'undefined' && displaySettings && displaySettings.sections) || {}; %>
+<% const _showScore = _secs.overallScore !== false && Number.isFinite(_total) && Number.isFinite(_max) && _max > 0; %>
+<% const _showPct = _secs.overallPercent !== false || !_showScore; %>
+<% if (_showScore) { %><strong><%= _fmt(Number(_total.toFixed(2))) %> / <%= _fmt(Number(_max.toFixed(2))) %></strong><% } %><% if (_showScore && _showPct) { %> <span class="rc-overall-how">·</span> <% } %><% if (_showPct) { %><strong><%= student.overallPercentage %> %</strong><% } %>

@@ -1774,7 +1774,7 @@ const printController = (db) => ({
         ),
         db.query(
           `SELECT assessment_id, subject_id, title, category, max_score, weight, COALESCE(scale_base, 100) AS scale_base,
-                  COALESCE(entry_mode, 'score') AS entry_mode, choice_options
+                  COALESCE(entry_mode, 'score') AS entry_mode, choice_options, ${require("../utils/assessmentEntry").bandsSql("assessments")}
              FROM assessments
              WHERE class_id = $1 AND term_id = $2 AND organization_id = $3
              ORDER BY category, assessment_id`,
@@ -1858,6 +1858,11 @@ const printController = (db) => ({
           manualAttendanceOutOf: Number.isFinite(Number(secVis.manualAttendanceOutOf)) && Number(secVis.manualAttendanceOutOf) > 0
             ? Number(secVis.manualAttendanceOutOf)
             : null,
+          // How the overall % is worked out: the average of the subjects (each counts the same) or all marks
+          // over all marks possible. And whether the Total Score prints with what it's out of ("44 / 60").
+          overall: secVis.overall !== false,
+          overallScore: secVis.overallScore !== false,
+          overallPercent: secVis.overallPercent !== false,
           paygiraBills: {
             enabled: paygiraBillsRaw.enabled === true,
             mode: paygiraBillsRaw.mode === 'manual' ? 'manual' : 'auto',
@@ -2066,6 +2071,30 @@ const printController = (db) => ({
         }).catch(() => ({ sections: new Map(), remarks: new Map() }));
       const customSectionsByStudent = customFormsCard.sections;
 
+      // A subject given to particular students (Edit student › Subjects) prints only on their cards: a
+      // student who doesn't take it, and has nothing in it, gets no empty row or unticked skills for it.
+      // A subject nobody is listed for (schools that don't use per-student subjects) prints for everyone.
+      const takersBySubject = await require("../utils/studentSubjects")
+        .limitedTakers(db, organizationId, parsedTermId, allSubjects.map((sub) => Number(sub.subject_id)))
+        .catch(() => new Map());
+      // Subjects whose assessments this term are all Yes / No choices (none scored).
+      const choiceOnlySubjects = new Set();
+      {
+        const kinds = new Map();
+        allAssessments.forEach((a) => {
+          const id = Number(a.subject_id);
+          // A choice whose answers carry points counts in the total, like a score.
+          const options = Array.isArray(a.choice_options) ? a.choice_options : [];
+          const scored = String(a.entry_mode || "score") !== "choice" || options.some((o) => o && o.points !== null && o.points !== undefined && o.points !== "");
+          kinds.set(id, (kinds.get(id) || false) || scored);
+        });
+        kinds.forEach((hasScored, id) => { if (!hasScored) choiceOnlySubjects.add(id); });
+      }
+      const takesSubject = (studentId, subjectId) => {
+        const set = takersBySubject.get(Number(subjectId));
+        return !set || set.has(Number(studentId));
+      };
+
       // GPA, where the school shows it: each subject's level (Honors, AP), what a level adds, and
       // (feature gpa_credits) its credits, so the report card's term GPA is the transcript's.
       const gpaUtil = require("../utils/gpa");
@@ -2245,19 +2274,35 @@ const printController = (db) => ({
               ? `${subjectPos}${getOrdinalSuffix(subjectPos)}`
               : "-",
             scaledPercent: uniformSubjectScaling.enabled && hasScores ? totalPercentage : null,
+            maxScore: hasScores && filteredMaxScore > 0 ? Number(filteredMaxScore).toFixed(2) : null,
           };
         });
 
-        // Choice assessments (Yes / No, Pass / Fail ...) for this student.
+        // Choice assessments (Yes / No, Pass / Fail ...) and scores that give an answer (bands) for this student.
+        const givesAnAnswer = (a) => String(a.entry_mode || "score") === "choice" || require("../utils/assessmentEntry").isBanded(a);
         const subjectNames = new Map(allSubjects.map((sub) => [Number(sub.subject_id), sub.subject_name]));
-        student.choiceResults = allAssessments
-          .filter((a) => String(a.entry_mode || "score") === "choice")
+        // In the order the subjects print (then the gradebook's order within a subject), never by category.
+        const subjectOrder = new Map(allSubjects.map((sub, i) => [Number(sub.subject_id), i]));
+        const bySubjectOrder = (x, y) => (subjectOrder.get(Number(x.subject_id)) ?? 1e9) - (subjectOrder.get(Number(y.subject_id)) ?? 1e9);
+        const orderedAssessments = allAssessments.filter(givesAnAnswer).map((a, i) => ({ a, i })).sort((x, y) => bySubjectOrder(x.a, y.a) || x.i - y.i).map((x) => x.a);
+        student.choiceResults = orderedAssessments
           .map((a) => ({
             subject: subjectNames.get(Number(a.subject_id)) || "",
             title: a.title,
             choice: indivChoicesMap[`${student.student_id}_${a.assessment_id}`] || "",
           }))
           .filter((r) => r.choice && r.subject);
+        // Every Yes / No assessment of the class, answered or not, in the gradebook's order: a report
+        // template's "Please tick" rows ({{choice.title}}, {{choice.mark:Yes}}) list each skill once.
+        student.choiceRows = orderedAssessments
+          .map((a) => ({
+            subject: subjectNames.get(Number(a.subject_id)) || "",
+            title: a.title,
+            choice: indivChoicesMap[`${student.student_id}_${a.assessment_id}`] || "",
+            takes: takesSubject(student.student_id, a.subject_id),
+          }))
+          .filter((row) => row.takes || row.choice)
+          .map(({ takes, ...row }) => row);
         // The same choices on each subject, for report card layouts ({{subject.choice:Practical}}).
         const choicesBySubject = new Map();
         student.choiceResults.forEach((r) => {
@@ -2265,14 +2310,35 @@ const printController = (db) => ({
           choicesBySubject.get(r.subject)[r.title] = r.choice;
         });
         student.subjects.forEach((sub) => { sub.choices = choicesBySubject.get(sub.subject_name) || {}; });
+        // Each subject's Yes / No assessments by name, answered or not (a template's {{subject.choice:Final exams=Yes}}).
+        const choiceTitlesBySubject = new Map();
+        student.choiceRows.forEach((r) => {
+          if (!choiceTitlesBySubject.has(r.subject)) choiceTitlesBySubject.set(r.subject, []);
+          choiceTitlesBySubject.get(r.subject).push(r.title);
+        });
+        student.subjects.forEach((sub) => { sub.choiceTitles = choiceTitlesBySubject.get(sub.subject_name) || []; });
+        // Only the subjects this student takes (or has marks or answers in) print on their card.
+        student.subjects = student.subjects.filter((sub) => takesSubject(student.student_id, sub.subject_id)
+          || sub.totalScore !== "-" || Object.keys(sub.choices || {}).length > 0);
+        // Templates may tick a Yes / No-only subject in a subject row; the standard score table leaves it out.
+        student.templateSubjects = student.subjects.slice();
+        student.subjects = student.subjects
+          // A subject marked only with Yes / No choices prints its answers in the Yes / No table and a template's
+          // "Please tick" rows, not as an empty row of scores.
+          // (With that table switched off in Report Settings the subject keeps its row, so none goes missing.)
+          .filter((sub) => displaySettings.sections.choiceResults === false || !choiceOnlySubjects.has(Number(sub.subject_id)));
         
 
         student.totalScoreSum = totalScoreSum;
         student.totalMaxScoreSum = Number(totalMaxScoreSum.toFixed(2));
-        student.overallPercentage =
-          subjectCount > 0
-            ? termTotals.round2(totalPercentageSum / subjectCount).toFixed(2)
-            : "0.00";
+        // The overall: every mark the student earned out of every mark possible, printed as that score
+        // and its percentage (one way for every class, so the two always agree). Class position and
+        // promotion follow it. Only a term with no maximums falls back to the average of the subjects.
+        student.overallMethod = totalMaxScoreSum > 0 ? 'marks' : 'average';
+        student.overallSubjectCount = subjectCount;
+        student.overallPercentage = student.overallMethod === 'marks'
+          ? (totalMaxScoreSum > 0 ? termTotals.round2((totalScoreSum / totalMaxScoreSum) * 100).toFixed(2) : "0.00")
+          : (subjectCount > 0 ? termTotals.round2(totalPercentageSum / subjectCount).toFixed(2) : "0.00");
         student.totalGradeNumericScore = Number(
           calculateTotalGradeNumericScore(
             student.subjects,
@@ -2439,29 +2505,18 @@ const printController = (db) => ({
               else primaryStatus = 'Owing';
             }
             const autoRows = [];
-            if (metrics.totalPaid) {
-              autoRows.push({ label: 'Total Paid', value: totalPaidValue.toFixed(2) });
-            }
-            if (metrics.defaultArrears) {
-              autoRows.push({ label: 'Default Arrears', value: Number(assignmentRow.default_arrears || 0).toFixed(2) });
-            }
-            if (metrics.latePayments) {
-              autoRows.push({ label: 'Late / Overdue Bills', value: String(latePaymentsValue) });
-            }
-            if (metrics.totalBilled) {
-              autoRows.push({ label: 'Total Billed', value: totalBilledValue.toFixed(2) });
-            }
-            if (metrics.totalOutstanding) {
-              autoRows.push({ label: 'Outstanding', value: outstandingValue.toFixed(2) });
-            }
-            if (metrics.lastPaymentDate) {
-              autoRows.push({ label: 'Last Payment Date', value: paymentRow.last_payment_at ? formatDisplayDate(paymentRow.last_payment_at, orgDateDisplayFormat) : '-' });
-            }
+            // The fee lines in the order a family reads them, named as in Report Settings.
+            if (metrics.totalBilled) autoRows.push({ label: 'Total billed', value: totalBilledValue.toFixed(2) });
+            if (metrics.totalPaid) autoRows.push({ label: 'Total paid', value: totalPaidValue.toFixed(2) });
+            if (metrics.totalOutstanding) autoRows.push({ label: 'Balance owed', value: outstandingValue.toFixed(2) });
+            if (metrics.defaultArrears) autoRows.push({ label: 'Arrears', value: Number(assignmentRow.default_arrears || 0).toFixed(2) });
+            if (metrics.latePayments) autoRows.push({ label: 'Overdue bills', value: String(latePaymentsValue) });
+            if (metrics.lastPaymentDate) autoRows.push({ label: 'Last payment date', value: paymentRow.last_payment_at ? formatDisplayDate(paymentRow.last_payment_at, orgDateDisplayFormat) : '-' });
             if (outstandingValue > 0) {
-              autoRows.push({ label: 'Paygira Status', value: primaryStatus });
+              autoRows.push({ label: 'Status', value: primaryStatus });
             }
             if (studentCredit > 0) {
-              autoRows.push({ label: 'Credit Balance', value: studentCredit.toFixed(2) });
+              autoRows.push({ label: 'Credit', value: studentCredit.toFixed(2) });
             }
             student.paygiraAutoRows = autoRows;
           });
@@ -2671,6 +2726,14 @@ const printController = (db) => ({
           ? await reportTemplate.templateById(db, organizationId, previewTemplateId)
           : await reportTemplate.templateForClass(db, organizationId, parsedClassId);
       if (reportTemplateDoc) {
+        // Student details, guardians, teachers, the bus, files and forms the layout uses: one query
+        // per kind for the whole page, and only for kinds its fields name (utils/reportFields.js).
+        const firstSubjects = (students[0] && students[0].subjects) || [];
+        await require("../utils/reportFields").load(db, organizationId, {
+          students, classId: parsedClassId, termId: parsedTermId, template: reportTemplateDoc,
+          formVisibility: normalizeCustomSectionsVisibility(secVis.customSectionsVisibility),
+          subjectIds: [...new Set(firstSubjects.map((x) => Number(x.subject_id)).filter(Boolean))],
+        }).catch((error) => console.error("[printStudentReport] template fields:", error.message));
         // Remark fields in the layout are the same editable boxes (with their
         // remark lists) as the standard card, so Save Changes works the same.
         const escHtml = (v) => String(v === null || v === undefined ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2692,6 +2755,9 @@ const printController = (db) => ({
             };
           }),
         ];
+        const remarkOff = (def) => (def.typeKey
+          ? (displaySettings.sections.customRemarksVisibility || {})[def.typeKey] === false
+          : displaySettings.sections[def.rowKey] === false);
         const usedRemarks = new Map();
         // A remark collected with the Custom editor shows read-only; the one saved here rides
         // along unseen so Save Changes keeps it.
@@ -2722,6 +2788,9 @@ const printController = (db) => ({
             const want = slugKey(key);
             const def = remarkDefs.find((d) => d.key === want || d.label === want);
             if (!def) return "";
+            // A remark type turned off in Report Settings › What prints shows nothing here, as on the standard card
+            // (its box still rides along unseen, so saving keeps what was written).
+            if (remarkOff(def)) return "";
             const used = usedRemarks.get(student.student_id) || new Set();
             usedRemarks.set(student.student_id, used);
             if (used.has(def.rowKey)) return escHtml(def.value(student));
@@ -3102,6 +3171,11 @@ const printController = (db) => ({
             manualAttendanceOutOf: Number.isFinite(Number(sec.manualAttendanceOutOf)) && Number(sec.manualAttendanceOutOf) > 0
               ? Number(sec.manualAttendanceOutOf)
               : null,
+            // How the overall % is worked out: the average of the subjects (each counts the same) or all marks
+            // over all marks possible. And whether the Total Score prints with what it's out of ("44 / 60").
+            overall: sec.overall !== false,
+            overallScore: sec.overallScore !== false,
+            overallPercent: sec.overallPercent !== false,
             paygiraBills: {
               enabled: paygiraBillsRaw.enabled === true,
               mode: paygiraBillsRaw.mode === 'manual' ? 'manual' : 'auto',
@@ -3298,6 +3372,11 @@ const printController = (db) => ({
           manualAttendanceOutOf: Number.isFinite(Number(secVis2.manualAttendanceOutOf)) && Number(secVis2.manualAttendanceOutOf) > 0
             ? Number(secVis2.manualAttendanceOutOf)
             : null,
+          // How the overall % is worked out: the average of the subjects (each counts the same) or all marks
+          // over all marks possible. And whether the Total Score prints with what it's out of ("44 / 60").
+          overall: secVis2.overall !== false,
+          overallScore: secVis2.overallScore !== false,
+          overallPercent: secVis2.overallPercent !== false,
           paygiraBills: {
             enabled: paygiraBillsRaw2.enabled === true,
             mode: paygiraBillsRaw2.mode === 'manual' ? 'manual' : 'auto',
@@ -3435,36 +3514,39 @@ const printController = (db) => ({
       const assignments = req.body && typeof req.body.assignments === "object" ? req.body.assignments : {};
       const classIds = Object.keys(assignments).map(Number).filter((n) => Number.isInteger(n) && n > 0);
       if (!classIds.length) return res.json({ success: true });
-      const [ownedClasses, ownedTemplates] = await Promise.all([
+      const [ownedClasses, ownedTemplates, currentRows] = await Promise.all([
         db.query("SELECT class_id FROM classes WHERE organization_id = $1 AND class_id = ANY($2::int[])", [organizationId, classIds]),
         db.query("SELECT id FROM documents WHERE organization_id = $1 AND report_template = TRUE AND is_deleted = FALSE", [organizationId]),
+        db.query("SELECT class_id, document_id FROM report_template_classes WHERE organization_id = $1", [organizationId]),
       ]);
       const classOk = new Set(ownedClasses.rows.map((r) => r.class_id));
       const templateOk = new Set(ownedTemplates.rows.map((r) => r.id));
       // Each change says what the class used when the page loaded; if that's
       // no longer true (changed elsewhere since), it's skipped, not overwritten.
-      const current = new Map((await db.query("SELECT class_id, document_id FROM report_template_classes WHERE organization_id = $1", [organizationId])).rows.map((r) => [r.class_id, r.document_id]));
-      const stale = [];
+      const current = new Map(currentRows.rows.map((r) => [r.class_id, r.document_id]));
+      // Worked out in memory, then written in two statements (it used to write each class on its own).
+      const stale = [], setIds = [], setDocs = [], clearIds = [];
       for (const classId of classIds) {
         if (!classOk.has(classId)) continue;
         const change = assignments[classId];
         if (!change || typeof change !== "object" || !("from" in change)) { stale.push(classId); continue; }
         if ((Number(change.from) || null) !== (current.get(classId) || null)) { stale.push(classId); continue; }
         const docId = Number(change.to) || null;
-        if (docId && templateOk.has(docId)) {
-          await db.query(`
-            INSERT INTO report_template_classes (class_id, organization_id, document_id) VALUES ($1, $2, $3)
-            ON CONFLICT (class_id) DO UPDATE SET document_id = EXCLUDED.document_id, organization_id = EXCLUDED.organization_id, updated_at = NOW()
-          `, [classId, organizationId, docId]);
-        } else {
-          await db.query("DELETE FROM report_template_classes WHERE class_id = $1 AND organization_id = $2", [classId, organizationId]);
-        }
+        if (docId && templateOk.has(docId)) { setIds.push(classId); setDocs.push(docId); } else clearIds.push(classId);
       }
+      await Promise.all([
+        setIds.length ? db.query(`
+          INSERT INTO report_template_classes (class_id, organization_id, document_id)
+          SELECT t.class_id, $1, t.document_id FROM unnest($2::int[], $3::int[]) AS t(class_id, document_id)
+          ON CONFLICT (class_id) DO UPDATE SET document_id = EXCLUDED.document_id, organization_id = EXCLUDED.organization_id, updated_at = NOW()
+        `, [organizationId, setIds, setDocs]) : null,
+        clearIds.length ? db.query("DELETE FROM report_template_classes WHERE organization_id = $1 AND class_id = ANY($2::int[])", [organizationId, clearIds]) : null,
+      ]);
       if (stale.length) return res.json({ success: false, stale, message: "Some classes were changed somewhere else. Reload this page and try again." });
       res.json({ success: true });
     } catch (error) {
       console.error("[saveReportTemplates] error", error);
-      res.status(500).json({ success: false, message: "Could not save the report card layouts." });
+      res.status(500).json({ success: false, message: "Could not save the report templates." });
     }
   },
 

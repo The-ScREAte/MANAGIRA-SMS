@@ -1340,13 +1340,16 @@ async function attendanceColumns(db, organizationId, { classId, day, builder = f
 // student -> { slot: { text, section } }, the answers of fields that print as a remark (feature
 // report_remarks_forms), which then stay out of their section's rows so nothing prints twice.
 // Schools without such a section cost no query.
-async function reportCard(db, organizationId, { classId, termId, studentIds, visibility = null }) {
+// `every`: a template's own form fields ({{form[Section].Field}}) may use any live section that isn't
+// protected, a list or collected daily or weekly, not only those printed on the standard card.
+async function reportCard(db, organizationId, { classId, termId, studentIds, visibility = null, every = false }) {
   const result = { sections: new Map(), remarks: new Map() };
   const out = result.sections;
   if (!(await ready(db)) || !studentIds || !studentIds.length) return result;
   const shown = (section) => !visibility || typeof visibility !== "object" || visibility[section.id] !== false;
-  const asRemarks = remarksOn(organizationId);
-  const sections = (await listSections(db, organizationId, { status: "live" })).filter((section) => section.reportCard && inSection(section, classId) && shown(section));
+  const asRemarks = !every && remarksOn(organizationId);
+  const usable = (section) => (every ? !section.multiple && !section.protected && section.repeat !== "day" && section.repeat !== "week" : section.reportCard);
+  const sections = (await listSections(db, organizationId, { status: "live" })).filter((section) => usable(section) && inSection(section, classId) && shown(section));
   if (!sections.length) return result;
   const [period, { rows }] = await Promise.all([
     periodFor(db, organizationId, termId),

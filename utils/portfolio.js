@@ -84,7 +84,7 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
   const [assessments, shared, reports] = await Promise.all([
     klass ? db.query(
       `SELECT a.assessment_id, a.title, a.category, a.max_score, a.edit_window_end, s.subject_id, s.subject_name,
-              ${scoreSql} AS score, ${choiceSql} AS choice,
+              ${scoreSql} AS score, ${choiceSql} AS choice, ${require("./assessmentEntry").bandedSql("a")},
               ${staff ? "(to_jsonb(ar)->>'pending_since') IS NOT NULL" : "FALSE"} AS pending,
               EXISTS (SELECT 1 FROM student_assessment_attempts saa
                        WHERE saa.organization_id = $1 AND saa.assessment_id = a.assessment_id AND saa.student_id = $2
@@ -131,6 +131,7 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
       maxScore: Number(row.max_score || 0),
       score,
       choice,
+      banded: row.banded === true,
       percent,
       due: row.edit_window_end,
       attemptId: test ? test.attemptId : null,

@@ -377,15 +377,10 @@
       -webkit-overflow-scrolling: touch;
     }
 
-    #advancedDsToggleBtn {
-      padding: 8px 12px !important;
-      font-size: 0.8rem !important;
-      background: #f8fafc !important;
-    }
-
+    /* "What prints on report cards" looks exactly like the other parts of a class (.rs-fold styles below). */
     #advancedDsPanel {
-      padding: 10px 12px !important;
-      background: #fff !important;
+      padding: 16px !important;
+      background: transparent !important;
     }
 
     #advancedDsPanel .ds-adv-grid {
@@ -2445,6 +2440,7 @@
     html[data-appearance="dark"] .rs-panel-head, html[data-appearance="dark"] .gr-modal-head, html[data-appearance="dark"] .rs-grade-config-head, html[data-appearance="dark"] .rs-panel-foot, html[data-appearance="dark"] .rs-grade-config-footer { border-color: var(--ap-line, #4d5763); }
     /* No descriptions: the page and its cards say what they are by their names */
     .gr-modal-note, .rs-grade-config-note, .rs-card-sub, .rs-psec__sub, .rs-group__sub, .rs-adv-toggle__sub, .rs-opt__text small, .rs-td-desc, .status-overview-note, #gradeNumericTotalConfigHint { display: none !important; }
+    /* The one option whose effect isn't in its name: its note shows. */
     @media (max-width: 560px) { .rs-grade-config-card { --rs-pw: 100%; } }
 
     /* Every part of the page is a closed section with its name and where it stands; it opens on a click
@@ -2478,7 +2474,7 @@
     .rs-fold[data-fold="grades"] .rs-score-header-row > div:first-child { display: none; }
     .rs-fold .status-overview-toolbar { justify-content: flex-end; margin-bottom: 10px; }
     .rs-fold .status-overview-actions { display: flex; gap: 16px; }
-    #advancedDsArrow { font-size: 12px !important; color: #64748b !important; }
+    #advancedDsArrow { font-size: 12px !important; color: var(--muted, #64748b) !important; }
     #gpaFoldPanel .rs-gpa-note { margin: 0 0 12px; color: var(--muted); font-size: 0.82rem; }
     /* Advanced, inside a section */
     .rs-more { margin-top: 14px; border: 1px dashed var(--border); border-radius: 10px; background: #fff; }
@@ -2498,10 +2494,17 @@
     #globalRemarksCard .rs-fold { margin-top: 12px; }
     #globalRemarksForm { margin-bottom: 14px; }
     /* A long class list scrolls inside its own box, with a search at the top. */
-    #classList { max-height: min(70vh, 620px); overflow-y: auto; align-content: flex-start; }
-    #classList .rs-classlist-head, #classList .rs-class-search { position: sticky; z-index: 1; background: #fff; }
-    #classList .rs-classlist-head { top: -12px; padding-top: 12px; margin-top: -12px; }
-    .rs-class-search { top: 18px; width: 100%; margin: 0 0 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.86rem; }
+    /* The class list stays in view while the class's settings on the right scroll (desktop); its own
+       list scrolls inside it, under its heading and search, which take the list's own background (no
+       white bands on a coloured theme). */
+    #classList { padding-top: 0; overflow-y: auto; align-content: flex-start; }
+    #classList .rs-classlist-head, #classList .rs-class-search { position: sticky; z-index: 1; background: inherit; }
+    #classList .rs-classlist-head { top: 0; margin: 0; padding: 8px 8px 6px; }
+    .rs-class-search { top: 30px; width: 100%; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.86rem; box-shadow: 0 6px 6px -6px var(--card-bg, #fff); }
+    @media (min-width: 961px) {
+      .class-layout { align-items: start; }
+      #classList { position: sticky; top: 12px; max-height: calc(var(--app-vh, 100vh) - 24px); }
+    }
     @media (max-width: 960px) { #classList { max-height: 240px; } }
 
     /* Calm settings look: one level of boxes, plain rows divided by hairlines, small buttons at the
@@ -2574,6 +2577,7 @@
     #dsGpaWeights .ds-adv-flat-lbl { border: 0; padding: 0 14px 0 0; background: transparent; font-size: 0.86rem; }
     #dsGpaWeights .ds-adv-flat-lbl input { height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; }
 
+    /* What prints › Scores: how the overall % is worked out, and totals out of their maximum */
     /* Remarks: "All remarks", one line each: name (and its count), the In class switch, a ⋮ menu at the far right */
     .rm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
     .rm-bar__title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; }
@@ -2628,8 +2632,97 @@
     html[data-appearance="dark"] .rm-panel, html[data-appearance="dark"] .rm-new { background: var(--ap-surface, #1f2933) !important; }
     @media (max-width: 560px) { .card-collapse-sum, .rs-fold__sum { display: none; } }
     html[data-appearance="dark"] .rs-fold, html[data-appearance="dark"] .rs-more, html[data-appearance="dark"] #classList .rs-classlist-head, html[data-appearance="dark"] #classList .rs-class-search { background: var(--ap-surface, #1f2933); }
-    html[data-appearance="dark"] .rs-fold__head { background: var(--ap-surface-2, #26313d); }
+    html[data-appearance="dark"] .rs-fold__head, html[data-appearance="dark"] #advancedDsToggleBtn { background: var(--ap-surface-2, #26313d); }
+    html[data-appearance="dark"] .rs-adv-toggle__title { color: var(--ap-text, #f1f5f9); }
     html[data-appearance="dark"] .rs-fold__title, html[data-appearance="dark"] .rs-more > summary, html[data-appearance="dark"] .rs-adv-row b, html[data-appearance="dark"] #globalRemarksCard .rr-title { color: var(--ap-text, #f1f5f9); }
+    /* What prints on report cards: every option is one plain line, the same size, weight and indent
+       everywhere; a choice's extra settings show only once it's ticked. */
+    #advancedDsAccordion #advancedDsPanel .rs-group__head { padding: 0 8px 4px !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt,
+    #advancedDsAccordion #advancedDsPanel .rs-cols .ds-adv-flat-lbl,
+    #advancedDsAccordion #advancedDsPanel .ds-adv-masterrow,
+    #advancedDsAccordion #advancedDsPanel .ds-adv-sub-lbl {
+      display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px 8px !important;
+      border: 0 !important; border-radius: 8px !important; background: transparent !important; box-shadow: none !important;
+      font-size: 0.86rem !important; font-weight: 500 !important; line-height: 1.35; color: #1e293b; opacity: 1;
+    }
+    #advancedDsAccordion #advancedDsPanel .rs-opt:hover,
+    #advancedDsAccordion #advancedDsPanel .rs-cols .ds-adv-flat-lbl:hover,
+    #advancedDsAccordion #advancedDsPanel .ds-adv-masterrow:hover,
+    #advancedDsAccordion #advancedDsPanel .ds-adv-sub-lbl:hover { background: #f8fafc !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt--off:hover { background: transparent !important; }
+    #advancedDsAccordion #advancedDsPanel .ds-adv-lbl { gap: 10px; padding: 0 !important; border: 0 !important; background: transparent !important; font-size: inherit !important; font-weight: inherit !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt__text b { font-weight: 500; color: inherit; }
+    #advancedDsAccordion #advancedDsPanel input[type="checkbox"],
+    #advancedDsAccordion #advancedDsPanel .rs-opt > input[type="radio"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
+    #advancedDsAccordion #advancedDsPanel .ds-adv-sub,
+    #advancedDsAccordion #advancedDsPanel .ds-adv-cflist { margin: 0 0 4px 26px !important; padding: 0 !important; border: 0 !important; background: transparent !important; }
+    #advancedDsAccordion #advancedDsPanel .ds-adv-sub-lbl { color: #475569; }
+    #advancedDsAccordion #advancedDsPanel .rs-cols { margin-top: 2px; padding-top: 2px; border-top: 0; }
+    #advancedDsAccordion #advancedDsPanel .rs-sub { margin: 2px 8px 6px 34px; gap: 8px; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt:has(#ds-uniform-scaling-enabled:not(:checked)) + .rs-sub { display: none; }
+    #advancedDsAccordion #advancedDsPanel .paygira-adv-box { margin: 2px 8px 6px 34px !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+    #advancedDsAccordion #advancedDsPanel .paygira-adv-row { display: flex; flex-direction: row !important; align-items: center !important; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 6px; }
+    #advancedDsAccordion #advancedDsPanel .paygira-adv-row .ds-adv-sub-lbl { padding: 4px 0 !important; }
+    #advancedDsAccordion #advancedDsPanel .paygira-adv-row .ds-adv-sub-lbl:hover { background: transparent !important; }
+    #advancedDsAccordion #advancedDsPanel .paygira-adv-row input[type="radio"] { width: 15px; height: 15px; margin: 0; accent-color: var(--primary); }
+    #advancedDsAccordion #advancedDsPanel .paygira-adv-row input[type="date"] { width: auto; min-width: 0; flex: 1 1 120px; max-width: 150px; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.8rem; }
+    .paygira-k { font-size: 0.82rem; color: var(--muted, #64748b); min-width: 34px; }
+    #advancedDsAccordion #advancedDsPanel .paygira-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; margin-left: -8px; }
+    #advancedDsAccordion #advancedDsPanel .rs-quiet-btn { display: inline-flex; align-items: center; height: auto; padding: 4px 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--primary) !important; font-size: 0.82rem !important; font-weight: 500 !important; cursor: pointer; }
+    #advancedDsAccordion #advancedDsPanel .rs-quiet-btn:hover { text-decoration: underline; }
+    /* Advanced is one column: Overall %, Assessment weights, Fees, each section under the one before. */
+    #advancedDsAccordion #advancedDsPanel .rs-groups--one { grid-template-columns: minmax(0, 1fr) !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-sub .paygira-apply-classes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 12px; max-height: 220px; overflow: auto; }
+    #advancedDsAccordion #advancedDsPanel .paygira-adv-box { max-width: 640px; }
+    /* A fee or a total is one line: its name, its amount, Apply to other classes, and a small × to remove it. */
+    #advancedDsAccordion #advancedDsPanel .paygira-field-card,
+    #advancedDsAccordion #advancedDsPanel .paygira-total-card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+    #advancedDsAccordion #advancedDsPanel .paygira-field-row,
+    #advancedDsAccordion #advancedDsPanel .paygira-total-row { display: contents; }
+    #advancedDsAccordion #advancedDsPanel .paygira-field-card input[type="text"],
+    #advancedDsAccordion #advancedDsPanel .paygira-total-card input[type="text"] { height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; text-transform: none; min-width: 0; }
+    #advancedDsAccordion #advancedDsPanel .ds-paygira-manual-label,
+    #advancedDsAccordion #advancedDsPanel .ds-paygira-total-label { flex: 1 1 110px; order: 0; }
+    #advancedDsAccordion #advancedDsPanel .ds-paygira-manual-default { flex: 0 1 90px; width: 90px; order: 1; }
+    /* Totals: the heading, the totals, then + Add a total under them. */
+    #advancedDsAccordion #advancedDsPanel .paygira-totals-wrap { display: flex; flex-direction: column; align-items: flex-start; }
+    #advancedDsAccordion #advancedDsPanel .paygira-totals-wrap > div:first-child { display: contents !important; }
+    #advancedDsAccordion #advancedDsPanel #ds-paygira-manual-totals-wrap { order: 1; align-self: stretch; }
+    #advancedDsAccordion #advancedDsPanel #ds-paygira-add-total { order: 2; }
+    #advancedDsAccordion #advancedDsPanel .paygira-total-row > label { order: 1; font-size: 0.82rem !important; color: inherit !important; }
+    #advancedDsAccordion #advancedDsPanel .paygira-field-toggle,
+    #advancedDsAccordion #advancedDsPanel .paygira-total-toggle { order: 2; margin: 0; padding: 4px 0 !important; border: 0 !important; background: transparent !important; color: var(--primary) !important; font-size: 0.8rem; font-weight: 500; gap: 4px; justify-content: flex-start; }
+    #advancedDsAccordion #advancedDsPanel .paygira-field-toggle .paygira-field-toggle-arrow { font-size: 9px; color: inherit; }
+    #advancedDsAccordion #advancedDsPanel .rs-x { order: 3; flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: auto; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #64748b); font-size: 18px; line-height: 1; cursor: pointer; }
+    #advancedDsAccordion #advancedDsPanel .rs-x:hover { background: rgba(220, 38, 38, 0.1); color: #dc2626; }
+    #advancedDsAccordion #advancedDsPanel .paygira-field-apply,
+    #advancedDsAccordion #advancedDsPanel .paygira-total-fields { order: 4; flex: 1 1 100%; margin: 0; padding: 4px 0 0; border: 0; }
+    #advancedDsAccordion #advancedDsPanel .paygira-field-apply-title { display: none; }
+    #advancedDsAccordion #advancedDsPanel .paygira-field-apply .paygira-apply-classes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 12px; }
+    #advancedDsAccordion #advancedDsPanel .paygira-totals-wrap,
+    #advancedDsAccordion #advancedDsPanel .paygira-preview-box { margin-top: 8px; padding: 8px 0 0 !important; border: 0 !important; border-top: 1px solid var(--border) !important; border-radius: 0 !important; background: transparent !important; }
+    #advancedDsAccordion #advancedDsPanel .paygira-preview-toggle { padding: 2px 0 !important; border: 0 !important; background: transparent !important; text-transform: none; }
+    @media (max-width: 600px) {
+      #advancedDsAccordion #advancedDsPanel .rs-sub,
+      #advancedDsAccordion #advancedDsPanel .paygira-adv-box { margin-left: 26px !important; margin-right: 0 !important; }
+    }
+    #advancedDsAccordion #advancedDsPanel .rs-opt--split:has(#ds-adv-turnOffAutoAttendance:not(:checked)) .rs-opt__aside { display: none; }
+    /* Overall: its two parts sit under it and show only while it's ticked. */
+    #advancedDsAccordion #advancedDsPanel .rs-overall-opts { margin-top: 2px; }
+    #advancedDsAccordion #advancedDsPanel .rs-overall-sub { margin-left: 26px; }
+    #advancedDsAccordion #advancedDsPanel .rs-overall-opts:has(#ds-adv-overall:not(:checked)) .rs-overall-sub { display: none; }
+    #advancedDsAccordion #advancedDsPanel .rs-group__body:has(#ds-adv-activatePromotion:not(:checked)) .ds-adv-sec[data-key="promotion"] { display: none; }
+    #advancedDsAccordion #advancedDsPanel .rs-group__body:has(#ds-adv-activatePromotion:not(:checked)) .rs-opt:has(.ds-adv-sec[data-key="promotion"]) { display: none !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt:has(.ds-adv-sec[data-key="promotion"]) { margin-left: 26px !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt__aside { margin: 0 0 0 auto; font-size: 0.82rem; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt__aside input { width: 76px; height: 30px; }
+    .rs-field--inline { flex-direction: row !important; align-items: center; gap: 10px !important; font-size: 0.82rem !important; color: #475569 !important; }
+    .rs-field--inline input { flex: none; width: 76px !important; height: 30px; }
+    #advancedDsAccordion #advancedDsPanel .rs-details > summary { width: fit-content; max-width: none; border: 0; padding: 4px 0; background: transparent; color: var(--primary); font-weight: 500; font-size: 0.82rem; }
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-opt,
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-cols .ds-adv-flat-lbl,
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .ds-adv-masterrow { color: var(--ap-text, #f1f5f9); }
     </style>
     <header class="gp-head gp-scope">
       <div>
@@ -3030,18 +3123,18 @@
 
     <div class="rs-stack">
       <% const _rtCount = ((typeof reportTemplates !== 'undefined' && reportTemplates) || []).length; %>
-      <div class="card" id="reportLayoutCard" data-summary="<%= _rtCount ? _plural(_rtCount, 'layout') + ' to choose from' : 'Standard layout' %>">
-        <h2>Report card layout</h2>
-        <div class="notice">Choose how each class's report card looks. Make your own in <a href="/documents" target="_blank" rel="noopener">Docs &amp; sheets</a>.</div>
+      <div class="card" id="reportLayoutCard" data-summary="<%= _rtCount ? _plural(_rtCount, 'template') + ' to choose from' : 'Standard template' %>">
+        <h2>Report templates</h2>
+        <div class="notice">Choose the report template each class prints with. Make your own in <a href="/documents" target="_blank" rel="noopener">Docs &amp; sheets</a>.</div>
         <% const _rtList = (typeof reportTemplates !== 'undefined' && reportTemplates) || []; const _rtMap = (typeof reportTemplateMap !== 'undefined' && reportTemplateMap) || {}; %>
         <% if (!_rtList.length) { %>
-          <p class="rl-empty">No layouts yet. In Docs &amp; sheets, open a Sheet → <strong>Fields</strong> → pick a sample, then turn on <strong>Use as a report card</strong> in Settings.</p>
+          <p class="rl-empty">No templates yet. In Docs &amp; sheets, open a Sheet → <strong>Fields</strong> → pick a sample, then turn on <strong>Use as a report card</strong> in Settings.</p>
         <% } else { %>
           <div class="rl-list">
             <% (enrolledClasses || []).forEach((cls) => { %>
               <label class="rl-row">
                 <span><%= cls.class_name %></span>
-                <select data-rl-class="<%= cls.class_id %>">
+                <select data-rl-class="<%= cls.class_id %>" data-rl-saved="<%= _rtMap[cls.class_id] || '' %>" autocomplete="off">
                   <option value="">Standard</option>
                   <% _rtList.forEach((t) => { %><option value="<%= t.id %>"<%= Number(_rtMap[cls.class_id]) === Number(t.id) ? ' selected' : '' %>><%= t.title %></option><% }) %>
                 </select>
@@ -3049,7 +3142,7 @@
             <% }) %>
           </div>
           <div class="rl-actions">
-            <button type="button" class="rl-save" id="rlSave">Save layouts</button>
+            <button type="button" class="rl-save" id="rlSave">Save templates</button>
             <span id="rlNote" class="rl-note"></span>
           </div>
         <% } %>
@@ -3068,20 +3161,30 @@
         (function () {
           var save = document.getElementById('rlSave');
           if (!save) return;
-          // Only classes changed here are saved, so an old open tab can't undo changes made elsewhere.
-          var changed = {};
-          document.querySelectorAll('[data-rl-class]').forEach(function (sel) {
-            var loaded = sel.value;
-            sel.addEventListener('change', function () { changed[sel.getAttribute('data-rl-class')] = { from: loaded, to: sel.value }; document.getElementById('rlNote').textContent = 'Unsaved changes'; });
-          });
+          // What each class really has is on the select (data-rl-saved, from the server). The browser can put a
+          // choice back on its own after a reload, so a choice is compared with that, never with what the select
+          // showed when the page loaded; only classes that differ are sent, each with what it had.
+          var note = document.getElementById('rlNote');
+          var selects = Array.prototype.slice.call(document.querySelectorAll('[data-rl-class]'));
+          var pending = function () { return selects.filter(function (sel) { return sel.value !== (sel.getAttribute('data-rl-saved') || ''); }); };
+          var showState = function () { var n = pending().length; note.textContent = n ? (n === 1 ? '1 class not saved yet' : n + ' classes not saved yet') : ''; };
+          selects.forEach(function (sel) { sel.addEventListener('change', showState); });
+          showState();
+          window.addEventListener('pageshow', showState);
           save.addEventListener('click', function () {
-            var assignments = changed;
-            if (!Object.keys(assignments).length) { document.getElementById('rlNote').textContent = 'Nothing changed'; return; }
+            var assignments = {};
+            pending().forEach(function (sel) { assignments[sel.getAttribute('data-rl-class')] = { from: sel.getAttribute('data-rl-saved') || '', to: sel.value }; });
+            if (!Object.keys(assignments).length) { note.textContent = 'Nothing changed'; return; }
             save.disabled = true;
-            fetch('/print/saveReportTemplates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assignments: assignments }) })
+            fetch('/print/saveReportTemplates', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ assignments: assignments }) })
               .then(function (r) { return r.json(); })
-              .then(function (d) { if (d.success) changed = {}; document.getElementById('rlNote').textContent = d.success ? 'Saved' : (d.message || 'Could not save'); })
-              .catch(function () { document.getElementById('rlNote').textContent = 'Could not save. Check your connection.'; })
+              .then(function (d) {
+                if (d.success) {
+                  selects.forEach(function (sel) { if (assignments[sel.getAttribute('data-rl-class')]) sel.setAttribute('data-rl-saved', sel.value); });
+                  note.textContent = 'Saved';
+                } else note.textContent = d.message || 'Could not save';
+              })
+              .catch(function () { note.textContent = 'Could not save. Check your connection.'; })
               .then(function () { save.disabled = false; });
           });
         })();
@@ -7672,22 +7775,22 @@
       const uniformScalingHtml = `
           <label class="ds-adv-flat-lbl rs-opt">
             <input type="checkbox" id="ds-uniform-scaling-enabled" ${uniformScaling.enabled ? 'checked' : ''}>
-            <span class="rs-opt__text"><b>Scale every subject to the same maximum</b><small>Each chosen class's subjects print out of the same score, based on each assessment's Weight (set when you add it; relative, so weight 2 counts twice weight 1).</small></span>
+            <span class="rs-opt__text"><b>Use assessment weights</b></span>
           </label>
           <div class="rs-sub">
-            <label class="rs-field">
-              <span>Maximum score per subject</span>
+            <label class="rs-field rs-field--inline">
+              <span>Each subject out of</span>
               <input type="number" id="ds-uniform-scaling-base" min="0.01" step="any" value="${uniformScaling.baseMaxScore}" ${uniformScaling.enabled ? '' : 'disabled'}>
             </label>
             <details id="ds-uniform-scaling-classes" class="rs-details">
-              <summary>Classes it applies to</summary>
+              <summary>Also use for other classes</summary>
               <div class="paygira-apply-classes-grid rs-details__body">
                 ${buildUniformScalingApplyClassesHtml(classId, uniformScaling.applyToClasses)}
               </div>
             </details>
           </div>`;
 
-      const flatCols = [['totalScore','Total Score'],['scaledScore','Scaled Score'],['totalPercentage','Overall %'],['grade','Grade'],['position','Position'],['remarksCol','Remarks Col']];
+      const flatCols = [['totalScore','Total score'],['scaledScore','Scaled score'],['totalPercentage','Subject %'],['grade','Grade'],['position','Position'],['remarksCol','Subject remark']];
       const flatColsHtml = flatCols.map(([key,lbl]) => `
         <label class="ds-adv-flat-lbl">
           <input type="checkbox" class="ds-adv-col" data-key="${key}" style="accent-color:var(--primary);" ${ds.columns[key] ? 'checked' : ''}>
@@ -7713,8 +7816,7 @@
         cfSectionsHtml = `<div class="ds-adv-cfgroup">
           <label class="ds-adv-flat-lbl rs-opt"><input type="checkbox" class="ds-adv-cf-all" ${cfSections.every(cfOn) ? 'checked' : ''}> <span class="rs-opt__text"><b>Custom editor forms</b><small>Select all, or only the forms that should print.</small></span></label>
           <div class="ds-adv-cflist">${cfSections.map((s) => {
-            const note = s.remarks.length ? (s.ownRows ? 'with its remarks' : 'prints as remarks') : '';
-            return `<label class="ds-adv-sub-lbl"${s.remarks.length ? ` title="${dsEsc('Remarks: ' + s.remarks.join(', '))}"` : ''}><input type="checkbox" class="ds-adv-cf-sec" data-section-id="${Number(s.id)}" style="accent-color:var(--primary);" ${cfOn(s) ? 'checked' : ''}> ${dsEsc(s.name)}${note ? `<small>${note}</small>` : ''}</label>`;
+            return `<label class="ds-adv-sub-lbl"${s.remarks.length ? ` title="${dsEsc('Remarks: ' + s.remarks.join(', '))}"` : ''}><input type="checkbox" class="ds-adv-cf-sec" data-section-id="${Number(s.id)}" style="accent-color:var(--primary);" ${cfOn(s) ? 'checked' : ''}> ${dsEsc(s.name)}</label>`;
           }).join('')}</div>
         </div>`;
       }
@@ -7740,8 +7842,8 @@
         gradeKey: ['Grade key', 'What each grade letter means.'],
         attendance: ['Attendance', 'Days present out of school days.'],
         lunch: ['Overall lunch', 'Days with lunch out of the days it was taken.'],
-        promotion: ['Promotion status', 'Promoted, repeated, or the class they move to.'],
-        choiceResults: ['Choice results', 'Answers like Yes / No from assessments.'],
+        promotion: ['Show promotion result', 'Promoted, repeated, or the class they move to.'],
+        choiceResults: ['Yes / No answers', 'Answers like Yes / No from assessments.'],
         customSections: ['Custom editor forms', 'Forms from the Custom editor that print on report cards.'],
         gpa: ['GPA', '4.0 scale: A 4 · B 3 · C 2 · D 1 · F 0.'],
       };
@@ -7773,11 +7875,11 @@
         <div class="ds-adv-flat-lbl rs-opt rs-opt--split${SCHOOL_SVC.attendance ? '' : ' rs-opt--off'}">
           <label class="rs-opt__main">
             <input type="checkbox" id="ds-adv-turnOffAutoAttendance" ${SCHOOL_SVC.attendance ? '' : 'data-svc-off="1" disabled'} ${SCHOOL_SVC.attendance && turnOffAutoAttendanceOn ? 'checked' : ''}>
-            <span class="rs-opt__text"><b>Type attendance by hand</b><small>Instead of counting the attendance page.</small></span>
+            <span class="rs-opt__text"><b>Enter attendance by hand</b><small>Instead of counting the attendance page.</small></span>
           </label>
           <label class="rs-opt__aside">
-            Out of
-            <input type="number" id="ds-adv-manualAttendanceOutOf" min="0" value="${SCHOOL_SVC.attendance ? manualAttendanceOutOfValue : ''}" placeholder="e.g. 30" ${SCHOOL_SVC.attendance && turnOffAutoAttendanceOn ? '' : 'disabled'}>
+            School days
+            <input type="number" id="ds-adv-manualAttendanceOutOf" min="0" value="${SCHOOL_SVC.attendance ? manualAttendanceOutOfValue : ''}" placeholder="e.g. 60" ${SCHOOL_SVC.attendance && turnOffAutoAttendanceOn ? '' : 'disabled'}>
           </label>
         </div>`;
 
@@ -7794,15 +7896,15 @@
       const paygiraManualFields = Array.isArray(paygiraManual.fields) ? paygiraManual.fields : [];
       const paygiraManualTotals = Array.isArray(paygiraManual.totals) ? paygiraManual.totals : [];
       const paygiraAutoMetrics = [
-        ['totalPaid', 'Total Paid'],
-        ['defaultArrears', 'Default Arrears'],
-        ['latePayments', 'Late Payments'],
-        ['totalBilled', 'Total Billed'],
-        ['totalOutstanding', 'Outstanding'],
-        ['lastPaymentDate', 'Last Payment Date'],
+        ['totalBilled', 'Total billed'],
+        ['totalPaid', 'Total paid'],
+        ['totalOutstanding', 'Balance owed'],
+        ['defaultArrears', 'Arrears'],
+        ['latePayments', 'Overdue bills'],
+        ['lastPaymentDate', 'Last payment date'],
       ];
       const paygiraAutoMetricsHtml = paygiraAutoMetrics.map(([key, label]) => `
-        <label class="ds-adv-sub-lbl" style="padding:2px 0;">
+        <label class="ds-adv-sub-lbl">
           <input type="checkbox" class="ds-paygira-auto-metric" data-key="${key}" style="accent-color:var(--primary);" ${(paygiraMetrics[key] !== false) ? 'checked' : ''}>
           ${label}
         </label>
@@ -7815,9 +7917,9 @@
         const applyClassesHtml = buildPaygiraApplyClassesHtml(rowId, field.applyToClasses, classId);
         return `<div class="paygira-field-card ds-paygira-manual-field">
           <div class="paygira-field-row">
-            <input type="text" class="ds-paygira-manual-label" placeholder="Column name" value="${label}">
-            <input type="text" class="ds-paygira-manual-default" placeholder="Value for all students (text or number)" value="${defaultValue}">
-            <button type="button" class="btn btn-danger ds-paygira-remove-field" style="padding:4px 8px;font-size:0.75rem;">Remove</button>
+            <input type="text" class="ds-paygira-manual-label" placeholder="Fee name" value="${label}">
+            <input type="text" class="ds-paygira-manual-default" placeholder="Amount" value="${defaultValue}">
+            <button type="button" class="rs-x ds-paygira-remove-field" aria-label="Remove this fee" title="Remove">×</button>
           </div>
           <div class="paygira-field-toggle" role="button" tabindex="0" aria-expanded="false">
             <span>Apply to other classes</span>
@@ -7856,10 +7958,10 @@
               <input type="checkbox" class="ds-paygira-total-show" style="accent-color:var(--primary);" ${total.showOnReport !== false ? 'checked' : ''}>
               Show on report
             </label>
-            <button type="button" class="btn btn-danger ds-paygira-remove-total" style="padding:4px 8px;font-size:0.75rem;">Remove</button>
+            <button type="button" class="rs-x ds-paygira-remove-total" aria-label="Remove this total" title="Remove">×</button>
           </div>
           <div class="paygira-total-toggle" role="button" tabindex="0" aria-expanded="false">
-            <span>Select fields for this total</span>
+            <span>Fees in this total</span>
             <span class="paygira-field-toggle-arrow">▼</span>
           </div>
           <div class="paygira-total-fields" style="display:none;">${fieldOptionsHtml}</div>
@@ -7868,39 +7970,40 @@
       const paygiraHtml = `
         <label class="ds-adv-flat-lbl rs-opt">
           <input type="checkbox" id="ds-adv-paygira-enabled" ${paygiraEnabled ? 'checked' : ''}>
-          <span class="rs-opt__text"><b>Show the billing table</b><small>Bills and payments from PayGira, filled in for you or typed in.</small></span>
+          <span class="rs-opt__text"><b>Show fees and payments</b><small>Bills and payments from PayGira, filled in for you or typed in.</small></span>
         </label>
         <div id="ds-adv-paygira-box" class="paygira-adv-box" style="display:${paygiraEnabled ? 'block' : 'none'};">
           <div class="paygira-adv-row">
             <label class="ds-adv-sub-lbl" style="padding:0;">
               <input type="radio" name="ds-paygira-mode" value="auto" ${paygiraMode === 'auto' ? 'checked' : ''}>
-              Auto fill by Paygira
+              Fill in from PayGira
             </label>
             <label class="ds-adv-sub-lbl" style="padding:0;">
               <input type="radio" name="ds-paygira-mode" value="manual" ${paygiraMode === 'manual' ? 'checked' : ''}>
-              Manual fill
+              Type it in
             </label>
           </div>
 
           <div id="ds-paygira-auto-box" style="display:${paygiraMode === 'auto' ? 'block' : 'none'};">
             <div class="paygira-adv-row">
-              <span style="font-size:0.8rem;color:var(--muted);">Show:</span>
+              <span class="paygira-k">Bills</span>
               <label class="ds-adv-sub-lbl" style="padding:0;">
                 <input type="radio" name="ds-paygira-scope" value="past" ${paygiraScope === 'past' ? 'checked' : ''}>
-                Past Bills
+                Past
               </label>
               <label class="ds-adv-sub-lbl" style="padding:0;">
                 <input type="radio" name="ds-paygira-scope" value="future" ${paygiraScope === 'future' ? 'checked' : ''}>
-                Future Bills
+                Coming
               </label>
             </div>
             <div id="ds-paygira-past-box" style="display:${paygiraScope === 'past' ? 'block' : 'none'};">
               <div class="paygira-adv-row">
-                <span style="font-size:0.8rem;color:var(--muted);">Date range:</span>
+                <span class="paygira-k">From</span>
                 <input type="date" id="ds-paygira-date-from" value="${dsEsc(paygiraAuto.dateFrom || '')}">
+                <span class="paygira-k">to</span>
                 <input type="date" id="ds-paygira-date-to" value="${dsEsc(paygiraAuto.dateTo || '')}">
               </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <div class="paygira-metrics">
                 ${paygiraAutoMetricsHtml}
               </div>
             </div>
@@ -7908,33 +8011,33 @@
               <div class="paygira-adv-row">
                 <label class="ds-adv-sub-lbl" style="padding:0;">
                   <input type="radio" name="ds-paygira-future-action" value="create" ${paygiraFutureAction === 'create' ? 'checked' : ''}>
-                  Create Bill Link
+                  Link to create the bill
                 </label>
                 <label class="ds-adv-sub-lbl" style="padding:0;">
                   <input type="radio" name="ds-paygira-future-action" value="custom" ${paygiraFutureAction === 'custom' ? 'checked' : ''}>
-                  Enter Bill Name
+                  Name the bill
                 </label>
               </div>
               <div class="paygira-adv-row" id="ds-paygira-future-name-wrap" style="display:${paygiraFutureAction === 'custom' ? 'flex' : 'none'};">
-                <span style="font-size:0.8rem;color:var(--muted);">Bill name:</span>
-                <input type="text" id="ds-paygira-future-bill-name" value="${paygiraFutureBillName}" placeholder="e.g. Next Term Tuition" style="min-width:220px;">
+                <span class="paygira-k">Name</span>
+                <input type="text" id="ds-paygira-future-bill-name" value="${paygiraFutureBillName}" placeholder="e.g. Next term tuition" style="flex:1 1 180px;max-width:260px;height:32px;padding:0 8px;border:1px solid var(--border);border-radius:8px;">
               </div>
             </div>
           </div>
 
           <div id="ds-paygira-manual-box" style="display:${paygiraMode === 'manual' ? 'block' : 'none'};">
             <div id="ds-paygira-manual-fields-wrap">${paygiraManualFieldsHtml}</div>
-            <button type="button" id="ds-paygira-add-field" class="btn" style="padding:5px 10px;font-size:0.78rem;">+ Add Field</button>
+            <button type="button" id="ds-paygira-add-field" class="rs-quiet-btn">+ Add a column</button>
             <div class="paygira-totals-wrap">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                <span class="paygira-preview-title" style="margin:0;">Totals</span>
-                <button type="button" id="ds-paygira-add-total" class="btn" style="padding:5px 10px;font-size:0.78rem;">+ Add Total</button>
+                <span class="paygira-k">Totals</span>
+                <button type="button" id="ds-paygira-add-total" class="rs-quiet-btn">+ Add a total</button>
               </div>
               <div id="ds-paygira-manual-totals-wrap">${paygiraManualTotalsHtml}</div>
             </div>
             <div class="paygira-preview-box" id="ds-paygira-preview-box">
               <div class="paygira-field-toggle paygira-preview-toggle" id="ds-paygira-preview-toggle" role="button" tabindex="0" aria-expanded="false">
-                <span class="paygira-preview-title" style="margin:0;">Preview on Report</span>
+                <span class="paygira-k">Preview</span>
                 <span class="paygira-field-toggle-arrow">▼</span>
               </div>
               <div id="ds-paygira-manual-preview-wrap" style="display:none;margin-top:8px;">
@@ -7949,7 +8052,7 @@
       const activationOn = statusData ? !!statusData.activate_promotion : false;
       const activatePromotionRow = `<label class="ds-adv-flat-lbl rs-opt">
           <input type="checkbox" id="ds-adv-activatePromotion" ${activationOn ? 'checked' : ''}>
-          <span class="rs-opt__text"><b>Use promotion this term</b><small>Decide who moves up, using this class's promotion rules.</small></span>
+          <span class="rs-opt__text"><b>Promote students this term</b><small>Decide who moves up, using this class's promotion rules.</small></span>
         </label>`;
 
       panel.dataset.classId = String(classId);
@@ -7959,15 +8062,33 @@
           <div class="rs-group__body">${body}</div>
         </section>` : '');
       const scoresHtml = `
-        ${buildMasterGroupHtml('classScore','Class Score',classItems,ds.columns.classScore,ds.columns.classScore_items)}
-        ${buildMasterGroupHtml('examsScore','Exams Score',examsItems,ds.columns.examsScore,ds.columns.examsScore_items)}
-        ${buildMasterGroupHtml('otherScore','Other Score',otherItems,ds.columns.otherScore,ds.columns.otherScore_items)}
-        <div class="rs-cols">${flatColsHtml}</div>`;
+        ${buildMasterGroupHtml('classScore','Class score',classItems,ds.columns.classScore,ds.columns.classScore_items)}
+        ${buildMasterGroupHtml('examsScore','Exam score',examsItems,ds.columns.examsScore,ds.columns.examsScore_items)}
+        ${buildMasterGroupHtml('otherScore','Other score',otherItems,ds.columns.otherScore,ds.columns.otherScore_items)}
+        <div class="rs-cols">${flatColsHtml}</div>
+        <div class="rs-overall-opts">
+          <label class="ds-adv-flat-lbl rs-opt">
+            <input type="checkbox" id="ds-adv-overall" ${ds.sections.overall !== false ? 'checked' : ''}>
+            <span class="rs-opt__text"><b>Overall</b></span>
+          </label>
+          <div class="rs-overall-sub">
+            <label class="ds-adv-flat-lbl rs-opt">
+              <input type="checkbox" id="ds-adv-overallScore" ${ds.sections.overallScore !== false ? 'checked' : ''}>
+              <span class="rs-opt__text"><b>Score out of the total (1283 / 1780)</b></span>
+            </label>
+            <label class="ds-adv-flat-lbl rs-opt">
+              <input type="checkbox" id="ds-adv-overallPercent" ${ds.sections.overallPercent !== false ? 'checked' : ''}>
+              <span class="rs-opt__text"><b>Percentage (72.09 %)</b></span>
+            </label>
+          </div>
+        </div>
+`;
       const gpaHtml = gpaWeightsHtml(classId);
       panel.innerHTML = `
         <div class="rs-groups">
           <div class="rs-col">
             ${group('Scores', 'The columns of the scores table.', scoresHtml)}
+            ${group('Assessment weights', '', uniformScalingHtml)}
           </div>
           <div class="rs-col">
             ${group('Promotion', '', activatePromotionRow + secRow('promotion'))}
@@ -7976,12 +8097,11 @@
             ${group('Also on the report card', '', secRow('gradeKey') + secRow('choiceResults') + secRow('gpa') + secRow('customSections') + cfSectionsHtml)}
           </div>
         </div>
-        ${(String(uniformScalingHtml).trim() || String(paygiraHtml).trim()) ? `
+        ${String(paygiraHtml).trim() ? `
         <details class="rs-more" data-fold-details="prints-advanced">
-          <summary>Advanced<span>Subject scaling and fees</span></summary>
-          <div class="rs-groups">
-            <div class="rs-col">${group('Subject scaling', 'Give every subject the same maximum score.', uniformScalingHtml)}</div>
-            <div class="rs-col">${group('Fees (PayGira)', 'Bills and payments on the report card.', paygiraHtml)}</div>
+          <summary>Advanced</summary>
+          <div class="rs-groups rs-groups--one">
+            <div class="rs-col">${group('Fees', '', paygiraHtml)}</div>
           </div>
         </details>` : ''}
         <div class="rs-adv-foot">
@@ -8449,9 +8569,9 @@
         row.className = 'paygira-field-card ds-paygira-manual-field';
         row.innerHTML = `
           <div class="paygira-field-row">
-            <input type="text" class="ds-paygira-manual-label" placeholder="Column name" value="${dsEsc(label)}">
-            <input type="text" class="ds-paygira-manual-default" placeholder="Value for all students (text or number)" value="${dsEsc(defaultValue)}">
-            <button type="button" class="btn btn-danger ds-paygira-remove-field" style="padding:4px 8px;font-size:0.75rem;">Remove</button>
+            <input type="text" class="ds-paygira-manual-label" placeholder="Fee name" value="${dsEsc(label)}">
+            <input type="text" class="ds-paygira-manual-default" placeholder="Amount" value="${dsEsc(defaultValue)}">
+            <button type="button" class="rs-x ds-paygira-remove-field" aria-label="Remove this fee" title="Remove">×</button>
           </div>
           <div class="paygira-field-toggle" role="button" tabindex="0" aria-expanded="false">
             <span>Apply to other classes</span>
@@ -8478,10 +8598,10 @@
               <input type="checkbox" class="ds-paygira-total-show" style="accent-color:var(--primary);" ${showOnReport ? 'checked' : ''}>
               Show on report
             </label>
-            <button type="button" class="btn btn-danger ds-paygira-remove-total" style="padding:4px 8px;font-size:0.75rem;">Remove</button>
+            <button type="button" class="rs-x ds-paygira-remove-total" aria-label="Remove this total" title="Remove">×</button>
           </div>
           <div class="paygira-total-toggle" role="button" tabindex="0" aria-expanded="false">
-            <span>Select fields for this total</span>
+            <span>Fees in this total</span>
             <span class="paygira-field-toggle-arrow">▼</span>
           </div>
           <div class="paygira-total-fields" style="display:none;"></div>
@@ -8699,6 +8819,11 @@
       sections.manualAttendanceOutOf = manualAttendanceOutOfRaw !== '' && Number.isFinite(manualAttendanceOutOfParsed) && manualAttendanceOutOfParsed > 0
         ? manualAttendanceOutOfParsed
         : null;
+      // The Overall line of this class's report cards, and its two parts.
+      sections.overall = !!panel.querySelector('#ds-adv-overall')?.checked;
+      sections.overallScore = !!panel.querySelector('#ds-adv-overallScore')?.checked;
+      sections.overallPercent = !!panel.querySelector('#ds-adv-overallPercent')?.checked;
+      if (sections.overall && !sections.overallScore && !sections.overallPercent) sections.overallPercent = true;
       if (turnOffAutoAttendanceCb && turnOffAutoAttendanceCb.dataset.svcOff) {
         sections.manualAttendanceOutOf = Number.isFinite(Number(savedSecs.manualAttendanceOutOf)) && Number(savedSecs.manualAttendanceOutOf) > 0 ? Number(savedSecs.manualAttendanceOutOf) : null;
       }
@@ -8968,6 +9093,9 @@
         attendance: !!document.getElementById('ds-adv-attendance')?.checked,
         turnOffAutoAttendance: turnOffAutoAttendanceOn,
         manualAttendanceOutOf,
+        overall: !!document.getElementById('ds-adv-overall')?.checked,
+        overallScore: !!document.getElementById('ds-adv-overallScore')?.checked,
+        overallPercent: !!document.getElementById('ds-adv-overallPercent')?.checked,
         promotion: !!document.getElementById('ds-adv-promotion')?.checked,
         paygiraBills: {
           enabled: !!document.getElementById('ds-adv-paygiraBills')?.checked,
@@ -9018,6 +9146,9 @@
           uniformSubjectScaling: normalizeUniformSubjectScalingState(secs.uniformSubjectScaling || {}),
           attendance: secs.attendance !== false,
           turnOffAutoAttendance: secs.turnOffAutoAttendance === true,
+          overall: secs.overall !== false,
+          overallScore: secs.overallScore !== false,
+          overallPercent: secs.overallPercent !== false,
           manualAttendanceOutOf: Number.isFinite(Number(secs.manualAttendanceOutOf)) && Number(secs.manualAttendanceOutOf) > 0
             ? Number(secs.manualAttendanceOutOf)
             : null,

@@ -1012,30 +1012,27 @@ module.exports = {
           [effectiveClassId]
         ),
         // Subjects the student is enrolled in
+        // A subject nobody is listed for belongs to every student of the class (utils/studentSubjects.js).
         db.query(
           `SELECT DISTINCT s.subject_id, s.subject_name
-         FROM student_subjects_in_term($4::int) ss
-         INNER JOIN subjects s ON ss.subject_id = s.subject_id AND s.organization_id = ss.organization_id
-         WHERE ss.student_id = $1
-           AND ss.organization_id = $2
+         FROM subjects s
+         WHERE s.organization_id = $2
            AND s.class_id = $3
-           AND (ss.term_id IS NULL OR ss.term_id = $4)
            AND (s.term_id IS NULL OR s.term_id = $4)
+           AND ${require("../utils/studentSubjects").takesSql("$1::int", "s.subject_id", "$4")}
          ORDER BY s.subject_name, s.subject_id`,
           [studentId, organizationId, effectiveClassId, termId]
         ),
         // Subject teachers, only for subjects the student is enrolled in
         db.query(
           `SELECT DISTINCT s.subject_id, s.subject_name, u.first_name, u.last_name, u.email
-         FROM student_subjects_in_term($4::int) ss
-         INNER JOIN subjects s ON ss.subject_id = s.subject_id AND s.organization_id = ss.organization_id
+         FROM subjects s
          LEFT JOIN user_subjects us ON us.subject_id = s.subject_id
          LEFT JOIN users u ON u.user_id = us.user_id
-         WHERE ss.student_id = $1
-           AND ss.organization_id = $2
+         WHERE s.organization_id = $2
            AND s.class_id = $3
-           AND (ss.term_id IS NULL OR ss.term_id = $4)
            AND (s.term_id IS NULL OR s.term_id = $4)
+           AND ${require("../utils/studentSubjects").takesSql("$1::int", "s.subject_id", "$4")}
          ORDER BY s.subject_name`,
           [studentId, organizationId, effectiveClassId, termId]
         ),
@@ -1044,6 +1041,7 @@ module.exports = {
           `SELECT DISTINCT ON (a.assessment_id) 
            a.assessment_id, a.title, a.weight, ${assessmentApproval.visibleScore("ar", gradeFlow2)} AS score,
            ${assessmentApproval.visibleChoice("ar", gradeFlow2)} AS choice_label,
+           ${require("../utils/assessmentEntry").bandedSql("a")},
            ${assessmentApproval.waitingSql("ar", gradeFlow2)} AS grade_waiting,
            a.subject_id, a.max_score, a.category,
            ar.total_subject_score,
@@ -1064,6 +1062,8 @@ module.exports = {
                  AND sr.class_id = a.class_id
                  AND sr.term_id = $2
                  AND NULLIF(TRIM(sr.grade_label), '') IS NOT NULL
+                 -- a letter only for a real percentage: nothing scored (or only Yes / No answers) has no grade
+                 AND ar.total_percentage IS NOT NULL
                ORDER BY
                  CASE
                    WHEN ar.total_percentage IS NULL THEN 1000000000
@@ -1082,19 +1082,17 @@ module.exports = {
                WHEN ar.total_percentage >= 60 THEN 'D'
                ELSE 'F'
              END
-           ) AS grade
+                      ) AS grade
          FROM assessments a
          LEFT JOIN assessment_results ar ON a.assessment_id = ar.assessment_id AND ar.student_id = $1
          INNER JOIN terms t ON t.term_id = a.term_id AND t.organization_id = a.organization_id
          WHERE a.subject_id IN (
              SELECT s2.subject_id
-             FROM student_subjects_in_term($2::int) ss2
-             INNER JOIN subjects s2 ON ss2.subject_id = s2.subject_id AND s2.organization_id = ss2.organization_id
-             WHERE ss2.student_id = $1
-               AND ss2.organization_id = $3
+             FROM subjects s2
+             WHERE s2.organization_id = $3
                AND s2.class_id = $4
-               AND (ss2.term_id IS NULL OR ss2.term_id = $2)
                AND (s2.term_id IS NULL OR s2.term_id = $2)
+               AND ${require("../utils/studentSubjects").takesSql("$1::int", "s2.subject_id", "$2")}
            )
            AND a.organization_id = $3
            AND a.term_id = $2

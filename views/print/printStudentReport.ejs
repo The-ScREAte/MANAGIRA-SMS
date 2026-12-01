@@ -624,6 +624,21 @@
             box-shadow: 0 0 0 2px var(--org-primary-light);
         }
 
+        /* The app's shared form styles give every select its own arrow and a full width, and every input
+           a full width: on the report card the promotion choice is one word with one small chevron, and a
+           typed attendance is a small box with "/ 60" beside it on the same line. */
+        .promotion-table .promotion-select-wrapper select {
+            width: auto !important; min-width: 0 !important; height: auto !important; margin: 0 !important;
+            padding: 0 !important; border: 0 !important; box-shadow: none !important;
+            background: transparent none !important; -webkit-appearance: none !important; appearance: none !important;
+            font: inherit !important; font-weight: 600 !important; color: var(--org-primary-color) !important;
+        }
+        .att-manual { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .promotion-table .att-manual .attendance-manual-input {
+            width: 56px !important; min-width: 0 !important; height: 24px !important; margin: 0 !important;
+            padding: 0 6px !important; font-size: 12px !important;
+        }
+
         .grade-interpretation {
             border: 2px solid var(--primary);
             font-size: 11px;
@@ -2674,7 +2689,11 @@
         .rt-template .rt-remark .remark-arrow { flex: none; font-size: 9px; line-height: 17px; opacity: .35; cursor: pointer; }
         .rt-template .rt-remark:hover .remark-arrow { opacity: .9; }
         @media print { .rt-template .rt-remark .remark-arrow { display: none !important; } }
-    </style>
+    
+    /* The overall line says how it was worked out; a total can print with what it's out of. */
+    .rc-overall-how { font-weight: 500; color: #475569; font-size: 0.92em; }
+    .rc-outof { color: #64748b; font-weight: 500; }
+</style>
 
     <br>
         <div class="actions-no-print collapsed" id="actionsBar">
@@ -2810,7 +2829,7 @@
                                         <% if (displaySettings.columns.classScore) { %><td><%= subject.classAssessmentScore || '-' %></td><% } %>
                                         <% if (displaySettings.columns.examsScore) { %><td><%= subject.examsAssessmentScore || '-' %></td><% } %>
                                         <% if (displaySettings.columns.otherScore) { %><td><%= subject.otherAssessmentScore || '-' %></td><% } %>
-                                        <% if (displaySettings.columns.totalScore) { %><td><%= subject.totalScore || '-' %></td><% } %>
+                                        <% if (displaySettings.columns.totalScore) { %><td><%= subject.totalScore || '-' %><% if (subject.maxScore && subject.totalScore && subject.totalScore !== '-') { %><span class="rc-outof"> / <%= Number(subject.maxScore) %></span><% } %></td><% } %>
                                         <% if (displaySettings.columns.scaledScore) { %><td><%= subject.scaledScore || '-' %></td><% } %>
                                         <% if (displaySettings.columns.totalPercentage) { %><td><%= subject.totalPercentage || '-' %></td><% } %>
                                         <% if (displaySettings.columns.grade) { %><td><%= subject.grade || '-' %></td><% } %>
@@ -2822,16 +2841,18 @@
                         </table>
                     </div>
 
-                    <% if (displaySettings.sections.choiceResults !== false && Array.isArray(student.choiceResults) && student.choiceResults.length) { %>
-                    <%# Results recorded as a choice (Yes / No, Pass / Fail ...), set in Report Settings. %>
+                    <% const _choiceRows = Array.isArray(student.choiceRows) ? student.choiceRows : (student.choiceResults || []); %>
+                    <% if (displaySettings.sections.choiceResults !== false && _choiceRows.length) { %>
+                    <%# Results recorded as a choice (Yes / No, Pass / Fail ...), set in Report Settings: every one of the
+                        subjects this pupil takes, answered or not ("—" until the teacher answers), so no subject goes missing. %>
                     <div class="subjects choice-results">
                         <table>
                             <thead>
                                 <tr><th>Subject</th><th>Assessment</th><th>Result</th></tr>
                             </thead>
                             <tbody>
-                                <% student.choiceResults.forEach(function (r) { %>
-                                    <tr><td><%= r.subject %></td><td><%= r.title %></td><td><strong><%= r.choice %></strong></td></tr>
+                                <% _choiceRows.forEach(function (r) { %>
+                                    <tr><td><%= r.subject %></td><td><%= r.title %></td><td><strong><%= r.choice || '—' %></strong></td></tr>
                                 <% }); %>
                             </tbody>
                         </table>
@@ -2860,6 +2881,9 @@
                     <% const showPromotionRow = activatePromotion && displaySettings.sections.promotion; %>
                     <%# Overall lunch (Report Settings › Advanced): days with lunch out of the days lunch was taken this term. %>
                     <% const showLunch = !!displaySettings.sections.lunch; %>
+                    <%# The Overall line (Report Settings › What prints › Overall, per class). %>
+                    <% const showOverall = displaySettings.sections.overall !== false; %>
+                    <% const overallCols = showOverall ? 2 : 0; %>
                     <% const lunchText = student.lunch && student.lunch.taken ? student.lunch.days + ' of ' + student.lunch.taken + (student.lunch.taken === 1 ? ' day' : ' days') : '—'; %>
                     <% const lunchCols = showLunch ? 2 : 0; %>
 
@@ -2867,31 +2891,23 @@
                     <div class="attendance-info">
                         <table class="promotion-table">
                             <tr>
-                                                                <td>Overall % | Score:</td>
-                                                                <td>
-                                                                    <%= student.overallPercentage %> %
-                                                                    <span style="font-weight:600;color:#475569;">
-                                                                        |
-                                                                        <%= Number.isFinite(Number(student.totalScoreSum)) ? Number(student.totalScoreSum).toFixed(2) : '0.00' %>
-                                                                        <% if (Number.isFinite(Number(student.totalMaxScoreSum))) { %>
-                                                                            /<%= Number(student.totalMaxScoreSum).toFixed(2) %>
-                                                                        <% } %>
-                                                                    </span>
-                                                                </td>
+                                <% if (showOverall) { %>
+                                                                <td>Overall:</td>
+                                                                <td><%- include('../partials/reportOverall', { student, displaySettings }) %></td>
+                                <% } %>
                                 <td>Attendance:</td>
                                                                 <td>
                                                                     <% if (displaySettings.sections.turnOffAutoAttendance) { %>
                                                                         <% const manualAttendanceOutOf = Number.isFinite(Number(displaySettings.sections.manualAttendanceOutOf)) && Number(displaySettings.sections.manualAttendanceOutOf) > 0 ? Number(displaySettings.sections.manualAttendanceOutOf) : null; %>
-                                                                        <input
+                                                                        <span class="att-manual"><input
                                                                             type="number"
                                                                             min="0"
                                                                             class="attendance-manual-input"
                                                                             id="manualAttendance-<%= student.student_id %>"
                                                                             value="<%= student.manualAttendancePresentDays !== null && student.manualAttendancePresentDays !== undefined ? student.manualAttendancePresentDays : '' %>"
                                                                         />
-                                                                        <% if (manualAttendanceOutOf !== null) { %>
-                                                                          /<%= manualAttendanceOutOf %>
-                                                                        <% } %>
+                                                                        <% if (manualAttendanceOutOf !== null) { %><span class="att-manual-of">/ <%= manualAttendanceOutOf %></span><% } %>
+                                                                        </span>
                                                                     <% } else { %>
                                                                         <%= student.attendance.presentDays %>/<%= student.attendance.totalDays %>
                                                                     <% } %>
@@ -2917,7 +2933,7 @@
                                     <td><%= Number.isFinite(Number(student.totalGradeNumericScore)) ? Number(student.totalGradeNumericScore) : '-' %></td>
                                     <td>
                                         <span class="promotion-select-wrapper">
-                                            <select name="promotionStatus-<%= student.student_id %>" id="promotionStatus-<%= student.student_id %>" data-onchange="print-printStudentReport.7" data-mga0="<%= student.student_id %>">
+                                            <select class="no-chevron" name="promotionStatus-<%= student.student_id %>" id="promotionStatus-<%= student.student_id %>" data-onchange="print-printStudentReport.7" data-mga0="<%= student.student_id %>">
                                                 <option value="Promoted" <%= student.promotionStatus === 'Promoted' ? 'selected' : '' %>>Promoted To:</option>
                                                 <option value="Repeated" <%= student.promotionStatus === 'Repeated' ? 'selected' : '' %>>Repeated In:</option>
                                             </select>
@@ -2925,21 +2941,21 @@
                                         </span>
                                     </td>
                                     <td id="promotionClass-<%= student.student_id %>" data-class-id="<%= student.promotionClassId || '' %>"><%= student.promotionClass %></td>
-                                    <td colspan="<%= 4 + lunchCols %>"></td>
+                                    <td colspan="<%= 2 + overallCols + lunchCols %>"></td>
                                 </tr>
                             <% } else { %>
                                 <% if (showGradeTotalRow) { %>
                                     <tr>
                                         <td>Total Grade Score:</td>
                                         <td><%= Number.isFinite(Number(student.totalGradeNumericScore)) ? Number(student.totalGradeNumericScore) : '-' %></td>
-                                        <td colspan="<%= 6 + lunchCols %>"></td>
+                                        <td colspan="<%= 4 + overallCols + lunchCols %>"></td>
                                     </tr>
                                 <% } %>
                                 <% if (showPromotionRow) { %>
                                     <tr>
                                         <td>
                                             <span class="promotion-select-wrapper">
-                                                <select name="promotionStatus-<%= student.student_id %>" id="promotionStatus-<%= student.student_id %>" data-onchange="print-printStudentReport.7" data-mga0="<%= student.student_id %>">
+                                                <select class="no-chevron" name="promotionStatus-<%= student.student_id %>" id="promotionStatus-<%= student.student_id %>" data-onchange="print-printStudentReport.7" data-mga0="<%= student.student_id %>">
                                                     <option value="Promoted" <%= student.promotionStatus === 'Promoted' ? 'selected' : '' %>>Promoted To:</option>
                                                     <option value="Repeated" <%= student.promotionStatus === 'Repeated' ? 'selected' : '' %>>Repeated In:</option>
                                                 </select>
@@ -2947,6 +2963,7 @@
                                             </span>
                                         </td>
                                         <td id="promotionClass-<%= student.student_id %>" data-class-id="<%= student.promotionClassId || '' %>"><%= student.promotionClass %></td>
+                                        <td colspan="<%= 4 + overallCols + lunchCols %>"></td>
                                     </tr>
                                 <% } %>
                             <% } %>
@@ -2954,22 +2971,16 @@
                     </div>
                     <% } %>
 
-                    <% if (!displaySettings.sections.attendance) { %>
-                    <%# Attendance is off (for the school, or this class's Take attendance): the overall score, the grade total and lunch still print, in the attendance row's style, with no gap where attendance was. %>
+                    <% if (!displaySettings.sections.attendance && (showOverall || showGradeTotalRow || showLunch || showPromotionRow)) { %>
+                    <%# Attendance is off (for the school, or this class's Take attendance): the overall score, the grade total, lunch and promotion still print, in the attendance row's style, with no gap where attendance was. %>
+                    <% const _filler = 8 - overallCols - (showGradeTotalRow ? 2 : 0) - (showLunch ? 2 : 0) - (showPromotionRow ? 2 : 0); %>
                     <div class="attendance-info">
                         <table class="promotion-table">
                             <tr>
-                                <td>Overall % | Score:</td>
-                                <td>
-                                    <%= student.overallPercentage %> %
-                                    <span style="font-weight:600;color:#475569;">
-                                        |
-                                        <%= Number.isFinite(Number(student.totalScoreSum)) ? Number(student.totalScoreSum).toFixed(2) : '0.00' %>
-                                        <% if (Number.isFinite(Number(student.totalMaxScoreSum))) { %>
-                                            /<%= Number(student.totalMaxScoreSum).toFixed(2) %>
-                                        <% } %>
-                                    </span>
-                                </td>
+                                <% if (showOverall) { %>
+                                <td>Overall:</td>
+                                <td><%- include('../partials/reportOverall', { student, displaySettings }) %></td>
+                                <% } %>
                                 <% if (showGradeTotalRow) { %>
                                 <td>Total Grade Score:</td>
                                 <td><%= Number.isFinite(Number(student.totalGradeNumericScore)) ? Number(student.totalGradeNumericScore) : '-' %></td>
@@ -2978,7 +2989,19 @@
                                 <td>Lunch:</td>
                                 <td class="report-lunch"><%= lunchText %></td>
                                 <% } %>
-                                <td colspan="<%= 6 - (showGradeTotalRow ? 2 : 0) - (showLunch ? 2 : 0) %>"></td>
+                                <% if (showPromotionRow) { %>
+                                <td>
+                                    <span class="promotion-select-wrapper">
+                                        <select class="no-chevron" name="promotionStatus-<%= student.student_id %>" id="promotionStatus-<%= student.student_id %>" data-onchange="print-printStudentReport.7" data-mga0="<%= student.student_id %>">
+                                            <option value="Promoted" <%= student.promotionStatus === 'Promoted' ? 'selected' : '' %>>Promoted To:</option>
+                                            <option value="Repeated" <%= student.promotionStatus === 'Repeated' ? 'selected' : '' %>>Repeated In:</option>
+                                        </select>
+                                        <span class="promotion-chevron">&#9662;</span>
+                                    </span>
+                                </td>
+                                <td id="promotionClass-<%= student.student_id %>" data-class-id="<%= student.promotionClassId || '' %>"><%= student.promotionClass %></td>
+                                <% } %>
+                                <% if (_filler > 0) { %><td colspan="<%= _filler %>"></td><% } %>
                             </tr>
                         </table>
                     </div>

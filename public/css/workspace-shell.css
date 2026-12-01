@@ -608,15 +608,22 @@ main { padding: 0 !important; max-width: none !important; }
   gap: 0 !important;
 }
 
+/* Every menu label wraps onto a second line when it's long, inside the menu (the icon rail hides labels). */
 .hub-nav .nav-link > span:not(.nav-link-icon),
 .management-nav .nav-link > span:not(.nav-link-icon),
 .settings-nav .nav-link > span:not(.nav-link-icon) {
   max-width: 220px;
   opacity: 1;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.25;
   overflow: hidden;
   transition: opacity 0.12s ease, max-width 0.16s ease;
 }
+.hub-nav .nav-link > .nav-link-icon,
+.management-nav .nav-link > .nav-link-icon,
+.settings-nav .nav-link > .nav-link-icon { flex: 0 0 auto; }
 
 /* A long menu label may wrap onto a second line instead of being cut off. */
 .hub-nav .nav-link > span.nav-link-wrap,

@@ -754,7 +754,7 @@ const documentController = {
 
       res.render("common/documentEditor", {
         title: doc.title,
-        reportFields: reportTemplate.fieldGroupsFor(customRemarkTypes, { lunch: true }),
+        reportFields: reportTemplate.fieldGroupsFor(customRemarkTypes, { lunch: true, extra: await require('../utils/reportFields').groupsFor(db, orgId).catch(() => []) }),
         reportTemplateOn: !!doc.report_template,
         reportTemplateClasses: templateClasses.rows,
         canInsertData: canManageRecords,

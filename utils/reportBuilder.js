@@ -713,6 +713,7 @@ const REPORTS = {
       category: { label: "Category", expression: "COALESCE(ar.category, a.category)" },
       score: { label: "Score", expression: "ar.score", type: "number" },
       max_score: { label: "Out of", expression: "a.max_score", type: "number" },
+      answer: { label: "Answer (Yes / No)", expression: "ar.choice_label", requires: "answers" },
       percentage: { label: "Total %", expression: "ar.total_percentage", type: "number" },
       grade: { label: "Grade", expression: "ar.grade" },
       position: { label: "Position", expression: "ar.position", type: "number" },
@@ -2616,6 +2617,8 @@ const FEATURES = {
   website: (db, organizationId) => planHas(db, organizationId, ["School Website", "SchoolWebsite"]),
   // Open in Managira link columns (released by report_builder_more).
   links: async (db, organizationId) => require("./shards/features").isOn("report_builder_more", { organizationId: Number(organizationId) }),
+  // The Answer column: what a Yes / No assessment or a score with an answer gave (feature assessment_answers).
+  answers: async (db, organizationId) => require("./shards/features").isOn("assessment_answers", { organizationId: Number(organizationId) }),
 };
 
 const PAGE_SIZES = [25, 50, 100];

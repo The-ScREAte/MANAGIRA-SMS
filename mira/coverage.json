@@ -151,7 +151,9 @@
         "delete_test",
         "delete_question_set"
       ],
-      "features": []
+      "features": [
+        "assessment_answers"
+      ]
     },
     "reports_and_transcripts": {
       "read": [

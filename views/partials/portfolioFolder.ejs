@@ -125,7 +125,7 @@
             <% if (item.pending) { %><span class="pf-tag pf-tag--wait">Waiting for approval</span><% } %>
           </span><% } %></div>
         <% if (item.choice) { %>
-          <span class="pf-score"><strong><%= item.choice %></strong></span>
+          <span class="pf-score"><strong><%= item.choice %></strong><% if (item.banded && item.score !== null) { %><small> <%= _num(item.score) %> / <%= _num(item.maxScore) %><%= item.percent !== null ? ' · ' + item.percent + '%' : '' %></small><% } %></span>
         <% } else if (item.score !== null) { %>
           <span class="pf-score"><strong><%= _num(item.score) %></strong><small> / <%= _num(item.maxScore) %><%= item.percent !== null ? ' · ' + item.percent + '%' : '' %></small></span>
         <% } else { %>

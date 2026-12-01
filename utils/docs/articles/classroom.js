@@ -245,7 +245,7 @@ module.exports = [
     topic: "Classroom & attendance",
     order: 3,
     summary: "Per class: lunch, the student portal, what parents and students see, attendance notices and the weekly briefing. Managers can set every class and lock settings.",
-    tags: ["class settings", "lunch", "turn off lunch", "turn off attendance", "student portal", "share with", "padlock", "lock", "hide portfolio", "share files with parents", "parents see", "what parents see", "what students see", "hide from parents", "hide from students", "every class", "weekly briefing", "attendance notices", "class & notif. settings", "who can change class settings", "class settings permission"],
+    tags: ["students see report cards", "parents see report cards", "class settings", "lunch", "turn off lunch", "turn off attendance", "student portal", "share with", "padlock", "lock", "hide portfolio", "share files with parents", "parents see", "what parents see", "what students see", "hide from parents", "hide from students", "every class", "weekly briefing", "attendance notices", "class & notif. settings", "who can change class settings", "class settings permission"],
     who: "Staff given <strong>Class Settings</strong>, for the classes they lead as main or assistant teacher (teachers have it by default). With its follow-up <strong>Every Class</strong>, every class, from Management (managers have it). Only managers change the school-wide switches and the padlocks.",
     intro: "Each class chooses whether it takes lunch, whether its students use the student portal, who sees its attendance, lunch, report cards and bus, and what parents are told about attendance. Everything is on until someone turns it off, and each change saves as you make it.",
     sections: [
@@ -311,6 +311,7 @@ module.exports = [
       },
     ],
     faq: [
+      ["Can students see their report cards?", "Yes, in the student portal once report cards are posted, while the class's <strong>Share with</strong> › <strong>Report cards</strong> switch is on for <strong>Students</strong> (it is on until you turn it off). Parents have their own switch beside it."],
       ["How do I stop parents or students seeing attendance, lunch, report cards, the bus, files or the portfolio?", "Open the class's settings and, under <strong>Share with</strong>, switch off <strong>Parents</strong> or <strong>Students</strong> for that item."],
       ["A parent can't see their child's attendance or report cards.", "Check the child's class settings: the <strong>Parents</strong> switch for that item may be off. For a student, check <strong>Students</strong>."],
       ["The student page has no invite button.", "The class's <strong>Student portal</strong> switch is off, or your school hasn't turned the student portal on in Integrations."],
@@ -362,7 +363,7 @@ module.exports = [
       },
       {
         title: "Make your own report card",
-        text: "A Sheet or Doc can also be your school's report card layout, filled in for each student when report cards print. See <a href=\"/legal/user-documentation/report-card-templates\">Custom report card templates</a>.",
+        text: "A Sheet or Doc can also be your school's report template, filled in for each student when report cards print. See <a href=\"/legal/user-documentation/report-card-templates\">Custom report card templates</a>.",
       },
     ],
     faq: [
