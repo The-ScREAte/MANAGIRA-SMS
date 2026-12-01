@@ -427,6 +427,12 @@ a.rb-link:focus-visible { outline: 2px solid var(--org-primary-color, #0f766e); 
 .rb-checkline { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-weight: 400; cursor: pointer; }
 .rb-checkline .rb-muted { margin-left: auto; font-size: 13px; }
 .rb-checkline input { width: 16px; height: 16px; margin: 0; accent-color: var(--rb-primary); }
+/* Share window: a person, then "Can edit" at the row's right edge. */
+.rb-share-row { display: flex; align-items: center; gap: 8px; }
+.rb-share-row > .rb-checkline { flex: 1; min-width: 0; }
+.rb-can-edit { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 0 12px 0 4px; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.rb-can-edit input { width: 15px; height: 15px; margin: 0; accent-color: var(--rb-primary); }
+.rb-can-edit.is-off { opacity: 0.4; cursor: default; }
 .rb-status { margin: 0; min-height: 20px; color: var(--rb-primary); font-weight: 600; }
 
 /* Footer actions */

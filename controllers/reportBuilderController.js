@@ -16,6 +16,7 @@ const {
 } = require("../utils/reportBuilder");
 const { userHasPermission } = require("../middleware/permissionMiddleware");
 const { lookingIn } = require("../utils/sessionRole");
+const { alreadyThere } = require("../utils/schemaHas");
 const { getMessagingChannelStatus } = require("../utils/guardianMessaging");
 const releaseFeatures = require("../utils/shards/features");
 const { normalizeBranding, loadReportHeader } = require("../utils/reportBranding");
@@ -430,6 +431,8 @@ const SAVED_SELECT = `
   SELECT r.report_id, r.report_name, r.report_type, r.created_by,
          TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS owner_name,
          (r.created_by = $2) AS is_owner,
+         (r.created_by = $2 OR EXISTS (SELECT 1 FROM custom_report_shares she WHERE she.report_id = r.report_id
+            AND she.user_id = $2 AND COALESCE((to_jsonb(she) ->> 'can_edit')::boolean, FALSE))) AS can_edit,
          sch.frequency AS schedule_frequency,
          EXISTS (SELECT 1 FROM custom_report_favorites fav WHERE fav.report_id = r.report_id AND fav.user_id = $2) AS is_favorite,
          (SELECT COUNT(*)::int FROM custom_report_shares sh WHERE sh.report_id = r.report_id) AS share_count
@@ -455,15 +458,22 @@ function reportBuilderController(db, options = {}) {
   }
 
   // A saved report this person can open (own or shared with them).
-  async function findSaved(context, reportId, { ownerOnly = false } = {}) {
+  // ownerOnly: only its owner (share, schedule, delete). editable: its owner or someone it was shared
+  // with "Can edit" (saving changes to it).
+  async function findSaved(context, reportId, { ownerOnly = false, editable = false } = {}) {
     if (!reportId) return null;
+    const editShare = `EXISTS (SELECT 1 FROM custom_report_shares she WHERE she.report_id = r.report_id
+            AND she.user_id = $3 AND COALESCE((to_jsonb(she) ->> 'can_edit')::boolean, FALSE))`;
     const result = await db.query(
-      `SELECT r.report_id, r.report_name, r.report_type, r.columns_json, r.criteria_json, r.branding_json, r.created_by
+      `SELECT r.report_id, r.report_name, r.report_type, r.columns_json, r.criteria_json, r.branding_json, r.created_by,
+              (r.created_by = $3 OR ${editShare}) AS can_edit
          FROM custom_report_definitions r
         WHERE r.report_id = $1 AND r.organization_id = $2
-          AND (r.created_by = $3 OR (NOT $4::boolean AND ($5::boolean OR EXISTS (
-            SELECT 1 FROM custom_report_shares sh WHERE sh.report_id = r.report_id AND sh.user_id = $3))))`,
-      [reportId, context.organizationId, context.identity.userId, ownerOnly, Boolean(context.seeAll)]
+          AND (r.created_by = $3
+            OR ($6::boolean AND ${editShare})
+            OR (NOT $4::boolean AND NOT $6::boolean AND ($5::boolean OR EXISTS (
+              SELECT 1 FROM custom_report_shares sh WHERE sh.report_id = r.report_id AND sh.user_id = $3))))`,
+      [reportId, context.organizationId, context.identity.userId, ownerOnly, Boolean(context.seeAll), Boolean(editable && !ownerOnly)]
     );
     const saved = result.rows[0];
     return saved && context.accessibleReports.has(saved.report_type) ? saved : null;
@@ -756,7 +766,7 @@ function reportBuilderController(db, options = {}) {
         await ensureReportSchema(db);
         const context = await readContext(req);
         if (!context) return signedOut(res);
-        const saved = await findSaved(context, positiveInt(req.params.reportId), { ownerOnly: true });
+        const saved = await findSaved(context, positiveInt(req.params.reportId), { editable: true });
         if (!saved) return notFound(res);
         const input = service.validateInput(req.body, context);
         if (input.error) return res.status(400).json({ success: false, error: input.error });
@@ -863,7 +873,7 @@ function reportBuilderController(db, options = {}) {
         const saved = await findSaved(context, positiveInt(req.params.reportId), { ownerOnly: true });
         if (!saved) return notFound(res);
         const [shares, schedule] = await Promise.all([
-          db.query("SELECT user_id FROM custom_report_shares WHERE report_id = $1", [saved.report_id]),
+          db.query("SELECT user_id, COALESCE((to_jsonb(sh) ->> 'can_edit')::boolean, FALSE) AS can_edit FROM custom_report_shares sh WHERE report_id = $1", [saved.report_id]),
           db.query(
             `SELECT frequency, weekday, weekdays, month_day, send_hour, file_format, include_shared, last_sent_on
                FROM custom_report_schedules WHERE report_id = $1`,
@@ -873,6 +883,7 @@ function reportBuilderController(db, options = {}) {
         return res.json({
           success: true,
           userIds: shares.rows.map((row) => row.user_id),
+          editorIds: shares.rows.filter((row) => row.can_edit).map((row) => row.user_id),
           schedule: schedule.rows[0] || null,
         });
       } catch (error) {
@@ -897,6 +908,10 @@ function reportBuilderController(db, options = {}) {
             [context.organizationId, requested, context.identity.userId]
           )).rows.map((row) => row.user_id)
           : [];
+        // "Can edit": only for people it is shared with (until the can_edit column exists, everyone views).
+        const requestedEditors = new Set((Array.isArray(req.body?.editorIds) ? req.body.editorIds : []).map(positiveInt).filter(Boolean));
+        const editors = valid.filter((id) => requestedEditors.has(Number(id)));
+        const editColumn = await alreadyThere(db, { columns: [["custom_report_shares", "can_edit"]] });
         await db.query("DELETE FROM custom_report_shares WHERE report_id = $1 AND NOT (user_id = ANY($2::int[]))", [saved.report_id, valid]);
         if (valid.length) {
           await db.query(
@@ -905,8 +920,14 @@ function reportBuilderController(db, options = {}) {
              ON CONFLICT (report_id, user_id) DO NOTHING`,
             [saved.report_id, valid, context.identity.userId]
           );
+          if (editColumn) {
+            await db.query(
+              "UPDATE custom_report_shares SET can_edit = (user_id = ANY($2::int[])) WHERE report_id = $1",
+              [saved.report_id, editors]
+            );
+          }
         }
-        return res.json({ success: true, userIds: valid });
+        return res.json({ success: true, userIds: valid, editorIds: editColumn ? editors : [] });
       } catch (error) {
         console.error("[reportBuilder/updateShares]", error);
         return res.status(500).json({ success: false, error: "Could not share this report." });

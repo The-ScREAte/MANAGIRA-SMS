@@ -28,6 +28,7 @@
     staff: null,
     modal: null, // { name, reportId } — reportId is set when opened from My reports
     shareSelection: new Set(),
+    shareEditors: new Set(), // of the people it's shared with, those who can edit it
     runId: 0,
     savedSignature: "", // the open saved report's setup as last saved; Save is only offered after a change
     branding: {}, // header choices for exported files, kept with the saved report
@@ -140,7 +141,7 @@
     const changed = Boolean(state.saved && state.savedSignature && signature() !== state.savedSignature);
     bar.hidden = !changed;
     if (!changed) return;
-    const owned = ownsSaved();
+    const owned = editsSaved();
     $("#rb-unsaved-text").textContent = owned
       ? `You changed "${state.saved.report_name}". Save the changes to it, or discard them.`
       : `"${state.saved.report_name}" was shared with you, so it can't be changed. Save your version as your own copy, or discard the changes.`;
@@ -151,12 +152,12 @@
     if (!state.saved) return;
     button.disabled = true;
     try {
-      const owned = ownsSaved();
+      const owned = editsSaved();
       const body = { ...currentDefinition(), name: owned ? state.saved.report_name : `${state.saved.report_name} (my copy)`.slice(0, 120), branding: state.branding };
       const result = owned
         ? await responseJson(await sendJson(`/common/report-builder/saved/${state.saved.report_id}`, body, "PUT"))
         : await responseJson(await sendJson("/common/report-builder/save", body));
-      state.saved = { ...(owned ? state.saved : {}), ...result.report, is_owner: true };
+      state.saved = { ...(owned ? state.saved : {}), ...result.report };
       upsertSaved(state.saved);
       markSaved();
       renderFinish();
@@ -804,6 +805,8 @@
 
   const status = (message) => { $("#rb-save-status").textContent = message; };
   const ownsSaved = () => Boolean(state.saved?.is_owner);
+  // The owner, or someone it was shared with "Can edit": they save changes to the same report.
+  const editsSaved = () => Boolean(state.saved?.is_owner || state.saved?.can_edit);
 
   const BRAND_KEYS = ["orgName", "logo", "address", "phone", "date"];
   const normalizeBranding = (raw) => ({
@@ -871,7 +874,7 @@
   });
 
   function openSaveWindow() {
-    const owned = ownsSaved();
+    const owned = editsSaved();
     $("#rb-report-name").value = owned ? state.saved.report_name : (state.saved ? `${state.saved.report_name} (copy)` : "");
     brandBoxes().forEach((box) => { box.checked = Boolean(state.branding[box.dataset.brand]); });
     state.saveAlign = state.branding.align === "center" ? "center" : "left";
@@ -890,7 +893,7 @@
       button.setAttribute("aria-pressed", String(active));
     });
     // Owners save changes to the same report; Save stays off until something changed.
-    $("#rb-save-submit").disabled = ownsSaved() && signature(name, branding) === state.savedSignature;
+    $("#rb-save-submit").disabled = editsSaved() && signature(name, branding) === state.savedSignature;
     const school = data.school || {};
     const lines = [];
     if (branding.orgName && school.name) lines.push(el("strong", { textContent: school.name }));
@@ -928,7 +931,7 @@
         const newName = mode === "duplicate" ? `${state.saved.report_name} (copy)`.slice(0, 120) : name;
         result = await responseJson(await sendJson("/common/report-builder/save", { ...currentDefinition(), name: newName, branding }));
       }
-      state.saved = { ...(mode === "update" ? state.saved : {}), ...result.report, is_owner: true };
+      state.saved = { ...(mode === "update" ? state.saved : {}), ...result.report };
       state.branding = normalizeBranding(branding);
       upsertSaved(state.saved);
       markSaved();
@@ -983,11 +986,22 @@
   function renderStaff() {
     const query = $("#rb-staff-filter").value.trim().toLowerCase();
     const people = (state.staff || []).filter((person) => person.name.toLowerCase().includes(query));
-    const rows = people.map((person) => el("li", {}, [el("label", { className: "rb-checkline" }, [
-      el("input", { type: "checkbox", value: String(person.user_id), checked: state.shareSelection.has(String(person.user_id)) }),
-      el("span", { textContent: person.name }),
-      el("span", { className: "rb-muted", textContent: person.role }),
-    ])]));
+    // Beside each person it's shared with: "Can edit" lets them save changes to this report.
+    const rows = people.map((person) => {
+      const id = String(person.user_id);
+      const shared = state.shareSelection.has(id);
+      return el("li", { className: "rb-share-row" }, [
+        el("label", { className: "rb-checkline" }, [
+          el("input", { type: "checkbox", value: id, checked: shared }),
+          el("span", { textContent: person.name }),
+          el("span", { className: "rb-muted", textContent: person.role }),
+        ]),
+        el("label", { className: `rb-can-edit${shared ? "" : " is-off"}`, title: "Can save changes to this report" }, [
+          el("input", { type: "checkbox", value: id, dataset: { canEdit: "1" }, checked: shared && state.shareEditors.has(id), disabled: !shared }),
+          el("span", { textContent: "Can edit" }),
+        ]),
+      ]);
+    });
     if (!rows.length) rows.push(el("li", { className: "rb-empty", textContent: state.staff ? "No one matches." : "Loading…" }));
     $("#rb-staff-list").replaceChildren(...rows);
   }
@@ -1010,6 +1024,7 @@
     const reportId = modalReportId();
     if (!reportId) return;
     state.shareSelection = new Set();
+    state.shareEditors = new Set();
     $("#rb-staff-filter").value = "";
     if (name === "share") renderStaff();
     modalStatus("Loading…");
@@ -1021,6 +1036,7 @@
       if (!state.modal || String(modalReportId()) !== String(reportId)) return;
       state.staff = staff.staff;
       state.shareSelection = new Set(sharing.userIds.map(String));
+      state.shareEditors = new Set((sharing.editorIds || []).map(String));
       renderStaff();
       const schedule = sharing.schedule || {};
       // Older daily schedules show as weekly on every day.
@@ -1044,7 +1060,7 @@
     const reportId = modalReportId();
     button.disabled = true;
     try {
-      const result = await responseJson(await sendJson(`/common/report-builder/saved/${reportId}/shares`, { userIds: [...state.shareSelection] }, "PUT"));
+      const result = await responseJson(await sendJson(`/common/report-builder/saved/${reportId}/shares`, { userIds: [...state.shareSelection], editorIds: [...state.shareEditors].filter((id) => state.shareSelection.has(id)) }, "PUT"));
       upsertSaved({ report_id: reportId, share_count: result.userIds.length });
       if (String(state.saved?.report_id) === String(reportId)) state.saved.share_count = result.userIds.length;
       closeModal();
@@ -1096,7 +1112,7 @@
     showError(1);
     try {
       const saved = (await getJson(`/common/report-builder/saved/${encodeURIComponent(reportId)}`)).report;
-      state.saved = { ...(findSaved(saved.report_id) || {}), report_id: saved.report_id, report_name: saved.report_name, report_type: saved.report_type, is_owner: saved.is_owner };
+      state.saved = { ...(findSaved(saved.report_id) || {}), report_id: saved.report_id, report_name: saved.report_name, report_type: saved.report_type, is_owner: saved.is_owner, can_edit: Boolean(saved.can_edit) };
       const current = reportTypes.get(saved.report_type);
       state.reportType = "";
       selectType(saved.report_type, { keepSaved: true });
@@ -1289,13 +1305,26 @@
   $("#rb-include-shared").addEventListener("change", updateScheduleFields);
   $("#rb-save-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    submitSave(ownsSaved() ? "update" : "new");
+    submitSave(editsSaved() ? "update" : "new");
   });
   $("#rb-staff-filter").addEventListener("input", renderStaff);
   $("#rb-staff-list").addEventListener("change", (event) => {
     if (!event.target.matches("input[type=checkbox]")) return;
-    if (event.target.checked) state.shareSelection.add(event.target.value);
-    else state.shareSelection.delete(event.target.value);
+    const id = event.target.value;
+    if (event.target.dataset.canEdit) {
+      if (event.target.checked) state.shareEditors.add(id);
+      else state.shareEditors.delete(id);
+      return;
+    }
+    if (event.target.checked) state.shareSelection.add(id);
+    else { state.shareSelection.delete(id); state.shareEditors.delete(id); }
+    // Turn that person's "Can edit" on or off with them.
+    const edit = event.target.closest(".rb-share-row")?.querySelector("[data-can-edit]");
+    if (edit) {
+      edit.disabled = !event.target.checked;
+      if (!event.target.checked) edit.checked = false;
+      edit.closest(".rb-can-edit").classList.toggle("is-off", !event.target.checked);
+    }
   });
   $("#rb-save-shares").addEventListener("click", (event) => saveShares(event.currentTarget));
   $("#rb-frequency").addEventListener("change", updateScheduleFields);

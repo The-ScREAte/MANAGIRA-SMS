@@ -428,3 +428,59 @@ test("link columns open the record's page in Managira, only for people who may o
     assert.ok(FAMILIES.some((family) => family.views.includes(view)), `${view} is listed`);
   }
 });
+
+// Real database (the local copy), rolled back: "Can edit" lets the person save changes to the report;
+// sharing, scheduling and deleting stay with its owner; a view-only share can't save.
+(process.env.DB_CONNECTION_STRING ? test : test.skip)("a report shared with Can edit takes that person's changes; view-only can't", async () => {
+  const { Client } = require("pg");
+  const c = new Client({ connectionString: process.env.DB_CONNECTION_STRING, ssl: process.env.DB_SSL === "false" ? false : { rejectUnauthorized: false } });
+  await c.connect();
+  try {
+    await c.query("BEGIN");
+    const hasColumn = (await c.query("SELECT 1 FROM information_schema.columns WHERE table_name = 'custom_report_shares' AND column_name = 'can_edit'")).rows.length;
+    if (!hasColumn) await c.query("ALTER TABLE custom_report_shares ADD COLUMN can_edit BOOLEAN NOT NULL DEFAULT FALSE");
+    const staff = (await c.query(`SELECT user_id FROM users WHERE organization_id = 63 AND removed_at IS NULL AND account_type::text IN ('Manager', 'Supervisor') ORDER BY account_type::text, user_id LIMIT 3`)).rows.map((r) => r.user_id);
+    assert.equal(staff.length, 3);
+    const [owner, editor, viewer] = staff;
+    const controller = createReportBuilderController(c, { hasPermission: allowAll });
+    const reply = () => ({ statusCode: 200, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } });
+    const as = (userId, extra = {}) => ({ session: { organizationId: 63, userId, userRole: "Manager" }, params: {}, body: {}, ...extra });
+
+    let res = reply();
+    await controller.save(as(owner, { body: { name: "Zz can edit", reportType: "students", columns: ["student_name"], criteria: {} } }), res);
+    assert.equal(res.statusCode, 201, JSON.stringify(res.body));
+    const reportId = String(res.body.report.report_id);
+
+    res = reply();
+    await controller.updateShares(as(owner, { params: { reportId }, body: { userIds: [editor, viewer], editorIds: [editor] } }), res);
+    assert.deepEqual(res.body.editorIds, [editor]);
+
+    res = reply();
+    await controller.sharing(as(owner, { params: { reportId } }), res);
+    assert.deepEqual(res.body.editorIds, [editor]);
+
+    // The editor saves a change to the same report; it stays the owner's.
+    res = reply();
+    await controller.update(as(editor, { params: { reportId }, body: { name: "Zz renamed", reportType: "students", columns: ["student_name", "student_id"], criteria: {} } }), res);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(res.body.report.report_name, "Zz renamed");
+    assert.equal(res.body.report.is_owner, false);
+    assert.equal(res.body.report.can_edit, true);
+    const row = (await c.query("SELECT created_by, columns_json FROM custom_report_definitions WHERE report_id = $1", [reportId])).rows[0];
+    assert.equal(row.created_by, owner);
+    assert.deepEqual(row.columns_json, ["student_name", "student_id"]);
+
+    // A view-only share can't save, and nobody but the owner shares or deletes.
+    res = reply();
+    await controller.update(as(viewer, { params: { reportId }, body: { name: "Nope", reportType: "students", columns: ["student_name"], criteria: {} } }), res);
+    assert.equal(res.statusCode, 404);
+    for (const action of ["updateShares", "deleteSaved"]) {
+      res = reply();
+      await controller[action](as(editor, { params: { reportId }, body: { userIds: [] } }), res);
+      assert.equal(res.statusCode, 404, action);
+    }
+  } finally {
+    await c.query("ROLLBACK").catch(() => {});
+    await c.end();
+  }
+});
