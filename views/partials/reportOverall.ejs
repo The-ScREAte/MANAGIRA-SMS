@@ -1,6 +1,7 @@
 <%# The overall of a report card: the score out of the total and/or its percentage, as the class chose
     (Report Settings › What prints › Overall). printController: all marks earned over all marks possible. %>
-<% const _total = Number(student.totalScoreSum); const _max = Number(student.totalMaxScoreSum); %>
+<%# Nothing entered yet: out of what the card's subjects add up to (printController overallPossible). %>
+<% const _total = Number(student.totalScoreSum) || 0; const _max = Number(student.totalMaxScoreSum) > 0 ? Number(student.totalMaxScoreSum) : Number(student.overallPossible); %>
 <% const _fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2)); %>
 <% const _secs = (typeof displaySettings !== 'undefined' && displaySettings && displaySettings.sections) || {}; %>
 <% const _showScore = _secs.overallScore !== false && Number.isFinite(_total) && Number.isFinite(_max) && _max > 0; %>

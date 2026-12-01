@@ -664,6 +664,8 @@ async function getScopedClassIds(dbClient, organizationId, classIds) {
     .filter((classId) => Number.isFinite(classId) && classId > 0);
 }
 
+const { stayedForTermSql } = require("../utils/stayedForTerm");
+
 async function getScopedStudentIdsForClassTerm(dbClient, organizationId, classId, termId, studentIds) {
   const normalizedStudentIds = parsePositiveIntArray(studentIds);
   if (!normalizedStudentIds.length) return [];
@@ -1687,6 +1689,7 @@ const printController = (db) => ({
              JOIN classes c ON es.class_id = c.class_id
              WHERE es.class_id = $1 AND e.term_id = $2 AND e.organization_id = $3
                AND e.school_year_id = $5
+               AND ${stayedForTermSql("es.student_id", "es.class_id", "$2::int")}
                AND (
                  $4::int[] IS NULL
                  OR array_length($4::int[], 1) IS NULL
@@ -1701,7 +1704,8 @@ const printController = (db) => ({
              WHERE es.class_id = $1
                AND e.term_id = $2
                AND e.organization_id = $3
-               AND e.school_year_id = $4`,
+               AND e.school_year_id = $4
+               AND ${stayedForTermSql("es.student_id", "es.class_id", "$2::int")}`,
           [parsedClassId, parsedTermId, organizationId, Number(term.school_year_id)]
         ),
         db.query(
@@ -2275,6 +2279,16 @@ const printController = (db) => ({
               : "-",
             scaledPercent: uniformSubjectScaling.enabled && hasScores ? totalPercentage : null,
             maxScore: hasScores && filteredMaxScore > 0 ? Number(filteredMaxScore).toFixed(2) : null,
+            // What the subject is out of once its assessments are scored (each subject's base with Subject
+            // scaling, else its scored assessments' maximums), known before anything is entered.
+            possibleMax: (() => {
+              const scored = allAssessments.filter((assessment) => assessment.subject_id === subject.subject_id
+                && enabledAllIds.has(assessment.assessment_id) && assessment.entry_mode !== "choice" && Number(assessment.max_score) > 0);
+              if (!scored.length) return 0;
+              return uniformSubjectScaling.enabled
+                ? Number(uniformSubjectScaling.baseMaxScore) || 0
+                : scored.reduce((sum, assessment) => sum + Number(assessment.max_score), 0);
+            })(),
           };
         });
 
@@ -2331,6 +2345,9 @@ const printController = (db) => ({
 
         student.totalScoreSum = totalScoreSum;
         student.totalMaxScoreSum = Number(totalMaxScoreSum.toFixed(2));
+        // Before any score is entered the card still says what the overall is out of ("0 / 1000"): the
+        // subjects on the card, each out of what its assessments add up to.
+        student.overallPossible = Number(student.subjects.reduce((sum, sub) => sum + (Number(sub.possibleMax) || 0), 0).toFixed(2));
         // The overall: every mark the student earned out of every mark possible, printed as that score
         // and its percentage (one way for every class, so the two always agree). Class position and
         // promotion follow it. Only a term with no maximums falls back to the average of the subjects.

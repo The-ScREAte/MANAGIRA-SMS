@@ -128,7 +128,8 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
      JOIN enrollments e ON es.enrollment_id = e.enrollment_id
      WHERE es.class_id = $1
        AND e.term_id = $2
-       AND e.organization_id = $3`, [classId, termId, organizationId]),
+       AND e.organization_id = $3
+       AND ${require("./stayedForTerm").stayedForTermSql("es.student_id", "es.class_id", "$2::int")}`, [classId, termId, organizationId]),
     db.query(
       `
         SELECT
