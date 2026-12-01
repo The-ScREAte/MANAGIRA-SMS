@@ -10468,6 +10468,17 @@ const commonController = {
       req.flash("success", signInMethod === "sso"
         ? `Employee created. They log in with ${staffSsoProvider.name}; an invitation is on its way.`
         : "Employee created successfully. Password invite is being sent now.");
+      // Someone already on the staff with the same name (one manager once had two accounts, one per
+      // email): say so, so a second account for the same person is noticed and the old one removed.
+      const sameName = await db.query(
+        `SELECT COUNT(*)::int AS n FROM users
+          WHERE organization_id = $1 AND user_id <> $2 AND removed_at IS NULL
+            AND LOWER(TRIM(first_name)) = LOWER(TRIM($3)) AND LOWER(TRIM(last_name)) = LOWER(TRIM($4))`,
+        [organizationId, userId, firstName, lastName]
+      ).then((r) => r.rows[0].n).catch(() => 0);
+      if (sameName) {
+        req.flash("error", `${String(firstName).trim()} ${String(lastName).trim()} already had an account at this school with another email. If it's the same person, remove the account they no longer use in Users / Employees.`);
+      }
       res.redirect(createEmployeeRedirectUrl);
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch (_) {}
