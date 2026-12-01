@@ -9,6 +9,7 @@ const { UNIFORM_SUBJECT_SCALING_TERM_ID } = require("./uniformSubjectScaling");
 // are only added when a chosen column or criterion needs them.
 
 const STUDENT_NAME = "TRIM(CONCAT_WS(' ', s.first_name, s.last_name))";
+const STUDENT_NAME_SURNAME_FIRST = "UPPER(TRIM(CONCAT_WS(' ', s.last_name, s.first_name)))";
 const STUDENT_ID = "COALESCE(NULLIF(TRIM(s.custom_student_id), ''), s.student_id::text)";
 const CURRENT_TERM = `(SELECT ct.term_id FROM terms ct
    WHERE ct.organization_id = s.organization_id AND (ct.current_term OR ct.current)
@@ -807,8 +808,25 @@ const REPORTS = {
                    COUNT(*) AS subjects, SUM(ss.total) AS total, SUM(ss.max_total) AS max_total,
                    JSONB_OBJECT_AGG(ss.subject_name, ss.total) AS subject_totals,
                    (ARRAY_AGG(ss.subject_name ORDER BY ss.total / NULLIF(ss.max_total, 0) DESC NULLS LAST))[1] AS best_subject,
-                   (ARRAY_AGG(ss.subject_name ORDER BY ss.total / NULLIF(ss.max_total, 0) ASC NULLS LAST))[1] AS weakest_subject
-              FROM ${subjectTotals(bind, criteria)}
+                   (ARRAY_AGG(ss.subject_name ORDER BY ss.total / NULLIF(ss.max_total, 0) ASC NULLS LAST))[1] AS weakest_subject,
+                   JSONB_OBJECT_AGG(ss.subject_name, ss.subject_grade) AS subject_grades,
+                   SUM(ss.grade_number) FILTER (WHERE ss.pick <= 6) AS aggregate,
+                   SUM(ss.total) FILTER (WHERE ss.pick <= 6) AS best_six_total
+              FROM (
+                -- Each subject's grade from the class's grade scale, and the "best six" as a WAEC/BECE
+                -- aggregate counts them: the core subjects (English, Mathematics, Science, Social Studies)
+                -- and then the best grades of the rest (a tie goes to the higher score), six in all.
+                SELECT sg.*, ROW_NUMBER() OVER (PARTITION BY sg.student_id, sg.class_id, sg.term_id
+                         ORDER BY sg.core DESC, sg.grade_number ASC NULLS LAST, sg.total DESC NULLS LAST, sg.subject_name) AS pick
+                  FROM (
+                    SELECT ss.*, sband.grade AS subject_grade,
+                           CASE WHEN sband.grade ~ '^[0-9]+([.][0-9]+)?$' THEN sband.grade::numeric END AS grade_number,
+                           (ss.subject_name ~* '(^|[^a-z])(english|math(s|ematics)?|social stud(y|ies)|(integrated |general )?science)([^a-z]|$)'
+                            AND ss.subject_name !~* 'computer|computing') AS core
+                      FROM ${subjectTotals(bind, criteria)}
+                      ${gradeBand("ss", "ROUND(ss.total * 100.0 / NULLIF(ss.max_total, 0), 2)").replace(") band ON TRUE", ") sband ON TRUE")}
+                  ) sg
+              ) ss
              GROUP BY ss.organization_id, ss.student_id, ss.class_id, ss.term_id
           ) g
       ) m
@@ -824,9 +842,13 @@ const REPORTS = {
     defaultColumns: ["position", "student_name", "student_id", "class_name", "total", "average", "percentage", "overall_grade", "remark"],
     defaultSort: { key: "position", dir: "asc" },
     columns: {
+      row_no: { label: "No", expression: `ROW_NUMBER() OVER (ORDER BY ${STUDENT_NAME_SURNAME_FIRST}, m.student_id)`, type: "number", total: "none" },
       position: { label: "Position", expression: "m.position", type: "number" },
       class_size: { label: "Class size", expression: "m.class_size", type: "number" },
       ...STUDENT_COLUMNS,
+      name_surname_first: { label: "Name (surname first)", expression: STUDENT_NAME_SURNAME_FIRST },
+      aggregate: { label: "Aggregate (best six grades)", expression: "m.aggregate", type: "number", total: "none" },
+      best_six_total: { label: "Total of best six", expression: "ROUND(m.best_six_total, 2)", type: "number" },
       gender: { label: "Gender", expression: "s.gender" },
       class_name: { label: "Class", expression: "c.class_name" },
       term_name: { label: "Term", expression: "t.term_name" },
@@ -892,6 +914,8 @@ const REPORTS = {
       });
       subjects.rows.forEach(({ name }) => {
         columns[`subject_${shortHash(name)}`] = { label: name, expression: `ROUND((m.subject_totals ->> ${sqlText(name)})::numeric, 2)`, type: "number", group: "Subject scores" };
+        // The subject's grade on the class's grade scale, to sit beside its score.
+        columns[`subjectgrade_${shortHash(name)}`] = { label: `${name} grade`, expression: `(m.subject_grades ->> ${sqlText(name)})`, group: "Subject grades" };
       });
       return { columns, criteria };
     },
@@ -2843,6 +2867,7 @@ function buildQueries(report, { columns, criteria = {}, organizationId, allowedC
 // average; percentages, averages and rates only an average; positions and
 // sizes neither (adding them up means nothing).
 function totalKind(column) {
+  if (column.total === "none") return "none";
   const label = String(column.label || "");
   if (/position|rank|class size|\bid\b|year/i.test(label)) return "none";
   if (/%|percent|average|rate|^age$|out of/i.test(label)) return "average";

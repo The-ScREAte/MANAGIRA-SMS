@@ -334,6 +334,20 @@ test("a merit sheet is one term (the current one by default) and leaves out stud
   assert.doesNotMatch(buildQueries(getReport("assessment_results"), { columns: ["student_name"], criteria: {}, organizationId: 63 }).data.sql, /FROM terms ct/);
 });
 
+test("the merit sheet has each subject's grade, a best-six aggregate and a numbered, surname-first list", async () => {
+  const report = getReport("merit_ranking");
+  for (const key of ["row_no", "name_surname_first", "aggregate", "best_six_total"]) assert.ok(report.columns[key], key);
+  const sql = buildQueries(report, { columns: ["row_no", "name_surname_first", "aggregate", "best_six_total"], criteria: { class: [7], term: [9], totals: "overall" }, organizationId: 63 });
+  assert.match(sql.data.sql, /ORDER BY sg\.core DESC, sg\.grade_number ASC NULLS LAST, sg\.total DESC NULLS LAST/);
+  assert.match(sql.data.sql, /SUM\(ss\.grade_number\) FILTER \(WHERE ss\.pick <= 6\) AS aggregate/);
+  // The row number and the aggregate are never summed in the totals row.
+  assert.ok(!sql.summary.measured.some((m) => m.key === "row_no" || m.key === "aggregate"));
+  const db = { async query(q) { return { rows: q.includes("FROM subjects") ? [{ name: "Mathematics" }] : [] }; } };
+  const extra = await report.extend(db, 63);
+  const grade = Object.values(extra.columns).find((column) => column.label === "Mathematics grade");
+  assert.match(grade.expression, /m\.subject_grades ->> 'Mathematics'/);
+});
+
 test("scheduled emails give each shared person only their own access, or no copy", async () => {
   const { runDueReportSchedules } = require("../controllers/reportBuilderController");
   const now = new Date("2026-11-04T08:30:00Z");
