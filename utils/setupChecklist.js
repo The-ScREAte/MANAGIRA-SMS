@@ -194,7 +194,7 @@ function ensureSetupSchema(db) {
   return ready;
 }
 
-const cache = new Map(); // organizationId -> { at, value }
+const cache = new (require("./boundedMap").BoundedMap)(1000); // organizationId -> { at, value }
 const TTL_MS = 30 * 1000;
 
 function forget(organizationId) {

@@ -23406,6 +23406,26 @@ NUMBERING:
       const student = studentResult.rows[0];
       if (!student) return res.status(404).json({ success: false, error: 'Student not found' });
 
+      // A teacher (or a supervisor limited to their classes) writes only about their own classes' students,
+      // and only to a parent linked to that student (never another family).
+      {
+        const classScope = require("../utils/classScope");
+        const mine = await classScope.assignedClasses(db, req);
+        if (mine) {
+          const inClass = await classScope.studentsInClasses(db, organizationId, [parsedStudentId], mine);
+          if (!inClass.has(parsedStudentId)) return res.status(403).json({ success: false, error: 'You can only write to the families of students in your classes.' });
+        }
+        const linked = await db.query(
+          `SELECT 1 FROM guardian_students gs JOIN guardian_profiles gp ON gp.guardian_id = gs.guardian_id AND gp.organization_id = $3
+            WHERE gs.student_id = $1 AND (gs.guardian_id = $2
+               OR EXISTS (SELECT 1 FROM guardians g WHERE g.guardian_id = $2 AND g.organization_id = $3
+                            AND LOWER(TRIM(g.first_name)) = LOWER(TRIM(gp.first_name)) AND LOWER(TRIM(g.last_name)) = LOWER(TRIM(gp.last_name))))
+            LIMIT 1`,
+          [parsedStudentId, parsedGuardianId, organizationId]
+        );
+        if (!linked.rows.length) return res.status(400).json({ success: false, error: 'That parent or guardian is not linked to this student.' });
+      }
+
       const studentName = `${student.first_name} ${student.last_name}`;
 
       // Get staff info
@@ -23880,6 +23900,17 @@ NUMBERING:
         return res.status(404).json({ success: false, error: "Report not found." });
       }
       const report = reportResult.rows[0];
+
+      // A teacher (or a limited supervisor) replies only in conversations they are part of or about their classes' students.
+      {
+        const classScope = require("../utils/classScope");
+        const mine = await classScope.assignedClasses(db, req);
+        if (mine) {
+          const part = await db.query("SELECT 1 FROM guardian_report_recipients WHERE report_id = $1 AND user_id = $2 LIMIT 1", [report.report_id, userId]).catch(() => ({ rows: [] }));
+          const inClass = report.student_id ? await classScope.studentsInClasses(db, organizationId, [Number(report.student_id)], mine) : new Set();
+          if (!part.rows.length && !inClass.has(Number(report.student_id))) return res.status(404).json({ success: false, error: "Report not found." });
+        }
+      }
 
       // Get staff name
       const staffResult = await db.query(

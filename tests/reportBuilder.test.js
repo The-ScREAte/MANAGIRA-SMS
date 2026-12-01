@@ -320,6 +320,20 @@ test("merit sheet ranks within class and term and adds the school's own columns"
   assert.ok(extra.criteria.some((criterion) => criterion.key === "remark_4"));
 });
 
+test("a merit sheet is one term (the current one by default) and leaves out students who left", () => {
+  for (const key of ["merit_ranking", "merit_subjects"]) {
+    const report = getReport(key);
+    const noTerm = buildQueries(report, { columns: ["student_name"], criteria: { class: [7] }, organizationId: 63 }).data.sql;
+    assert.match(noTerm, /IN \(SELECT ct\.term_id FROM terms ct WHERE ct\.organization_id = \$1 AND \(COALESCE\(ct\.current_term, FALSE\) OR COALESCE\(ct\.current, FALSE\)\)\)/, key);
+    const chosen = buildQueries(report, { columns: ["student_name"], criteria: { class: [7], term: [9] }, organizationId: 63 }).data.sql;
+    assert.doesNotMatch(chosen, /FROM terms ct/, key);
+    // A student who left counts only where they were enrolled in that class and term.
+    assert.match(chosen, /COALESCE\(sl\.graduated, FALSE\)[\s\S]*esl\.class_id = ar\.class_id/, key);
+  }
+  // Other reports keep every term when none is chosen.
+  assert.doesNotMatch(buildQueries(getReport("assessment_results"), { columns: ["student_name"], criteria: {}, organizationId: 63 }).data.sql, /FROM terms ct/);
+});
+
 test("scheduled emails give each shared person only their own access, or no copy", async () => {
   const { runDueReportSchedules } = require("../controllers/reportBuilderController");
   const now = new Date("2026-11-04T08:30:00Z");

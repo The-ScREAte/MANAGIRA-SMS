@@ -21,7 +21,8 @@
 %>
 <% const isPublicDashboard = url && url.includes('/publicDashboard'); %>
 <% const isSchoolSubdomainContext = !!(req && req.schoolDetails); %>
-<% const isLoggedIn = !!(session && session.firstName); %>
+<% const isLoggedIn = !!(session && (session.firstName || session.user || session.userId || session.guardianId || session.studentId || session.hubId || session.hubUser)); %>
+<% const _helloName = (session && String(session.firstName || '').trim()) || ''; %>
 <% const headerCurrentPath = (typeof currentPath !== 'undefined' && currentPath) ? String(currentPath) : ((typeof url !== 'undefined' && url) ? String(url) : ''); %>
 <% const isSchoolPublicHome = !!(!isLoggedIn && isSchoolSubdomainContext && (headerCurrentPath === '/' || headerCurrentPath.startsWith('/?'))); %>
 <% const isMarketingHome = !!(!isLoggedIn && !isPublicDashboard && !isSchoolSubdomainContext && headerCurrentPath === '/'); %>
@@ -346,7 +347,7 @@
       </nav>
     <% } %>
     <div id="tools">
-      <% if (session.firstName) { %>
+      <% if (isLoggedIn) { %>
       <% if ((req.session.userRole && req.session.userRole !== 'Guardian') || req.session.accountType === 'Hub') { %>
       <div class="search-bar-container">
         <form class="search-bar" id="search-form" autocomplete="off" aria-label="Search">
@@ -393,7 +394,7 @@
       </div>
       <% } %>
       <a href="#" title="Go to management page" class="header-welcome"
-        >Hello, <%= session.firstName %>!</a
+        ><%= _helloName ? 'Hello, ' + _helloName + '!' : 'Hello!' %></a
       >
       <% if (typeof miraOffered !== 'undefined' && miraOffered && typeof miraPublicUrl !== 'undefined' && miraPublicUrl) { %>
       <%# ── Mira (AI Assistant): opens beside the page (public/js/miraPanel.js) for someone with
@@ -495,7 +496,7 @@
       </div>
                   <ul class="nav-menu header-nav-menu" id="header-nav-menu">
         <li class="nav-item mobile-welcome">
-          <span class="welcome-label">Hello, <%= session.firstName %>!</span>
+          <span class="welcome-label"><%= _helloName ? 'Hello, ' + _helloName + '!' : 'Hello!' %></span>
         </li>
       <% if (isOnHoldRestrictedHeader) { %>
         <!-- Org is on hold: only Settings (to resolve billing) and Logout are usable. -->

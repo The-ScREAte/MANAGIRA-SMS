@@ -17,7 +17,7 @@
 <body>
     <main class="error-details">
         <h1 class="status"><%= status %></h1>
-        <p class="message"><%= message %></p>
+        <p class="message"><%= (Number(status) === 404 && /^page not found\.?$/i.test(String(message || '').trim())) ? "We can't find that page. The link may be old or the page may have moved." : message %></p>
         <% const sessionData = (typeof session !== 'undefined' && session) || (typeof locals !== 'undefined' && locals.session) || null; %>
         <a href="<%= (sessionData && (sessionData.userId || sessionData.organizationId)) ? '/common/orgDashboard' : '/' %>" class="home-link">Return to Home</a>
     </main>

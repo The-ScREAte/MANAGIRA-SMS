@@ -61,7 +61,7 @@ async function groupsFor(db, organizationId) {
   }
 
   const bySection = new Map();
-  contactFields.forEach((f) => { if (!bySection.has(f.section)) bySection.set(f.section, []); bySection.get(f.section).push(f.label); });
+  contactFields.filter((f) => !SENSITIVE.test(f.label)).forEach((f) => { if (!bySection.has(f.section)) bySection.set(f.section, []); bySection.get(f.section).push(f.label); });
   bySection.forEach((labels, name) => {
     groups.push({ group: 'Contact card: ' + name, note: 'From the school’s contact card (Management › Parents & guardians). The first guardian; write guardian[2] for the second.', fields:
       labels.map((label) => ['guardian.field[' + label + ']', label, '']) });
@@ -154,7 +154,7 @@ async function load(db, organizationId, { students, classId, termId, template, s
       db.query(`SELECT field_id, label, field_type FROM contact_fields WHERE organization_id = $1`, [organizationId]),
       db.query(`SELECT field_id, contact_key, value FROM contact_field_values WHERE organization_id = $1 AND contact_key = ANY($2::text[])`, [organizationId, guardianIds.map((g) => 'profile:' + g)]),
     ]);
-    const def = new Map(defs.map((f) => [Number(f.field_id), f]));
+    const def = new Map(defs.filter((f) => !SENSITIVE.test(f.label)).map((f) => [Number(f.field_id), f]));
     const byGuardian = new Map();
     students.forEach((s) => (s.guardians || []).forEach((g) => byGuardian.set(g.id, (byGuardian.get(g.id) || []).concat(g))));
     vals.forEach((v) => {

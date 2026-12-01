@@ -3962,7 +3962,13 @@ const accountController = {
   whatsappWebhookPost: async (req, res) => {
     // Only Meta may post here: the body must carry its signature made with our app secret.
     const appSecret = process.env.META_APP_SECRET;
-    if (appSecret) {
+    // Without the secret nothing can be proven, so nothing is acted on (it used to let every post through).
+    // Meta is still answered 200, so it doesn't keep retrying or switch the webhook off; set META_APP_SECRET.
+    if (!appSecret) {
+      if (!accountController._metaSecretWarned) { accountController._metaSecretWarned = true; console.warn("[WhatsApp webhook] META_APP_SECRET is not set: delivery updates are ignored until it is."); }
+      return res.status(200).json({ received: true, ignored: true });
+    }
+    {
       const expected = Buffer.from("sha256=" + crypto.createHmac("sha256", appSecret).update(req.rawBody || Buffer.alloc(0)).digest("hex"), "utf8");
       const given = Buffer.from(String(req.headers["x-hub-signature-256"] || ""), "utf8");
       if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {

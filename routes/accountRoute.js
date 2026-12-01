@@ -15,6 +15,7 @@ const db = require("../config/db");
 const checkFeatureAccess = require("../middleware/checkFeatureAccess");
 const { requirePermission, PERMISSIONS } = require("../middleware/permissionMiddleware");
 const websiteController = require("../controllers/websiteController");
+const { messagingGate } = require("../utils/messagingGate");
 
 // Registration Routes
 router.get("/register", (req, res) => accountController.registerGet(req, res));
@@ -539,26 +540,31 @@ router.get(
 router.post(
   "/messaging/resolve",
   isAuthenticated,
+  messagingGate(db, "context"),
   guardianMessagingController.resolve
 );
 router.post(
   "/messaging/broadcast",
   isAuthenticated,
+  messagingGate(db, "context"),
   guardianMessagingController.broadcast
 );
 router.post(
   "/messaging/sentStatus",
   isAuthenticated,
+  messagingGate(db, "report"),
   guardianMessagingController.sentStatus
 );
 router.post(
   "/messaging/saveContacts",
   isAuthenticated,
+  messagingGate(db, "contacts"),
   guardianMessagingController.saveContacts
 );
 router.post(
   "/messaging/resend",
   isAuthenticated,
+  messagingGate(db, "report"),
   guardianMessagingController.resend
 );
 router.get(

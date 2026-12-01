@@ -28,7 +28,10 @@
   }
   if (_isStudentPortal && !locals.isPrintRender) _appearance = 'white';
   // Signed-out marketing pages (not a school's own site): the public site's header and footer.
-  const _publicChrome = !!(locals.newPublicLook && !(locals.session && locals.session.firstName)
+  // Signed in is someone's sign-in, not a name: a parent saved without a first name is still signed in.
+  const _ses = locals.session || {};
+  const _signedIn = !!(_ses.firstName || _ses.user || _ses.userId || _ses.guardianId || _ses.studentId || _ses.hubId || _ses.hubUser);
+  const _publicChrome = !!(locals.newPublicLook && !_signedIn
     && !String(locals.url || '').includes('/publicDashboard') && !(locals.req && locals.req.schoolDetails)
     && !locals.hideGlobalHeader);
   // Visitors on those pages see each page as designed: no recolouring pass, so nothing waits to show.

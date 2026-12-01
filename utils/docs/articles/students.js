@@ -18,10 +18,10 @@ module.exports = [
         title: "Open the form",
         steps: [
           ["Go to <strong>Admissions</strong> and select <strong>Add student</strong> in the menu on the left."],
-          ["The page is titled <strong>Add student</strong>. The buttons at the top right are <strong>Add Form</strong>, <strong>Import</strong>, <strong>Save</strong> and <strong>Clear</strong>."],
+          ["The page is titled <strong>Add student</strong>. The buttons at the top right are <strong>Add another</strong>, <strong>Import</strong>, <strong>Save</strong> and <strong>Clear</strong>."],
         ],
         list: [
-          "<strong>Add Form</strong> adds another blank student card, so you can enter several students and save them together.",
+          "<strong>Add another</strong> adds another blank student card, so you can enter several students and save them together.",
           "<strong>Import</strong> fills cards from a spreadsheet. See \"Import many students\" below.",
           "<strong>Save</strong> saves every card on the page.",
           "<strong>Clear</strong> removes all cards. The <strong>⋮</strong> menu on one card has <strong>Remove Form</strong> for that card only.",

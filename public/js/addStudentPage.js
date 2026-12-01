@@ -756,7 +756,7 @@
 
       async function clearImportedDraft() {
         const confirmed = await window.appConfirm(
-          'This will clear all form data on this page (imported and manual). If you proceed, you will need to re-enter or re-import the data. Continue?'
+          'Clear every student form on this page? What you typed or imported will be lost.'
         );
         if (!confirmed) return;
 
@@ -765,7 +765,6 @@
         container.innerHTML = '';
         studentIndex = 0;
         addStudentForm();
-        alert('All forms have been cleared.');
       }
 
       async function checkDuplicateStudentsBeforeSubmit() {

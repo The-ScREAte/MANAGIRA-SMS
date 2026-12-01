@@ -505,6 +505,14 @@ function subjectTotals(bind, criteria) {
                     ) sw ON sw.class_id = ar.class_id AND sw.term_id = ar.term_id AND sw.subject_id = a.subject_id
                    WHERE ar.organization_id = $1 AND a.obsolete_at IS NULL AND COALESCE(a.entry_mode, 'score') = 'score'
                      AND ar.score IS NOT NULL
+                     -- A student who has left counts only where they were enrolled in that class and term
+                     -- (the same students as the report cards): scores kept after they left don't rank.
+                     AND NOT EXISTS (
+                       SELECT 1 FROM students sl
+                        WHERE sl.student_id = ar.student_id AND COALESCE(sl.graduated, FALSE)
+                          AND NOT EXISTS (SELECT 1 FROM enrolled_students esl JOIN enrollments el ON el.enrollment_id = esl.enrollment_id
+                                           WHERE esl.student_id = ar.student_id AND el.term_id = ar.term_id
+                                             AND esl.class_id = ar.class_id AND el.organization_id = $1))
                      ${scope("ar")} ${counted("a")}
                 ) p
                GROUP BY 1, 2, 3, 4, 5, 6
@@ -782,6 +790,7 @@ const REPORTS = {
   // class and term, graded with the class's grading scale (Report Settings).
   merit_ranking: {
     title: "Merit sheet",
+    currentTermByDefault: true,
     variant: "Class ranking",
     permission: "manage_reports",
     requires: "merit",
@@ -889,6 +898,7 @@ const REPORTS = {
   },
   merit_subjects: {
     title: "Merit sheet",
+    currentTermByDefault: true,
     variant: "By subject",
     permission: "manage_reports",
     requires: "merit",
@@ -2766,6 +2776,15 @@ function buildQueries(report, { columns, criteria = {}, organizationId, allowedC
     if (!clause) continue;
     clauses.push(clause);
     if (definition.join) criteriaJoins.add(definition.join);
+  }
+  // A merit sheet ranks one term: with no term chosen it is the current term (when the school has
+  // one), never every term at once (last year's class lists ranked beside this year's).
+  if (report.currentTermByDefault && !criteria.term) {
+    const termExpression = (report.criteria || []).find((definition) => definition.key === "term")?.termExpression;
+    if (termExpression) {
+      const current = "SELECT ct.term_id FROM terms ct WHERE ct.organization_id = $1 AND (COALESCE(ct.current_term, FALSE) OR COALESCE(ct.current, FALSE))";
+      clauses.push(`(NOT EXISTS (${current}) OR ${termExpression} IN (${current}))`);
+    }
   }
   const whereSql = clauses.join(" AND ");
   const order = normalizeSort(report, columns, sort);

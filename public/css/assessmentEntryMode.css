@@ -15,7 +15,7 @@
 .aem__select:focus-visible { outline: 2px solid color-mix(in srgb, var(--aem-brand) 45%, transparent); outline-offset: 0; border-color: var(--aem-brand); }
 .aem__select:disabled { opacity: .7; cursor: default; }
 .aem__choices { margin-top: 12px; padding: 14px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--aem-brand) 4%, transparent); }
-.aem__title { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .02em; }
+.aem__title { margin: 0; font-size: .85rem; font-weight: 600; letter-spacing: .2px; color: #48565a; }
 .aem__modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .aem__mode {
   display: flex;

@@ -3125,10 +3125,10 @@
       <% const _rtCount = ((typeof reportTemplates !== 'undefined' && reportTemplates) || []).length; %>
       <div class="card" id="reportLayoutCard" data-summary="<%= _rtCount ? _plural(_rtCount, 'template') + ' to choose from' : 'Standard template' %>">
         <h2>Report templates</h2>
-        <div class="notice">Choose the report template each class prints with. Make your own in <a href="/documents" target="_blank" rel="noopener">Docs &amp; sheets</a>.</div>
+        <div class="notice">Choose the report template each class prints with. Make your own in <a href="/documents" target="_blank" rel="noopener" style="text-decoration:underline">Docs &amp; sheets</a>.</div>
         <% const _rtList = (typeof reportTemplates !== 'undefined' && reportTemplates) || []; const _rtMap = (typeof reportTemplateMap !== 'undefined' && reportTemplateMap) || {}; %>
         <% if (!_rtList.length) { %>
-          <p class="rl-empty">No templates yet. In Docs &amp; sheets, open a Sheet → <strong>Fields</strong> → pick a sample, then turn on <strong>Use as a report card</strong> in Settings.</p>
+          <p class="rl-empty">Every class prints the standard report card for now. To make your own: open <a href="/documents" target="_blank" rel="noopener" style="text-decoration:underline">Docs &amp; sheets</a>, add a Sheet, choose <strong>Fields</strong>, pick a sample, then turn on <strong>Use as a report card</strong> in the Sheet's settings. It will then show here.</p>
         <% } else { %>
           <div class="rl-list">
             <% (enrolledClasses || []).forEach((cls) => { %>

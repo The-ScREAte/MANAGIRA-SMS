@@ -5,7 +5,7 @@
 // moment the school saves a new color, so a change shows for everyone at once
 // (not only for the person who changed it, after they sign in again).
 const TTL_MS = 30 * 1000;
-const cache = new Map(); // organizationId -> { at, color }
+const cache = new (require("./boundedMap").BoundedMap)(3000); // organizationId -> { at, color }
 
 async function getOrgThemeColor(db, organizationId) {
   const key = String(organizationId || "");

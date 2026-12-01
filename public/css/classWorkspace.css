@@ -47,13 +47,6 @@ main {
   flex: 1 0 auto;
 }
 
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: 260px 1fr;
-  gap: 24px;
-  align-items: start;
-}
-
 .card {
   background: #fff;
   border: 1px solid var(--border);
@@ -481,7 +474,6 @@ main {
 }
 
 @media (max-width: 960px) {
-  .dashboard-grid { grid-template-columns: 1fr; }
   .nav-toggle {
     display: inline-flex;
     position: sticky;

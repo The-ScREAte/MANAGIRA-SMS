@@ -118,7 +118,7 @@ const recipientTypeOf = (audience) => (audience === "guardian" ? "guardian" : au
 
 // ── What the school offers ───────────────────────────────────────
 
-const availabilityCache = new Map();
+const availabilityCache = new (require("./boundedMap").BoundedMap)(2000);
 async function availability(db, organizationId) {
   const cached = availabilityCache.get(organizationId);
   if (cached && Date.now() - cached.at < 60000) return cached.value;

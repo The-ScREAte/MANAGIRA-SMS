@@ -170,7 +170,7 @@ module.exports = (db) => {
     router.post('/postReportCards', isAuthenticated, canOpenReportCards, express.json(), printController.postReportCards);
     router.post('/downloadReports', isAuthenticated, canOpenReportCards, express.json(), printController.downloadReports);
     router.get('/postReportCardsStatus', isAuthenticated, canOpenReportCards, printController.getReportPostJobStatus);
-    router.post('/logDeliveryEvent', isAuthenticated, express.json(), printController.logDeliveryEvent);
+    router.post('/logDeliveryEvent', isAuthenticated, canOpenReportCards, express.json(), printController.logDeliveryEvent);
    router.post('/emailReports', isAuthenticated, canOpenReportCards, express.json(), printController.emailReports);
     router.post('/whatsappReports', isAuthenticated, canOpenReportCards, express.json(), printController.whatsappReports);
     router.post('/smsReports', isAuthenticated, canOpenReportCards, express.json(), printController.smsReports);

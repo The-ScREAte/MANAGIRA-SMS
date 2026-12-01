@@ -2723,7 +2723,7 @@ const printController = (db) => ({
       const reportTemplateDoc = req.query.layout === 'default'
         ? null
         : previewTemplateId
-          ? await reportTemplate.templateById(db, organizationId, previewTemplateId)
+          ? await reportTemplate.templateById(db, organizationId, previewTemplateId, req.session.userId || (req.session.user && req.session.user.user_id))
           : await reportTemplate.templateForClass(db, organizationId, parsedClassId);
       if (reportTemplateDoc) {
         // Student details, guardians, teachers, the bus, files and forms the layout uses: one query

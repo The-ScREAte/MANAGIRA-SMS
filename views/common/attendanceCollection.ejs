@@ -1153,11 +1153,11 @@
                         <% if (attendanceCalendarSummary.excludedDisplayDateCount > 0) { %>
                         <div class="cal-pill-wrap">
                             <button type="button" class="cal-pill cal-pill-muted" data-pill="excluded" aria-expanded="false" aria-controls="popover-excluded">
-                                <%= attendanceCalendarSummary.excludedDisplayDateCount %> inactive <%= attendanceCalendarSummary.excludedDisplayDateCount === 1 ? 'date' : 'dates' %>
+                                <%= attendanceCalendarSummary.excludedDisplayDateCount %> <%= attendanceCalendarSummary.excludedDisplayDateCount === 1 ? 'day' : 'days' %> off
                             </button>
                             <div class="cal-pill-popover" id="popover-excluded">
-                                <p class="cal-popover-label">Inactive Dates</p>
-                                <p class="cal-popover-value"><%= attendanceCalendarSummary.excludedDisplayDateCount %> <%= attendanceCalendarSummary.excludedDisplayDateCount === 1 ? 'date is' : 'dates are' %> shown as inactive &mdash; weekends, public holidays, or manually excluded.</p>
+                                <p class="cal-popover-label">Days off</p>
+                                <p class="cal-popover-value"><%= attendanceCalendarSummary.excludedDisplayDateCount %> <%= attendanceCalendarSummary.excludedDisplayDateCount === 1 ? 'day is' : 'days are' %> not school <%= attendanceCalendarSummary.excludedDisplayDateCount === 1 ? 'day' : 'days' %> here: weekends, public holidays or days your school marked as off.</p>
                             </div>
                         </div>
                         <% } %>
@@ -1955,6 +1955,15 @@
             const container = document.querySelector('.attendance-sheet-container');
             if (container) {
                 container.scrollLeft = container.scrollWidth;
+                // On a phone the name column covers the start of today's boxes when the overall column
+                // is also kept in view: show all of today and let Overall be scrolled to.
+                const sticky = container.querySelector('thead th.student-name');
+                const overall = container.querySelector('thead th.overall-attendance');
+                const lastDay = overall && overall.previousElementSibling;
+                if (sticky && lastDay) {
+                    const hidden = sticky.getBoundingClientRect().right - lastDay.getBoundingClientRect().left;
+                    if (hidden > 0) container.scrollLeft = Math.max(0, container.scrollLeft - hidden);
+                }
             }
         }
 

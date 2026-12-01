@@ -580,8 +580,6 @@
     </a>
   </div>
 
-  <%- include('../partials/familyDetailsCard', { mode: 'parent' }) %>
-
   <!-- Children Section -->
   <%# A child whose class keeps the bus from parents (Class settings) has no bus buttons, and the bus tabs show only while one child is left. %>
   <% const _transportHidden = new Set((locals.transportHiddenIds || []).map(Number)); %>
@@ -798,6 +796,9 @@
       </div>
     <% } %>
   </div>
+
+  <%# After the children: a parent opens this page for their child first; emergency and pickup details come after. %>
+  <%- include('../partials/familyDetailsCard', { mode: 'parent' }) %>
 </div>
 <% if (locals.family && (family.waiting || family.schools.length || (family.invites && family.invites.length))) { %>
 <link rel="stylesheet" href="<%= assetUrl('/css/familyLink.css') %>" />

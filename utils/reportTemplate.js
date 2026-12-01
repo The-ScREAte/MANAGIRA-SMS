@@ -574,11 +574,16 @@ async function templateForClass(db, orgId, classId) {
 }
 
 // Any of the school's Docs / Sheets, for previewing it as a report card.
-async function templateById(db, orgId, documentId) {
+// A document that isn't a report template is previewed only by its author or someone it was shared with
+// (a private Doc's text must not reach another member of staff through ?template=).
+async function templateById(db, orgId, documentId, actorId = null) {
   await ensureReportTemplateSchema(db);
   const { rows } = await db.query(
-    'SELECT id, title, doc_type, content FROM documents WHERE id = $1 AND organization_id = $2 AND is_deleted = FALSE',
-    [documentId, orgId]
+    `SELECT d.id, d.title, d.doc_type, d.content FROM documents d
+      WHERE d.id = $1 AND d.organization_id = $2 AND d.is_deleted = FALSE
+        AND (d.report_template = TRUE OR ($3::int IS NOT NULL AND (d.created_by = $3::int
+             OR EXISTS (SELECT 1 FROM document_permissions dp WHERE dp.document_id = d.id AND dp.user_id = $3::int))))`,
+    [documentId, orgId, Number(actorId) || null]
   );
   return rows[0] || null;
 }

@@ -890,6 +890,10 @@ const documentController = {
         return res.status(403).json({ success: false, message: "You do not have permission to delete files." });
       }
 
+      // Only this school's own files (another school's id answers like a missing one, and nobody is notified).
+      const ownDoc = await db.query(`SELECT 1 FROM documents WHERE id = $1 AND organization_id = $2 AND is_deleted = FALSE`, [Number(docId) || 0, orgId]);
+      if (!ownDoc.rows.length) return res.status(404).json({ success: false, message: "File not found." });
+
       // D4 — notify all users with explicit permissions before soft-delete
       try {
         const docInfo = await db.query(
