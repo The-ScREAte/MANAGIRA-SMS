@@ -31,5 +31,6 @@ test("Report Builder shows a looking-in admin every saved report but keeps chang
   const source = fs.readFileSync("controllers/reportBuilderController.js", "utf8");
   assert.match(source, /seeAll/);
   assert.match(source, /NOT \$4::boolean AND \(\$5::boolean/);
-  assert.match(source, /context\.lookingIn/);
+  // Saving, importing and starring are open to them too: what they save is theirs.
+  assert.doesNotMatch(source, /isn't available while you're looking into a school/);
 });

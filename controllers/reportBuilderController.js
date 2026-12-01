@@ -446,8 +446,8 @@ function reportBuilderController(db, options = {}) {
     const context = await service.getContext(identity);
     if (!context) return context;
     // Someone looking into the school (a Managira admin, or a hub that opened it) sees all of its
-    // saved reports and can open and run them; changing one stays with its owner. A Managira
-    // admin has no row in the school's tables, so nothing is saved or starred in their name.
+    // saved reports and can open and run them; changing one stays with its owner. They can save,
+    // import and star reports of their own, as anyone can (the report is theirs, shared as they choose).
     const admin = lookingIn(req.session);
     return { ...context, seeAll: admin || Boolean(req.session && req.session.hubOrgSwitch), lookingIn: admin };
   }
@@ -696,7 +696,6 @@ function reportBuilderController(db, options = {}) {
         await ensureReportSchema(db);
         const context = await readContext(req);
         if (!context) return signedOut(res);
-        if (context.lookingIn) return res.status(403).json({ success: false, error: "Saving a report isn't available while you're looking into a school." });
         const read = await reportTemplates.readTemplate(db, context, req.body?.template);
         if (read.error) return res.status(400).json({ success: false, error: read.error });
         const input = service.validateInput({ reportType: read.reportType, columns: read.columns, criteria: read.criteria }, context);
@@ -730,7 +729,6 @@ function reportBuilderController(db, options = {}) {
         await ensureReportSchema(db);
         const context = await readContext(req);
         if (!context) return signedOut(res);
-        if (context.lookingIn) return res.status(403).json({ success: false, error: "Saving a report isn't available while you're looking into a school." });
         const input = service.validateInput(req.body, context);
         if (input.error) return res.status(400).json({ success: false, error: input.error });
         const inserted = await db.query(
@@ -783,7 +781,7 @@ function reportBuilderController(db, options = {}) {
         if (!context) return signedOut(res);
         const saved = await findSaved(context, positiveInt(req.params.reportId));
         if (!saved) return notFound(res);
-        return res.json({ success: true, report: { ...saved, is_owner: saved.created_by === context.identity.userId && !context.lookingIn } });
+        return res.json({ success: true, report: { ...saved, is_owner: saved.created_by === context.identity.userId } });
       } catch (error) {
         console.error("[reportBuilder/loadSaved]", error);
         return res.status(500).json({ success: false, error: "Could not load this saved report." });
@@ -815,7 +813,6 @@ function reportBuilderController(db, options = {}) {
         await ensureReportSchema(db);
         const context = await readContext(req);
         if (!context) return signedOut(res);
-        if (context.lookingIn) return res.status(403).json({ success: false, error: "Starring a report isn't available while you're looking into a school." });
         const saved = await findSaved(context, positiveInt(req.params.reportId));
         if (!saved) return notFound(res);
         if (req.body?.favorite) {
