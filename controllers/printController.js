@@ -2343,11 +2343,15 @@ const printController = (db) => ({
           .filter((sub) => displaySettings.sections.choiceResults === false || !choiceOnlySubjects.has(Number(sub.subject_id)));
         
 
+        // The overall is out of every subject on the card (each out of 100 with "Each subject out of"), scored
+        // yet or not: a subject with nothing entered adds 0 to the total and its full maximum to what the
+        // overall is out of, so "0 / 1000" before any score and a missing subject costs what it's worth.
+        // A subject that is scored keeps the maximum of what was scored in it, as the subject's own % does.
+        student.overallPossible = Number(student.subjects.reduce((sum, sub) => sum + (Number(sub.possibleMax) || 0), 0).toFixed(2));
+        const everySubjectMax = student.subjects.reduce((sum, sub) => sum + (sub.maxScore !== null && sub.maxScore !== undefined ? Number(sub.maxScore) : (Number(sub.possibleMax) || 0)), 0);
+        if (everySubjectMax > 0) totalMaxScoreSum = everySubjectMax;
         student.totalScoreSum = totalScoreSum;
         student.totalMaxScoreSum = Number(totalMaxScoreSum.toFixed(2));
-        // Before any score is entered the card still says what the overall is out of ("0 / 1000"): the
-        // subjects on the card, each out of what its assessments add up to.
-        student.overallPossible = Number(student.subjects.reduce((sum, sub) => sum + (Number(sub.possibleMax) || 0), 0).toFixed(2));
         // The overall: every mark the student earned out of every mark possible, printed as that score
         // and its percentage (one way for every class, so the two always agree). Class position and
         // promotion follow it. Only a term with no maximums falls back to the average of the subjects.
