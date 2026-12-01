@@ -137,12 +137,17 @@ function refuse(req, res, reason) {
 // visitors who aren't signed in are counted per network address.
 const { checkRateLimit } = require("../utils/rateLimiter");
 const REQUEST_WINDOW_MS = 60 * 1000;
-const SIGNED_IN_PER_MINUTE = Number(process.env.REQUEST_LIMIT_SIGNED_IN || 600);
+// One sign-in is often several tabs at once (each page, its panels and its checks), so the allowance is
+// generous: it is only there to stop a script or a runaway loop, never a person working.
+const SIGNED_IN_PER_MINUTE = Number(process.env.REQUEST_LIMIT_SIGNED_IN || 1200);
 // A whole school signs in from one address at 8am, a few requests each, so this is only for floods.
 const VISITOR_PER_MINUTE = Number(process.env.REQUEST_LIMIT_VISITOR || 3000);
 // Health checks and payment/messaging provider callbacks are never limited.
 const PICTURE_PATH = /^\/public-image$/;
 const PICTURE_FACTOR = 5;
+// The quiet checks every open tab makes on its own (is the sign-in still on, the bell's count, the page
+// finder's list) have an allowance of their own, so ten open tabs never use up the pages'.
+const BACKGROUND_PATH = /^\/(account\/session-status|notifications\/count|common\/page-finder\.json)$/;
 const UNLIMITED_PATHS = /^\/(health|favicon\.ico|service-worker\.js)$|^\/account\/settings\/finance\/webhooks\/|^\/account\/(paystack-webhook|webhook|whatsapp\/webhook)$/;
 
 function requestRateLimit(req, res, next) {
@@ -154,9 +159,10 @@ function requestRateLimit(req, res, next) {
   // allowance of their own, five times the pages': a few saves of Report Settings reload a whole class
   // of photos, and counting them with the pages refused the person's own pages and session checks.
   const picture = PICTURE_PATH.test(req.path);
+  const background = !picture && BACKGROUND_PATH.test(req.path);
   const who = signedIn ? `req:session:${req.sessionID}` : `req:ip:${clientIp(req)}`;
-  const key = picture ? `${who}:img` : who;
-  const max = (signedIn ? SIGNED_IN_PER_MINUTE : VISITOR_PER_MINUTE) * (picture ? PICTURE_FACTOR : 1);
+  const key = picture ? `${who}:img` : background ? `${who}:bg` : who;
+  const max = (signedIn ? SIGNED_IN_PER_MINUTE : VISITOR_PER_MINUTE) * (picture || background ? PICTURE_FACTOR : 1);
   const limit = checkRateLimit(key, { max, windowMs: REQUEST_WINDOW_MS });
   if (limit.allowed) return next();
 

@@ -658,7 +658,7 @@
       const conn = navigator.connection;
       if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''))) return;
       const lowMemory = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory < 4;
-      let budget = lowMemory ? 3 : Infinity;
+      let budget = lowMemory ? 1 : 2; // at most two panels in the background: each is a whole page (Management does the same)
       const links = Array.from(document.querySelectorAll('.nav-link[data-embed-url], .nav-sublink[data-embed-url]'));
       const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 400));
       const loaded = (sectionId) => new Promise((resolve) => {

@@ -103,6 +103,14 @@ const pool = new Pool({
     // A transaction a request opened and then went quiet on (an error path that never finished
     // it) is ended by the database instead of holding a connection forever.
     idle_in_transaction_session_timeout: envInt('DB_IDLE_IN_TX_TIMEOUT_MS', 0) || undefined,
+    // The hosted database ships with 64 kB per sort and an 8 kB cache hint: bigger sorts (reports,
+    // rankings) spilled to disk and the planner assumed nothing is cached (99.9% is). Per connection:
+    // 1 MB per sort (a handful of connections at once stays well inside the database's memory) and a
+    // cache hint near what it really holds. DB_WORK_MEM / DB_EFFECTIVE_CACHE_SIZE change them ("" = leave).
+    options: [
+      (process.env.DB_WORK_MEM ?? '1MB') && `-c work_mem=${process.env.DB_WORK_MEM ?? '1MB'}`,
+      (process.env.DB_EFFECTIVE_CACHE_SIZE ?? '128MB') && `-c effective_cache_size=${process.env.DB_EFFECTIVE_CACHE_SIZE ?? '128MB'}`,
+    ].filter(Boolean).join(' ') || undefined,
   }),
   // Shows in pg_stat_activity, so a busy database says which servers hold its connections.
   application_name: process.env.DB_APP_NAME || 'managira-web',

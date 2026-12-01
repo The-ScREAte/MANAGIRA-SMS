@@ -204,8 +204,30 @@ test("the pool's sizes and time limits come from the environment, and default to
 });
 
 test("behind PgBouncer the pool sends no connection-level settings it would refuse", () => {
-  const out = JSON.parse(inChild(`const o = require("./config/db").options; console.log(JSON.stringify({ st: o.statement_timeout, itx: o.idle_in_transaction_session_timeout }));`, { DB_PGBOUNCER: "on" }));
+  const out = JSON.parse(inChild(`const o = require("./config/db").options; console.log(JSON.stringify({ st: o.statement_timeout, itx: o.idle_in_transaction_session_timeout, opts: o.options }));`, { DB_PGBOUNCER: "on" }));
   assert.deepEqual(out, {});
+});
+
+test("each connection asks for 1 MB per sort and a real cache hint, unless told otherwise", () => {
+  const read = (env) => JSON.parse(inChild(`console.log(JSON.stringify({ opts: require("./config/db").options.options || null }));`, env)).opts;
+  assert.equal(read({}), "-c work_mem=1MB -c effective_cache_size=128MB");
+  assert.equal(read({ DB_WORK_MEM: "4MB", DB_EFFECTIVE_CACHE_SIZE: "" }), "-c work_mem=4MB");
+  assert.equal(read({ DB_WORK_MEM: "", DB_EFFECTIVE_CACHE_SIZE: "" }), null);
+});
+
+test("one sign-in's background checks have their own allowance, so open tabs never block its pages", () => {
+  const { requestRateLimit } = require("../middleware/securityMiddleware");
+  const run = (path, sid) => {
+    let refused = false;
+    const res = { set() { return this; }, status(code) { refused = code === 429; return this; }, json() { return this; }, type() { return this; }, send() { return this; } };
+    requestRateLimit({ path, originalUrl: path, sessionID: sid, session: { userId: 1 }, get: () => "", ip: "1.1.1.1", headers: {} }, res, () => {});
+    return refused;
+  };
+  const sid = "limit-test-" + Date.now();
+  for (let i = 0; i < 2000; i += 1) run("/account/session-status", sid);
+  assert.equal(run("/common/orgDashboard", sid), false, "pages still answer after many background checks");
+  for (let i = 0; i < 1199; i += 1) run("/common/orgDashboard", sid);
+  assert.equal(run("/common/orgDashboard", sid), true, "a flood of pages is still stopped");
 });
 
 test("the pool reports its use for /health/detail", () => {
