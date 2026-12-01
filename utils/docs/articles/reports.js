@@ -188,7 +188,7 @@ module.exports = [
       },
       {
         title: "The Overall line",
-        text: "The <strong>Overall</strong> line on the report card prints the student's score out of the total and the percentage, for example <em>1283.20 / 1780 · 72.09 %</em>: every mark the student earned, out of every mark possible.",
+        text: "The <strong>Overall</strong> line on the report card prints the student's score out of the total and the percentage, for example <em>720 / 1000 · 72.00 %</em>: every mark the student earned, out of every subject on the card. With <strong>Each subject out of 100</strong>, each subject counts 100, scored yet or not, so a card shows <em>0 / 1000</em> before any score is entered.",
         steps: [
           ["Open the class, then <strong>What prints on report cards</strong>. Under <strong>Scores</strong>, <strong>Overall</strong> turns the line on or off for this class."],
           ["While it's checked, choose what it shows: <strong>Score out of the total</strong>, <strong>Percentage</strong>, or both. Then select <strong>Save</strong>."],
