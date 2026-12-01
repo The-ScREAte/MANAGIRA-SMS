@@ -914,8 +914,9 @@ const REPORTS = {
       });
       subjects.rows.forEach(({ name }) => {
         columns[`subject_${shortHash(name)}`] = { label: name, expression: `ROUND((m.subject_totals ->> ${sqlText(name)})::numeric, 2)`, type: "number", group: "Subject scores" };
-        // The subject's grade on the class's grade scale, to sit beside its score.
-        columns[`subjectgrade_${shortHash(name)}`] = { label: `${name} grade`, expression: `(m.subject_grades ->> ${sqlText(name)})`, group: "Subject grades" };
+        // The subject's grade on the class's grade scale, to sit beside its score: headed just "Grade"
+        // on the results and in exports, named with its subject in the column list.
+        columns[`subjectgrade_${shortHash(name)}`] = { label: `${name} grade`, heading: "Grade", expression: `(m.subject_grades ->> ${sqlText(name)})`, group: "Subject grades" };
       });
       return { columns, criteria };
     },

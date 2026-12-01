@@ -3428,7 +3428,7 @@ const printController = (db) => ({
             levels: Object.fromEntries(await gpaUtil.levelsFor(db, organizationId)),
             credits: gpaUtil.creditsOn(organizationId) && await gpaUtil.creditsReady(db) ? Object.fromEntries(await gpaUtil.creditsFor(db, organizationId)) : null,
             // The bonuses are the school's: its managers and supervisors set them.
-            canSetBonuses: String(req.session.accountType || "").toLowerCase() === "organization" || ["manager", "supervisor"].includes(String(req.session.userRole || req.session.user?.account_type || "").toLowerCase()),
+            canSetBonuses: String(req.session.accountType || "").toLowerCase() === "organization" || require("../utils/sessionRole").lookingIn(req.session) || ["manager", "supervisor"].includes(String(req.session.userRole || req.session.user?.account_type || "").toLowerCase()),
           }
         : null;
 
@@ -9122,7 +9122,7 @@ printController.saveGpaSettings = async (req, res) => {
     const body = { ...(req.body || {}) };
     // The bonuses are the whole school's: its managers and supervisors set them.
     const role = String(req.session.userRole || req.session.user?.account_type || "").toLowerCase();
-    if (!(String(req.session.accountType || "").toLowerCase() === "organization" || ["manager", "supervisor"].includes(role))) { delete body.honors; delete body.ap; }
+    if (!(String(req.session.accountType || "").toLowerCase() === "organization" || require("../utils/sessionRole").lookingIn(req.session) || ["manager", "supervisor"].includes(role))) { delete body.honors; delete body.ap; }
     // A teacher sets the level and credits of the subjects they work on (the gradebook's own rule).
     const scope = await require("../utils/classScope").teacherScope(db, req);
     if (scope) {

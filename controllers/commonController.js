@@ -2471,7 +2471,7 @@ function validateFeedbackPayload(body = {}) {
 }
 
 function buildClassSchedulePermissions(req, isMainTeacher) {
-  return canManageClassSchedule(req?.session?.userRole, isMainTeacher);
+  return canManageClassSchedule(require("../utils/sessionRole").lookingIn(req?.session) ? "manager" : req?.session?.userRole, isMainTeacher);
 }
 
 function buildClassSchedulePayload(options) {
@@ -13611,7 +13611,7 @@ NUMBERING:
 
   // A manager turns "Review tests before students see them" on or off.
   saveAssessmentReviewSetting: async (req, res, db) => {
-    const role = String(req.session.userRole || req.session.user?.account_type || req.session.accountType || "").trim().toLowerCase();
+    const role = require("../utils/sessionRole").lookingIn(req.session) ? "manager" : String(req.session.userRole || req.session.user?.account_type || req.session.accountType || "").trim().toLowerCase();
     if (role !== "manager") return res.status(403).json({ success: false, error: "Only a manager can change this." });
     try {
       const value = await require("../utils/assessmentReview").setRequired(db, Number(req.session.organizationId), req.body?.required === true, req.session.userId || req.session.user?.user_id || null);
@@ -13641,7 +13641,7 @@ NUMBERING:
 
     // Reviewing is a manager's or supervisor's job, and never on their own test. The screen hides the
     // buttons from others; this is the check that holds when someone calls the address directly.
-    const reviewRole = String(req.session.userRole || req.session.user?.account_type || req.session.accountType || "").trim().toLowerCase();
+    const reviewRole = require("../utils/sessionRole").lookingIn(req.session) ? "manager" : String(req.session.userRole || req.session.user?.account_type || req.session.accountType || "").trim().toLowerCase();
     if (reviewRole !== "manager" && reviewRole !== "supervisor") {
       return res.status(403).json({ success: false, error: "Only a manager or supervisor can review a test." });
     }
@@ -17780,7 +17780,7 @@ NUMBERING:
       const setAssessmentQuestionsFeatureEnabled = hasSetAssessmentQuestionsFeature(req);
       const canAccessAssessmentQuestions =
         canUseQuestionSetIntegration && setAssessmentQuestionsFeatureEnabled && canSetAssessmentQuestions;
-      const canManageAllClassAssessmentExams = ["manager", "supervisor"].includes(normalizedRole);
+      const canManageAllClassAssessmentExams = ["manager", "supervisor"].includes(normalizedRole) || require("../utils/sessionRole").lookingIn(req.session);
       // Online tests are on for the school but this person wasn't given Set Assessment Questions: the menu shows the item greyed.
       const assessmentQuestionsLocked = canUseQuestionSetIntegration && setAssessmentQuestionsFeatureEnabled && !canSetAssessmentQuestions;
 
@@ -20770,7 +20770,7 @@ NUMBERING:
       const normalizedRole = normalizeRoleKey(
         req.session.userRole || req.session.user?.account_type || req.session.accountType
       );
-      const canManageAllClassAssessmentExams = ["manager", "supervisor"].includes(normalizedRole);
+      const canManageAllClassAssessmentExams = ["manager", "supervisor"].includes(normalizedRole) || require("../utils/sessionRole").lookingIn(req.session);
 
       // Email Issues — count failures visible to managers/supervisors
       const canSeeEmailIssues = ['organization', 'admin', 'mini admin', 'supervisor', 'superviser', 'manager'].includes(roleStr);

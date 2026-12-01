@@ -357,8 +357,7 @@ module.exports = {
   // ---------- setting it up (a manager, in this school, with the feature on) ----------
   // Whoever controls this can sign in as anyone at the school, so a permission alone isn't enough.
   managersOnly: (req, res, next) => {
-    const role = String(req.session.userRole || "").trim().toLowerCase();
-    if (role === "manager" || req.session.accountType === "Organization") return next();
+    if (require("../utils/sessionRole").isManagerSession(req.session)) return next();
     return res.status(403).json({ success: false, message: "Only a manager can change single sign-on." });
   },
 

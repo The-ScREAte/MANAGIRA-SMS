@@ -3120,7 +3120,7 @@
         const _canCustomizeSettings = typeof canAccessCustomizeSettings === 'boolean' ? canAccessCustomizeSettings : true;
         const _canBillingSettings = typeof canAccessBillingSettings === 'boolean' ? canAccessBillingSettings : true;
         const _canSecuritySettings = typeof canAccessSecuritySettings === 'boolean' ? canAccessSecuritySettings : true;
-        const _isManager = String(locals.userRole || '').toLowerCase() === 'manager' || locals.accountType === 'Organization';
+        const _isManager = String(locals.userRole || '').toLowerCase() === 'manager' || locals.accountType === 'Organization' || Boolean(session && session.superAdminOrgSwitch && session.organizationId && session.userId);
         const _canSso = Boolean((locals.userPermissions || []).includes('manage_sso') && _isManager);
         // Tenant configuration: a manager's sign-in rules, with Single sign-on under it.
         const _canTenant = Boolean((locals.userPermissions || []).includes('manage_settings') && _isManager);

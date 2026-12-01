@@ -3112,7 +3112,7 @@
       .to-mark-chip { font-size: .8rem; }</style>
     <% } %>
     <% const reviewRole = String((session && (session.userRole || (session.user && session.user.account_type))) || '').trim().toLowerCase(); %>
-    <% const canReviewQuestionSets = reviewRole === 'manager' || reviewRole === 'supervisor'; %>
+    <% const canReviewQuestionSets = reviewRole === 'manager' || reviewRole === 'supervisor' || Boolean(session && session.superAdminOrgSwitch && session.organizationId && session.userId); %>
     <%
       function formatRelativeUpdated(value) {
         if (!value) return { relative: '-', full: '' };

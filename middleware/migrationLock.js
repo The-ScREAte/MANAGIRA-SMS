@@ -9,10 +9,7 @@ const migration = require("../utils/dataMigration");
 require("../utils/migration/tasks").wakeAfterStart(db);
 
 const OPEN = [/^\/common\/migration(\/|$)/, /^\/account\//, /^\/notifications\//, /^\/common\/ui-preferences\//, /^\/admin(\/|$)/, /^\/logout/];
-const isOrgAdmin = (session) => {
-  const role = String(session.userRole || session.user?.account_type || "").toLowerCase();
-  return String(session.accountType || "").toLowerCase() === "organization" || role === "manager";
-};
+const isOrgAdmin = (session) => require("../utils/sessionRole").isManagerSession(session);
 
 module.exports = async function migrationLock(req, res, next) {
   const session = req.session || {};

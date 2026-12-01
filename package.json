@@ -17,6 +17,7 @@
     "security:cross-school": "node scripts/crossSchoolCheck.js",
     "predev": "node scripts/dev-preflight.js",
     "dev": "node scripts/dev.js",
+    "dev:local": "DB_CONNECTION_STRING=postgres://postgres@127.0.0.1:55432/postgres DB_SSL=false RUN_SCHEDULED_JOBS=false node scripts/dev.js",
     "dev:app": "concurrently -n MAIN,MIRA -c blue,green \"npm:dev:main\" \"npm:dev:mira\"",
     "dev:main": "nodemon",
     "dev:mira": "npm --prefix mira run dev",

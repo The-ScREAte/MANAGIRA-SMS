@@ -15,6 +15,7 @@ const {
   loadOffClasses,
 } = require("../utils/reportBuilder");
 const { userHasPermission } = require("../middleware/permissionMiddleware");
+const { lookingIn } = require("../utils/sessionRole");
 const { getMessagingChannelStatus } = require("../utils/guardianMessaging");
 const releaseFeatures = require("../utils/shards/features");
 const { normalizeBranding, loadReportHeader } = require("../utils/reportBranding");
@@ -108,6 +109,10 @@ function identityFromRequest(req) {
   };
 }
 
+// A column's heading on the results and in exports: its own short heading where it has one (each
+// subject's "Grade" beside its score), else its name in the column list.
+const headingOf = (column) => column.heading || column.label;
+
 function isElevated(identity) {
   return [identity.userRole, identity.accountType]
     .map((role) => String(role || "").trim().toLowerCase())
@@ -193,7 +198,7 @@ function exportValue(value, type) {
 }
 
 function toCsv(rows, columns, report) {
-  const headers = columns.map((key) => csvCell(report.columns[key].label)).join(",");
+  const headers = columns.map((key) => csvCell(headingOf(report.columns[key]))).join(",");
   const lines = rows.map((row) => columns.map((key) => csvCell(exportValue(row[key], report.columns[key].type))).join(","));
   return `﻿${[headers, ...lines].join("\r\n")}`;
 }
@@ -206,7 +211,7 @@ async function toWorkbook(rows, columns, report, { title = report.title, header 
   const spec = {
     reportTitle: report.title,
     title,
-    columns: columns.map((key) => ({ key, label: report.columns[key].label, type: report.columns[key].type })),
+    columns: columns.map((key) => ({ key, label: headingOf(report.columns[key]), type: report.columns[key].type })),
     header,
   };
   const values = rows.map((record) => columns.map((key) => exportValue(record[key], report.columns[key].type)));
@@ -261,7 +266,7 @@ async function toDocx(rows, columns, report, title, header = null) {
   }
 
   const table = `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${line}</w:tblBorders><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>`
-    + row(columns.map((key) => report.columns[key].label), true)
+    + row(columns.map((key) => headingOf(report.columns[key])), true)
     + rows.map((record) => row(columns.map((key) => exportValue(record[key], report.columns[key].type)))).join("")
     + "</w:tbl>";
   const summary = `${report.title} · ${rows.length.toLocaleString()} ${rows.length === 1 ? "row" : "rows"}${header?.date ? "" : ` · ${new Date().toISOString().slice(0, 10)}`}`;
@@ -438,7 +443,13 @@ function reportBuilderController(db, options = {}) {
   async function readContext(req) {
     const identity = identityFromRequest(req);
     if (!identity.organizationId) return null;
-    return service.getContext(identity);
+    const context = await service.getContext(identity);
+    if (!context) return context;
+    // Someone looking into the school (a Managira admin, or a hub that opened it) sees all of its
+    // saved reports and can open and run them; changing one stays with its owner. A Managira
+    // admin has no row in the school's tables, so nothing is saved or starred in their name.
+    const admin = lookingIn(req.session);
+    return { ...context, seeAll: admin || Boolean(req.session && req.session.hubOrgSwitch), lookingIn: admin };
   }
 
   // A saved report this person can open (own or shared with them).
@@ -448,9 +459,9 @@ function reportBuilderController(db, options = {}) {
       `SELECT r.report_id, r.report_name, r.report_type, r.columns_json, r.criteria_json, r.branding_json, r.created_by
          FROM custom_report_definitions r
         WHERE r.report_id = $1 AND r.organization_id = $2
-          AND (r.created_by = $3 OR (NOT $4::boolean AND EXISTS (
-            SELECT 1 FROM custom_report_shares sh WHERE sh.report_id = r.report_id AND sh.user_id = $3)))`,
-      [reportId, context.organizationId, context.identity.userId, ownerOnly]
+          AND (r.created_by = $3 OR (NOT $4::boolean AND ($5::boolean OR EXISTS (
+            SELECT 1 FROM custom_report_shares sh WHERE sh.report_id = r.report_id AND sh.user_id = $3))))`,
+      [reportId, context.organizationId, context.identity.userId, ownerOnly, Boolean(context.seeAll)]
     );
     const saved = result.rows[0];
     return saved && context.accessibleReports.has(saved.report_type) ? saved : null;
@@ -483,10 +494,10 @@ function reportBuilderController(db, options = {}) {
           db.query(
             `${SAVED_SELECT}
               WHERE r.organization_id = $1
-                AND (r.created_by = $2 OR EXISTS (
+                AND ($3::boolean OR r.created_by = $2 OR EXISTS (
                   SELECT 1 FROM custom_report_shares sh WHERE sh.report_id = r.report_id AND sh.user_id = $2))
               ORDER BY LOWER(r.report_name), r.report_id`,
-            [organizationId, context.identity.userId]
+            [organizationId, context.identity.userId, Boolean(context.seeAll)]
           ),
           db.query("SELECT email FROM users WHERE user_id = $1", [context.identity.userId]),
         ]);
@@ -612,7 +623,7 @@ function reportBuilderController(db, options = {}) {
           title: input.report.title,
           columns: input.columns.map((key) => ({
             key,
-            label: input.report.columns[key].label,
+            label: headingOf(input.report.columns[key]),
             type: input.report.columns[key].type || "text",
           })),
           rows,
@@ -685,6 +696,7 @@ function reportBuilderController(db, options = {}) {
         await ensureReportSchema(db);
         const context = await readContext(req);
         if (!context) return signedOut(res);
+        if (context.lookingIn) return res.status(403).json({ success: false, error: "Saving a report isn't available while you're looking into a school." });
         const read = await reportTemplates.readTemplate(db, context, req.body?.template);
         if (read.error) return res.status(400).json({ success: false, error: read.error });
         const input = service.validateInput({ reportType: read.reportType, columns: read.columns, criteria: read.criteria }, context);
@@ -718,6 +730,7 @@ function reportBuilderController(db, options = {}) {
         await ensureReportSchema(db);
         const context = await readContext(req);
         if (!context) return signedOut(res);
+        if (context.lookingIn) return res.status(403).json({ success: false, error: "Saving a report isn't available while you're looking into a school." });
         const input = service.validateInput(req.body, context);
         if (input.error) return res.status(400).json({ success: false, error: input.error });
         const inserted = await db.query(
@@ -770,7 +783,7 @@ function reportBuilderController(db, options = {}) {
         if (!context) return signedOut(res);
         const saved = await findSaved(context, positiveInt(req.params.reportId));
         if (!saved) return notFound(res);
-        return res.json({ success: true, report: { ...saved, is_owner: saved.created_by === context.identity.userId } });
+        return res.json({ success: true, report: { ...saved, is_owner: saved.created_by === context.identity.userId && !context.lookingIn } });
       } catch (error) {
         console.error("[reportBuilder/loadSaved]", error);
         return res.status(500).json({ success: false, error: "Could not load this saved report." });
@@ -802,6 +815,7 @@ function reportBuilderController(db, options = {}) {
         await ensureReportSchema(db);
         const context = await readContext(req);
         if (!context) return signedOut(res);
+        if (context.lookingIn) return res.status(403).json({ success: false, error: "Starring a report isn't available while you're looking into a school." });
         const saved = await findSaved(context, positiveInt(req.params.reportId));
         if (!saved) return notFound(res);
         if (req.body?.favorite) {

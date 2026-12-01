@@ -80,8 +80,7 @@ module.exports = {
 
   // Sign-in rules decide who stays signed in, so only a manager changes them.
   managersOnly: (req, res, next) => {
-    const role = String(req.session.userRole || "").trim().toLowerCase();
-    if (role === "manager" || req.session.accountType === "Organization") return next();
+    if (require("../utils/sessionRole").isManagerSession(req.session)) return next();
     return res.status(403).json({ success: false, message: "Only a manager can change the tenant configuration." });
   },
 

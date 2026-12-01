@@ -346,6 +346,7 @@ test("the merit sheet has each subject's grade, a best-six aggregate and a numbe
   const extra = await report.extend(db, 63);
   const grade = Object.values(extra.columns).find((column) => column.label === "Mathematics grade");
   assert.match(grade.expression, /m\.subject_grades ->> 'Mathematics'/);
+  assert.equal(grade.heading, "Grade", "headed just Grade on the results and in exports");
 });
 
 test("scheduled emails give each shared person only their own access, or no copy", async () => {
