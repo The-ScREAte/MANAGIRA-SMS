@@ -4498,13 +4498,23 @@ const commonController = {
         throw new Error("Invalid organization ID.");
       }
 
+      // The website's reads don't depend on each other: they start together (one round trip to the
+      // database instead of about ten in a row) and each is awaited where it's used.
+      const early = (promise) => { promise.catch(() => {}); return promise; };
+      const imagesQuery = early(db.query("SELECT * FROM organization_images WHERE organization_id = $1 ORDER BY image_id", [organizationId]));
+      const textsQuery = early(db.query("SELECT * FROM organization_texts WHERE organization_id = $1 ORDER BY text_id", [organizationId]));
+      const eventsQuery = early(db.query("SELECT * FROM school_events WHERE organization_id = $1 AND (visibility = 'public' OR visibility = 'both') ORDER BY event_date DESC", [organizationId]));
+      const announcementsQuery = early(db.query("SELECT * FROM announcements WHERE organization_id = $1 AND (visibility = 'public' OR visibility = 'both') ORDER BY announcement_id DESC", [organizationId]));
+      const websiteSettingsQuery = early(websiteExtrasUtil.getWebsiteSettings(db, organizationId));
+      const appearanceQuery = early(require("../utils/publicSiteAppearance").getPublicSiteAppearance(db, organizationId));
+
       // Fetch the saved order of the items
-      const orderResult = await db.query(
+      const orderQuery = early(db.query(
         "SELECT order_data FROM organization_dashboard WHERE organization_id = $1",
         [organizationId]
-      );
+      ));
 
-      const orgDetailsResult = await db.query(
+      const orgDetailsQuery = early(db.query(
         `SELECT 
           organization_id, 
           logo, 
@@ -4530,9 +4540,9 @@ const commonController = {
         FROM organizations 
         WHERE organization_id = $1`,
         [organizationId]
-      );
+      ));
 
-      const orgDetails = orgDetailsResult.rows[0];
+      const orgDetails = (await orgDetailsQuery).rows[0];
 
       const baseSiteUrl = "https://www.managira.com";
       const toAbsoluteUrl = (value) => {
@@ -4576,6 +4586,7 @@ const commonController = {
         emails: orgDetails?.email ? [orgDetails.email] : [],
         phones: orgDetails?.organization_phone ? [orgDetails.organization_phone] : [],
       };
+      const orderResult = await orderQuery;
       if (orderResult.rows.length > 0) {
         try {
           let rawData = orderResult.rows[0].order_data;
@@ -4628,10 +4639,7 @@ const commonController = {
       }
 
       // Fetch images for the organization
-      const imagesResult = await db.query(
-        "SELECT * FROM organization_images WHERE organization_id = $1 ORDER BY image_id",
-        [organizationId]
-      );
+      const imagesResult = await imagesQuery;
       const images = imagesResult.rows;
 
       // Separate images for the slideshow vs. normal images
@@ -4644,24 +4652,15 @@ const commonController = {
       );
 
       // Fetch texts for the organization
-      const textsResult = await db.query(
-        "SELECT * FROM organization_texts WHERE organization_id = $1 ORDER BY text_id",
-        [organizationId]
-      );
+      const textsResult = await textsQuery;
       const texts = textsResult.rows;
 
       // Fetch events visible to the public
-      const eventsResult = await db.query(
-        "SELECT * FROM school_events WHERE organization_id = $1 AND (visibility = 'public' OR visibility = 'both') ORDER BY event_date DESC",
-        [organizationId]
-      );
+      const eventsResult = await eventsQuery;
       const events = eventsResult.rows;
 
       // Fetch announcements visible to the public
-      const announcementsResult = await db.query(
-        "SELECT * FROM announcements WHERE organization_id = $1 AND (visibility = 'public' OR visibility = 'both') ORDER BY announcement_id DESC",
-        [organizationId]
-      );
+      const announcementsResult = await announcementsQuery;
       const announcements = announcementsResult.rows;
 
       // Build the "items" array for all other content
@@ -4918,14 +4917,14 @@ const commonController = {
       let websiteExtras = {};
       let websitePage = { order: [], hidden: [], titles: {} };
       try {
-        const websiteSettings = await websiteExtrasUtil.getWebsiteSettings(db, organizationId);
+        const websiteSettings = await websiteSettingsQuery;
         websiteExtras = websiteExtrasUtil.visibleSections(websiteSettings);
         websitePage = websiteSettings.page || websitePage;
       } catch (websiteError) {
         console.error("[PublicDashboard] website sections unavailable:", websiteError.message);
       }
 
-      const publicSiteAppearance = await require("../utils/publicSiteAppearance").getPublicSiteAppearance(db, organizationId);
+      const publicSiteAppearance = await appearanceQuery;
 
       // One content model for every website layout (views/partials/website).
       const websiteView = require("../utils/websiteView");
