@@ -169,14 +169,22 @@ async function ensureTransportationSchema(dbClient) {
   await dbClient.query(`
     ALTER TABLE transport_stops ALTER COLUMN route_id DROP NOT NULL
   `).catch(() => {});
-  await dbClient.query(`
-    ALTER TABLE transport_stops DROP CONSTRAINT IF EXISTS transport_stops_route_id_fkey
-  `).catch(() => {});
-  await dbClient.query(`
-    ALTER TABLE transport_stops
-      ADD CONSTRAINT transport_stops_route_id_fkey
-      FOREIGN KEY (route_id) REFERENCES transport_routes(route_id) ON DELETE SET NULL
-  `).catch(() => {});
+  // Only when the link isn't already "set null": dropping and re-adding it on every start re-checked
+  // every stop and locked both tables.
+  const stopLink = await dbClient.query(`
+    SELECT confdeltype FROM pg_constraint
+     WHERE conname = 'transport_stops_route_id_fkey' AND conrelid = to_regclass('transport_stops')
+  `).catch(() => ({ rows: [] }));
+  if (!stopLink.rows.length || stopLink.rows[0].confdeltype !== "n") {
+    await dbClient.query(`
+      ALTER TABLE transport_stops DROP CONSTRAINT IF EXISTS transport_stops_route_id_fkey
+    `).catch(() => {});
+    await dbClient.query(`
+      ALTER TABLE transport_stops
+        ADD CONSTRAINT transport_stops_route_id_fkey
+        FOREIGN KEY (route_id) REFERENCES transport_routes(route_id) ON DELETE SET NULL
+    `).catch(() => {});
+  }
 
   await dbClient.query(`
     CREATE TABLE IF NOT EXISTS transport_student_assignments (

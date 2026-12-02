@@ -321,13 +321,14 @@ function readSchema(args, run) {
 let schemaEpoch = 0;
 // A create / alter / drop (or a DO block) ran in this process: the schema facts and the list of tables are stale.
 function noteSchemaChange(sql) {
-  if (!/^(create|alter|drop|do)$/.test(describe(sqlTextOf(sql)).first)) return;
+  if (!/^(create|alter|drop|do)$/.test(describe(sqlTextOf(sql)).first)) return false;
   schemaEpoch += 1;
   schemaFacts.clear();
   knownDirty = true;
   knownAt = 0;
   version += 1;
   decisions.clear();
+  return true;
 }
 
 // A once-per-process schema statement (config/db.js runSchemaOnce) finished: it may have added

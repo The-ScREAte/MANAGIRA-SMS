@@ -2088,14 +2088,9 @@ async function setEnrollmentRosterApi(req, res) {
     }
 
     await client.query("BEGIN");
-    let enrollmentId = existingEnrollment?.enrollment_id;
-    if (!enrollmentId) {
-      const inserted = await client.query(
-        `INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at) VALUES ($1, $2, $3, NOW()) RETURNING enrollment_id`,
-        [term.school_year_id, term.term_id, organizationId]
-      );
-      enrollmentId = inserted.rows[0].enrollment_id;
-    }
+    const enrollmentId = await require("../utils/enrollmentKeeper").enrollmentFor(client, organizationId, { term_id: Number(term.term_id), school_year_id: Number(term.school_year_id) });
+    const placementsLib = require("../utils/placements");
+    await placementsLib.reconcile(client, { organizationId, termId: Number(term.term_id), baselineOnly: true, source: "Mira" });
     await client.query(`DELETE FROM enrolled_students WHERE enrollment_id = $1`, [enrollmentId]);
     await client.query(`DELETE FROM enrolled_classes WHERE enrollment_id = $1`, [enrollmentId]);
 
@@ -2107,6 +2102,7 @@ async function setEnrollmentRosterApi(req, res) {
         await client.query(`INSERT INTO enrolled_students (enrollment_id, student_id, class_id) VALUES ($1, $2, $3)`, [enrollmentId, studentId, classId]);
       }
     }
+    await placementsLib.reconcile(client, { organizationId, termId: Number(term.term_id), source: "Mira", endReason: "Other", endNote: "Taken out of the term's enrollment" });
     await client.query("COMMIT");
 
     if (studentsAdded.length) {
@@ -2195,6 +2191,7 @@ async function deleteEnrollmentApi(req, res) {
 
     await client.query("BEGIN");
     await client.query(`DELETE FROM enrolled_students WHERE enrollment_id = $1`, [enrollment.enrollment_id]);
+    await require("../utils/placements").forget(client, { organizationId, termId: Number(term.term_id) });
     await client.query(`DELETE FROM enrolled_classes WHERE enrollment_id = $1`, [enrollment.enrollment_id]);
     await client.query(`DELETE FROM enrollments WHERE enrollment_id = $1 AND organization_id = $2`, [enrollment.enrollment_id, organizationId]);
     await client.query("COMMIT");

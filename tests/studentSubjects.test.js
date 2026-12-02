@@ -13,6 +13,8 @@ async function inTransaction(body) {
   await client.connect();
   try {
     await client.query("BEGIN");
+    // The per-term records exist (2027-01-24_subject_takers.sql); with none saved, everything below reads as before.
+    await require("../utils/studentSubjects").checkReady(client);
     await body(client);
   } finally {
     await client.query("ROLLBACK").catch(() => {});

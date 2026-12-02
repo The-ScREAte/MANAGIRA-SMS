@@ -34,6 +34,12 @@ function carryForwardQuietly(db, organizationId, termId) {
   return carryForward(db, organizationId, termId).catch((error) => {
     console.error("[promotionSettings] carry forward:", error.message);
     return 0;
+  }).then(async (made) => {
+    // Who takes each subject carries on too (adding only; utils/studentSubjects.js).
+    await require("./studentSubjects").carryToTerm(db, organizationId, termId).catch((error) => {
+      console.error("[promotionSettings] carry subjects:", error.message);
+    });
+    return made;
   });
 }
 

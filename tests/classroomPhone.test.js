@@ -65,7 +65,8 @@ test("the classroom pages load the shared phone stylesheet", () => {
 });
 
 test("header pop-ups on a phone are sheets 8px from both edges, scrolling inside when tall", () => {
-  const header = read("views", "partials", "header.ejs");
+  // The bell and Help menu styles live in the header's cached stylesheet.
+  const header = read("public", "css", "header.css");
   assert.match(header, /\.notif-panel, \.help-menu-panel \{\s*position: fixed; left: 8px; right: 8px;/);
   assert.doesNotMatch(header, /right: -90px|right: -50px/);
   assert.match(read("public", "css", "header.css"), /is-mobile-collapsible:not\(\.is-expanded\) \.search-bar \{\s*width: var\(--mobile-search-collapsed-width\)/);

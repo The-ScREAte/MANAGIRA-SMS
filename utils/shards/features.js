@@ -5,6 +5,7 @@ const registry = require("./registry");
 
 // Add a new feature here with access "selected", then wrap it: isOn("key", { organizationId }).
 const FEATURES = {
+  subject_takers_prompt: { label: "Who takes a new subject: adding a subject to a class that already has pupils this term asks first (everyone in the class, only some pupils, or nobody yet) and saves the subject and its takers together", access: "selected" },
   migration_codes: { label: "Authenticator codes for the data migration, the Migration queue and restricted old-system records (off: managers open them without a code)", access: "off" },
   class_settings: { label: "Class settings: a Class settings page in each classroom and in Management (lunch on or off; what is shared with parents and with students: attendance, lunch, report cards, bus), a summary of the school attendance calendar linking to Settings, and the Class Settings permission", access: "everyone" },
   sign_in_authenticator: { label: "Two-step sign-in with an authenticator app: each member of staff can turn it on for themselves; a manager can require it for managers and supervisors, for all staff, or for one person (Settings › Tenant configuration, Edit user)", access: "everyone" },
@@ -29,9 +30,10 @@ const FEATURES = {
   first_setup: { label: "First-time setup: a school that hasn't personalized yet is walked through its colour, logo, basic details, school year and website look (each optional step can be skipped) before its dashboard", access: "everyone" },
   assessment_answers: { label: "Assessments with an answer: when creating an assessment, a score can also give an answer from bands (Yes from 50%, No below; each band's answer editable), shown beside the score on the gradebook, saved with it and read everywhere a Yes / No choice is (report cards, templates, portals). The Yes / No choice assessment is described more simply too", access: "everyone" },
   email_refresh: { label: "Emails: the new clean design (school name at the top, a quiet footer with a working unsubscribe for optional emails), sent as \"<school> via Managira\" with replies going to the school. Managira's own emails change once released to everyone", access: "everyone" },
+  class_placements: { label: "Class history: moving a pupil to another class in the middle of a term asks for the day it takes effect and a reason, the student page lists the school year's classes with dates, and Report Builder's Enrollment report gains Entered class, Left class and Reason (the history itself is always recorded)", access: "selected" },
 };
 
-const ACCESS = new Set(["off", "selected", "everyone"]);
+const ACCESS =new Set(["off", "selected", "everyone"]);
 const REFRESH_MS = Number(process.env.SHARD_CACHE_MS || 30000);
 
 let saved = new Map();

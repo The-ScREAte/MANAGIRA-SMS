@@ -71,7 +71,9 @@
         "delete_graduation_year_group",
         "close_graduation_year_group"
       ],
-      "features": []
+      "features": [
+        "subject_takers_prompt"
+      ]
     },
     "years_and_terms": {
       "read": [
@@ -101,6 +103,9 @@
         "cancel_scheduled_promotion",
         "reverse_promotion",
         "delete_reversed_promotion"
+      ],
+      "features": [
+        "class_placements"
       ]
     },
     "admissions": {

@@ -1,6 +1,7 @@
 const { Pool } = require('pg');
 const { countQuery, requestMemo, store: requestStore, openedTransaction } = require('../utils/requestStats');
 const stableReads = require('../utils/stableReads');
+const schemaGuard = require('../utils/schemaGuard');
 const sqlScan = require('../utils/sqlScan');
 require('dotenv').config();
 
@@ -93,7 +94,10 @@ const pool = new Pool({
   idleTimeoutMillis: envInt('DB_IDLE_TIMEOUT_MS', 300000),
   // Idle connections don't keep a script alive; the server stays up anyway.
   allowExitOnIdle: true,
-  connectionTimeoutMillis: envInt('DB_CONNECT_TIMEOUT_MS', 6000),
+  // A developer's computer reaches the hosted database through a pool of 5 and, when the computer is
+  // busy, reads its answers late: there a request waits up to 20 s for a connection instead of
+  // answering "database unavailable" after 6. Production keeps 6 s.
+  connectionTimeoutMillis: envInt('DB_CONNECT_TIMEOUT_MS', process.env.NODE_ENV === 'production' ? 6000 : 20000),
   keepAlive: true,
   keepAliveInitialDelayMillis: 10000,
   // Kill any query that hangs for more than 30 s so a stalled query never
@@ -243,17 +247,35 @@ async function queryWithRetry(args) {
 // ALTER TABLE still takes the table's strongest lock: it waits for any slow
 // query on that table and every other query then queues behind it. So each
 // statement runs once per process; repeats (and concurrent copies) share it.
+// A statement that would change nothing (utils/schemaGuard.js reads the catalog once) isn't sent at all,
+// so a new server takes no table locks for tables that are already up to date.
 const SCHEMA_SQL = /^\s*(create\s+(unique\s+)?index\s+(concurrently\s+)?if\s+not\s+exists|create\s+(table|sequence|extension)\s+if\s+not\s+exists|alter\s+table\b|do\s+\$)/i;
+const LEADING_COMMENTS = /^(\s*(--[^\n]*\n|\/\*[\s\S]*?\*\/))*/;
 const schemaRuns = new Map();
+const hasFreeConnection = () => pool.idleCount > 0 || pool.totalCount < (pool.options.max || 10);
+const SKIPPED = Object.freeze({ command: 'SKIPPED', rowCount: 0, rows: [], fields: [] });
+
+// A plain create-if-missing / alter-table statement: text only, no values, no callback.
+function isGuardable(args) {
+  const sql = typeof args[0] === 'string' ? args[0] : '';
+  const values = args[1];
+  const hasValues = args.length > 1 && values != null && typeof values !== 'function' && !(Array.isArray(values) && values.length === 0);
+  return Boolean(sql) && !hasValues && typeof args[args.length - 1] !== 'function' && SCHEMA_SQL.test(sql.replace(LEADING_COMMENTS, ''));
+}
 
 function runSchemaOnce(args) {
-  const sql = typeof args[0] === 'string' ? args[0] : '';
-  const hasValues = args.length > 1 && typeof args[1] !== 'function' && !(Array.isArray(args[1]) && args[1].length === 0);
-  if (!sql || hasValues || typeof args[args.length - 1] === 'function' || !SCHEMA_SQL.test(sql)) return null;
+  if (!isGuardable(args)) return null;
+  const sql = args[0];
   let run = schemaRuns.get(sql);
   if (!run) {
-    // Once it has run it may have added columns or backfilled rows: what was kept goes (utils/stableReads.js).
-    run = queryWithRetry(args).then((result) => { stableReads.schemaApplied(); return result; }, (error) => {
+    run = schemaGuard.alreadyDone(sql, rawQuery, hasFreeConnection).then((done) => {
+      if (done) return { ...SKIPPED, rows: [] };
+      // Once it has run it may have added columns or backfilled rows: what was kept goes (utils/stableReads.js).
+      return queryWithRetry(args).then(
+        (result) => { schemaGuard.changed(); stableReads.schemaApplied(); return result; },
+        (error) => { schemaGuard.changed(); throw error; }
+      );
+    }).catch((error) => {
       schemaRuns.delete(sql);
       throw error;
     });
@@ -298,7 +320,9 @@ pool.query = async (...args) => {
   // (that dropped every kept answer and re-read the catalogs on each such page load).
   const schemaRun = runSchemaOnce(args);
   if (schemaRun) return schemaRun;
-  stableReads.noteSchemaChange(sql);
+  // A create / alter / drop: the schema guard reads the catalog again, before and after it runs.
+  const ddl = stableReads.noteSchemaChange(sql);
+  if (ddl) schemaGuard.changed();
   const remembered = memoized(args);
   if (remembered) return remembered;
   const scope = requestStore();
@@ -312,15 +336,17 @@ pool.query = async (...args) => {
   // (also when it failed: a dropped connection can leave a write that did commit).
   if (typeof args[args.length - 1] === 'function') {
     const done = args[args.length - 1];
-    return timedQuery([...args.slice(0, -1), (error, result) => { stableReads.noteWrite(sql, scope, error ? null : result); done(error, result); }]);
+    return timedQuery([...args.slice(0, -1), (error, result) => { if (ddl) schemaGuard.changed(); stableReads.noteWrite(sql, scope, error ? null : result); done(error, result); }]);
   }
   let result;
   try {
     result = await timedQuery(args);
   } catch (error) {
+    if (ddl) schemaGuard.changed();
     stableReads.noteWrite(sql, scope, null);
     throw error;
   }
+  if (ddl) schemaGuard.changed();
   stableReads.noteWrite(sql, scope, result);
   return result;
 };
@@ -384,20 +410,41 @@ function trackWrites(client) {
     client.query = function trackedQuery(...args) {
       const state = client.__writes;
       if (!state) return original.apply(this, args);
+      // A statement sent while a schema check below is pending waits for it, so the order is kept.
+      if (state.checking && !(args[0] && typeof args[0].submit === 'function')) {
+        return state.checking.then(() => trackedQuery.apply(this, args));
+      }
+      // The same schema guard as pool.query, until this transaction has itself changed a table (the
+      // catalog is read on another connection, which can't see this transaction's changes).
+      if (isGuardable(args) && !(state.inTx && state.changedInTx)) {
+        const self = this;
+        const check = schemaGuard.alreadyDone(args[0], rawQuery, hasFreeConnection).catch(() => false);
+        state.checking = check.then(() => {}, () => {});
+        return check.then((done) => {
+          state.checking = null;
+          return done ? { ...SKIPPED, rows: [] } : sendTracked.apply(self, args);
+        });
+      }
+      return sendTracked.apply(this, args);
+    };
+    const sendTracked = function (...args) {
+      const state = client.__writes;
+      if (!state) return original.apply(this, args);
       const sql = sqlTextOf(args);
       if (sql) {
         const info = stableReads.statementInfo(sql);
-        if (info.ddl) stableReads.noteSchemaChange(sql);
+        if (info.ddl && stableReads.noteSchemaChange(sql)) { schemaGuard.changed(); state.ddl = true; if (state.inTx) state.changedInTx = true; }
         if (info.write) {
           for (const name of info.affected) state.tables.add(name);
           if (info.broad) state.broad = true;
-          if (info.first === 'begin' || info.first === 'start') state.inTx = true;
-          else if (info.first === 'commit' || info.first === 'end' || info.first === 'rollback' || info.first === 'abort') state.inTx = false;
+          if (info.first === 'begin' || info.first === 'start') { state.inTx = true; state.changedInTx = false; }
+          else if (info.first === 'commit' || info.first === 'end' || info.first === 'rollback' || info.first === 'abort') { state.inTx = false; state.changedInTx = false; }
         }
       }
       const returned = original.apply(this, args);
       if (returned && typeof returned.then === 'function') {
-        const after = () => { if (!state.inTx) flushWrites(client); };
+        // (inside a transaction the change shows to others only at its end, so the catalog is read again then too)
+        const after = () => { if (state.ddl) { schemaGuard.changed(); if (!state.inTx) state.ddl = false; } if (!state.inTx) flushWrites(client); };
         returned.then(after, (error) => { tagDbError(error); after(); });
       }
       return returned;

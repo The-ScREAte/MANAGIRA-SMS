@@ -1,8 +1,10 @@
 // Saved records that keep a school year, term, class, subject or student from
 // being deleted. Past report cards, transcripts, attendance and reports have to stay
 // exactly as they were, so anything that already holds records stays.
-// Setup that only describes the item (grade bands, report settings, teacher
-// assignments, the class list for a term) does not block: it goes with it.
+// A class or subject is also kept while anything is attached to it: its subjects, the
+// teachers assigned to it, pupils' subject choices and its teaching history. Only setup
+// that just describes the item (grade bands, report settings, the class list for a term)
+// goes with it.
 
 const ENROLLED_IN_TERMS = {
   label: ["student enrollment", "student enrollments"],
@@ -77,6 +79,17 @@ const SOURCES = {
     { table: "finance_collection_signoffs", column: "class_id", label: ["fee collection sign-off", "fee collection sign-offs"] },
     { table: "report_paygira_manual_overrides", column: "class_id", label: ["report fee override", "report fee overrides"] },
     { table: "pending_students", column: "class_id", label: ["pending admission", "pending admissions"] },
+    {
+      label: ["subject", "subjects"],
+      sql: `SELECT COUNT(*)::int AS n FROM subjects WHERE organization_id = $2 AND class_id = ANY($1::int[])`,
+    },
+    {
+      label: ["teacher assigned", "teachers assigned"],
+      sql: `SELECT COUNT(*)::int AS n FROM user_classes uc JOIN users u ON u.user_id = uc.user_id
+             WHERE u.organization_id = $2 AND uc.class_id = ANY($1::int[])`,
+    },
+    { table: "term_staff_history", column: "class_id", label: ["teaching record", "teaching records"] },
+    { table: "class_placements", column: "class_id", label: ["class history entry", "class history entries"] },
   ],
   // A student's own records (not setup such as subjects, enrollment or guardians).
   student: [
@@ -99,6 +112,14 @@ const SOURCES = {
     { table: "promotion_subject_selections", column: "subject_id", label: ["promotion choice", "promotion choices"] },
     { table: "class_schedule_entries", column: "subject_id", label: ["timetable slot", "timetable slots"] },
     { table: "pending_student_subjects", column: "subject_id", label: ["pending admission choice", "pending admission choices"] },
+    {
+      label: ["teacher assigned", "teachers assigned"],
+      sql: `SELECT COUNT(*)::int AS n FROM user_subjects us JOIN users u ON u.user_id = us.user_id
+             WHERE u.organization_id = $2 AND us.subject_id = ANY($1::int[])`,
+    },
+    { table: "student_subjects", column: "subject_id", label: ["pupil's subject choice", "pupils' subject choices"] },
+    { table: "subject_term_students", column: "subject_id", label: ["pupil chosen for a term", "pupils chosen for a term"] },
+    { table: "term_staff_history", column: "subject_id", label: ["teaching record", "teaching records"] },
   ],
 };
 
@@ -154,13 +175,13 @@ function joinList(parts) {
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-// "“Mathematics” in 3rd Grade can't be deleted because it already has saved
-// records: 72 scores and 4 assessments. ..."
+// "“Mathematics” in 3rd Grade can't be deleted while records are attached to it:
+// 72 scores and 4 assessments. ..."
 function savedRecordsMessage(what, records) {
   const top = records.slice().sort((a, b) => b.count - a.count);
   const shown = top.slice(0, 5).map((r) => r.text);
   if (top.length > 5) shown.push(`${top.length - 5} more kind${top.length - 5 === 1 ? "" : "s"} of record`);
-  return `${what} can't be deleted because it already has saved records: ${joinList(shown)}. ` +
+  return `${what} can't be deleted while records are attached to it: ${joinList(shown)}. ` +
     "They are kept so past report cards, transcripts and reports stay exactly as they were.";
 }
 

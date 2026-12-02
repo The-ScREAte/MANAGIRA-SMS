@@ -329,7 +329,7 @@ module.exports = [
         ],
         list: [
           "<strong>Make obsolete</strong> keeps the class, subject or group on every record that already uses it, and stops offering it for new work. Obsolete items stay listed, crossed out, with <strong>Restore</strong>.",
-          "<strong>Delete</strong> is refused while a class, subject or group already has saved records, such as students, scores or attendance. Managira says what is in the way. Make it obsolete instead.",
+          "<strong>Delete</strong> is refused while anything is attached to a class, subject or group: students, scores, attendance, its subjects, the teachers assigned to it, students' subject choices or its teaching history. Managira says what is in the way. Make it obsolete instead.",
         ],
       },
       {

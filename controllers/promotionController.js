@@ -1481,6 +1481,17 @@ module.exports = {
            WHERE enrolled_student_id = ANY($1::int[])`,
           [studentEnrolledRows.map((row) => Number(row.enrolled_student_id)).filter(Number.isFinite)]
         );
+        // Their placements in that term go with them (a placement that began today or later is removed outright).
+        const undoneTerms = await client.query(
+          `SELECT DISTINCT term_id FROM enrollments WHERE enrollment_id = ANY($1::int[]) AND organization_id = $2`,
+          [studentEnrolledRows.map((row) => Number(row.enrollment_id)).filter(Number.isFinite), organizationId]
+        );
+        for (const t of undoneTerms.rows) {
+          await require('../utils/placements').reconcile(client, {
+            organizationId, termId: Number(t.term_id), studentIds: studentEnrolledRows.map((row) => Number(row.student_id)).filter(Number.isFinite),
+            source: 'promotion undone', endReason: 'Other', endNote: 'Promotion undone',
+          });
+        }
       }
 
       for (const row of classAttachedRows) {
@@ -1653,22 +1664,15 @@ module.exports = {
       }
 
       // 4️⃣ Ensure enrollment exists or create one
-      let enrollmentId;
       const auditRows = [];
+      const keeper = require('../utils/enrollmentKeeper');
       const existingEnrollmentResult = await client.query(`
         SELECT enrollment_id FROM enrollments
-        WHERE term_id = $1 AND school_year_id = $2 AND organization_id = $3
-      `, [target_term_id, target_school_year_id, organization_id]);
+        WHERE term_id = $1 AND organization_id = $2 LIMIT 1
+      `, [target_term_id, organization_id]);
+      const enrollmentId = await keeper.enrollmentFor(client, organization_id, { term_id: Number(target_term_id), school_year_id: Number(target_school_year_id) });
 
-      if (existingEnrollmentResult.rows.length > 0) {
-        enrollmentId = existingEnrollmentResult.rows[0].enrollment_id;
-      } else {
-        const newEnrollmentResult = await client.query(`
-          INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at)
-          VALUES ($1, $2, $3, NOW())
-          RETURNING enrollment_id
-        `, [target_school_year_id, target_term_id, organization_id]);
-        enrollmentId = newEnrollmentResult.rows[0].enrollment_id;
+      if (existingEnrollmentResult.rows.length === 0) {
       auditRows.push({
         scheduleId,
         organizationId: organization_id,
@@ -1770,6 +1774,10 @@ module.exports = {
     // One statement for the whole school, however many students move.
     let enrolledCount = 0;
     {
+      // A pupil already placed in the target term is written down where they are before the promotion moves them.
+      await require('../utils/placements').reconcile(client, {
+        organizationId: organization_id, termId: Number(target_term_id), studentIds: finalEnrollments.map((row) => Number(row.student_id)), baselineOnly: true, source: 'promotion',
+      });
       const result = await client.query(`
         INSERT INTO enrolled_students (enrollment_id, student_id, class_id, added_by_promotion)
         SELECT $1, t.student_id, t.class_id, TRUE
@@ -1787,6 +1795,10 @@ module.exports = {
         RETURNING enrolled_student_id, student_id, class_id
       `, [enrollmentId, finalEnrollments.map((row) => row.student_id), finalEnrollments.map((row) => row.target_class_id)]);
       enrolledCount += result.rowCount;
+      await require('../utils/placements').reconcile(client, {
+        organizationId: organization_id, termId: Number(target_term_id), studentIds: result.rows.map((row) => Number(row.student_id)),
+        reason: 'Promoted', source: 'promotion',
+      });
       result.rows.forEach((row) => {
         const studentId = Number(row.student_id);
         const classId = Number(row.class_id);
@@ -1882,9 +1894,18 @@ module.exports = {
       // school-year enrollment carry-over that runs afterward) piles new
       // rows on top of the old class's subjects instead of replacing them,
       // so a student ends up with every subject listed twice.
+      // Only the subjects of the class they are entering: the lists they had in the classes they came from
+      // stay, so a report card of an earlier term still shows what they really took.
       await client.query(
-        `DELETE FROM student_subjects WHERE organization_id = $1 AND student_id = ANY($2::int[])`,
-        [organization_id, promotedStudentIds]
+        `DELETE FROM student_subjects ss USING subjects s,
+                (SELECT DISTINCT student_id, class_id FROM unnest($2::int[], $3::int[]) AS p(student_id, class_id)) AS pairs
+          WHERE ss.organization_id = $1 AND s.subject_id = ss.subject_id
+            AND ss.student_id = pairs.student_id AND s.class_id = pairs.class_id`,
+        [
+          organization_id,
+          finalEnrollments.map((row) => Number(row.student_id)),
+          finalEnrollments.map((row) => Number(row.target_class_id)),
+        ]
       );
     }
 
@@ -1904,6 +1925,14 @@ module.exports = {
          RETURNING student_id, subject_id`,
         [subjectInsertRows.map((row) => row.studentId), subjectInsertRows.map((row) => row.subjectId), organization_id]
       );
+
+      // A subject kept for chosen pupils in the new term takes the promoted pupils who were given it.
+      await require("../utils/studentSubjects").addPupilsToChosenSubjects(client, {
+        organizationId: organization_id,
+        termId: Number(target_term_id),
+        studentIds: subjectInsertRows.map((row) => row.studentId),
+        subjectIds: subjectInsertRows.map((row) => row.subjectId),
+      });
 
       insertedSubjectResult.rows.forEach((row) => {
         const studentId = Number(row.student_id);

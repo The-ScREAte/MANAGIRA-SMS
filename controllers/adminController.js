@@ -499,54 +499,19 @@ async function deleteUserWithDependencies({ userId, actorUserId }) {
     txClient = await db.connect();
     await txClient.query("BEGIN");
 
-    const organizationId = user.organization_id ? Number(user.organization_id) : null;
-    let fallbackOwnerId = null;
-
-    if (organizationId) {
-      const fallbackResult = await txClient.query(
-        `SELECT user_id
-         FROM users
-         WHERE organization_id = $1
-           AND user_id <> $2
-         ORDER BY CASE
-                    WHEN account_type IN ('Manager', 'Admin', 'Mini Admin', 'Supervisor') THEN 0
-                    ELSE 1
-                  END,
-                  created_at ASC
-         LIMIT 1`,
-        [organizationId, userId]
-      );
-      fallbackOwnerId = fallbackResult.rows[0]?.user_id || null;
-
-      const docsTableExists = await txClient.query(`SELECT to_regclass('public.documents') AS tbl`);
-      if (docsTableExists.rows[0]?.tbl) {
-        const docsOwnedResult = await txClient.query(
-          `SELECT COUNT(*)::int AS count
-           FROM documents
-           WHERE organization_id = $1 AND created_by = $2`,
-          [organizationId, userId]
-        );
-        const docsOwnedCount = docsOwnedResult.rows[0]?.count || 0;
-
-        if (docsOwnedCount > 0 && !fallbackOwnerId) {
-          throw new Error(
-            "This user owns documents and cannot be deleted because there is no fallback user to transfer them to."
-          );
-        }
-
-        if (docsOwnedCount > 0 && fallbackOwnerId) {
-          await txClient.query(
-            `UPDATE documents
-             SET created_by = $1, updated_at = NOW()
-             WHERE organization_id = $2 AND created_by = $3`,
-            [fallbackOwnerId, organizationId, userId]
-          );
-        }
-      }
+    // Nothing is deleted while records point at this person (utils/userAttachments.js): their
+    // classes, subjects, documents, the scores, attendance and payments they recorded, their
+    // teaching history. Only the account's own settings go with it.
+    await txClient.query("SELECT 1 FROM users WHERE user_id = $1 FOR UPDATE", [userId]);
+    const userAttachments = require("../utils/userAttachments");
+    const attached = await userAttachments.attachedToUser(txClient, userId);
+    if (attached.length) {
+      const attachedError = new Error(userAttachments.attachedMessage(buildUserFullName(user), attached));
+      attachedError.statusCode = 409;
+      attachedError.userFacing = true;
+      throw attachedError;
     }
 
-    await txClient.query("DELETE FROM user_classes WHERE user_id = $1", [userId]);
-    await txClient.query("DELETE FROM user_subjects WHERE user_id = $1", [userId]);
     await txClient.query("DELETE FROM user_permissions WHERE user_id = $1", [userId]);
 
     const deleteResult = await txClient.query("DELETE FROM users WHERE user_id = $1", [userId]);
@@ -2265,7 +2230,7 @@ const adminController = {
       });
     } catch (error) {
       const statusCode = error?.statusCode || (error?.code === "23503" ? 409 : 500);
-      const message = await buildConstraintErrorMessage(
+      const message = error?.userFacing ? error.message : await buildConstraintErrorMessage(
         error,
         userId,
         "Failed to delete this user.",

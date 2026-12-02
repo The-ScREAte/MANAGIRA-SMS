@@ -663,6 +663,8 @@
       .es-in-drawer .es-profile-summary { display: none; }
     </style>
     <script src="<%= assetUrl('/js/dialCodes.js') %>"></script>
+    <link rel="stylesheet" href="<%= assetUrl('/css/classMove.css') %>">
+    <script src="<%= assetUrl('/js/classMoveDialog.js') %>"></script>
     <script nonce="<%= locals.cspNonce || '' %>">
         let updateFormSubmitting = false;
 
@@ -685,8 +687,23 @@
             }
             event.preventDefault();
             const sender = event.submitter || null;
-            window.appConfirm("Update this student? Check the details first.", { ok: 'Update' }).then(function (yes) {
+            window.appConfirm("Update this student? Check the details first.", { ok: 'Update' }).then(async function (yes) {
               if (!yes) return;
+              // A new class in the middle of the term: ask from which day and why before anything is saved.
+              const classSelect = form.querySelector('#esClassSelect');
+              if (classSelect && String(classSelect.value) !== String(classSelect.getAttribute('data-original') || classSelect.value) && window.ManagiraClassMove) {
+                const options = classSelect.options;
+                let fromName = '';
+                for (let i = 0; i < options.length; i++) if (String(options[i].value) === String(classSelect.getAttribute('data-original'))) fromName = options[i].text;
+                const person = [form.elements.firstName && form.elements.firstName.value, form.elements.lastName && form.elements.lastName.value].filter(Boolean).join(' ');
+                const move = await window.ManagiraClassMove.ask({ names: [person], count: 1, from: fromName, to: classSelect.options[classSelect.selectedIndex].text });
+                if (move === null) return;
+                ['effectiveDate', 'moveReason', 'moveNote'].forEach(function (key) {
+                  let hidden = form.querySelector('input[type=hidden][name="' + key + '"]');
+                  if (!hidden) { hidden = document.createElement('input'); hidden.type = 'hidden'; hidden.name = key; form.appendChild(hidden); }
+                  hidden.value = move[key] || '';
+                });
+              }
               if (window.combinePhoneCountryCombos) window.combinePhoneCountryCombos(form);
               updateFormSubmitting = true;
               setUpdateStudentSavingState(true);
@@ -1082,7 +1099,7 @@
         </div>
         <div class="es-field">
           <label>Class *</label>
-          <select name="classId" id="esClassSelect" required>
+          <select name="classId" id="esClassSelect" data-original="<%= student.class_id %>" required>
             <% classes.forEach(cls => { %>
               <option value="<%= cls.class_id %>" <%= cls.class_id === student.class_id ? 'selected' : '' %>><%= cls.class_name %></option>
             <% }); %>

@@ -81,6 +81,20 @@ if (shouldRunScheduler) {
     }
   });
 
+  // The staff history (utils/termStaff.js): brings each school's current-term log in line with who is
+  // assigned today, for any change that didn't record itself. Nothing shown reads it.
+  cron.schedule('40 1 * * *', 'term-staff-record', async () => {
+    try {
+      const db = require('../config/db');
+      const termStaff = require('../utils/termStaff');
+      if (!(await termStaff.ready(db))) return;
+      const { rows } = await db.query("SELECT DISTINCT organization_id FROM terms WHERE current = TRUE");
+      for (const row of rows) await termStaff.sync(db, row.organization_id, { source: 'nightly_check' });
+    } catch (error) {
+      console.error('[TermStaff] Recording failed:', error.message);
+    }
+  });
+
   // Bus positions older than a month.
   cron.schedule('50 2 * * *', 'live-location-purge', async () => {
     try {

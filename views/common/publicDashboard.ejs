@@ -95,6 +95,9 @@
         ? publicImageUrl(_schoolLogoCandidate, { public: true })
         : String(_schoolLogoCandidate || '').trim();
       const _schoolIcon = _toAbsolute(_resolvedSchoolLogo);
+      // The tab icons use the page's own address: the full address is only for link previews (other sites
+      // fetch those), and on any other host (a preview, a custom domain) it was refused by img-src.
+      const _schoolIconHref = _resolvedSchoolLogo;
 
       // Prefer the school's own logo for the link-share preview image (WhatsApp,
       // Facebook, Twitter, etc.) so shared links carry the school's branding
@@ -128,13 +131,13 @@
 
     <!-- Favicons -->
     <% if (_schoolIcon) { %>
-      <link rel="icon" href="<%= _schoolIcon %>" type="image/png" sizes="48x48" />
-      <link rel="icon" href="<%= _schoolIcon %>" type="image/png" sizes="32x32" />
-      <link rel="icon" href="<%= _schoolIcon %>" type="image/png" sizes="16x16" />
-      <link rel="shortcut icon" href="<%= _schoolIcon %>" type="image/png" />
-      <link rel="apple-touch-icon" sizes="180x180" href="<%= _schoolIcon %>" />
+      <link rel="icon" href="<%= _schoolIconHref %>" type="image/png" sizes="48x48" />
+      <link rel="icon" href="<%= _schoolIconHref %>" type="image/png" sizes="32x32" />
+      <link rel="icon" href="<%= _schoolIconHref %>" type="image/png" sizes="16x16" />
+      <link rel="shortcut icon" href="<%= _schoolIconHref %>" type="image/png" />
+      <link rel="apple-touch-icon" sizes="180x180" href="<%= _schoolIconHref %>" />
       <meta name="msapplication-TileColor" content="#01535b">
-      <meta name="msapplication-TileImage" content="<%= _schoolIcon %>">
+      <meta name="msapplication-TileImage" content="<%= _schoolIconHref %>">
     <% } else { %>
       <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="any" />
       <link rel="apple-touch-icon" sizes="180x180" href="/images/favicon_io/apple-touch-icon.png" />

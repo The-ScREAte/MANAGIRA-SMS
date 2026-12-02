@@ -95,7 +95,7 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
         WHERE a.organization_id = $1 AND a.term_id = $3 AND a.class_id = $4
           AND COALESCE(a.is_active, TRUE) AND a.obsolete_at IS NULL
           AND (ar.result_id IS NOT NULL OR EXISTS (
-                SELECT 1 FROM student_subjects ss WHERE ss.organization_id = $1 AND ss.student_id = $2 AND ss.subject_id = a.subject_id))
+                SELECT 1 WHERE ${require("./studentSubjects").takesSql("$2::int", "a.subject_id", "$3")}))
         ORDER BY LOWER(s.subject_name), a.assessment_id`,
       [organizationId, studentId, termId, klass.id]
     ) : { rows: [] },

@@ -633,7 +633,17 @@ const REPORTS = {
       LEFT JOIN classes c ON c.class_id = es.class_id AND c.organization_id = e.organization_id
       LEFT JOIN terms t ON t.term_id = e.term_id AND t.organization_id = e.organization_id
       LEFT JOIN school_years sy ON sy.id = e.school_year_id AND sy.organization_id = e.organization_id`,
-    joins: STUDENT_JOINS,
+    joins: {
+      ...STUDENT_JOINS,
+      // The placement history row for the class the pupil is in this term (feature class_placements);
+      // with no history rows the placement is the whole term.
+      placement: `LEFT JOIN LATERAL (
+          SELECT p2.start_date AS entered, p2.end_date AS left_on, COALESCE(p2.end_reason, p2.reason) AS why
+            FROM class_placements p2
+           WHERE p2.organization_id = e.organization_id AND p2.student_id = es.student_id AND p2.term_id = e.term_id AND p2.class_id = es.class_id
+           ORDER BY p2.start_date DESC, p2.placement_id DESC LIMIT 1
+        ) pl ON TRUE`,
+    },
     defaultColumns: ["student_name", "student_id", "class_name", "school_year", "term_name"],
     defaultSort: { key: "student_name", dir: "asc" },
     columns: {
@@ -643,6 +653,9 @@ const REPORTS = {
       term_name: { label: "Term", expression: "t.term_name" },
       gender: { label: "Gender", expression: "s.gender" },
       enrolled_on: { label: "Enrolled on", expression: "e.created_at", type: "datetime" },
+      entered_class: { label: "Entered class", expression: "COALESCE(pl.entered, t.start_date)", type: "date", join: "placement", requires: "placements", group: "Class history" },
+      left_class: { label: "Left class", expression: "pl.left_on", type: "date", join: "placement", requires: "placements", group: "Class history" },
+      placement_reason: { label: "Reason", expression: "COALESCE(pl.why, 'Enrolled')", join: "placement", requires: "placements", group: "Class history" },
       ...PARENT_COLUMNS,
     },
     criteria: [
@@ -2355,10 +2368,17 @@ Object.assign(REPORTS, {
             JOIN users u ON u.user_id = us.user_id AND u.organization_id = sub.organization_id AND u.removed_at IS NULL
            WHERE us.subject_id = sub.subject_id
         ) tch ON TRUE`,
-      takers: `LEFT JOIN LATERAL (
-          SELECT COUNT(DISTINCT ss.student_id)::int AS students FROM student_subjects ss
-           WHERE ss.subject_id = sub.subject_id AND ss.organization_id = sub.organization_id
-        ) tk ON TRUE`,
+      // A getter: whether the per-term choices exist is only known once the server has looked.
+      get takers() {
+        const rule = require("./studentSubjects");
+        return `LEFT JOIN LATERAL (
+          SELECT COUNT(DISTINCT es.student_id)::int AS students
+            FROM enrollments te
+            JOIN enrolled_students es ON es.enrollment_id = te.enrollment_id AND es.class_id = sub.class_id
+           WHERE te.organization_id = sub.organization_id AND te.term_id = ${rule.currentTermSql("sub.organization_id")}
+             AND ${rule.takesSql("es.student_id", "sub.subject_id", rule.currentTermSql("sub.organization_id"))}
+        ) tk ON TRUE`;
+      },
       assessments: `LEFT JOIN LATERAL (
           SELECT COUNT(*)::int AS assessments FROM assessments a
            WHERE a.subject_id = sub.subject_id AND a.organization_id = sub.organization_id AND a.obsolete_at IS NULL
@@ -2652,6 +2672,9 @@ const FEATURES = {
   website: (db, organizationId) => planHas(db, organizationId, ["School Website", "SchoolWebsite"]),
   // Open in Managira link columns (released by report_builder_more).
   links: async (db, organizationId) => require("./shards/features").isOn("report_builder_more", { organizationId: Number(organizationId) }),
+  // The class history columns of the Enrollment report (feature class_placements, once its table exists).
+  placements: async (db, organizationId) => require("./shards/features").isOn("class_placements", { organizationId: Number(organizationId) })
+    && (await tableExists("class_placements")(db)),
   // The Answer column: what a Yes / No assessment or a score with an answer gave (feature assessment_answers).
   answers: async (db, organizationId) => require("./shards/features").isOn("assessment_answers", { organizationId: Number(organizationId) }),
 };

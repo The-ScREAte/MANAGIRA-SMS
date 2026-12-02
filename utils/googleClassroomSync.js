@@ -385,8 +385,12 @@ async function courseUnits(dbClient, organizationId, term, mode) {
     ),
     mode === "subject"
       ? dbClient.query(
-        `SELECT subject_id, student_id FROM student_subjects
-          WHERE organization_id = $1 AND subject_id = ANY($2::int[]) AND (term_id = $3 OR term_id IS NULL)`,
+        `SELECT DISTINCT sub.subject_id, es.student_id
+           FROM subjects sub
+           JOIN enrollments e ON e.organization_id = $1 AND e.term_id = $3
+           JOIN enrolled_students es ON es.enrollment_id = e.enrollment_id AND es.class_id = sub.class_id
+          WHERE sub.organization_id = $1 AND sub.subject_id = ANY($2::int[])
+            AND ${require("./studentSubjects").takesSql("es.student_id", "sub.subject_id", "$3")}`,
         [organizationId, subjectIds, term.term_id]
       )
       : { rows: [] },

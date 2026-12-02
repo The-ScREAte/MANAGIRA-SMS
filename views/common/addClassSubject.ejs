@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <link rel="stylesheet" href="/css/globalScale.css">
+    <% if (locals.subjectTakersPrompt) { %><link rel="stylesheet" href="<%= assetUrl('/css/dialogs.css') %>"><% } %>
     <meta charset="UTF-8" />
     <meta name="viewport" content="<%= locals.viewportContent || 'width=device-width, initial-scale=1.0' %>" />
     <title>Add classes, subjects and graduation years</title>
@@ -73,6 +74,34 @@
       @keyframes acsSpin { to { transform: rotate(360deg); } }
       .acs-error { margin: 12px 0 0; padding: 10px 12px; border-radius: 9px; background: #fef2f2; color: #b91c1c; font-size: .86rem; }
       .acs-error[hidden] { display: none; }
+
+      /* "Who takes this subject this term?" (the shared pop-up look is public/css/dialogs.css). This page is a
+         window of its own with no app header above it, so the pop-up starts at the top. */
+      :root { --header-height: 0px; }
+      .tk-note { margin: 0 0 12px; color: var(--acs-muted); font-size: .88rem; line-height: 1.45; }
+      .tk-opts { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+      .tk-opt { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; cursor: pointer; }
+      .tk-opt:hover { border-color: var(--acs-brand); }
+      .tk-opt:has(input:checked) { border-color: var(--acs-brand); background: color-mix(in srgb, var(--acs-brand) 8%, #fff); }
+      .tk-opt:has(input:focus-visible) { outline: 2px solid var(--acs-brand); outline-offset: 2px; }
+      .tk-opt input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--acs-brand); }
+      .tk-opt b { display: block; font-size: .95rem; font-weight: 650; }
+      .tk-opt small { display: block; margin-top: 2px; color: var(--acs-muted); font-size: .82rem; font-weight: 400; }
+      .tk-pick { margin-top: 12px; }
+      .tk-pick[hidden] { display: none; }
+      .tk-list { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--acs-line); border-radius: 10px; }
+      .tk-group { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 12px; background: var(--acs-soft); border-bottom: 1px solid var(--acs-line); color: var(--acs-muted); font-size: .76rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+      .tk-pupil { display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 12px; border-top: 1px solid var(--acs-line); font-size: .92rem; cursor: pointer; }
+      .tk-group + .tk-pupil, .tk-pupil:first-child { border-top: 0; }
+      .tk-pupil:hover { background: var(--acs-soft); }
+      .tk-pupil[hidden], .tk-group[hidden] { display: none; }
+      .tk-pupil input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--acs-brand); }
+      .tk-empty { padding: 14px; color: var(--acs-muted); font-size: .88rem; text-align: center; }
+      .tk-error { margin: 10px 0 0; color: #b91c1c; font-size: .86rem; }
+      .tk-error[hidden] { display: none; }
+      .dlg-overlay.tk-overlay { align-items: flex-start; padding-top: 24px; }
+      .dlg-overlay.tk-overlay .dlg { max-height: calc(100vh - 48px); }
+      @media (max-width: 640px) { .dlg-overlay.tk-overlay { align-items: flex-end; padding-top: 0; } .dlg-overlay.tk-overlay .dlg { max-height: calc(100vh - 8px); } }
       @media (max-width: 560px) { .acs { padding: 14px 14px 32px; } .acs-tab { font-size: .85rem; } .acs-foot { justify-content: stretch; } .add-class-page button.acs-save[type="submit"] { width: 100%; } }
     </style>
 <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
@@ -159,6 +188,7 @@
       (function () {
         var CLASSES = <%- JSON.stringify((classes || []).map(function (c) { return { id: c.class_id, name: c.class_name }; })) %>;
         var ASSIGNABLE = <%- JSON.stringify(assignableSubjects || []) %>;
+        var PROMPT = <%- JSON.stringify(Boolean(locals.subjectTakersPrompt)) %>;
         var $ = function (sel, root) { return (root || document).querySelector(sel); };
         var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
         function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -271,11 +301,141 @@
         // Subjects are numbered in the order shown, whatever was removed along the way.
         function renumber() { $$('.acs-card', subjectBox).forEach(function (card, i) { $$('input[type=checkbox]', card).forEach(function (c) { c.name = 'classId[' + i + '][]'; }); }); }
 
+        // Who takes a subject this term: asked before anything is saved (a class with no pupils needs no answer).
+        function pupilsUrl(classIds) { return '/common/subjectTakers/pupils?' + classIds.map(function (id) { return 'classId=' + encodeURIComponent(id); }).join('&'); }
+        function addHidden(form, name, value) { var i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; i.setAttribute('data-takers', '1'); form.appendChild(i); }
+        function askTakers(subject, classes, term, position, total) {
+          return new Promise(function (resolve) {
+            var all = classes.reduce(function (n, c) { return n + c.pupils.length; }, 0);
+            var overlay = el('div', 'dlg-overlay tk-overlay'), dlg = el('div', 'dlg dlg--md');
+            dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
+            var head = el('div', 'dlg-head'), title = el('h2', '', 'Who takes ' + subject + (term ? ' this term?' : '?'));
+            title.id = 'tkTitle'; title.style.cssText = 'margin:0;font-size:17px;font-weight:700'; dlg.setAttribute('aria-labelledby', 'tkTitle');
+            var close = el('button', 'dlg-close', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close dialog');
+            close.style.cssText = 'flex:none;width:32px!important;height:32px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:8px;background:transparent!important;color:#64748b!important;font-size:22px;line-height:1;cursor:pointer;box-shadow:none!important';
+            head.appendChild(title); head.appendChild(close);
+            var body = el('div', 'dlg-body');
+            var where = classes.length === 1 ? classes[0].name : classes.length + ' classes';
+            body.appendChild(el('p', 'tk-note', (term ? term + ' · ' : '') + where + ' already ' + (classes.length === 1 ? 'has' : 'have') + ' pupils, so choose who takes this subject now. You can change it for any pupil later from Edit student.'));
+            var opts = el('div', 'tk-opts'); opts.setAttribute('role', 'radiogroup'); opts.setAttribute('aria-label', 'Who takes ' + subject);
+            function option(value, label, hint, checked) {
+              var lab = el('label', 'tk-opt'), r = el('input'); r.type = 'radio'; r.name = 'tkMode'; r.value = value; r.checked = !!checked;
+              var txt = el('span'); txt.appendChild(el('b', '', label)); if (hint) txt.appendChild(el('small', '', hint));
+              lab.appendChild(r); lab.appendChild(txt); opts.appendChild(lab); return r;
+            }
+            var pl = function (n) { return n + ' pupil' + (n === 1 ? '' : 's'); };
+            var rAll = option('all', 'Everyone in ' + (classes.length === 1 ? classes[0].name : 'these classes') + ' (' + pl(all) + ')', '', true);
+            var rSome = option('some', 'Only some pupils', 'Tick the pupils who take it.');
+            var rNone = option('none', 'Nobody yet', 'Add the subject now and give it to pupils later.');
+            body.appendChild(opts);
+            var pick = el('div', 'tk-pick'); pick.hidden = true;
+            var bar = el('div', 'acs-pick__bar'), search = el('input'); search.type = 'search'; search.placeholder = 'Search pupils'; search.setAttribute('aria-label', 'Search pupils');
+            var selAll = el('button', 'acs-link', 'Select all'); selAll.type = 'button'; var clr = el('button', 'acs-link', 'Clear'); clr.type = 'button';
+            bar.appendChild(search); bar.appendChild(selAll); bar.appendChild(clr); pick.appendChild(bar);
+            var list = el('div', 'tk-list'), boxes = [];
+            classes.forEach(function (c) {
+              var g = el('div', 'tk-group', c.name); if (classes.length === 1) g.hidden = true; list.appendChild(g);
+              c.pupils.forEach(function (p) {
+                var lab = el('label', 'tk-pupil'), cb = el('input'); cb.type = 'checkbox'; cb.value = p.id;
+                lab.appendChild(cb); lab.appendChild(el('span', '', p.name || ('Pupil ' + p.id))); lab.dataset.name = String(p.name || '').toLowerCase(); list.appendChild(lab); boxes.push({ lab: lab, cb: cb, group: g });
+              });
+            });
+            var none = el('div', 'tk-empty', 'No pupils match.'); none.hidden = true; list.appendChild(none);
+            pick.appendChild(list);
+            var count = el('div', 'acs-count'); pick.appendChild(count);
+            var err = el('div', 'tk-error'); err.hidden = true; err.setAttribute('role', 'alert');
+            body.appendChild(pick); body.appendChild(err);
+            function refresh() {
+              var n = boxes.filter(function (b) { return b.cb.checked; }).length; count.textContent = n ? n + ' of ' + boxes.length + ' selected' : 'No pupils selected';
+              var shown = boxes.filter(function (b) { return !b.lab.hidden; }); none.hidden = shown.length > 0;
+              if (classes.length > 1) boxes.forEach(function (b) { b.group.hidden = !shown.some(function (x) { return x.group === b.group; }); });
+            }
+            list.addEventListener('change', function () { err.hidden = true; refresh(); });
+            search.addEventListener('input', function () { var q = search.value.trim().toLowerCase(); boxes.forEach(function (b) { b.lab.hidden = Boolean(q) && b.lab.dataset.name.indexOf(q) === -1; }); refresh(); });
+            search.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+            selAll.addEventListener('click', function () { boxes.forEach(function (b) { if (!b.lab.hidden) b.cb.checked = true; }); err.hidden = true; refresh(); });
+            clr.addEventListener('click', function () { boxes.forEach(function (b) { b.cb.checked = false; }); refresh(); });
+            if (all < 8) search.hidden = true;
+            [rAll, rSome, rNone].forEach(function (r) { r.addEventListener('change', function () { pick.hidden = !rSome.checked; err.hidden = true; }); });
+            refresh();
+            var foot = el('div', 'dlg-foot'), cancel = el('button', '', 'Cancel'), go = el('button', '', position < total ? 'Next' : 'Save');
+            cancel.type = 'button'; go.type = 'button';
+            go.style.cssText = 'background:var(--acs-brand);color:#fff;border:0;cursor:pointer'; cancel.style.cssText = 'background:#fff;color:#0f172a;border:1px solid #cbd5e1;cursor:pointer';
+            if (total > 1) { var step = el('span', 'tk-note', 'Subject ' + position + ' of ' + total); step.style.cssText = 'margin:0 auto 0 0'; foot.appendChild(step); }
+            foot.appendChild(cancel); foot.appendChild(go);
+            dlg.appendChild(head); dlg.appendChild(body); dlg.appendChild(foot); overlay.appendChild(dlg); document.body.appendChild(overlay);
+            var previous = document.activeElement;
+            function finish(result) { document.removeEventListener('keydown', onKey, true); overlay.remove(); try { if (previous && previous.focus) previous.focus(); } catch (x) {} resolve(result); }
+            function onKey(e) {
+              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); return; }
+              if (e.key !== 'Tab') return;
+              var f = $$('button, input, [href]', dlg).filter(function (n) { return !n.disabled && !n.hidden && n.offsetParent !== null; });
+              if (!f.length) return; var first = f[0], last = f[f.length - 1];
+              if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
+            document.addEventListener('keydown', onKey, true);
+            overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) finish(null); });
+            close.addEventListener('click', function () { finish(null); }); cancel.addEventListener('click', function () { finish(null); });
+            go.addEventListener('click', function () {
+              if (rSome.checked) {
+                var ids = boxes.filter(function (b) { return b.cb.checked; }).map(function (b) { return b.cb.value; });
+                if (!ids.length) { err.textContent = 'Tick at least one pupil, or choose Nobody yet.'; err.hidden = false; return; }
+                finish({ mode: 'some', ids: ids });
+              } else finish({ mode: rNone.checked ? 'none' : 'all', ids: [] });
+            });
+            try { rAll.focus(); } catch (x) {}
+          });
+        }
+        // Looks up the pupils of the chosen classes and asks once per subject that needs it. Answers the choices
+        // (null when the person cancelled; [] when no question was needed).
+        function collectTakers(subjects) {
+          var classIds = []; subjects.forEach(function (s) { s.classIds.forEach(function (id) { if (classIds.indexOf(id) < 0) classIds.push(id); }); });
+          return fetch(pupilsUrl(classIds), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then(function (r) { if (!r.ok) throw new Error('lookup'); return r.json(); })
+            .then(function (data) {
+              if (!data || !data.on) return [];
+              var byClass = {}; (data.classes || []).forEach(function (c) { byClass[c.id] = c; });
+              var needing = subjects.map(function (s) { return { subject: s, classes: s.classIds.map(function (id) { return byClass[id]; }).filter(Boolean) }; }).filter(function (x) { return x.classes.length; });
+              var out = [], chain = Promise.resolve(true);
+              needing.forEach(function (x, i) {
+                chain = chain.then(function (ok) {
+                  if (!ok) return false;
+                  return askTakers(x.subject.name, x.classes, data.term && data.term.name, i + 1, needing.length).then(function (res) { if (!res) return false; out.push({ index: x.subject.index, choice: res }); return true; });
+                });
+              });
+              return chain.then(function (ok) { return ok ? out : null; });
+            });
+        }
+        function withTakers(form, subjects, e) {
+          // Not asked at all, or already answered (the form is being sent again after the question).
+          if (!PROMPT || form.dataset.takersDone === '1') return false;
+          e.preventDefault();
+          var submitBtn = form.querySelector('button[type="submit"]'); if (submitBtn) submitBtn.disabled = true;
+          collectTakers(subjects).then(function (answers) {
+            if (submitBtn) submitBtn.disabled = false;
+            if (answers === null) return;
+            $$('[data-takers]', form).forEach(function (n) { n.remove(); });
+            answers.forEach(function (a) { addHidden(form, 'takers[s' + a.index + ']', a.choice.mode); a.choice.ids.forEach(function (id) { addHidden(form, 'takerStudents[s' + a.index + '][]', id); }); });
+            form.dataset.takersDone = '1';
+            if (form.requestSubmit) form.requestSubmit(); else form.submit();
+          }).catch(function () {
+            // The pupils couldn't be looked up: nothing is saved until the question can be asked.
+            if (submitBtn) submitBtn.disabled = false;
+            showError(form, "Couldn't check who is in these classes. Try again.");
+          });
+          return true;
+        }
+
         var subjectForm = $('#subjectForm');
         if (subjectForm) subjectForm.addEventListener('submit', function (e) {
           renumber();
           var bad = $$('.acs-card', subjectBox).find(function (c) { return !$$('input[type=checkbox]:checked', c).length; });
-          if (bad) { e.preventDefault(); showError(subjectForm, 'Choose at least one class for each subject.'); bad.scrollIntoView({ block: 'center' }); } else showError(subjectForm, '');
+          if (bad) { e.preventDefault(); showError(subjectForm, 'Choose at least one class for each subject.'); bad.scrollIntoView({ block: 'center' }); return; }
+          showError(subjectForm, '');
+          if ($$('input[required]', subjectForm).some(function (i) { return !i.value.trim(); })) return; // the check below says what's missing
+          withTakers(subjectForm, $$('.acs-card', subjectBox).map(function (card, i) {
+            return { index: i, name: $('input[type=text]', card).value.trim(), classIds: $$('input[type=checkbox]:checked', card).map(function (c) { return Number(c.value); }) };
+          }), e);
         });
 
         // Existing subject: only the classes it isn't in yet.
@@ -296,7 +456,9 @@
         });
         if (exForm) exForm.addEventListener('submit', function (e) {
           if (!sel.value) { e.preventDefault(); showError(exForm, 'Choose a subject.'); return; }
-          if (!$$('input[type=checkbox]:checked', exBox).length) { e.preventDefault(); showError(exForm, 'Choose at least one class.'); } else showError(exForm, '');
+          if (!$$('input[type=checkbox]:checked', exBox).length) { e.preventDefault(); showError(exForm, 'Choose at least one class.'); return; }
+          showError(exForm, '');
+          withTakers(exForm, [{ index: 0, name: sel.options[sel.selectedIndex].text, classIds: $$('input[type=checkbox]:checked', exBox).map(function (c) { return Number(c.value); }) }], e);
         });
 
         // Say what's missing, then spin the button once a form really goes through.

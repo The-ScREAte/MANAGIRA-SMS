@@ -55,7 +55,7 @@
     "ffmpeg-static": "^5.2.0",
     "googleapis": "^173.0.0",
     "he": "^1.2.0",
-    "http-proxy-middleware": "^2.0.10",
+    "http-proxy-middleware": "^4.2.2",
     "json2csv": "^6.0.0-alpha.2",
     "jsonwebtoken": "^9.0.2",
     "jszip": "^3.10.2",
@@ -85,7 +85,7 @@
     "stripe": "^17.5.0",
     "tesseract.js": "^7.0.0",
     "uuid": "^11.1.1",
-    "vite": "^8.3.8",
+    "vite": "^8.4.1",
     "winston": "^3.14.1"
   },
   "overrides": {
@@ -97,7 +97,15 @@
     },
     "exceljs": {
       "uuid": "^11.1.1",
-      "unzipper": "^0.12.5"
+      "unzipper": "^0.12.5",
+      "glob": "^15.0.0",
+      "minimatch": "^11.0.10"
+    },
+    "ejs": {
+      "minimatch": "^11.0.10"
+    },
+    "node-gyp": {
+      "tar": "^8.0.5"
     }
   },
   "devDependencies": {

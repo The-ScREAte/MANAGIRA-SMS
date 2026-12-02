@@ -1764,6 +1764,7 @@ const LOADED = {
   transport_buses: ["bus_id"],
   archived_student_info: ["id"],
   student_field_values: ["field_id", "student_id"],
+  class_placements: ["placement_id"],
   enrolled_students: ["enrolled_student_id"],
   enrolled_classes: ["enrolled_class_id"],
   guardians: ["guardian_id"],
@@ -2239,11 +2240,17 @@ async function loadLive(db, job, actor, progress = quiet) {
     if (term) {
       enrollmentId = ((await q("SELECT enrollment_id FROM enrollments WHERE organization_id = $1 AND term_id = $2 ORDER BY enrollment_id LIMIT 1", [org, term.term_id])).rows[0] || {}).enrollment_id || null;
       if (!enrollmentId) {
-        ({ rows: [{ enrollment_id: enrollmentId }] } = await q("INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at) VALUES ($1, $2, $3, NOW()) RETURNING enrollment_id", [term.school_year_id, term.term_id, org]));
+        enrollmentId = await require("./enrollmentKeeper").enrollmentFor(client, org, term);
         ledger.made("enrollments", { enrollment_id: enrollmentId });
       }
     }
     const termClasses = new Set();
+    const placements = require("./placements");
+    // The class they sit in, on record from today: every placement the migration makes is in the ledger so a rollback removes it.
+    const place = async (studentId) => {
+      const done = await placements.reconcile(client, { organizationId: org, termId: term.term_id, studentIds: [studentId], source: "data migration" });
+      for (const opened of done.opened || []) ledger.made("class_placements", { placement_id: opened.placementId });
+    };
     // A student the school already had stays in the class it put them in (`keep`).
     const enroll = async (studentId, classId, keep = false) => {
       if (!enrollmentId || !classId) return;
@@ -2256,9 +2263,17 @@ async function loadLive(db, job, actor, progress = quiet) {
       if (!had) {
         const { rows: [row] } = await q("INSERT INTO enrolled_students (enrollment_id, student_id, class_id) VALUES ($1, $2, $3) RETURNING enrolled_student_id", [enrollmentId, studentId, classId]);
         ledger.made("enrolled_students", { enrolled_student_id: row.enrolled_student_id });
+        await place(studentId);
       } else if (!keep && Number(had.class_id) !== Number(classId)) {
         await ledger.before("enrolled_students", { enrolled_student_id: had.enrolled_student_id }, ["class_id"]);
+        // Where they were goes on record first; the placement it ends is put back by a rollback.
+        await placements.reconcile(client, { organizationId: org, termId: term.term_id, studentIds: [studentId], baselineOnly: true, source: "data migration" });
+        const { rows: openOnes } = await placements.ready(client)
+          ? await q("SELECT placement_id FROM class_placements WHERE organization_id = $1 AND term_id = $2 AND student_id = $3 AND end_date IS NULL", [org, term.term_id, studentId])
+          : { rows: [] };
+        for (const o of openOnes) await ledger.before("class_placements", { placement_id: o.placement_id }, ["end_date", "end_reason", "end_reason_code", "end_note"]);
         await q("UPDATE enrolled_students SET class_id = $2 WHERE enrolled_student_id = $1", [had.enrolled_student_id, classId]);
+        await place(studentId);
       }
       counts.enrolled += 1;
     };
@@ -2784,6 +2799,8 @@ async function loadLive(db, job, actor, progress = quiet) {
         else await teaches(teacherId, classId, await subjectFor(classId, where.name), false);
       }
     }
+
+    await require("./termStaff").sync(client, org, { source: "migration_go_live", changedBy: actor && (actor.userId || actor.user_id || actor.id) });
 
     // Final grades: each student's academic record (credits and GPA points), printed on their
     // transcript. This migration's rows are replaced as a whole, so a second load never doubles them.
@@ -3518,7 +3535,7 @@ async function rollback(db, job, actor) {
           [made.map((k) => k.role_id), org]
         )).rowCount;
       } else if (keys.length === 1) {
-        const scoped = ["custom_section_entries", "students", "guardian_profiles", "guardians", "student_form_fields", "finance_payments", "finance_bill_assignments", "finance_bills", "finance_student_credits", "transport_student_assignments",
+        const scoped = ["class_placements", "custom_section_entries", "students", "guardian_profiles", "guardians", "student_form_fields", "finance_payments", "finance_bill_assignments", "finance_bills", "finance_student_credits", "transport_student_assignments",
           "transport_bus_schedules", "transport_stops", "transport_drivers", "transport_routes", "transport_buses", "archived_student_info", "graduation_year_groups"].includes(table) ? " AND organization_id = $2" : "";
         removed = (await client.query(`DELETE FROM ${table} WHERE ${keys[0]} = ANY($1::int[])${scoped}`, scoped ? [made.map((k) => k[keys[0]]), org] : [made.map((k) => k[keys[0]])])).rowCount;
       } else {

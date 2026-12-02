@@ -618,13 +618,7 @@ async function getOpenAssessments(db, organizationId, studentId, classId, termId
         AND COALESCE(a.is_active, TRUE) = TRUE
         AND (a.edit_window_start IS NULL OR a.edit_window_start <= NOW())
         AND ${assessmentSimple.stillOpenSql("a.")}
-        AND EXISTS (
-          SELECT 1
-            FROM student_subjects ss
-           WHERE ss.organization_id = $1
-             AND ss.student_id = $4
-             AND ss.subject_id = a.subject_id
-        )
+        AND ${require("../utils/studentSubjects").takesSql("$4::int", "a.subject_id", "$3")}
         AND COALESCE(salo.is_locked, FALSE) = FALSE
         AND (
           COALESCE(sa.submitted_count, 0) < GREATEST(COALESCE(a.max_attempts, 1), 1)
@@ -870,13 +864,12 @@ module.exports = {
                       u.last_name,
                       u.email,
                       ARRAY_AGG(DISTINCT subj.subject_name ORDER BY subj.subject_name) AS subject_names
-                 FROM student_subjects ss
-                 JOIN subjects subj ON subj.subject_id = ss.subject_id AND subj.organization_id = ss.organization_id
-                   AND subj.class_id = $3
+                 FROM subjects subj
                  JOIN user_subjects us ON us.subject_id = subj.subject_id
                  JOIN user_classes uc ON uc.user_id = us.user_id AND uc.class_id = $3
-                 JOIN users u ON u.user_id = us.user_id AND u.organization_id = ss.organization_id
-                WHERE ss.organization_id = $1 AND ss.student_id = $2
+                 JOIN users u ON u.user_id = us.user_id AND u.organization_id = subj.organization_id
+                WHERE subj.organization_id = $1 AND subj.class_id = $3
+                  AND ${require("../utils/studentSubjects").takesSql("$2::int", "subj.subject_id", require("../utils/studentSubjects").currentTermSql("$1"))}
                   AND LOWER(COALESCE(u.account_type::text, '')) = 'teacher'
                 GROUP BY u.user_id, u.first_name, u.last_name, u.email
                 ORDER BY u.last_name ASC, u.first_name ASC, u.user_id ASC`,
@@ -1372,12 +1365,7 @@ module.exports = {
             AND COALESCE(a.is_active, TRUE) = TRUE
             AND (a.edit_window_start IS NULL OR a.edit_window_start <= NOW())
             AND ${assessmentSimple.stillOpenSql("a.")}
-            AND EXISTS (
-              SELECT 1 FROM student_subjects ss
-               WHERE ss.organization_id = $1
-                 AND ss.student_id = $4
-                 AND ss.subject_id = a.subject_id
-            )
+            AND ${require("../utils/studentSubjects").takesSql("$4::int", "a.subject_id", "$5")}
           LIMIT 1`,
         [organizationId, assessmentId, effectiveClassId, studentId, selectedTerm.term_id]
       );
@@ -1736,13 +1724,7 @@ module.exports = {
             AND COALESCE(is_active, TRUE) = TRUE
             AND (edit_window_start IS NULL OR edit_window_start <= NOW())
             AND ${assessmentSimple.stillOpenSql("")}
-            AND EXISTS (
-              SELECT 1
-              FROM student_subjects ss
-              WHERE ss.organization_id = $2
-                AND ss.student_id = $5
-                AND ss.subject_id = assessments.subject_id
-            )
+            AND ${require("../utils/studentSubjects").takesSql("$5::int", "assessments.subject_id", "$4")}
           LIMIT 1`,
         [assessmentId, organizationId, effectiveClassId, selectedTerm.term_id, studentId]
       );
@@ -1862,13 +1844,7 @@ module.exports = {
             AND organization_id = $2
             AND class_id = $3
             AND term_id = $4
-            AND EXISTS (
-              SELECT 1
-              FROM student_subjects ss
-              WHERE ss.organization_id = $2
-                AND ss.student_id = $5
-                AND ss.subject_id = assessments.subject_id
-            )
+            AND ${require("../utils/studentSubjects").takesSql("$5::int", "assessments.subject_id", "$4")}
           LIMIT 1`,
         [assessmentId, organizationId, effectiveClassId, selectedTerm.term_id, studentId]
       );
@@ -2026,10 +2002,7 @@ module.exports = {
             AND COALESCE(is_active, TRUE) = TRUE
             AND (edit_window_start IS NULL OR edit_window_start <= NOW())
             AND ${assessmentSimple.stillOpenSql("")}
-            AND EXISTS (
-              SELECT 1 FROM student_subjects ss
-               WHERE ss.organization_id = $2 AND ss.student_id = $5 AND ss.subject_id = assessments.subject_id
-            )
+            AND ${require("../utils/studentSubjects").takesSql("$5::int", "assessments.subject_id", "$4")}
           LIMIT 1`,
         [assessmentId, organizationId, effectiveClassId, selectedTerm.term_id, studentId]
       );
@@ -2298,13 +2271,7 @@ module.exports = {
             AND COALESCE(is_active, TRUE) = TRUE
             AND (edit_window_start IS NULL OR edit_window_start <= NOW())
             AND ${assessmentSimple.stillOpenSql("")}
-            AND EXISTS (
-              SELECT 1
-              FROM student_subjects ss
-              WHERE ss.organization_id = $2
-                AND ss.student_id = $5
-                AND ss.subject_id = assessments.subject_id
-            )
+            AND ${require("../utils/studentSubjects").takesSql("$5::int", "assessments.subject_id", "$4")}
           LIMIT 1`,
         [assessmentId, organizationId, effectiveClassId, selectedTerm.term_id, studentId]
       );

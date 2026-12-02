@@ -71,6 +71,7 @@ async function removeUser(client, { organizationId, userId, removedBy }) {
 
   await client.query("DELETE FROM user_classes WHERE user_id = $1", [userId]);
   await client.query("DELETE FROM user_subjects WHERE user_id = $1", [userId]);
+  await require("./termStaff").sync(client, organizationId, { source: "staff_removed", changedBy: removedBy });
   await client.query("DELETE FROM user_permissions WHERE user_id = $1 AND organization_id = $2", [userId, organizationId]);
   if (snapshot.mailroomClasses.length) {
     await client.query("DELETE FROM user_mailroom_classes WHERE user_id = $1", [userId]);
@@ -165,6 +166,7 @@ async function restoreUser(client, { organizationId, userId }) {
       [userId, organizationId, snap.subjects]
     );
   }
+  await require("./termStaff").sync(client, organizationId, { source: "staff_restored" });
   const mailroom = (snap.mailroomClasses || []).filter((id) => liveClassIds.has(Number(id)));
   if (mailroom.length && (await tableExists(client, "user_mailroom_classes"))) {
     await client.query(

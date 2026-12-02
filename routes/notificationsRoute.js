@@ -267,7 +267,7 @@ async function buildStudentNotifications(db, { orgId, studentId, testingRoom = f
         WHERE a.organization_id = $1 AND a.class_id = $2 AND a.term_id = $3
           AND COALESCE(a.is_active, TRUE) = TRUE
           AND a.edit_window_start > NOW() AND a.edit_window_start <= NOW() + INTERVAL '14 days'
-          AND EXISTS (SELECT 1 FROM student_subjects ss WHERE ss.organization_id = $1 AND ss.student_id = $4 AND ss.subject_id = a.subject_id)
+          AND ${require("../utils/studentSubjects").takesSql("$4::int", "a.subject_id", "$3")}
           AND EXISTS (SELECT 1 FROM assessment_question_sets qs
                        WHERE qs.organization_id = $1 AND qs.assessment_id = a.assessment_id
                          AND LOWER(COALESCE(qs.review_status, 'pending')) = 'approved' AND COALESCE(qs.is_active, TRUE)

@@ -1609,6 +1609,13 @@
         line-height: 1.4;
         display: none;
       }
+      .future-term-empty {
+        grid-column: 1 / -1;
+        margin: 0;
+        font-size: 0.8rem;
+        color: var(--ink-500);
+        line-height: 1.45;
+      }
       .student-form .segmented-control:has(input[value="future"]:checked) ~ .future-term-helper,
       .future-enrollment-section[data-show="true"] + .future-term-helper { display: block; }
 
@@ -2460,14 +2467,17 @@
                   <span>Future Term</span>
                 </label>
               </div>
+              <% const _next = (typeof nextTerm !== 'undefined' && nextTerm) ? nextTerm : null;
+                 const _years = (typeof schoolYears !== 'undefined' && Array.isArray(schoolYears)) ? schoolYears : []; %>
               <div class="future-enrollment-section" id="futureEnrollmentSection-__INDEX__">
+                <% if (_years.length) { %>
                 <div class="form-field-group">
                   <label class="form-label">School Year</label>
                   <select class="form-input form-select" id="schoolYear-__INDEX__" name="schoolYearId___INDEX__" required>
                     <option value="">Select School Year</option>
-                    <% schoolYears.forEach(year => { %>
+                    <% _years.forEach(year => { %>
                       <option value="<%= year.school_year_id %>" data-terms='<%- JSON.stringify(year.terms) %>'
-                        <%= currentTerm && currentTerm.school_year_id == year.school_year_id ? 'selected' : '' %>>
+                        <%= _next && _next.school_year_id == year.school_year_id ? 'selected' : '' %>>
                         <%= year.year_label %>
                       </option>
                     <% }) %>
@@ -2475,13 +2485,16 @@
                 </div>
                 <div class="form-field-group">
                   <label class="form-label">Term</label>
-                  <select class="form-input form-select" id="term-__INDEX__" name="termId___INDEX__" required data-default-term="<%= currentTerm ? currentTerm.term_id : '' %>">
+                  <select class="form-input form-select" id="term-__INDEX__" name="termId___INDEX__" required data-default-term="<%= _next ? _next.term_id : '' %>">
                     <option value="">Select Term</option>
                   </select>
                 </div>
+                <% } else { %>
+                <p class="future-term-empty">No term after the current one is set up yet. Add the next term or school year in Management › School years &amp; terms, then come back.</p>
+                <% } %>
               </div>
               <div class="future-term-helper">
-                Choose the school year and term for pre-enrollment. The student will be registered but not placed in a class until that term opens.
+                Only terms that haven't started are listed. The student will be registered but not placed in a class until that term opens.
               </div>
             </div>
 

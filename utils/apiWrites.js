@@ -146,6 +146,7 @@ async function createStudent(access, body) {
       )).rows[0];
       if (enrollment) {
         await client.query(`INSERT INTO enrolled_students (enrollment_id, student_id, class_id) VALUES ($1, $2, $3)`, [enrollment.enrollment_id, studentId, cls.class_id]);
+        await require("./placements").reconcile(client, { organizationId, termId: term.term_id, studentIds: [studentId], source: "API" });
         await client.query(
           `INSERT INTO student_subjects (student_id, subject_id, organization_id, term_id)
            SELECT $1, s.subject_id, $2, $4 FROM subjects s

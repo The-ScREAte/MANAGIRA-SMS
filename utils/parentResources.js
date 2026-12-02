@@ -145,7 +145,7 @@ async function termSetsForChild(db, organizationId, studentId, classId, termId) 
           AND qs.show_on_parent_portal = TRUE AND COALESCE(qs.is_active, TRUE) AND COALESCE(a.is_active, TRUE)
           AND LOWER(COALESCE(qs.review_status, 'pending')) = 'approved'
           AND (qs.retake_student_id IS NULL OR qs.retake_student_id = $4)
-          AND EXISTS (SELECT 1 FROM student_subjects ss WHERE ss.organization_id = $1 AND ss.student_id = $4 AND ss.subject_id = a.subject_id)
+          AND ${require("./studentSubjects").takesSql("$4::int", "a.subject_id", "$3")}
         ORDER BY s.subject_name, a.title`,
       [organizationId, classId, termId, studentId]
     );

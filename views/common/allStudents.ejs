@@ -6,6 +6,8 @@
 %>
 
 <link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/classMove.css') %>" />
+<script src="<%= assetUrl('/js/classMoveDialog.js') %>"></script>
 <script src="<%= assetUrl('/js/listPager.js') %>"></script>
 <style>
   :root {
@@ -2239,7 +2241,7 @@
   var step2       = document.getElementById('asModalStep2');
   var confirmDetail = document.getElementById('asConfirmDetail');
   var changeArrow   = document.getElementById('asChangeArrow');
-  var _sid=null, _row=null, _card=null, _oldClassName='', _oldClassId='', _oldSchoolYearId='', _oldSchoolYearLabel='', _oldEmail='', _oldDisplayId='', _oldEditableId='', _studentIdToken=0, _studentIdTimer=null, _carryExistingSubjects=null, _carryExistingSubjectsClassId='';
+  var _sid=null, _row=null, _card=null, _oldClassName='', _oldClassId='', _oldSchoolYearId='', _oldSchoolYearLabel='', _oldEmail='', _oldDisplayId='', _oldEditableId='', _studentIdToken=0, _studentIdTimer=null, _carryExistingSubjects=null, _carryExistingSubjectsClassId='', _oldName='', _singleMove=null, _bulkMove=null;
 
   // A drawer starts under the app header (a page inside a frame has none: the frame is lifted by embedPopupLift.js).
   function asLift(el, open) {
@@ -2328,6 +2330,7 @@
       email=btn.dataset.email,
         displayId=btn.dataset.displayId, editableId=btn.dataset.editableId;
     _oldClassId=classId||'';
+    _oldName=name||'';
     _oldClassName=className||'—';
     _oldSchoolYearId=schoolYearId||'';
     _oldSchoolYearLabel=schoolYearLabel||'—';
@@ -2437,6 +2440,14 @@
   modalBack.addEventListener('click', function(){ step2.style.display='none'; step1.style.display=''; });
 
   modalSave.addEventListener('click', function(){
+    // A new class in the middle of the term: ask from which day and why, then come back here to save.
+    if ((modalSelect.value || '') !== _oldClassId && modalSelect.value && !_singleMove && window.ManagiraClassMove) {
+      window.ManagiraClassMove.ask({ names: [_oldName], count: 1, from: _oldClassName, to: modalSelect.options[modalSelect.selectedIndex].text }).then(function(move){
+        if (move === null) return;
+        _singleMove = move; modalSave.click();
+      });
+      return;
+    }
     var newClassId = modalSelect.value || '';
     var newSchoolYearId = modalYearSelect ? (modalYearSelect.value || '') : '';
     var newEmail = modalEmailInput ? String(modalEmailInput.value || '').trim().toLowerCase() : _oldEmail;
@@ -2463,6 +2474,7 @@
     if (hasEmailChange) payload.email = newEmail;
     if (hasIdChange) payload.customStudentId = newStudentIdValue;
     if (hasClassChange) payload.keepExistingSubjects = !!_carryExistingSubjects;
+    if (_singleMove) { if (hasClassChange) Object.assign(payload, _singleMove); _singleMove = null; }
 
     fetch('/common/students/'+_sid+'/update-details', {
       method:'POST',
@@ -3052,6 +3064,13 @@
   });
 
   bulkSave.addEventListener('click', function(){
+    if (chkClass.checked && selClass.value && !_bulkMove && window.ManagiraClassMove) {
+      window.ManagiraClassMove.ask({ count: selectedIds.size, names: [], to: selClass.options[selClass.selectedIndex].text }).then(function(move){
+        if (move === null) return;
+        _bulkMove = move; bulkSave.click();
+      });
+      return;
+    }
     var hasClass = chkClass.checked && selClass.value;
     var hasYear  = chkYear.checked  && selYear.value;
     var hasEmail = !!(chkEmail && chkEmail.checked);
@@ -3063,6 +3082,7 @@
     if (hasClass) payload.classId = selClass.value;
     if (hasYear)  payload.schoolYearId = selYear.value;
     if (hasClass) payload.keepExistingSubjects = !!bulkKeepExistingSubjects;
+    if (_bulkMove) { if (hasClass) Object.assign(payload, _bulkMove); _bulkMove = null; }
     if (hasEmail) {
       var studentEmails = {};
       Array.from(bulkEmailList ? bulkEmailList.querySelectorAll('.as-bulk-email-input') : []).forEach(function(input) {

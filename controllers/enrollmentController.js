@@ -191,23 +191,10 @@ const enrollmentController = {
         txClient = await db.connect();
         await txClient.query('BEGIN');
     
-        // Check for existing enrollment
-        const existingEnrollmentRes = await txClient.query(`
-          SELECT enrollment_id FROM enrollments
-          WHERE school_year_id = $1 AND term_id = $2 AND organization_id = $3
-        `, [schoolYearId, termId, organizationId]);
-    
-        let enrollmentId;
-        if (existingEnrollmentRes.rows.length > 0) {
-          enrollmentId = existingEnrollmentRes.rows[0].enrollment_id;
-        } else {
-          const newEnrollmentRes = await txClient.query(`
-            INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at)
-            VALUES ($1, $2, $3, NOW())
-            RETURNING enrollment_id
-          `, [schoolYearId, termId, organizationId]);
-          enrollmentId = newEnrollmentRes.rows[0].enrollment_id;
-        }
+        // The term's one enrollment (found, or made once however many saves ask at the same time)
+        const keeper = require('../utils/enrollmentKeeper');
+        const enrollmentId = await keeper.enrollmentFor(txClient, organizationId, { term_id: Number(termId), school_year_id: Number(schoolYearId) });
+        const addedStudentIds = [];
     
         // Insert any new classes (avoid duplicates) -- only org-owned
         for (const classId of normalizedClassIds) {
@@ -239,10 +226,15 @@ const enrollmentController = {
                 INSERT INTO enrolled_students (enrollment_id, student_id, class_id)
                 VALUES ($1, $2, $3)
               `, [enrollmentId, studentIdNum, classIdNum]);
+              addedStudentIds.push(studentIdNum);
             }
           }
         }
-    
+        // Each pupil's place in the term, from today (or the term's first day if it hasn't begun)
+        await require('../utils/placements').reconcile(txClient, {
+          organizationId, termId: Number(termId), studentIds: addedStudentIds, changedBy: req.session.user?.user_id || req.session.userId || null, source: 'enrollment',
+        });
+
         await txClient.query('COMMIT');
 
         // I1 — notify class teachers of new enrollment(s)
@@ -529,6 +521,11 @@ const enrollmentController = {
           // Org-bound: the enrollment is already validated above, and the
           // class/student ids being reinserted have all been validated to
           // belong to this org.
+          // Where everyone is now goes on record first, so the rewrite below shows as moves, not as new places.
+          const placementsLib = require('../utils/placements');
+          const modifiedTerm = (await txClient.query(`SELECT term_id FROM enrollments WHERE enrollment_id = $1 AND organization_id = $2`, [enrollmentId, organizationId])).rows[0];
+          const modifiedTermId = modifiedTerm ? Number(modifiedTerm.term_id) : null;
+          if (modifiedTermId) await placementsLib.reconcile(txClient, { organizationId, termId: modifiedTermId, baselineOnly: true, source: 'enrollment' });
           await txClient.query('DELETE FROM enrolled_classes WHERE enrollment_id = $1', [enrollmentId]);
           await txClient.query('DELETE FROM enrolled_students WHERE enrollment_id = $1', [enrollmentId]);
       
@@ -556,6 +553,12 @@ const enrollmentController = {
             }
           }
       
+          if (modifiedTermId) {
+            await placementsLib.reconcile(txClient, {
+              organizationId, termId: modifiedTermId, changedBy: req.session.user?.user_id || req.session.userId || null, source: 'enrollment',
+              endReason: 'Other', endNote: 'Taken out of the term\'s enrollment',
+            });
+          }
           await txClient.query('COMMIT');
           req.flash('success', 'Enrollment modified successfully.');
           res.status(200).json({ success: true, message: 'Enrollment modified successfully.' });
@@ -609,6 +612,10 @@ const enrollmentController = {
 
             // Delete enrolled students
             await txClient.query(`DELETE FROM enrolled_students WHERE enrollment_id = $1`, [enrollmentId]);
+            // Its placement history goes with it (a term holding records can't be deleted at all)
+            if (enrollmentTerm.rows[0] && enrollmentTerm.rows[0].term_id) {
+              await require('../utils/placements').forget(txClient, { organizationId, termId: enrollmentTerm.rows[0].term_id });
+            }
 
             // Delete enrolled classes
             await txClient.query(`DELETE FROM enrolled_classes WHERE enrollment_id = $1`, [enrollmentId]);
@@ -711,18 +718,15 @@ const enrollmentController = {
                       u.account_type,
                       subj.subject_name,
                       FALSE AS student_scope
-                   FROM student_subjects ss
-                   JOIN subjects subj
-                     ON subj.subject_id = ss.subject_id
-                    AND subj.organization_id = ss.organization_id
-                    AND subj.class_id = $3
+                   FROM subjects subj
                    JOIN user_subjects us ON us.subject_id = subj.subject_id
                    JOIN users u
                      ON u.user_id = us.user_id
-                    AND u.organization_id = ss.organization_id
+                    AND u.organization_id = subj.organization_id
                    LEFT JOIN classes c ON c.class_id = subj.class_id
-                   WHERE ss.organization_id = $2
-                     AND ss.student_id = $4
+                   WHERE subj.organization_id = $2
+                     AND subj.class_id = $3
+                     AND ${require("../utils/studentSubjects").takesSql("$4::int", "subj.subject_id", require("../utils/studentSubjects").currentTermSql("$2"))}
                      AND LOWER(COALESCE(u.account_type::text, '')) = 'teacher'
                      AND (
                        u.first_name ILIKE $1 ESCAPE '\\'
@@ -746,14 +750,11 @@ const enrollmentController = {
                       NULL::text AS account_type,
                       subj.subject_name,
                       TRUE AS student_scope
-                   FROM student_subjects ss
-                   JOIN subjects subj
-                     ON subj.subject_id = ss.subject_id
-                    AND subj.organization_id = ss.organization_id
-                    AND subj.class_id = $3
+                   FROM subjects subj
                    LEFT JOIN classes c ON c.class_id = subj.class_id
-                   WHERE ss.organization_id = $2
-                     AND ss.student_id = $4
+                   WHERE subj.organization_id = $2
+                     AND subj.class_id = $3
+                     AND ${require("../utils/studentSubjects").takesSql("$4::int", "subj.subject_id", require("../utils/studentSubjects").currentTermSql("$2"))}
                      AND subj.subject_name ILIKE $1 ESCAPE '\\'
                    ORDER BY subj.subject_name
                    LIMIT 20`,

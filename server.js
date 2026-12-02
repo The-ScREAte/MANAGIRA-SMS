@@ -455,7 +455,9 @@ const MIRA_INTERNAL_URL = process.env.MIRA_INTERNAL_URL || `http://localhost:${p
 const miraProxy = createProxyMiddleware({
   target: MIRA_INTERNAL_URL,
   changeOrigin: true,
-  ws: true,
+  // No websockets: Mira streams over plain HTTP. With ws on, every upgrade
+  // request to any host was handed to this proxy.
+  ws: false,
   // Quiet: only problems are logged, not "proxy created".
   logger: { info() {}, log() {}, debug() {}, warn: (...a) => console.warn(...a), error: (...a) => console.error(...a) },
 });
@@ -1754,8 +1756,9 @@ const logStartupDbStatus = async () => {
     await require("./utils/assessmentApproval").whenColumnsChecked();
     // Product tour captures ready before the first visitor asks for one.
     setTimeout(() => require("./controllers/appDemoController").warmCaptures(), 5000).unref();
-    // Idempotent: adds the 'Driver' user_role enum value if it isn't there yet.
-    await db.query(`ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'Driver'`);
+    // Adds the 'Driver' user_role enum value if it isn't there yet (read first: ALTER TYPE locks the type).
+    const driverRole = await db.query(`SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname = 'user_role' AND e.enumlabel = 'Driver'`);
+    if (!driverRole.rowCount) await db.query(`ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'Driver'`);
     // What the first dashboard after a start does once (its tables made if missing, which columns
     // and tables exist), done now and side by side: the first person to sign in doesn't wait for
     // it, which matters most on a database across the internet (a development server's).
@@ -1767,6 +1770,8 @@ const logStartupDbStatus = async () => {
       require("./utils/staffRoles").ready(db),
       require("./utils/customForms").ready(db),
       require("./utils/dataMigration").ready(db),
+      // Whether the per-term subject choices exist (who takes a subject), and noticed once a migration adds them.
+      require("./utils/studentSubjects").watch(db),
       // The help center's tables and article sync, once now instead of on the first visitor's request.
       require("./utils/documentationCenter").ensureDocumentationSchema(db),
     ]);
@@ -1781,6 +1786,8 @@ const logStartupDbStatus = async () => {
 const startServer = (port) => {
   const server = app.listen(port, () => {
     logServerHostInfo(port);
+    // Exchange rates load now, in the background: no page waits for them.
+    require("./utils/currencyLocalization").warmExchangeRates();
     logStartupDbStatus();
     require("./utils/smsWebhookAuth").logIfSecretNeeded(db);
   });

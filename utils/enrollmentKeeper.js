@@ -9,11 +9,17 @@
 //   (`ensureCurrentTermEnrollment`); a student who has attendance, scores or a report card in a term
 //   is enrolled in that term (`ensureEnrollmentWhereRecordsExist`). A student already enrolled in a
 //   later term (a future intake) is left as they are.
+// - One enrollment per school per term (unique index `enrollments_one_per_term`, migration
+//   2027-01-24): every writer gets it through `enrollmentFor`, never its own INSERT.
+// - Wherever a pupil's class in a term starts, changes or ends, `utils/placements.js` records it
+//   (dates and reason) in the same transaction; enrolled_students.class_id stays the class now.
 // `db` is a pool or a client.
+
+const placements = require("./placements");
 
 async function currentTerm(db, organizationId) {
   const { rows } = await db.query(
-    `SELECT t.term_id, t.school_year_id, t.start_date
+    `SELECT t.term_id, t.school_year_id, t.start_date, to_char(t.start_date, 'YYYY-MM-DD') AS s, to_char(t.end_date, 'YYYY-MM-DD') AS e
        FROM terms t JOIN school_years sy ON sy.id = t.school_year_id AND sy.organization_id = t.organization_id
       WHERE t.organization_id = $1 AND t.current = TRUE AND sy.current = TRUE
       ORDER BY t.start_date DESC LIMIT 1`,
@@ -35,23 +41,73 @@ async function termForYear(db, organizationId, yearId) {
   return rows[0] || null;
 }
 
-async function enrollmentFor(db, organizationId, term) {
-  const found = await db.query(
-    `SELECT enrollment_id FROM enrollments WHERE organization_id = $1 AND term_id = $2 ORDER BY enrollment_id LIMIT 1`,
-    [organizationId, term.term_id]
-  );
-  if (found.rows.length) return found.rows[0].enrollment_id;
-  const created = await db.query(
-    `INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at) VALUES ($1, $2, $3, NOW()) RETURNING enrollment_id`,
-    [term.school_year_id, term.term_id, organizationId]
-  );
-  return created.rows[0].enrollment_id;
+// The index that holds a term to one enrollment; once seen it stays seen (migrations only add).
+let oneEnrollmentIndex = false;
+async function hasOneEnrollmentIndex(db) {
+  if (oneEnrollmentIndex) return true;
+  const { rows } = await db.query(`SELECT to_regclass('public.enrollments_one_per_term') IS NOT NULL AS there`);
+  if (rows[0] && rows[0].there) oneEnrollmentIndex = true;
+  return oneEnrollmentIndex;
+}
+
+async function isInsideTransaction(db) {
+  if (typeof db.release !== "function") return false;
+  const { rows } = await db.query(`SELECT now() <> statement_timestamp() AS inside`);
+  return Boolean(rows[0] && rows[0].inside);
+}
+
+// The term's enrollment: found, or made once however many saves ask at the same moment. With the
+// unique index it is INSERT ... ON CONFLICT DO NOTHING then a read; before the index exists, a
+// transaction-level advisory lock on (school, term) makes them take turns. `term` is
+// { term_id, school_year_id }. (`useIndex: false` is for tests: it takes the lock path.)
+async function enrollmentFor(db, organizationId, term, { useIndex = true } = {}) {
+  const find = async (client) => {
+    const found = await client.query(
+      `SELECT enrollment_id FROM enrollments WHERE organization_id = $1 AND term_id = $2 ORDER BY enrollment_id LIMIT 1`,
+      [organizationId, term.term_id]
+    );
+    return found.rows.length ? found.rows[0].enrollment_id : null;
+  };
+  const existing = await find(db);
+  if (existing) return existing;
+  if (useIndex && await hasOneEnrollmentIndex(db)) {
+    await db.query(
+      `INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at) VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (organization_id, term_id) DO NOTHING`,
+      [term.school_year_id, term.term_id, organizationId]
+    );
+    return find(db);
+  }
+  // No index yet: take turns. Inside the caller's transaction the lock is held until it ends.
+  const locked = async (client) => {
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`enrollment:${organizationId}:${term.term_id}`]);
+    const again = await find(client);
+    if (again) return again;
+    const created = await client.query(
+      `INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at) VALUES ($1, $2, $3, NOW()) RETURNING enrollment_id`,
+      [term.school_year_id, term.term_id, organizationId]
+    );
+    return created.rows[0].enrollment_id;
+  };
+  if (await isInsideTransaction(db)) return locked(db);
+  const own = typeof db.release === "function" ? db : await db.connect();
+  try {
+    await own.query("BEGIN");
+    const id = await locked(own);
+    await own.query("COMMIT");
+    return id;
+  } catch (error) {
+    await own.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    if (own !== db) own.release();
+  }
 }
 
 // Edit Student / bulk edit with a school year: enroll these students in that year's term, only
 // adding. A student already in the term keeps their place (and takes the new class only when one
 // was chosen); every other enrollment they have stays exactly as it was.
-async function enrollStudentsInYear(db, { organizationId, yearId, studentIds, classId = null }) {
+async function enrollStudentsInYear(db, { organizationId, yearId, studentIds, classId = null, placement = {} }) {
   const term = await termForYear(db, organizationId, yearId);
   if (!term) {
     const error = new Error("That school year has no terms yet. Add a term to it first, then enroll the student.");
@@ -61,6 +117,8 @@ async function enrollStudentsInYear(db, { organizationId, yearId, studentIds, cl
   const enrollmentId = await enrollmentFor(db, organizationId, term);
   const ids = (studentIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0);
   if (!ids.length) return { termId: term.term_id, enrollmentId, added: 0 };
+  // A pupil already in the term and about to take another class: write down where they are first.
+  if (classId) await placements.reconcile(db, { organizationId, termId: term.term_id, studentIds: ids, baselineOnly: true, source: placement.source });
   const added = await db.query(
     `INSERT INTO enrolled_students (enrollment_id, student_id, class_id)
      SELECT $1, s.student_id, COALESCE($4::int, s.class_id)
@@ -74,16 +132,19 @@ async function enrollStudentsInYear(db, { organizationId, yearId, studentIds, cl
       [enrollmentId, classId, ids]
     );
   }
+  await placements.reconcile(db, { organizationId, termId: term.term_id, studentIds: ids, ...placement });
   return { termId: term.term_id, enrollmentId, added: added.rowCount || 0 };
 }
 
 // A class change moves the student in the school's CURRENT term only: earlier terms keep the class
 // they had (report cards and transcripts show it), later terms are planned separately.
-async function moveStudentsToClassInCurrentTerm(db, { organizationId, studentIds, classId }) {
+// `placement` ({ start, reason, note, changedBy, source }): from which day, and why (placement history).
+async function moveStudentsToClassInCurrentTerm(db, { organizationId, studentIds, classId, placement = {} }) {
   const ids = (studentIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0);
   if (!ids.length || !classId) return 0;
   const term = await currentTerm(db, organizationId);
   if (!term) return 0;
+  await placements.reconcile(db, { organizationId, termId: term.term_id, studentIds: ids, baselineOnly: true, source: placement.source });
   const result = await db.query(
     `UPDATE enrolled_students es SET class_id = $1
        FROM enrollments e
@@ -91,13 +152,16 @@ async function moveStudentsToClassInCurrentTerm(db, { organizationId, studentIds
         AND es.student_id = ANY($4::int[]) AND es.class_id IS DISTINCT FROM $1`,
     [classId, organizationId, term.term_id, ids]
   );
+  if (result.rowCount) await placements.reconcile(db, { organizationId, termId: term.term_id, studentIds: ids, ...placement });
   return result.rowCount || 0;
 }
 
 // Every active student with a class is enrolled in the current term. Add-only.
 // neverEnrolledOnly: only students who have no enrollment anywhere (the nightly sweep, which must not
 // undo a deliberate removal from a term).
-async function ensureCurrentTermEnrollment(db, organizationId, { studentIds = null, neverEnrolledOnly = false } = {}) {
+// placementStart: 'today' (a pupil enrolled now, the nightly sweep) or 'termStart' (a term that has just
+// become the current one carries everyone over from its first day).
+async function ensureCurrentTermEnrollment(db, organizationId, { studentIds = null, neverEnrolledOnly = false, placementStart = "today" } = {}) {
   const term = await currentTerm(db, organizationId);
   if (!term) return { added: 0, termId: null };
   const ids = Array.isArray(studentIds) ? studentIds.map(Number).filter((id) => Number.isInteger(id) && id > 0) : null;
@@ -123,6 +187,9 @@ async function ensureCurrentTermEnrollment(db, organizationId, { studentIds = nu
      ON CONFLICT (enrollment_id, student_id) DO NOTHING`,
     [enrollmentId, organizationId, needs.rows.map((r) => Number(r.student_id))]
   );
+  if (result.rowCount) {
+    await placements.reconcile(db, { organizationId, termId: term.term_id, studentIds: needs.rows.map((r) => Number(r.student_id)), start: placementStart, source: "enrollment keeper" });
+  }
   return { added: result.rowCount || 0, termId: term.term_id };
 }
 
@@ -145,6 +212,7 @@ async function ensureEnrollmentWhereRecordsExist(db, organizationId) {
   );
   let added = 0;
   const termRows = new Map();
+  const placedByTerm = new Map();
   for (const row of rows) {
     if (!termRows.has(row.term_id)) {
       const t = await db.query(`SELECT term_id, school_year_id FROM terms WHERE term_id = $1 AND organization_id = $2`, [row.term_id, organizationId]);
@@ -158,6 +226,14 @@ async function ensureEnrollmentWhereRecordsExist(db, organizationId) {
       [enrollmentId, row.student_id, row.class_id]
     );
     added += r.rowCount || 0;
+    if (r.rowCount) {
+      if (!placedByTerm.has(row.term_id)) placedByTerm.set(row.term_id, []);
+      placedByTerm.get(row.term_id).push(Number(row.student_id));
+    }
+  }
+  // Their class there is on the record from the term's first day.
+  for (const [termId, studentIds] of placedByTerm) {
+    await placements.reconcile(db, { organizationId, termId, studentIds, start: "termStart", source: "enrollment keeper" });
   }
   return { added };
 }
@@ -197,6 +273,6 @@ async function enrollNewClasses(db, organizationId, classIds) {
 }
 
 module.exports = {
-  enrollNewClasses, currentTerm, termForYear, enrollStudentsInYear, moveStudentsToClassInCurrentTerm,
+  enrollNewClasses, currentTerm, termForYear, enrollmentFor, enrollStudentsInYear, moveStudentsToClassInCurrentTerm,
   ensureCurrentTermEnrollment, ensureEnrollmentWhereRecordsExist, keepEveryoneEnrolled,
 };

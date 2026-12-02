@@ -334,7 +334,9 @@ async function testsFor(db, organizationId, students, next) {
   ), { rows: [] });
   if (!rows.length) return new Map();
   const takes = await safe(db.query(
-    `SELECT student_id, subject_id FROM student_subjects WHERE organization_id = $1 AND student_id = ANY($2::int[]) AND subject_id = ANY($3::int[])`,
+    `SELECT st.student_id, sb.subject_id
+       FROM unnest($2::int[]) AS st(student_id) CROSS JOIN unnest($3::int[]) AS sb(subject_id)
+      WHERE ${require("./studentSubjects").takesSql("st.student_id", "sb.subject_id", require("./studentSubjects").currentTermSql("$1"))}`,
     [organizationId, students.map((student) => student.id), [...new Set(rows.map((row) => Number(row.subject_id)))]]
   ), { rows: [] });
   const taking = new Set(takes.rows.map((row) => `${row.student_id}:${row.subject_id}`));

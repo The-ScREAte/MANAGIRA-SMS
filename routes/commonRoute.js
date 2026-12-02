@@ -731,6 +731,12 @@ module.exports = (db) => {
     commonValidation.validateAddClassResult,
     (req, res) => commonController.addClass(req, res, db)
   );
+  router.get(
+    "/subjectTakers/pupils",
+    isAuthenticated,
+    requirePermission(PERMISSIONS.MANAGE_CLASSES_SUBJECTS),
+    (req, res) => commonController.subjectTakerPupils(req, res, db)
+  );
   router.post(
     "/addSubject",
     isAuthenticated,
@@ -1088,6 +1094,15 @@ module.exports = (db) => {
   router.get("/allStudents", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MANAGE_STUDENTS), (req, res) =>
     commonController.allStudents(req, res, db)
   );
+
+  // What the "move to another class" dialog needs (feature class_placements)
+  router.get("/class-move/info", isAuthenticated, requirePermission(PERMISSIONS.STUDENTS_EDIT), async (req, res) => {
+    try {
+      res.json(await require("../utils/placements").moveInfo(db, req.session.organizationId));
+    } catch (error) {
+      res.json({ on: false });
+    }
+  });
 
   // Change student class (AJAX)
   router.post("/students/:studentId/change-class", isAuthenticated, express.json(), requirePermission(PERMISSIONS.STUDENTS_EDIT), (req, res) =>

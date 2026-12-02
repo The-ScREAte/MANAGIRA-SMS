@@ -117,4 +117,47 @@ async function checkSchool(db, organizationId) {
   return findings;
 }
 
+// Subject choices (utils/studentSubjects.js): a pupil listed for a subject in a term is enrolled in that
+// subject's class that term. Kept apart from CHECKS above so it merges on its own; reads the per-term
+// tables made by 2027-01-24_subject_takers.sql, so it reports "could not be checked" before they exist.
+const SUBJECT_CHOICE_CHECK = {
+  key: "subject-choices-in-class",
+  title: "Subject choices point to a class the pupil is enrolled in that term",
+  sql: `SELECT COUNT(*)::int AS n
+          FROM subject_term_students st
+          JOIN subjects sub ON sub.subject_id = st.subject_id
+         WHERE st.organization_id = $1
+           AND NOT EXISTS (SELECT 1 FROM enrolled_students es JOIN enrollments e ON e.enrollment_id = es.enrollment_id
+                            WHERE es.student_id = st.student_id AND es.class_id = sub.class_id AND e.term_id = st.term_id)`,
+  bad: (row) => Number(row.n) > 0,
+  say: (row) => `${row.n} subject choices point to a class the pupil is not enrolled in for that term.`,
+};
+CHECKS.push(SUBJECT_CHOICE_CHECK);
+
 module.exports = { CHECKS, checkSchool };
+
+// One enrollment per term, one class per pupil per term. Kept apart from the list above so the two
+// groups of checks grow independently; they join CHECKS here.
+const ENROLLMENT_CHECKS = [
+  {
+    key: "one-enrollment-per-term",
+    title: "Each term has one enrollment",
+    sql: `SELECT COUNT(*)::int AS n FROM (
+            SELECT 1 FROM enrollments WHERE organization_id = $1 AND term_id IS NOT NULL GROUP BY term_id HAVING COUNT(*) > 1) d`,
+    bad: (row) => Number(row.n) > 0,
+    say: (row) => `${row.n} terms have more than one enrollment (scripts/mergeDuplicateEnrollments.js merges them).`,
+  },
+  {
+    key: "one-class-per-student-per-term",
+    title: "A student is in one class in a term",
+    sql: `SELECT COUNT(*)::int AS n FROM (
+            SELECT es.student_id, e.term_id
+              FROM enrolled_students es JOIN enrollments e ON e.enrollment_id = es.enrollment_id
+             WHERE e.organization_id = $1 AND e.term_id IS NOT NULL
+             GROUP BY es.student_id, e.term_id HAVING COUNT(DISTINCT es.class_id) > 1) d`,
+    bad: (row) => Number(row.n) > 0,
+    say: (row) => `${row.n} students are in two classes in the same term.`,
+  },
+];
+CHECKS.push(...ENROLLMENT_CHECKS);
+module.exports.ENROLLMENT_CHECKS = ENROLLMENT_CHECKS;

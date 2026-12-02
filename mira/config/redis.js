@@ -36,9 +36,14 @@ function prefixed(key) {
   return `${KEY_PREFIX}:${key}`;
 }
 
+// BullMQ 6 runs on the node-redis client Mira already uses (ioredis isn't
+// installed): each queue or worker gets a client of its own, which BullMQ
+// connects and duplicates for a worker's blocking connection.
 function bullConnectionOptions() {
   if (!REDIS_URL) return null;
-  return { url: REDIS_URL };
+  const client = require("redis").createClient({ url: REDIS_URL });
+  client.on("error", (err) => console.error("[mira/bullmq] redis error", err.message));
+  return client;
 }
 
 module.exports = { getRedisClient, prefixed, bullConnectionOptions, REDIS_URL_CONFIGURED: !!REDIS_URL };

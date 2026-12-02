@@ -5,8 +5,39 @@
 // etc.) - called lazily on first use, not eagerly at boot.
 let schemaReady = false;
 
+// Everything below, as it is once set up. Read first: ALTER TABLE and CREATE INDEX lock their table even
+// when there is nothing to do, and every new server used to run all of them.
+const CORE = ["mira_chats", "mira_chats_tenant_user_idx", "mira_chat_messages", "mira_chat_messages_chat_idx",
+  "mira_tool_call_log", "mira_tool_call_log_tenant_idx", "mira_usage_ledger", "mira_usage_ledger_tenant_day_idx",
+  "mira_tenant_limits", "mira_user_preferences", "mira_previews", "mira_previews_chat_idx"];
+const VECTOR = ["mira_embeddings", "mira_embeddings_tenant_idx", "mira_embeddings_vector_idx"];
+const COLUMNS = [["mira_chats", "pinned"], ["mira_chat_messages", "class_scope"], ["mira_chat_messages", "feedback"]];
+
+async function alreadySetUp(db) {
+  try {
+    const { rows } = await db.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM unnest($1::text[]) r WHERE to_regclass('public.' || r) IS NOT NULL) AS core,
+         (SELECT COUNT(*)::int FROM unnest($2::text[]) r WHERE to_regclass('public.' || r) IS NOT NULL) AS vector,
+         (SELECT COUNT(*)::int FROM information_schema.columns c
+            JOIN unnest($3::text[], $4::text[]) AS w(t, col) ON c.table_name = w.t AND c.column_name = w.col
+           WHERE c.table_schema = 'public') AS columns,
+         EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') AS vector_available`,
+      [CORE, VECTOR, COLUMNS.map((c) => c[0]), COLUMNS.map((c) => c[1])]
+    );
+    const r = rows[0] || {};
+    return r.core === CORE.length && r.columns === COLUMNS.length && (r.vector === VECTOR.length || !r.vector_available);
+  } catch (_) {
+    return false;
+  }
+}
+
 async function ensureMiraSchema(db) {
   if (schemaReady) return;
+  if (await alreadySetUp(db)) {
+    schemaReady = true;
+    return;
+  }
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS mira_chats (

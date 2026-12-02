@@ -1141,6 +1141,37 @@ function getStudentIdEditorValue(student = {}, studentIdSettings = {}) {
   return systemIdText.padStart(Math.max(3, systemIdText.length), '0');
 }
 
+// "Who takes this new subject?" (feature subject_takers_prompt): asked when a subject is added to a class
+// that has pupils this term; the answer is saved with the subject (utils/studentSubjects.js).
+function subjectTakersPromptOn(organizationId) {
+  return require("../utils/shards/features").isOn("subject_takers_prompt", { organizationId: Number(organizationId) })
+    && require("../utils/studentSubjects").ready();
+}
+
+// A value the form sent for one subject: `takers[s0]` (never a bare number as a key: the body parser turns
+// numeric keys into a compacted array and a subject with no question would shift the others).
+function subjectTakerPick(source, index) {
+  if (source == null || typeof source !== "object" || Array.isArray(source)) return undefined;
+  return source[`s${index}`];
+}
+
+function subjectTakerChoice(body, index) {
+  const mode = String(subjectTakerPick(body.takers, index) || "").toLowerCase();
+  const raw = subjectTakerPick(body.takerStudents, index);
+  const ids = [].concat(raw == null ? [] : raw).map(Number).filter((id) => Number.isInteger(id) && id > 0);
+  return { mode: ["all", "some", "none"].includes(mode) ? mode : "all", ids };
+}
+
+// Saves who takes a subject that was just added to `classId`, only where the class has pupils this term.
+async function saveNewSubjectTakers(client, { organizationId, subjectId, classId, termId, choice }) {
+  if (!termId) return;
+  const pupils = await require("../utils/studentSubjects").pupilsOfClasses(client, organizationId, termId, [Number(classId)]);
+  if (!pupils.length) return;
+  await require("../utils/studentSubjects").setSubjectTakers(client, {
+    organizationId, subjectId, classId: Number(classId), termId, mode: choice.mode, studentIds: choice.ids,
+  });
+}
+
 function normalizeSubjectCarryoverKey(subjectName = '') {
   return String(subjectName || '')
     .trim()
@@ -1150,17 +1181,25 @@ function normalizeSubjectCarryoverKey(subjectName = '') {
     .trim();
 }
 
-async function getStudentAssignedSubjects(dbClient, organizationId, studentId) {
-  const result = await dbClient.query(
-    `SELECT ss.subject_id, s.subject_name
-       FROM student_subjects ss
-       INNER JOIN subjects s ON s.subject_id = ss.subject_id
-      WHERE ss.student_id = $1 AND ss.organization_id = $2
-      ORDER BY s.subject_name ASC`,
-    [studentId, organizationId]
+// The subjects a pupil has in the class they are leaving: their own list there and, this term, what was
+// chosen for them. `classId` is that class; without it, every class but `exceptClassId`.
+async function getStudentAssignedSubjects(dbClient, organizationId, studentId, { classId = null, exceptClassId = null, termId = null } = {}) {
+  const filter = `s.organization_id = $1 AND ($3::int IS NULL OR s.class_id = $3) AND ($4::int IS NULL OR s.class_id <> $4)`;
+  const own = await dbClient.query(
+    `SELECT s.subject_id, s.subject_name FROM subjects s
+      WHERE ${filter} AND EXISTS (SELECT 1 FROM student_subjects ss WHERE ss.student_id = $2 AND ss.subject_id = s.subject_id)`,
+    [organizationId, studentId, classId, exceptClassId]
   );
-
-  return result.rows;
+  const rows = [...own.rows];
+  if (termId && require("../utils/studentSubjects").ready()) {
+    const chosen = await dbClient.query(
+      `SELECT s.subject_id, s.subject_name FROM subjects s
+        WHERE ${filter} AND EXISTS (SELECT 1 FROM subject_term_students x WHERE x.student_id = $2 AND x.subject_id = s.subject_id AND x.term_id = $5)`,
+      [organizationId, studentId, classId, exceptClassId, termId]
+    );
+    chosen.rows.forEach((row) => { if (!rows.some((r) => Number(r.subject_id) === Number(row.subject_id))) rows.push(row); });
+  }
+  return rows.sort((a, b) => String(a.subject_name).localeCompare(String(b.subject_name)));
 }
 
 async function getClassSubjectsForCarryover(dbClient, organizationId, classId) {
@@ -1209,19 +1248,9 @@ function mapSubjectsForNewClass(previousSubjects = [], targetClassSubjects = [])
   };
 }
 
-async function replaceStudentSubjects(dbClient, organizationId, studentId, subjectIds = []) {
-  await dbClient.query(
-    `DELETE FROM student_subjects WHERE student_id = $1 AND organization_id = $2`,
-    [studentId, organizationId]
-  );
-
-  for (const subjectId of subjectIds) {
-    await dbClient.query(
-      `INSERT INTO student_subjects (student_id, subject_id, organization_id)
-       VALUES ($1, $2, $3)`,
-      [studentId, subjectId, organizationId]
-    );
-  }
+// Sets a pupil's own subject list for ONE class (utils/studentSubjects.js): other classes' lists stay.
+function replaceStudentSubjects(dbClient, organizationId, studentId, subjectIds = [], classId) {
+  return require("../utils/studentSubjects").replaceOwnList(dbClient, organizationId, studentId, subjectIds, classId);
 }
 
 async function carryStudentSubjectsToClass(dbClient, {
@@ -1239,10 +1268,28 @@ async function carryStudentSubjectsToClass(dbClient, {
     };
   }
 
-  const previousSubjects = await getStudentAssignedSubjects(dbClient, organizationId, Number(studentId));
+  const subjectsRule = require("../utils/studentSubjects");
+  const termId = await subjectsRule.currentTermId(dbClient, organizationId).catch(() => null);
+  // The class they are leaving: their latest earlier class (the move has already changed this term's).
+  const earlier = await dbClient.query(
+    `SELECT es.class_id FROM enrolled_students es
+       JOIN enrollments e ON e.enrollment_id = es.enrollment_id
+       JOIN terms t ON t.term_id = e.term_id
+      WHERE es.student_id = $1 AND e.organization_id = $2 AND es.class_id <> $3
+      ORDER BY t.start_date DESC LIMIT 1`,
+    [Number(studentId), organizationId, Number(newClassId)]
+  );
+  const oldClassId = earlier.rows[0] ? Number(earlier.rows[0].class_id) : null;
+  const previousSubjects = await getStudentAssignedSubjects(dbClient, organizationId, Number(studentId), {
+    classId: oldClassId,
+    exceptClassId: oldClassId ? null : Number(newClassId),
+    termId: oldClassId ? termId : null,
+  });
+  // A pupil who is no longer in the old class this term has no choices left in it.
+  if (oldClassId && termId) await subjectsRule.leaveClass(dbClient, { organizationId, studentId: Number(studentId), classId: oldClassId, termId });
 
   if (!keepExistingSubjects) {
-    await replaceStudentSubjects(dbClient, organizationId, Number(studentId), []);
+    await replaceStudentSubjects(dbClient, organizationId, Number(studentId), [], Number(newClassId));
     return {
       keptSubjects: false,
       assignedSubjectIds: [],
@@ -1255,7 +1302,10 @@ async function carryStudentSubjectsToClass(dbClient, {
   const { matchedSubjects, unmatchedSubjectNames } = mapSubjectsForNewClass(previousSubjects, targetClassSubjects);
   const assignedSubjectIds = matchedSubjects.map((subject) => subject.subject_id);
 
-  await replaceStudentSubjects(dbClient, organizationId, Number(studentId), assignedSubjectIds);
+  await replaceStudentSubjects(dbClient, organizationId, Number(studentId), assignedSubjectIds, Number(newClassId));
+  if (termId && assignedSubjectIds.length) {
+    await subjectsRule.setPupilSubjects(dbClient, { organizationId, studentId: Number(studentId), classId: Number(newClassId), termId, subjectIds: assignedSubjectIds });
+  }
 
   return {
     keptSubjects: true,
@@ -5034,47 +5084,9 @@ const commonController = {
         `;
       const subjectResult = await db.query(subjectQuery, [organizationId]);
 
-      // Fetch school years and their terms
-      const schoolYearResults = await db.query(
-        `
-            SELECT id AS school_year_id, year_label
-            FROM school_years
-            WHERE organization_id = $1
-            ORDER BY created_at DESC
-        `,
-        [organizationId]
-      );
-      const schoolYears = schoolYearResults.rows;
-
-      const termResults = await db.query(
-        `
-            SELECT term_id, school_year_id, term_name
-            FROM terms
-            WHERE organization_id = $1
-            ORDER BY start_date
-        `,
-        [organizationId]
-      );
-      const terms = termResults.rows;
-
-      schoolYears.forEach((year) => {
-        year.terms = terms.filter(
-          (term) => term.school_year_id === year.school_year_id
-        );
-      });
-
-      // Fetch the current school year and term
-      const currentTermResult = await db.query(
-        `
-            SELECT t.term_id, t.term_name, sy.year_label, sy.id AS school_year_id
-            FROM terms t
-            JOIN school_years sy ON t.school_year_id = sy.id
-            WHERE t.current = true AND sy.organization_id = $1
-            LIMIT 1
-        `,
-        [organizationId]
-      );
-      const currentTerm = currentTermResult.rows[0];
+      // Future Term offers only terms that haven't started (utils/futureTerms.js), soonest first;
+      // the school years listed are the ones holding such a term.
+      const { schoolYears, nextTerm } = await require("../utils/futureTerms").futureTermsFor(db, organizationId);
 
       // Fetch org student ID settings
       await ensureStudentIdSettingsSchema(db);
@@ -5106,7 +5118,7 @@ const commonController = {
         graduationYearGroups: graduationYearGroupResult.rows,
         subjects: subjectResult.rows,
         schoolYears,
-        currentTerm,
+        nextTerm,
         studentIdSettings,
         nextAvailableStudentIdNumber,
         messages: req.flash(),
@@ -5838,26 +5850,16 @@ const commonController = {
         if (!schoolYear || !term)
           throw new Error("Missing school year or term.");
 
+        // A future enrollment must be a term of this school that hasn't started yet.
+        if (student.enrollmentType !== "current" && !(await require("../utils/futureTerms").futureTerm(client, organizationId, schoolYear, term))) {
+          throw new Error("Choose a future term that hasn't started yet.");
+        }
+
         // Check/insert enrollment once per (schoolYear, term) and reuse in-request.
         const enrollmentCacheKey = `${schoolYear}:${term}`;
         let enrollmentId = enrollmentCache.get(enrollmentCacheKey);
         if (!enrollmentId) {
-          const existing = await client.query(
-            `SELECT enrollment_id FROM enrollments WHERE school_year_id = $1 AND term_id = $2 AND organization_id = $3`,
-            [schoolYear, term, organizationId]
-          );
-
-          if (existing.rows.length) {
-            enrollmentId = existing.rows[0].enrollment_id;
-          } else {
-            const insertEnrollment = await client.query(
-              `INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at)
-               VALUES ($1, $2, $3, NOW())
-               RETURNING enrollment_id`,
-              [schoolYear, term, organizationId]
-            );
-            enrollmentId = insertEnrollment.rows[0].enrollment_id;
-          }
+          enrollmentId = await require("../utils/enrollmentKeeper").enrollmentFor(client, organizationId, { term_id: Number(term), school_year_id: Number(schoolYear) });
           enrollmentCache.set(enrollmentCacheKey, enrollmentId);
         }
 
@@ -5868,6 +5870,16 @@ const commonController = {
            VALUES ($1, $2, $3)`,
           [enrollmentId, studentId, student.classId]
         );
+
+        // Subjects ticked for them count in this term (a subject for chosen pupils only needs them listed).
+        if (normalizedSubjectIds.length) {
+          await require("../utils/studentSubjects").setPupilSubjects(client, {
+            organizationId, studentId, classId: Number(student.classId), termId: Number(term), subjectIds: normalizedSubjectIds,
+          }).catch((error) => { console.error("[AddStudent] subject choices:", error.message); throw error; });
+        }
+        await require("../utils/placements").reconcile(client, {
+          organizationId, termId: Number(term), studentIds: [studentId], changedBy: req.session.user?.user_id || req.session.userId || null, source: "add student",
+        });
       }
 
       if (idSettings.use_custom_student_id) {
@@ -8035,29 +8047,16 @@ const commonController = {
       await studentFormFields.copyApplicationAnswers(client, organizationId, Number(id), studentId);
 
       // ✅ Enrollment
-      let enrollmentId;
-      const enrollmentCheck = await client.query(
-        `SELECT enrollment_id FROM enrollments
-         WHERE school_year_id = $1 AND term_id = $2 AND organization_id = $3`,
-        [student.school_year_id, student.term_id, organizationId]
-      );
-
-      if (enrollmentCheck.rows.length) {
-        enrollmentId = enrollmentCheck.rows[0].enrollment_id;
-      } else {
-        const created = await client.query(
-          `INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at)
-           VALUES ($1, $2, $3, NOW()) RETURNING enrollment_id`,
-          [student.school_year_id, student.term_id, organizationId]
-        );
-        enrollmentId = created.rows[0].enrollment_id;
-      }
+      const enrollmentId = await require("../utils/enrollmentKeeper").enrollmentFor(client, organizationId, { term_id: Number(student.term_id), school_year_id: Number(student.school_year_id) });
 
       await client.query(
         `INSERT INTO enrolled_students (enrollment_id, student_id, class_id)
          VALUES ($1, $2, $3)`,
         [enrollmentId, studentId, student.class_id]
       );
+      await require("../utils/placements").reconcile(client, {
+        organizationId, termId: Number(student.term_id), studentIds: [studentId], source: "admission",
+      });
 
       // ✅ Subjects
       const subjects = await client.query(
@@ -8071,6 +8070,12 @@ const commonController = {
            VALUES ($1, $2, $3)`,
           [studentId, row.subject_id, organizationId]
         );
+      }
+      if (subjects.rows.length && student.term_id) {
+        await require("../utils/studentSubjects").setPupilSubjects(client, {
+          organizationId, studentId, classId: Number(student.class_id), termId: Number(student.term_id),
+          subjectIds: subjects.rows.map((row) => Number(row.subject_id)),
+        });
       }
 
       // ✅ Guardians
@@ -8710,12 +8715,13 @@ const commonController = {
       // The student's documents: what this person may see.
       const studentDocs = require("../utils/studentDocuments");
       // Everything below is independent: read side by side (each is its own round trip).
-      const [documentsList, oldSystem, archiveStatus, customAnswerRows] = await Promise.all([
+      const [documentsList, oldSystem, archiveStatus, customAnswerRows, classHistory] = await Promise.all([
         (async () => ((await studentDocs.ready(db).catch(() => false))
           ? await studentDocs.listFor(db, req.session.organizationId, student.student_id, { req }).catch(() => []) : null))(),
         require("./dataMigrationController").studentOldSystem(db, req, student.student_id).catch(() => null),
         getStudentArchiveStatus(db, req.session.organizationId, student.student_id),
         studentFormFields.answersFor(db, req.session.organizationId, { studentId: student.student_id }, "student").catch(() => []),
+        require("../utils/placements").historyForPage(db, req.session.organizationId, student.student_id, termId).catch(() => null),
       ]);
       const documentsOn = documentsList !== null;
       // What this student's class takes (school and class switches): the Attendance tab and old-system attendance follow it.
@@ -8733,6 +8739,8 @@ const commonController = {
         archiveStatus,
         // The school's own fields that have an answer for this student.
         customAnswers: customAnswerRows.filter((f) => f.value),
+        // The classes this school year, with dates (only with more than one, and the class_placements feature)
+        classHistory,
         title: "Student Details",
         student,
         studentIdSettings,
@@ -8863,10 +8871,12 @@ const commonController = {
       );
 
       // Fetch subjects already assigned to the student
-      const studentSubjects = await db.query(
-        `SELECT subject_id FROM student_subjects WHERE student_id = $1;`,
-        [studentId]
-      );
+      // What they take in the school's current term (the choices Edit student › Subjects saves).
+      const subjectsRule = require("../utils/studentSubjects");
+      const subjectsTermId = student.class_id ? await subjectsRule.currentTermId(db, organizationId).catch(() => null) : null;
+      const studentSubjects = subjectsTermId
+        ? { rows: (await subjectsRule.takenInClass(db, { organizationId, studentId: Number(studentId), classId: student.class_id, termId: subjectsTermId })).map((id) => ({ subject_id: id })) }
+        : await db.query(`SELECT subject_id FROM student_subjects WHERE student_id = $1;`, [studentId]);
 
       // ✅ Ensure term is always defined
       // Fetch org student ID settings for the edit form
@@ -9171,6 +9181,14 @@ const commonController = {
         );
       }
 
+      if (hasClassChange) {
+        // The class changes in the school's current term only (and is written down with its day and reason).
+        await require("../utils/enrollmentKeeper").moveStudentsToClassInCurrentTerm(client, {
+          organizationId: sessionOrganizationId, studentIds: [Number(studentId)], classId: Number(safeClassId),
+          placement: await require("../utils/placements").moveOptions(client, req, sessionOrganizationId),
+        });
+      }
+
       if (hasClassChange && keepExistingSubjectsOnClassChange && subjectIdsToPersist.length === 0) {
         const carryoverResult = await carryStudentSubjectsToClass(client, {
           organizationId: sessionOrganizationId,
@@ -9181,7 +9199,15 @@ const commonController = {
         subjectIdsToPersist = carryoverResult.assignedSubjectIds;
         subjectCarryoverNotice = buildSubjectCarryoverNotice(carryoverResult);
       } else {
-        await replaceStudentSubjects(client, sessionOrganizationId, Number(studentId), subjectIdsToPersist);
+        if (effectiveClassId) {
+          // Only the class being edited changes (last year's lists stay), and only this term's choices.
+          const subjectsRule = require("../utils/studentSubjects");
+          await replaceStudentSubjects(client, sessionOrganizationId, Number(studentId), subjectIdsToPersist, Number(effectiveClassId));
+          const editTermId = await subjectsRule.currentTermId(client, sessionOrganizationId).catch(() => null);
+          if (editTermId && !hasClassChange) {
+            await subjectsRule.setPupilSubjects(client, { organizationId: sessionOrganizationId, studentId: Number(studentId), classId: Number(effectiveClassId), termId: editTermId, subjectIds: subjectIdsToPersist });
+          }
+        }
 
         if (hasClassChange && !keepExistingSubjectsOnClassChange && subjectIdsToPersist.length === 0) {
           subjectCarryoverNotice = buildSubjectCarryoverNotice(
@@ -9482,6 +9508,7 @@ const commonController = {
           "DELETE FROM enrolled_students WHERE student_id = $1",
           [studentId]
         );
+        await require("../utils/placements").forget(client, { organizationId: sessionOrganizationId, studentId: Number(studentId) });
         await client.query(
           "DELETE FROM attendance_records WHERE student_id = $1",
           [studentId]
@@ -10402,6 +10429,7 @@ const commonController = {
           [userId, safeSubjectIds]
         );
       }
+      await require("../utils/termStaff").sync(client, req.session.organizationId, { source: "staff_form_add", changedBy: (req.session.userId || (req.session.user && req.session.user.user_id) || null) });
 
       // ─── Step 6b: Mailroom class scope (only when restricted, not all-access) ──
       if (effectivePermissions.includes(PERMISSIONS.MAILROOM) && mailroomScope === "classes") {
@@ -11502,6 +11530,7 @@ const commonController = {
           [userId, safeSubjectIdsMod]
         );
       }
+      await require("../utils/termStaff").sync(client, organizationId, { source: "staff_form_edit", changedBy: (req.session.userId || (req.session.user && req.session.user.user_id) || null) });
 
       // Mailroom class scope — always cleared first (covers the case where
       // mailroom was revoked, or scope switched to "all"), then re-synced
@@ -18977,6 +19006,7 @@ NUMBERING:
       if (await require("../utils/mainTeacher").assistantReady(db)) {
         await txClient.query("UPDATE user_classes SET assistant = FALSE WHERE class_id = $1 AND user_id = $2", [class_id, main_employee]);
       }
+      await require("../utils/termStaff").sync(txClient, organizationId, { source: "main_teacher_set", changedBy: (req.session.userId || (req.session.user && req.session.user.user_id) || null) });
       await txClient.query("COMMIT");
       res.json({ success: true, message: "Main employee set successfully." });
     } catch (error) {
@@ -19527,6 +19557,7 @@ NUMBERING:
           );
 
           if (isCurrent) {
+            await require("../utils/termStaff").rollTerm(txClient, organizationId, termIdInt, { changedBy: (req.session.userId || (req.session.user && req.session.user.user_id) || null) });
             await txClient.query(
               "UPDATE terms SET current = FALSE WHERE organization_id = $1",
               [organizationId]
@@ -19562,6 +19593,7 @@ NUMBERING:
           const newTermId = newTermResult.rows[0].term_id;
 
           if (isCurrent) {
+            await require("../utils/termStaff").rollTerm(txClient, organizationId, newTermId, { changedBy: (req.session.userId || (req.session.user && req.session.user.user_id) || null) });
             await txClient.query(
               "UPDATE terms SET current = FALSE WHERE organization_id = $1",
               [organizationId]
@@ -19648,29 +19680,7 @@ NUMBERING:
         const effectiveClassIds = requestedEnrollClassIds.filter((classId) => organizationClassIds.has(classId));
         const carryStudentClassIds = effectiveClassIds.filter((classId) => sourceClassSet.has(classId));
 
-        let targetEnrollmentId;
-        const targetEnrollmentResult = await txClient.query(
-          `SELECT enrollment_id
-           FROM enrollments
-           WHERE organization_id = $1
-             AND term_id = $2
-             AND school_year_id = $3
-           ORDER BY enrollment_id DESC
-           LIMIT 1`,
-          [organizationId, selectedCurrentTermId, targetSchoolYearId]
-        );
-
-        if (targetEnrollmentResult.rows.length) {
-          targetEnrollmentId = Number(targetEnrollmentResult.rows[0].enrollment_id);
-        } else {
-          const insertEnrollmentResult = await txClient.query(
-            `INSERT INTO enrollments (school_year_id, term_id, organization_id, created_at)
-             VALUES ($1, $2, $3, NOW())
-             RETURNING enrollment_id`,
-            [targetSchoolYearId, selectedCurrentTermId, organizationId]
-          );
-          targetEnrollmentId = Number(insertEnrollmentResult.rows[0].enrollment_id);
-        }
+        const targetEnrollmentId = Number(await require("../utils/enrollmentKeeper").enrollmentFor(txClient, organizationId, { term_id: Number(selectedCurrentTermId), school_year_id: Number(targetSchoolYearId) }));
 
         let insertedClassCount = 0;
         if (effectiveClassIds.length > 0) {
@@ -19690,6 +19700,7 @@ NUMBERING:
         }
 
         let insertedStudentCount = 0;
+        const carriedStudentIds = [];
         if (normalizedEnrollMode === "classes_and_students" && carryStudentClassIds.length > 0) {
           const sourceStudentResult = await txClient.query(
             `SELECT DISTINCT es.student_id, es.class_id
@@ -19721,7 +19732,12 @@ NUMBERING:
               [targetEnrollmentId, studentId, classId]
             );
             insertedStudentCount += insertStudentResult.rowCount || 0;
+            if (insertStudentResult.rowCount) carriedStudentIds.push(studentId);
           }
+          // Everyone carried over sits in their class from the new term's first day.
+          await require("../utils/placements").reconcile(txClient, {
+            organizationId, termId: Number(selectedCurrentTermId), studentIds: carriedStudentIds, start: "termStart", source: "new term",
+          });
         }
 
         enrollmentCopySummary = {
@@ -19741,7 +19757,7 @@ NUMBERING:
         .catch(() => {});
 
       // Whatever the setup choice was, every active student belongs to the school's current term.
-      await require("../utils/enrollmentKeeper").ensureCurrentTermEnrollment(db, organizationId).catch((error) => {
+      await require("../utils/enrollmentKeeper").ensureCurrentTermEnrollment(db, organizationId, { placementStart: "termStart" }).catch((error) => {
         console.error("[enrollmentKeeper] after term switch:", error.message);
       });
 
@@ -20128,6 +20144,7 @@ NUMBERING:
         subjects,
         assignableSubjects,
         availableGradYearGroups,
+        subjectTakersPrompt: subjectTakersPromptOn(organizationId),
         messages: req.flash(),
         isEmbedded,
         hideGlobalHeader: true,
@@ -20190,6 +20207,30 @@ NUMBERING:
     }
   },
 
+  // The pupils each chosen class has this term, for the "Who takes it this term?" question (JSON).
+  subjectTakerPupils: async (req, res, db) => {
+    const organizationId = Number(req.session.organizationId);
+    try {
+      if (!subjectTakersPromptOn(organizationId)) return res.json({ on: false });
+      const rule = require("../utils/studentSubjects");
+      const classIds = [...new Set([].concat(req.query.classId || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))].slice(0, 200);
+      const termId = await rule.currentTermId(db, organizationId);
+      if (!termId || !classIds.length) return res.json({ on: true, term: null, classes: [] });
+      const [term, classRows, pupils] = await Promise.all([
+        db.query(`SELECT term_name FROM terms WHERE term_id = $1`, [termId]),
+        db.query(`SELECT class_id, class_name FROM classes WHERE organization_id = $1 AND class_id = ANY($2::int[])`, [organizationId, classIds]),
+        rule.pupilsOfClasses(db, organizationId, termId, classIds),
+      ]);
+      const classes = classRows.rows
+        .map((row) => ({ id: Number(row.class_id), name: row.class_name, pupils: pupils.filter((p) => p.classId === Number(row.class_id)).map((p) => ({ id: p.id, name: p.name })) }))
+        .filter((cls) => cls.pupils.length);
+      res.json({ on: true, term: { id: termId, name: term.rows[0] ? term.rows[0].term_name : "" }, classes });
+    } catch (error) {
+      console.error("[subjectTakerPupils]", error.message);
+      res.status(500).json({ on: false, error: "Couldn't look up the pupils." });
+    }
+  },
+
   addSubject: async (req, res, db) => {
     const { subjectName, classId } = req.body; // Arrays of subject names and classId is now an array of arrays
     const { organizationId } = req.session;
@@ -20215,6 +20256,9 @@ NUMBERING:
     const client = await db.connect();
     try {
       await client.query("BEGIN");
+      const takersTermId = subjectTakersPromptOn(organizationId)
+        ? await require("../utils/studentSubjects").currentTermId(client, organizationId)
+        : null;
 
       for (let i = 0; i < subjectName.length; i++) {
         // The library spelling, so "mathematics" joins the existing Mathematics.
@@ -20243,10 +20287,16 @@ NUMBERING:
 
             // If the subject does not already exist, insert it
             if (existingSubject.rows.length === 0) {
-              await client.query(
-                "INSERT INTO subjects (subject_name, class_id, organization_id) VALUES ($1, $2, $3)",
+              const added = await client.query(
+                "INSERT INTO subjects (subject_name, class_id, organization_id) VALUES ($1, $2, $3) RETURNING subject_id",
                 [name, classIdValue, organizationId]
               );
+              // Who takes it this term, saved with the subject (a class with no pupils needs no answer).
+              if (takersTermId && added.rows[0]) {
+                await saveNewSubjectTakers(client, {
+                  organizationId, subjectId: added.rows[0].subject_id, classId: classIdValue, termId: takersTermId, choice: subjectTakerChoice(req.body, i),
+                });
+              }
             }
           }
         }
@@ -20342,11 +20392,18 @@ NUMBERING:
 
       const classIdsToInsert = validClassIds.filter((classId) => !alreadyAssigned.has(classId));
 
+      const takersTermId = subjectTakersPromptOn(organizationId)
+        ? await require("../utils/studentSubjects").currentTermId(client, organizationId)
+        : null;
+      const takersChoice = subjectTakerChoice(req.body, 0);
       for (const classId of classIdsToInsert) {
-        await client.query(
-          "INSERT INTO subjects (subject_name, class_id, organization_id) VALUES ($1, $2, $3)",
+        const added = await client.query(
+          "INSERT INTO subjects (subject_name, class_id, organization_id) VALUES ($1, $2, $3) RETURNING subject_id",
           [canonicalSubjectName, classId, organizationId]
         );
+        if (takersTermId && added.rows[0]) {
+          await saveNewSubjectTakers(client, { organizationId, subjectId: added.rows[0].subject_id, classId, termId: takersTermId, choice: takersChoice });
+        }
       }
 
       await client.query("COMMIT");
@@ -22189,6 +22246,11 @@ NUMBERING:
       );
       const archivedIds = archived.rows.map((row) => row.student_id);
       if (archivedIds.length) {
+        // The class they sat in ends today, as "Left school", with the reason they were archived for.
+        await require("../utils/placements").leave(client, {
+          organizationId, studentIds: archivedIds, changedBy: actorId,
+          note: kind === "graduated" ? "Graduated" : [reason, note].filter(Boolean).join(": "),
+        });
         await client.query(
           "UPDATE students SET graduated = TRUE WHERE student_id = ANY($1::int[]) AND organization_id = $2",
           [archivedIds, organizationId]
@@ -22339,6 +22401,8 @@ NUMBERING:
           "UPDATE students SET graduated = FALSE WHERE student_id = ANY($1::int[]) AND organization_id = $2",
           [allowed, organizationId]
         );
+        // Back in the class they left: the same day it's as if nothing happened, later it is a new placement.
+        await require("../utils/placements").readmit(client, { organizationId, studentIds: allowed, changedBy: actorId });
       }
       await client.query("COMMIT");
       const parts = [];
@@ -25014,7 +25078,9 @@ NUMBERING:
       );
 
       // The class changes in the school's current term only: earlier terms keep the class they had.
-      await require("../utils/enrollmentKeeper").moveStudentsToClassInCurrentTerm(client, { organizationId, studentIds: [Number(studentId)], classId: Number(classId) });
+      await require("../utils/enrollmentKeeper").moveStudentsToClassInCurrentTerm(client, {
+        organizationId, studentIds: [Number(studentId)], classId: Number(classId), placement: await require("../utils/placements").moveOptions(client, req, organizationId),
+      });
 
       const carryoverResult = await carryStudentSubjectsToClass(client, {
         organizationId,
@@ -25107,6 +25173,7 @@ NUMBERING:
         && Number.isInteger(Number(safeClassId))
         && Number(safeClassId) !== Number(studentRow.class_id || 0);
       let subjectCarryoverNotice = { message: '', skippedMessage: '' };
+      let placementOptions = {};
 
       if (hasClassChange) {
         await client.query(
@@ -25115,7 +25182,10 @@ NUMBERING:
         );
 
         // The class changes in the school's current term only: earlier terms keep the class they had.
-        await require("../utils/enrollmentKeeper").moveStudentsToClassInCurrentTerm(client, { organizationId, studentIds: [Number(studentId)], classId: Number(safeClassId) });
+        placementOptions = await require("../utils/placements").moveOptions(client, req, organizationId);
+        await require("../utils/enrollmentKeeper").moveStudentsToClassInCurrentTerm(client, {
+          organizationId, studentIds: [Number(studentId)], classId: Number(safeClassId), placement: placementOptions,
+        });
 
         const carryoverResult = await carryStudentSubjectsToClass(client, {
           organizationId,
@@ -25150,6 +25220,7 @@ NUMBERING:
         try {
           await require("../utils/enrollmentKeeper").enrollStudentsInYear(client, {
             organizationId, yearId: safeSchoolYearId, studentIds: [Number(studentId)], classId: hasClassChange ? Number(safeClassId) : null,
+            placement: { changedBy: placementOptions.changedBy, source: "class change" },
           });
         } catch (enrollError) {
           if (enrollError.userFacing) {
@@ -25561,6 +25632,7 @@ NUMBERING:
 
         let safeClassId = null;
         let newClassName = null;
+        let bulkPlacement = {};
         let subjectCarryoverNotice = { message: '', skippedMessage: '' };
         if (classId) {
           const classCheck = await client.query(
@@ -25577,7 +25649,8 @@ NUMBERING:
           );
 
           // The class changes in the school's current term only: earlier terms keep the class they had.
-          await require("../utils/enrollmentKeeper").moveStudentsToClassInCurrentTerm(client, { organizationId, studentIds: safeIds, classId: Number(safeClassId) });
+          bulkPlacement = await require("../utils/placements").moveOptions(client, req, organizationId);
+          await require("../utils/enrollmentKeeper").moveStudentsToClassInCurrentTerm(client, { organizationId, studentIds: safeIds, classId: Number(safeClassId), placement: bulkPlacement });
 
           const carryoverResults = [];
           for (const currentStudentId of safeIds) {
@@ -25608,6 +25681,7 @@ NUMBERING:
           // year, otherwise the year's first term); no enrollment they already have is removed or moved.
           await require("../utils/enrollmentKeeper").enrollStudentsInYear(client, {
             organizationId, yearId: safeSyId, studentIds: safeIds, classId: safeClassId ? Number(safeClassId) : null,
+            placement: { changedBy: bulkPlacement.changedBy, source: "class change" },
           });
         }
 

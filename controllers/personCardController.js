@@ -310,7 +310,7 @@ async function teacherForStudent(req, res, db) {
        JOIN students s ON s.student_id = $2 AND s.organization_id = $3
        LEFT JOIN user_subjects us ON us.user_id = u.user_id
        LEFT JOIN subjects sub ON sub.subject_id = us.subject_id AND sub.organization_id = $3
-            AND EXISTS (SELECT 1 FROM student_subjects ss WHERE ss.student_id = $2 AND ss.subject_id = sub.subject_id)
+            AND ${require("../utils/studentSubjects").takesSql("$2::int", "sub.subject_id", require("../utils/studentSubjects").currentTermSql("$3"))}
        LEFT JOIN user_classes uc ON uc.user_id = u.user_id AND uc.class_id = s.class_id AND uc.main = TRUE
       WHERE u.user_id = $1 AND u.organization_id = $3 AND COALESCE(u.on_hold, FALSE) = FALSE
       GROUP BY u.user_id`,

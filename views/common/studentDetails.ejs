@@ -911,6 +911,27 @@
             <% if (locals.oldSystem) { oldSystem.extras.forEach(function (x) { %><div><dt><%= x.label %></dt><dd style="white-space: pre-wrap"><%= x.value %><% if (x.sensitive) { %> <small style="color:#b91c1c">(restricted)</small><% } %></dd></div><% }); } %>
           </dl>
         </section>
+      <% if (locals.classHistory && classHistory.length > 1) { %>
+      <section class="sd-card" id="sd-class-history">
+        <h3 class="sd-card__title">Class history</h3>
+        <div class="table-container">
+          <table>
+            <thead><tr><th>Term</th><th>Class</th><th>From</th><th>To</th><th>Reason</th></tr></thead>
+            <tbody>
+              <% classHistory.forEach(function (h) { %>
+              <tr>
+                <td><%= h.term %></td>
+                <td><%= h.className || '—' %></td>
+                <td><%= h.from %></td>
+                <td><%= h.to %></td>
+                <td><%= h.reason %><% if (h.note) { %> <small style="opacity:.65">· <%= h.note %></small><% } %></td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <% } %>
       <% if (req.session && !req.session.guardianId) { %>
       <section class="sd-card">
       <h3 class="sd-card__title">Parents &amp; guardians</h3>

@@ -751,68 +751,62 @@ async function detectCurrencyForRequest(req, options = {}) {
   return detectCurrencyFromRequestSignals(req);
 }
 
+// Exchange rates never hold up a page: the three sources are asked at once and the first good answer
+// wins (each waits at most FX_SOURCE_TIMEOUT_MS; they used to be asked one after another, so a slow
+// network kept Settings waiting 18 s), one fetch is shared by everyone asking at the same time, and
+// rates that have expired are answered at once while fresh ones load behind them. When no source
+// answers, the last rates (or USD only) are kept for a few minutes before asking again.
+const FX_SOURCE_TIMEOUT_MS = 4000;
+const FX_RETRY_MS = 5 * 60 * 1000;
+const FX_SOURCES = [
+  ["open.er-api.com", "https://open.er-api.com/v6/latest/USD", (data) => (data?.result === "success" ? data.rates : null)],
+  ["exchangerate.host", "https://api.exchangerate.host/latest?base=USD", (data) => data?.rates],
+  ["frankfurter.app", "https://api.frankfurter.app/latest?from=USD", (data) => data?.rates],
+];
+let fxInFlight = null;
+
+function firstGoodRates() {
+  return new Promise((resolve) => {
+    let left = FX_SOURCES.length;
+    for (const [source, url, ratesOf] of FX_SOURCES) {
+      fetchPublicJson(url, { timeout: FX_SOURCE_TIMEOUT_MS, validateStatus: () => true })
+        .then((response) => {
+          const rates = ratesOf(response?.data);
+          if (rates && typeof rates === "object" && Object.keys(rates).length) resolve({ rates, source });
+        })
+        .catch(() => {})
+        .finally(() => { left -= 1; if (left === 0) resolve(null); });
+    }
+  });
+}
+
+function refreshUsdRates() {
+  if (!fxInFlight) {
+    fxInFlight = firstGoodRates()
+      .then((found) => {
+        const now = Date.now();
+        if (found) {
+          fxCache.rates = { ...found.rates, USD: 1 };
+          fxCache.source = found.source;
+          fxCache.expiresAt = now + FX_TTL_MS;
+        } else {
+          if (!fxCache.rates) { fxCache.rates = { USD: 1 }; fxCache.source = "fallback"; }
+          fxCache.expiresAt = now + FX_RETRY_MS;
+        }
+        return fxCache;
+      })
+      .finally(() => { fxInFlight = null; });
+  }
+  return fxInFlight;
+}
+
 async function fetchUsdRates() {
-  const now = Date.now();
-  if (fxCache.rates && fxCache.expiresAt > now) {
+  if (fxCache.rates && fxCache.expiresAt > Date.now()) return fxCache;
+  if (fxCache.rates) {
+    refreshUsdRates().catch(() => {}); // expired: answer with what we have, fresh ones load behind it
     return fxCache;
   }
-
-  let rates = null;
-  let source = null;
-
-  try {
-    const primary = await fetchPublicJson("https://open.er-api.com/v6/latest/USD", {
-      timeout: 6000,
-      validateStatus: () => true,
-    });
-
-    if (primary?.data?.result === "success" && primary?.data?.rates) {
-      rates = primary.data.rates;
-      source = "open.er-api.com";
-    }
-  } catch (_) {
-  }
-
-  if (!rates) {
-    try {
-      const fallback = await fetchPublicJson("https://api.exchangerate.host/latest?base=USD", {
-        timeout: 6000,
-        validateStatus: () => true,
-      });
-
-      if (fallback?.data?.rates) {
-        rates = fallback.data.rates;
-        source = "exchangerate.host";
-      }
-    } catch (_) {
-    }
-  }
-
-  if (!rates) {
-    try {
-      const tertiary = await fetchPublicJson("https://api.frankfurter.app/latest?from=USD", {
-        timeout: 6000,
-        validateStatus: () => true,
-      });
-
-      if (tertiary?.data?.rates) {
-        rates = tertiary.data.rates;
-        source = "frankfurter.app";
-      }
-    } catch (_) {
-    }
-  }
-
-  if (!rates) {
-    if (fxCache.rates) return fxCache;
-    rates = { USD: 1 };
-    source = "fallback";
-  }
-
-  fxCache.rates = rates;
-  fxCache.source = source;
-  fxCache.expiresAt = now + FX_TTL_MS;
-  return fxCache;
+  return refreshUsdRates();
 }
 
 async function getUsdRate(targetCurrency) {
@@ -888,7 +882,11 @@ function formatCurrencyAmount(value, currencyCode, localeOverride) {
   }
 }
 
+// Started with the server, so the first page that shows a price doesn't wait for the rates.
+const warmExchangeRates = () => { refreshUsdRates().catch(() => {}); };
+
 module.exports = {
+  warmExchangeRates,
   getCurrencyProfileForRequest,
   getLocaleForCurrency,
   getUsdRate,

@@ -9,6 +9,7 @@
 const classSettings = require("./classSettings");
 const staffAbout = require("./staffAbout");
 const { assistantReady } = require("./mainTeacher");
+const subjectsRule = require("./studentSubjects");
 
 const FEATURE = "teacher_cards";
 const isOn = (organizationId) => require("./shards/features").isOn(FEATURE, { organizationId: Number(organizationId) });
@@ -29,11 +30,11 @@ async function forChild(db, organizationId, child, audience) {
           GROUP BY uc.user_id
        ), taught AS (
          SELECT us.user_id, ARRAY_AGG(DISTINCT subj.subject_name ORDER BY subj.subject_name) AS subjects
-           FROM student_subjects ss
-           JOIN subjects subj ON subj.subject_id = ss.subject_id AND subj.organization_id = ss.organization_id AND subj.class_id = $3
+           FROM subjects subj
            JOIN user_subjects us ON us.subject_id = subj.subject_id
            JOIN user_classes uc ON uc.user_id = us.user_id AND uc.class_id = $3
-          WHERE ss.organization_id = $1 AND ss.student_id = $2
+          WHERE subj.organization_id = $1 AND subj.class_id = $3
+            AND ${subjectsRule.takesSql("$2::int", "subj.subject_id", subjectsRule.currentTermSql("$1"))}
           GROUP BY us.user_id
        )
        SELECT u.user_id, u.first_name, u.last_name, u.email, u.phone_number, u.image_url, u.profile_image_url,
