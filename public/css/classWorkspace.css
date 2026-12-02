@@ -1743,7 +1743,7 @@ main {
 
 .workspace-grid {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: var(--workspace-menu-w, 272px) minmax(0, 1fr); /* the same width as the hubs' menus */
   gap: 12px;
   align-items: start;
   width: 100%;

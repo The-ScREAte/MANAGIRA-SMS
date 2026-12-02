@@ -17,9 +17,14 @@ main { padding: 0 !important; max-width: none !important; }
   min-height: calc(var(--app-vh, 100vh) - var(--header-height, 64px) - 16px); /* the window below the header */
 }
 
+/* One width for every workspace menu: Management, Admissions, Reports, PayGira and Settings here,
+   and the classroom's Class Tools (public/css/classWorkspace.css, which doesn't load this file and
+   repeats the number as its fallback: change both together). */
+:root { --workspace-menu-w: 272px; }
+
 .hub-layout, .management-layout, .settings-layout {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: var(--workspace-menu-w, 272px) minmax(0, 1fr);
   gap: 14px;
   max-width: none;
   margin: 0;
