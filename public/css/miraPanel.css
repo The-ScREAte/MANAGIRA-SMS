@@ -26,6 +26,7 @@
   /* No CSS transition on purpose: the appearance script pauses every transition while it reads
      colours, which cancelled the slide. public/js/miraPanel.js animates it (Web Animations). */
 }
+.mira-panel.is-above-menu { z-index: 13002; } /* a website's bottom menu bar (10010) must not cover it */
 .mira-panel.is-open {
   transform: none;
   opacity: 1;
@@ -139,7 +140,7 @@
 
 /* Wide screens: the page makes room, so both stay usable side by side. */
 @media (min-width: 1100px) {
-  html.mira-panel-room body { padding-right: calc(var(--mira-panel-w) + 24px); }
+  html.mira-panel-room body { box-sizing: border-box; padding-right: calc(var(--mira-panel-w) + 24px); }
 }
 /* The help button and its window move left of the panel (never half hidden behind it). */
 @media (min-width: 1100px) {

@@ -54,11 +54,25 @@
     return String((btn && btn.getAttribute('data-mira-panel')) || '').replace(/\/?\?embed=panel$/, '') || '/';
   }
 
-  // Under the app header, never over it (as every drawer and dialog).
+  // Under the whole header, never over it (as every drawer and dialog). A school website's header
+  // has a second row (its section menu, `.sticky-nav`) that hangs below the header's own box on
+  // wide screens, so the panel starts below that too; on phones that menu is a bar pinned to the
+  // bottom of the screen, so the panel goes above it instead of ending up under it.
   function placeUnderHeader() {
     if (!panel) return;
     var header = document.getElementById('top-header');
-    panel.style.top = (header ? header.offsetHeight : 0) + (narrow.matches ? 0 : 10) + 'px';
+    var top = header ? header.offsetHeight : 0;
+    var over = false;
+    var menu = header && header.querySelector('.sticky-nav');
+    if (menu) {
+      var style = window.getComputedStyle(menu);
+      if (style.display !== 'none' && style.visibility !== 'hidden') {
+        if (style.position === 'fixed') over = true;
+        else top += menu.offsetHeight;
+      }
+    }
+    panel.style.top = top + (narrow.matches ? 0 : 10) + 'px';
+    panel.classList.toggle('is-above-menu', over);
   }
 
   var ICONS = {
