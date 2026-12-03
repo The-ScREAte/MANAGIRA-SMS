@@ -25,6 +25,28 @@ const BILLING_URL = `${require('../utils/emailLinks').BASE_URL}/account/settings
 // hours and a retry comes a day later, so before charging, Stripe itself is asked whether this
 // school's renewal was already paid since the period fell due (a charge whose save failed, or a
 // run that stopped right after charging). Then that charge is saved instead of making another.
+// What pays the plan, in order (Finance › Settings › Cards and accounts): the school's Stripe balance or
+// its plan card, then the backup (the Stripe balance or the backup card). `{ stripeBalance: true }`
+// stands for the balance (utils/paygira/stripeBalance.js).
+async function planSources(db, org) {
+  const jobs = await require('../utils/paygira/stripeBalance').jobsFor(org.organization_id, db).catch(() => ({}));
+  const cards = await getOrgChargeCards(db, org.organization_id, 'stripe', { forPlan: true });
+  const planCard = cards.find((c) => c.is_primary) || null;
+  const list = [];
+  if (jobs.plan) list.push({ stripeBalance: true, last4: 'balance' });
+  else if (planCard) list.push(planCard);
+  if (jobs.backup) { if (!jobs.plan) list.push({ stripeBalance: true, last4: 'balance' }); }
+  // A card's Backup is on unless switched off (cards saved before the switch could all be tried).
+  else cards.filter((c) => (jobs.plan || c !== planCard) && c.is_backup !== false).forEach((c) => list.push(c));
+  return list;
+}
+async function chargeBalance(org, { amount, currency, idempotencyKey, flow }) {
+  return require('../utils/paygira/stripeBalance').debit({
+    organizationId: org.organization_id, amountMinor: amount, currency, idempotencyKey,
+    description: 'Managira plan', metadata: { flow, billing_period_key: org.billing_period_key || 'monthly' },
+  });
+}
+
 async function findPaidRenewal(stripe, org) {
   if (!stripe || !stripe.paymentIntents || typeof stripe.paymentIntents.search !== 'function') return null;
   const due = org.next_payment_end_date ? new Date(org.next_payment_end_date) : null;
@@ -35,7 +57,15 @@ async function findPaidRenewal(stripe, org) {
       query: `metadata['organization_id']:'${Number(org.organization_id)}' AND metadata['flow']:'recurring_renewal' AND status:'succeeded' AND created>${since}`,
       limit: 1,
     });
-    return (found && Array.isArray(found.data) && found.data[0]) || null;
+    if (found && Array.isArray(found.data) && found.data[0]) return found.data[0];
+    if (stripe.charges && typeof stripe.charges.search === 'function') {
+      const fromBalance = await stripe.charges.search({
+        query: `metadata['organization_id']:'${Number(org.organization_id)}' AND metadata['flow']:'recurring_renewal' AND status:'succeeded' AND created>${since}`,
+        limit: 1,
+      });
+      if (fromBalance && Array.isArray(fromBalance.data) && fromBalance.data[0]) return fromBalance.data[0];
+    }
+    return null;
   } catch (error) {
     console.warn(`[RecurringBilling] could not check earlier charges for org ${org.organization_id}: ${error.message}`);
     return null;
@@ -656,11 +686,10 @@ async function chargeOrganizationNow(organizationId) {
       return { success: false, message: 'Could not prepare your invoice. Please try again shortly.' };
     }
 
-    if (!stripe || !org.stripe_customer_id) {
+    const orgCards = await planSources(db, org);
+    if (!stripe || (!org.stripe_customer_id && orgCards.some((c) => !c.stripeBalance))) {
       return { success: false, message: 'No payment provider is configured for this organization. Please contact support.' };
     }
-
-    const orgCards = await getOrgChargeCards(db, org.organization_id, 'stripe');
     if (!orgCards.length) {
       return { success: false, message: 'No card on file. Please add a payment method first.' };
     }
@@ -677,6 +706,12 @@ async function chargeOrganizationNow(organizationId) {
           const dueIso = org.next_payment_end_date
             ? new Date(org.next_payment_end_date).toISOString().slice(0, 19)
             : 'no_due_date';
+          if (card.stripeBalance) {
+            const paid = await chargeBalance(org, { amount, currency: stripeChargeCurrency, idempotencyKey: `manual_pay_now:${org.organization_id}:${dueIso}:${amount}:balance:${Date.now()}`, flow: 'manual_pay_now' });
+            if (paid.success) { chargeSucceeded = true; succeededPaymentIntentId = paid.id; break; }
+            lastFailureMessage = paid.message || lastFailureMessage;
+            continue;
+          }
           const cardToken = String(card.authorization_code || `card_${cardsTriedCount}`).slice(-24);
           const idempotencyKey = `manual_pay_now:${org.organization_id}:${dueIso}:${amount}:${cardToken}:${Date.now()}`;
 
@@ -846,12 +881,16 @@ async function createAndSendPrechargeInvoices() {
       AND p.next_payment_end_date > NOW()
       AND p.next_payment_end_date <= NOW() + interval '25 hours'
       AND (o.trial_active_until IS NULL OR o.trial_active_until <= p.next_payment_end_date)
-      AND EXISTS (
+      AND (EXISTS (
         SELECT 1 FROM stored_cards c
          WHERE c.organization_id = o.organization_id
            AND c.is_active = true
            AND c.provider = 'stripe'
-      )
+      ) OR EXISTS (
+        SELECT 1 FROM finance_psp_settings f
+         WHERE f.organization_id = o.organization_id
+           AND (f.data->'stripe_balance'->>'plan' = 'true' OR f.data->'stripe_balance'->>'backup' = 'true')
+      ))
   `);
 
   for (const org of upcomingOrgs.rows) {
@@ -953,12 +992,16 @@ async function runRecurringBilling() {
       AND NOT (COALESCE(o.is_hub_member, false) = true AND o.hub_id IS NOT NULL)
       AND p.next_payment_end_date <= NOW()
       AND (o.trial_active_until IS NULL OR o.trial_active_until < NOW())
-      AND EXISTS (
+      AND (EXISTS (
         SELECT 1 FROM stored_cards c
          WHERE c.organization_id = o.organization_id
            AND c.is_active = true
            AND c.provider = 'stripe'
-      )
+      ) OR EXISTS (
+        SELECT 1 FROM finance_psp_settings f
+         WHERE f.organization_id = o.organization_id
+           AND (f.data->'stripe_balance'->>'plan' = 'true' OR f.data->'stripe_balance'->>'backup' = 'true')
+      ))
   `);
 
   
@@ -1067,7 +1110,9 @@ async function runRecurringBilling() {
       let cardsTriedCount = 0;
       let chargeError = null;
       try {
-        if (!stripe || !org.stripe_customer_id) {
+        // A school paying from its Stripe balance needs no Stripe customer (no saved card).
+        const balanceJobs = await require('../utils/paygira/stripeBalance').jobsFor(org.organization_id, db).catch(() => ({}));
+        if (!stripe || (!org.stripe_customer_id && !balanceJobs.plan && !balanceJobs.backup)) {
           throw new Error('Stripe is not configured for recurring charges.');
         }
 
@@ -1077,7 +1122,7 @@ async function runRecurringBilling() {
           chargeRes = { data: { status: true, message: null, paymentIntentId: alreadyPaid.id } };
         }
 
-        const orgCards = alreadyPaid ? [] : await getOrgChargeCards(db, org.organization_id, 'stripe');
+        const orgCards = alreadyPaid ? [] : await planSources(db, org);
         if (!alreadyPaid && !orgCards.length) {
           throw new Error('No active card on file for this organization.');
         }
@@ -1088,6 +1133,12 @@ async function runRecurringBilling() {
             const dueIso = org.next_payment_end_date
               ? new Date(org.next_payment_end_date).toISOString().slice(0, 19)
               : 'no_due_date';
+            if (card.stripeBalance) {
+              const paid = await chargeBalance(org, { amount, currency: stripeChargeCurrency, idempotencyKey: `renew:${org.organization_id}:${dueIso}:${amount}:balance`, flow: 'recurring_renewal' });
+              if (paid.success) { chargeRes = { data: { status: true, message: null, paymentIntentId: paid.id } }; chargeCard = card; break; }
+              lastFailureMessage = paid.message || lastFailureMessage;
+              continue;
+            }
             const cardToken = String(card.authorization_code || `card_${cardsTriedCount}`).slice(-24);
             const idempotencyKey = `renew:${org.organization_id}:${dueIso}:${amount}:${cardToken}`;
 
@@ -1394,3 +1445,6 @@ if (require.main === module) {
 
 module.exports = runRecurringBilling;
 module.exports.chargeOrganizationNow = chargeOrganizationNow;
+
+// For tests: what pays the plan, in order.
+module.exports._internal = { planSources };

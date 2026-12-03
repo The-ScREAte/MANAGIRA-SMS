@@ -1,0 +1,253 @@
+<%- include('_head', { pageTitle: 'Settings', pageSub: 'Where payments go, how families pay, and what they see.', showEye: false }) %>
+<link rel="stylesheet" href="<%= assetUrl('/css/financeSettings.css') %>">
+<%
+  const dis = can.save ? '' : 'disabled';
+  const feeWho = fee.bearer === 'school' ? 'school' : 'parent';
+  const byId = {}; methods.forEach(function (m) { byId[m.id] = m; });
+  const wallets = ['apple_pay', 'google_pay'].filter(function (id) { return byId[id]; });
+  const core = ['card', 'us_bank_account', 'apple_pay', 'google_pay'];
+  const more = methods.filter(function (m) { return core.indexOf(m.id) < 0; });
+  const walletOn = wallets.some(function (id) { return byId[id].on; });
+  const walletSoon = wallets.length && wallets.every(function (id) { return byId[id].soon; });
+%>
+<div class="fset is-one" id="fset" data-can-billing="<%= can.billing ? '1' : '0' %>">
+  <% if (Array.isArray(strip) && strip.indexOf('Test mode: no real money moves') !== -1) { %><p class="fset-testmode" role="status">Test mode: no real money moves</p><% } %>
+  <%# One page, one row per setting; every switch saves as it changes (public/js/financeSettings.js). %>
+
+  <section class="fset-card" id="online-ways">
+    <h2 class="fset-h">Families can pay with</h2>
+    <%# Each way is a small tile with its switch, side by side. %>
+    <div class="fset-tiles">
+    <div data-section="methods" class="fset-tiles-part">
+      <% if (byId.card) { %><label class="fset-tile"><span>Card</span><span class="fset-switch"><input type="checkbox" name="online_methods" value="card" checked disabled><span></span></span></label><% } %>
+      <% if (byId.us_bank_account) { %><label class="fset-tile"><span>Bank account (ACH)</span><span class="fset-switch"><input type="checkbox" name="online_methods" value="us_bank_account" <%= byId.us_bank_account.on ? 'checked' : '' %> <%= (byId.us_bank_account.soon || !can.save) ? 'disabled' : '' %>><span></span></span></label><% } %>
+      <% if (wallets.length) { %><label class="fset-tile"><span>Apple Pay &amp; Google Pay</span><span class="fset-switch"><input type="checkbox" name="online_methods" value="<%= wallets.join(',') %>" <%= walletOn ? 'checked' : '' %> <%= (walletSoon || !can.save) ? 'disabled' : '' %>><span></span></span></label><% } %>
+      <% if (payout.connected) { more.forEach(function (m) { %>
+      <label class="fset-tile"><span><%= m.label %></span><span class="fset-switch"><input type="checkbox" name="online_methods" value="<%= m.id %>" <%= m.on ? 'checked' : '' %> <%= (m.soon || !can.save) ? 'disabled' : '' %>><span></span></span></label>
+      <% }); } %>
+    </div>
+    <div id="office-ways" data-section="office" class="fset-tiles-part">
+      <% const _bankOn = Boolean(office.bank_name || office.bank_account_number); const _momoOn = Boolean(office.momo_provider || office.momo_number); %>
+      <label class="fset-tile"><span>Bank transfer</span><span class="fset-switch"><input type="checkbox" data-reveal="fsetBankBox" <%= _bankOn ? 'checked' : '' %> <%= dis %>><span></span></span></label>
+      <% if (officeMomo) { %><label class="fset-tile"><span>Mobile money</span><span class="fset-switch"><input type="checkbox" data-reveal="fsetMomoBox" <%= _momoOn ? 'checked' : '' %> <%= dis %>><span></span></span></label><% } %>
+      <div class="fset-reveal fset-grid" id="fsetBankBox" <%= _bankOn ? '' : 'hidden' %>>
+        <div class="fs-field"><label for="fsetBank">Bank</label><input id="fsetBank" name="bank_name" maxlength="120" value="<%= office.bank_name %>" <%= dis %>></div>
+        <div class="fs-field"><label for="fsetHolder">Account name</label><input id="fsetHolder" name="bank_account_name" maxlength="120" value="<%= office.bank_account_name %>" <%= dis %>></div>
+        <div class="fs-field"><label for="fsetNumber">Account number</label><input id="fsetNumber" name="bank_account_number" maxlength="60" inputmode="numeric" value="<%= office.bank_account_number %>" <%= dis %>></div>
+        <div class="fs-field"><label for="fsetBranch">Routing number</label><input id="fsetBranch" name="bank_branch" maxlength="120" value="<%= office.bank_branch %>" <%= dis %>></div>
+      </div>
+      <% if (officeMomo) { %>
+      <div class="fset-reveal fset-grid" id="fsetMomoBox" <%= _momoOn ? '' : 'hidden' %>>
+        <div class="fs-field"><label for="fsetMomoP">Provider</label><input id="fsetMomoP" name="momo_provider" maxlength="60" value="<%= office.momo_provider %>" <%= dis %>></div>
+        <div class="fs-field"><label for="fsetMomoN">Number</label><input id="fsetMomoN" name="momo_number" maxlength="40" value="<%= office.momo_number %>" <%= dis %>></div>
+        <div class="fs-field"><label for="fsetMomoA">Account name</label><input id="fsetMomoA" name="momo_name" maxlength="120" value="<%= office.momo_name %>" <%= dis %>></div>
+      </div>
+      <% } %>
+    </div>
+    </div>
+  </section>
+
+  <section class="fset-card" id="options-list">
+    <h2 class="fset-h">Options</h2>
+    <div class="fset-row" id="service-fee" data-section="fee">
+      <div class="fset-row-text"><b>Parents pay the <%= fee.pct %>% service fee</b><small>Off: the school pays it out of each payment.</small></div>
+      <div class="fset-row-ctl"><label class="fset-switch"><input type="checkbox" name="platform_fee_bearer" data-on-value="parent" data-off-value="school" <%= feeWho === 'parent' ? 'checked' : '' %> <%= can.billing ? '' : 'disabled' %> aria-label="Parents pay the service fee"><span></span></label></div>
+    </div>
+    <% if (autopay) { %>
+    <div data-section="autopay" id="autopay">
+      <input type="hidden" name="autopay" value="<%= autopay.setting %>">
+      <div class="fset-row">
+        <div class="fset-row-text"><b>Automatic payments</b><small>Families can let a saved card pay each bill on its due date.</small></div>
+        <div class="fset-row-ctl"><label class="fset-switch"><input type="checkbox" data-autopay="on" <%= autopay.setting !== 'off' ? 'checked' : '' %> <%= dis %> aria-label="Automatic payments"><span></span></label></div>
+      </div>
+      <div class="fset-row fset-sub" <%= autopay.setting === 'off' ? 'hidden' : '' %> data-autopay-req-row>
+        <div class="fset-row-text"><b>Required</b><small>Every family is asked to turn it on.</small></div>
+        <div class="fset-row-ctl"><label class="fset-switch"><input type="checkbox" data-autopay="required" <%= autopay.setting === 'required' ? 'checked' : '' %> <%= dis %> aria-label="Required for every family"><span></span></label></div>
+      </div>
+    </div>
+    <% } %>
+    <% if (shared) { %>
+    <div class="fset-row" id="split-bills" data-section="shared">
+      <div class="fset-row-text"><b>Split bills between parents</b><small>A child’s bills can be shared by percentage, set on Family accounts.</small></div>
+      <div class="fset-row-ctl"><label class="fset-switch"><input type="checkbox" name="value" data-onoff <%= shared.on ? 'checked' : '' %> <%= dis %> aria-label="Split bills between parents"><span></span></label></div>
+    </div>
+    <% } %>
+    <% if (agreements) { %>
+    <div class="fset-row" id="payment-plans" data-section="agreements">
+      <div class="fset-row-text"><b>Yearly agreements</b><small>Families sign a year’s fees and choose how to pay them.</small></div>
+      <div class="fset-row-ctl"><label class="fset-switch"><input type="checkbox" name="value" data-onoff <%= agreements.on ? 'checked' : '' %> <%= dis %> aria-label="Yearly agreements"><span></span></label></div>
+    </div>
+    <% } %>
+    <div id="invoices" data-section="invoice">
+      <div class="fset-row">
+        <div class="fset-row-text"><b>Note on invoices</b><small>Printed at the bottom of every invoice.</small></div>
+        <div class="fset-row-ctl"><label class="fset-switch"><input type="checkbox" data-reveal="fsetNoteBox" <%= invoiceNote ? 'checked' : '' %> <%= dis %> aria-label="Note on invoices"><span></span></label></div>
+      </div>
+      <div class="fset-reveal" id="fsetNoteBox" <%= invoiceNote ? '' : 'hidden' %>>
+        <textarea id="fsetNote" name="invoice_footer" rows="2" maxlength="300" placeholder="e.g. Thank you for trusting us with your child's education." aria-label="Note on invoices" <%= dis %>><%= invoiceNote %></textarea>
+      </div>
+    </div>
+  </section>
+
+  <% if (discounts) { %>
+  <section class="fset-card fdisc" id="discounts" data-discounts>
+    <h2 class="fset-h">Discounts</h2>
+    <%# Three rules; each saves as it changes (public/js/financeDiscounts.js). %>
+    <% [
+      { kind: 'sibling', name: 'Siblings', note: 'From the 2nd child, oldest first. Children of the same parent.' },
+      { kind: 'staff', name: 'Staff children', note: 'Parents who work at the school, matched by email.' },
+      { kind: 'custom', name: 'Chosen students', note: 'Students you tick.' }
+    ].forEach(function (d) { var r = discounts.rules[d.kind]; %>
+    <div class="fdisc-rule" data-kind="<%= d.kind %>">
+      <div class="fset-row">
+        <div class="fset-row-text"><b><%= d.name %></b><small><%= d.note %></small></div>
+        <div class="fset-row-ctl"><label class="fset-switch"><input type="checkbox" data-d="active" <%= r.active ? 'checked' : '' %> <%= dis %> aria-label="<%= d.name %> discount"><span></span></label></div>
+      </div>
+      <div class="fdisc-body" <%= r.active ? '' : 'hidden' %>>
+        <div class="fdisc-line">
+          <label for="fd-<%= d.kind %>-v">Take off</label>
+          <input id="fd-<%= d.kind %>-v" type="number" data-d="value" min="0" step="0.01" inputmode="decimal" value="<%= r.value %>" placeholder="0" <%= dis %>>
+          <select data-d="mode" aria-label="Percent or dollars" <%= dis %>><option value="percent" <%= r.mode === 'percent' ? 'selected' : '' %>>%</option><option value="amount" <%= r.mode === 'amount' ? 'selected' : '' %>>$ each bill</option></select>
+        </div>
+        <div class="fdisc-line">
+          <label for="fd-<%= d.kind %>-a">On</label>
+          <select id="fd-<%= d.kind %>-a" data-d="applies_to" <%= dis %>><option value="all" <%= r.applies_to === 'all' ? 'selected' : '' %>>All bills</option><option value="types" <%= r.applies_to === 'types' ? 'selected' : '' %>>Chosen bills</option></select>
+          <span class="fdisc-types" <%= r.applies_to === 'types' ? '' : 'hidden' %>>
+            <% [['one_time', 'Once'], ['recurring', 'Repeating'], ['installment', 'Installments']].forEach(function (t) { %>
+            <label class="fdisc-check"><input type="checkbox" data-d="type" value="<%= t[0] %>" <%= r.bill_types.indexOf(t[0]) >= 0 ? 'checked' : '' %> <%= dis %>> <%= t[1] %></label>
+            <% }); %>
+          </span>
+        </div>
+        <% if (d.kind === 'custom') { %>
+        <div class="fdisc-pick">
+          <div class="fdisc-chips" id="fdChips"><% discounts.chosen.forEach(function (c) { %><span class="fdisc-chip" data-id="<%= c.id %>"><%= c.name %><button type="button" data-d="drop" aria-label="Remove <%= c.name %>">✕</button></span><% }); %></div>
+          <input type="search" id="fdFind" placeholder="Find a student to add" aria-label="Find a student" autocomplete="off" <%= dis %>>
+          <div class="fdisc-results" id="fdResults" hidden></div>
+        </div>
+        <% } %>
+      </div>
+    </div>
+    <% }); %>
+    <p class="fs-muted fset-note">New bills only. Bills already made keep their amounts. If more than one discount fits, the largest applies.</p>
+  </section>
+  <% } %>
+
+    <section class="fset-card" id="payout-destination">
+      <h2 class="fset-h">Receiving money</h2>
+      <%# Where families' payments go: Stripe, and Paystack where the school has it. A service not set up
+          offers one button to start using it. %>
+      <div class="fset-row">
+        <div class="fset-row-text"><b>Stripe</b><small><%= payout.stripeOn ? 'Connected' : (payout.stripeStarted ? 'Almost done' : 'Cards, bank accounts, Apple Pay and Google Pay') %></small></div>
+        <div class="fset-row-ctl">
+          <% if (!can.billing) { %><span class="fs-pill <%= payout.stripeOn ? 'is-paid' : 'is-part' %>"><%= payout.stripeOn ? 'On' : 'Off' %></span>
+          <% } else if (payout.stripeOn) { %>
+            <span class="fs-pill is-paid">On</span>
+            <button type="button" class="fs-btn is-sm" data-fstripe="check">Check it works</button>
+          <% } else { %>
+            <button type="button" class="fs-btn is-sm is-primary" data-fstripe="setup"><%= payout.stripeStarted ? 'Finish setting up' : 'Use Stripe' %></button>
+          <% } %>
+        </div>
+      </div>
+      <% if (payout.showPaystack && can.billing) { %>
+      <div class="fset-row">
+        <div class="fset-row-text"><b>Paystack</b><small><%= paystackAccounts.length ? 'Bank and mobile money accounts below' : 'Bank accounts and mobile money' %></small></div>
+        <div class="fset-row-ctl">
+          <% if (paystackAccounts.length) { %><span class="fs-pill is-paid">On</span><% } else { %><button type="button" class="fs-btn is-sm is-primary" data-ps-add>Use Paystack</button><% } %>
+        </div>
+      </div>
+      <% } %>
+    </section>
+
+    <section class="fset-card" id="payout-card">
+      <h2 class="fset-h">Cards and accounts</h2>
+      <%
+        const _cardPeople = can.billing || can.payouts;
+        const _off = _cardPeople ? '' : 'disabled';
+        // A job is done by the Stripe balance (stripeJobs) or by one card.
+        const _sj = stripeJobs || {};
+        const _payCard = _sj.payouts ? null : cards.find(function (c) { return c.payouts; });
+        const _planCard = _sj.plan ? null : cards.find(function (c) { return c.primary; });
+        const _backupCard = _sj.backup ? null : (cards.find(function (c) { return c.backup && c !== (cards.find(function (x) { return x.primary; })) && c !== _payCard; }) || null);
+        const _psOn = payout.showPaystack && can.billing;
+        const _intoPs = payout.provider === 'paystack';
+        const _sw = function (attrs, on, disabled) { return '<label class="fsw"><input type="checkbox" ' + attrs + (on ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span></span></label>'; };
+      %>
+      <%# One list of what the school receives into and pays with; a switch per job (one per column,
+          Backup may be none). public/js/financeCards.js saves each as it changes. %>
+      <div class="fca<%= hubSchool ? ' no-plan' : '' %>" role="table" aria-label="Cards and accounts">
+        <div class="fca-row is-head" role="row">
+          <span role="columnheader"></span>
+          <span role="columnheader">Receive</span>
+          <span role="columnheader">Payouts</span>
+          <% if (!hubSchool) { %><span role="columnheader">Plan</span><% } %>
+          <span role="columnheader">Backup</span>
+          <span role="columnheader"></span>
+        </div>
+        <%# Grouped: Stripe (its balance, then its cards, then Add a card), then Paystack (its accounts). %>
+        <div class="fca-group" role="row"><span role="cell">Stripe</span><% if (!payout.stripeOn && can.billing) { %><button type="button" class="fca-link" data-fstripe="setup">Use Stripe</button><% } %></div>
+        <% if (payout.stripeOn) { %>
+        <div class="fca-row" role="row">
+          <span class="fca-name" role="cell" data-code="stripe"><b>Stripe balance</b><small data-stripe-into>Pays out to your bank</small></span>
+          <span role="cell"><%- _sw('data-receive="stripe" aria-label="Receive into Stripe"', !_intoPs, !can.billing || !_psOn || !paystackAccounts.length) %></span>
+          <span role="cell" data-code="stripe"><%- _sw('data-card-role="payouts" aria-label="The Stripe balance pays staff and vendors"', _sj.payouts, !can.billing) %></span>
+          <% if (!hubSchool) { %><span role="cell" data-code="stripe"><%- _sw('data-card-role="plan" aria-label="The Stripe balance pays the plan"', _sj.plan, !can.billing) %></span><% } %>
+          <span role="cell" data-code="stripe"><%- _sw('data-card-role="backup" aria-label="The Stripe balance is the backup"', _sj.backup, !can.billing) %></span>
+          <span role="cell" class="fca-acts"><% if (can.billing) { %><button type="button" class="fca-link" data-fstripe="manage">Change</button><% } %></span>
+        </div>
+        <% } %>
+        <% cards.filter(function (c) { return c.provider !== 'paystack'; }).forEach(function (c) { var label = (c.brand.charAt(0).toUpperCase() + c.brand.slice(1)) + ' ••' + c.last4; var used = c === _payCard || (!hubSchool && c === _planCard) || c === _backupCard || c.payoutCount; %>
+        <div class="fca-row" role="row" data-code="<%= c.code %>">
+          <span class="fca-name" role="cell">
+            <input class="fcard-input" value="<%= c.name %>" placeholder="<%= label %>" maxlength="40" aria-label="Name for <%= label %>" <%= _off %>>
+            <small><%= [c.name ? label : 'Card', c.exp ? 'Exp ' + c.exp : ''].filter(Boolean).join(' · ') %></small>
+          </span>
+          <span role="cell" class="fca-na">–</span>
+          <span role="cell"><%- _sw('data-card-role="payouts" aria-label="Pays staff and vendors"', c === _payCard, !_cardPeople) %></span>
+          <% if (!hubSchool) { %><span role="cell"><%- _sw('data-card-role="plan" aria-label="Pays the Managira plan"', c === _planCard, !_cardPeople) %></span><% } %>
+          <span role="cell"><%- _sw('data-card-role="backup" aria-label="Backup if a card is declined"', c === _backupCard, !_cardPeople) %></span>
+          <span role="cell" class="fca-acts"><% if (_cardPeople) { %><button type="button" class="fca-icon" data-card-remove="<%= c.code %>" <%= used ? 'disabled title="In use: give its jobs to another card first"' : 'title="Remove"' %> aria-label="Remove">✕</button><% } %></span>
+        </div>
+        <% }); %>
+        <% if (_cardPeople) { %><div class="fca-addrow" role="row"><button type="button" class="fca-add" data-fc-open data-fc-add>+ Add a card</button></div><% } %>
+        <% if (_psOn) { %>
+        <div class="fca-group" role="row"><span role="cell">Paystack</span></div>
+        <% if (_psOn) { paystackAccounts.forEach(function (a) { %>
+        <div class="fca-row" role="row">
+          <span class="fca-name" role="cell"><b><%= a.label %> ••<%= a.last4 %></b><small><%= a.kind %><%= a.holder ? ' · ' + a.holder : '' %></small></span>
+          <span role="cell"><%- _sw('data-receive="paystack" data-ps-id="' + a.id + '" data-ps-type="' + a.type + '" data-ps-primary-now="' + (a.primary ? '1' : '0') + '" aria-label="Receive into this account"', (_intoPs || !payout.stripeOn) && a.primary, false) %></span>
+          <span role="cell" class="fca-na">–</span>
+          <% if (!hubSchool) { %><span role="cell" class="fca-na">–</span><% } %>
+          <span role="cell" class="fca-na">–</span>
+          <span role="cell" class="fca-acts">
+            <button type="button" class="fca-icon" data-ps-edit="<%= a.id %>" title="Edit" aria-label="Edit">✎</button>
+            <button type="button" class="fca-icon" data-ps-remove="<%= a.id %>" <%= a.primary ? 'disabled title="Its Paystack main account: make another one receive first"' : 'title="Remove"' %> aria-label="Remove">✕</button>
+          </span>
+        </div>
+        <% }); } %>
+        <% cards.filter(function (c) { return c.provider === 'paystack'; }).forEach(function (c) { var label = (c.brand.charAt(0).toUpperCase() + c.brand.slice(1)) + ' ••' + c.last4; var used = c === _payCard || (!hubSchool && c === _planCard) || c === _backupCard || c.payoutCount; %>
+        <div class="fca-row" role="row" data-code="<%= c.code %>">
+          <span class="fca-name" role="cell">
+            <input class="fcard-input" value="<%= c.name %>" placeholder="<%= label %>" maxlength="40" aria-label="Name for <%= label %>" <%= _off %>>
+            <small><%= [c.name ? label : 'Card', c.exp ? 'Exp ' + c.exp : ''].filter(Boolean).join(' · ') %></small>
+          </span>
+          <span role="cell" class="fca-na">–</span>
+          <span role="cell"><%- _sw('data-card-role="payouts" aria-label="Pays staff and vendors"', c === _payCard, !_cardPeople) %></span>
+          <% if (!hubSchool) { %><span role="cell"><%- _sw('data-card-role="plan" aria-label="Pays the Managira plan"', c === _planCard, !_cardPeople) %></span><% } %>
+          <span role="cell"><%- _sw('data-card-role="backup" aria-label="Backup if a card is declined"', c === _backupCard, !_cardPeople) %></span>
+          <span role="cell" class="fca-acts"><% if (_cardPeople) { %><button type="button" class="fca-icon" data-card-remove="<%= c.code %>" <%= used ? 'disabled title="In use: give its jobs to another card first"' : 'title="Remove"' %> aria-label="Remove">✕</button><% } %></span>
+        </div>
+        <% }); %>
+        <div class="fca-addrow" role="row"><button type="button" class="fca-add" data-ps-add>+ Add a Paystack account</button></div>
+        <% } %>
+      </div>
+      <% if (_psOn) { %><div id="fsetPaystack" data-country="<%= country %>" hidden></div><% } %>
+      <% if (!_cardPeople && !_psOn) { %><p class="fs-muted fset-note">Ask someone with Billing &amp; Plan access to add or change cards.</p><% } %>
+    </section>
+</div>
+<%- include('_foot') %>
+<%- include('_cards') %>
+<% if (can.billing) { %><%- include('_stripe') %><script src="<%= assetUrl('/js/financeStripe.js') %>" defer></script>
+<% if (payout.showPaystack) { %><%- include('_paystack') %><script src="<%= assetUrl('/js/financePaystack.js') %>" defer></script><% } %><% } %>
+<script src="<%= assetUrl('/js/financeCards.js') %>" defer></script>
+<script src="<%= assetUrl('/js/financeSettings.js') %>" defer></script>
+<% if (discounts) { %><script src="<%= assetUrl('/js/financeDiscounts.js') %>" defer></script><% } %>

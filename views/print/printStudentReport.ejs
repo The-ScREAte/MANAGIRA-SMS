@@ -295,6 +295,11 @@
             overflow-x: visible;
         }
 
+        /* Teachers under the report card (Report Settings › What prints › Class teachers). */
+        /* The grade key above sits 15px lower than its place (top: 15px), so the teachers leave room for it. */
+        .report-teachers { margin-top: 26px; }
+        .report-teachers__role { font-weight: 600; white-space: nowrap; width: 1%; }
+
         .attendance-info .promotion-table {
             width: 100%;
             table-layout: auto;
@@ -3237,6 +3242,24 @@
                                 </tbody>
                             </table>
                         </div>
+                    <% } %>
+
+                    <% const teacherLines = (typeof reportTeacherLines !== 'undefined' && reportTeacherLines) || []; %>
+                    <% if (teacherLines.length) { %>
+                    <%# Teachers (Report Settings › What prints › Class teachers, utils/reportClassTeachers.js): three to a row. %>
+                    <div class="attendance-info report-teachers">
+                        <table class="promotion-table">
+                            <% for (let i = 0; i < teacherLines.length; i += 3) { const rowLines = teacherLines.slice(i, i + 3); %>
+                            <tr>
+                                <% rowLines.forEach((line) => { %>
+                                <td class="report-teachers__role"><%= line.role %>:</td>
+                                <td><strong><%= line.name %></strong><% if (line.phone) { %> · <%= line.phone %><% } %></td>
+                                <% }); %>
+                                <% if (rowLines.length < 3 && teacherLines.length > 3) { %><td colspan="<%= (3 - rowLines.length) * 2 %>"></td><% } %>
+                            </tr>
+                            <% } %>
+                        </table>
+                    </div>
                     <% } %>
 
                     <div class="report-card-footer">

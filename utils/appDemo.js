@@ -41,7 +41,7 @@ const SEED = [
       step("Class Dashboard.png", "Class Dashboard", "The central class workspace with quick access to all teaching actions, updates, and class tools in one view."),
       step("Reporting Page.png", "Reporting Page", "Review class and student performance data with organised summaries to support teaching decisions and progress tracking."),
       step("Class Schedule.png", "Class Schedule", "View the weekly lesson timetable for the class with clear subject and timing breakdowns across the school day."),
-      step("Internal PayGira View.png", "My PayGira", "Collectors and overseers manage bill assignments, record payments, and monitor outstanding balances directly from the class workspace."),
+      step("Internal PayGira View.png", "Finance (PayGira)", "Collectors and overseers manage bill assignments, record payments, and monitor outstanding balances directly from the class workspace."),
       step("Attendance.png", "Attendance", "Capture daily attendance quickly and flag absences for follow-up without disrupting classroom routines."),
       step("Assessment.png", "Assessment", "Enter and review student scores in a consistent grading interface that keeps academic records accurate and organised."),
       step("Documents Page.png", "Documents", "Access and manage class-level documents, shared resources, and official files from a structured document page."),

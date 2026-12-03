@@ -1,0 +1,65 @@
+/* Finance › Payments and Pay staff & vendors (feature finance_simple). Builds on financeSimple.css. */
+.fp { display: grid; gap: 16px; }
+.fp-collect { display: grid; gap: 8px; }
+.fp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--fs-line); border-radius: 12px; background: #fff; cursor: pointer; text-align: left; font: inherit; color: var(--fs-fg); width: 100%; margin: 0; }
+.fp-row:hover { background: var(--fs-soft); }
+.fp-row b { display: block; font-size: .88rem; }
+.fp-row small { color: var(--fs-muted); font-size: .76rem; }
+.fp-row .n { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.fp-more { background: none; border: 0; padding: 0; margin: 0; }
+.fp-table .is-refund { color: var(--fs-bad); }
+.fp-table td.n.is-refund b { color: var(--fs-bad); }
+.fp-table .fp-act { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+.fp-table .fs-btn { height: 30px; padding: 0 10px; font-size: .78rem; }
+.fp-pick { border: 1px solid var(--fs-line); border-radius: 10px; background: #fff; max-height: 240px; overflow: auto; }
+.fp-pick button { display: flex; justify-content: space-between; gap: 10px; width: 100%; margin: 0; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--fs-line); background: #fff; color: var(--fs-fg); font: inherit; font-size: .86rem; text-align: left; cursor: pointer; border-radius: 0; box-shadow: none; }
+.fp-pick button:hover, .fp-pick button:focus-visible { background: var(--fs-soft); }
+.fp-pick button:last-child { border-bottom: 0; }
+.fp-pick small { color: var(--fs-muted); }
+.fp-pick p { margin: 0; padding: 10px 12px; color: var(--fs-muted); font-size: .84rem; }
+.fp-picked { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--fs-brand-soft); }
+.fp-confirm { padding: 12px; border-radius: 10px; background: var(--fs-bad-bg); color: var(--fs-bad); font-size: .86rem; display: grid; gap: 8px; }
+.fp-conf-note { font-size: .8rem; }
+.fp-status { text-transform: capitalize; }
+.fp-who small { display: block; }
+@media (max-width: 640px) { .fp-table th:nth-child(3), .fp-table td:nth-child(3) { display: none; } }
+
+/* Finance › Settings */
+.fset { max-width: 760px; }
+.fset-card { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--fs-line, #e3e9ea); border-radius: 12px; background: #fff; }
+.fset-card h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+.fset-row { grid-template-columns: 1fr auto; align-items: center; }
+.fset-row p { margin: 2px 0 0; }
+.fset-status { display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; }
+.fset-note { margin: 0; font-size: .8rem; }
+.fset-save { display: flex; justify-content: flex-end; }
+.fset .fs-opt { position: relative; }
+
+/* Fixes over the app's global form and heading rules */
+.fs .fs-head h1 { text-align: left; padding: 0; }
+.fs-tools input[type="date"] { height: 36px; width: auto; flex: 0 0 auto; border: 1px solid var(--fs-line); border-radius: 9px; padding: 0 10px; font: inherit; font-size: .86rem; background: #fff; color: var(--fs-fg); margin: 0; }
+.fs-tools select { width: auto; flex: 0 0 auto; }
+.fp-picked b { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-picked .fs-link { flex: 0 0 auto; }
+.fp-row .fs-pill { margin-left: 8px; vertical-align: 1px; }
+@media (max-width: 640px) { .fs-tools input[type="date"] { flex: 1 1 130px; min-width: 0; } .fs-tools select { flex: 1 1 100%; } }
+.fset .fs-opts { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+
+/* Panels sit outside .fs, so what .fs gives a segmented control is repeated for them */
+.fp [hidden], .fs-drawer [hidden] { display: none !important; }
+.fs-drawer .fs-seg { display: inline-flex; width: fit-content; max-width: 100%; border: 1px solid var(--fs-line); border-radius: 9px; overflow: hidden; background: #fff; }
+.fs-drawer .fs-seg button { height: 34px; padding: 0 12px; margin: 0; border: 0; border-radius: 0; background: transparent; color: var(--fs-muted); font: 600 .8rem/1 inherit; cursor: pointer; box-shadow: none; width: auto; min-width: 0; }
+.fs-drawer .fs-seg button[aria-pressed="true"] { background: var(--fs-fg); color: #fff; }
+.fs-drawer .fs-field .fs-label { font-size: .7rem; font-weight: 700; color: var(--fs-muted); letter-spacing: .05em; text-transform: uppercase; }
+.fp-picked .fs-link, .fs-drawer .fp-picked button { width: auto; flex: 0 0 auto; margin: 0; padding: 0 4px; height: auto; background: none; border: 0; }
+
+/* Payments | Payouts tabs */
+.fp-tabs { width: fit-content; max-width: 100%; }
+.fp .fp-tabs button { height: 36px; padding: 0 18px; font-size: .86rem; }
+.fpo-nocard { margin: 0; }
+.fp-drawer-note { margin: 0; }
+.fs-head-tools [hidden] { display: none !important; }
+@media (max-width: 640px) { #fpRoot .fp-table th:nth-child(4), #fpRoot .fp-table td:nth-child(4) { display: none; } #fpoRoot .fp-table th:nth-child(4), #fpoRoot .fp-table td:nth-child(4) { display: none; } }
+@media (max-width: 640px) { .fp-table .fp-act { flex-direction: column; align-items: flex-end; gap: 2px; } .fp-table th, .fp-table td { padding-left: 8px; padding-right: 8px; } }
+@media (max-width: 640px) { .fp-table { min-width: 0; } }
+.fp-table td:first-child { white-space: nowrap; }

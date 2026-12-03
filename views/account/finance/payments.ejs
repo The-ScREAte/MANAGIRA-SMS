@@ -1,0 +1,143 @@
+<%
+  const both = can.payments && can.payouts;
+  const tools = [];
+  if (can.payments && can.record) tools.push('<button type="button" class="fs-btn is-primary" id="fpRecordBtn"' + (tab === 'payments' ? '' : ' hidden') + '>Record a payment</button>');
+  if (can.payments) tools.push('<button type="button" class="fs-btn" id="fpCollBtn" hidden>Class collections <span id="fpCollN"></span></button>');
+  if (can.payouts) tools.push('<button type="button" class="fs-btn is-primary" id="fpoNew"' + (tab === 'payouts' ? '' : ' hidden') + '>Pay someone</button>');
+%>
+<%- include('_head', { pageTitle: 'Payments', pageSub: tab === 'payouts' ? 'What the school pays to staff and vendors.' : 'What families have paid.', pageTools: tools.join('') }) %>
+<link rel="stylesheet" href="<%= assetUrl('/css/financePayments.css') %>">
+<div class="fp" id="fpPage" data-tab="<%= tab %>" data-both="<%= both ? 1 : 0 %>" data-sub-payments="What families have paid." data-sub-payouts="What the school pays to staff and vendors.">
+  <% if (both) { %>
+  <div class="fs-seg fp-tabs" role="tablist" aria-label="Payments or payouts">
+    <button type="button" role="tab" data-tab="payments" aria-pressed="<%= tab === 'payments' %>" aria-selected="<%= tab === 'payments' %>">Payments</button>
+    <button type="button" role="tab" data-tab="payouts" aria-pressed="<%= tab === 'payouts' %>" aria-selected="<%= tab === 'payouts' %>">Payouts</button>
+  </div>
+  <% } %>
+
+<% if (can.payments) { %>
+  <div class="fp" id="fpRoot" data-pane="payments" <%= tab === 'payments' ? '' : 'hidden' %> data-can-record="<%= can.record ? 1 : 0 %>" data-can-remove="<%= can.remove ? 1 : 0 %>" data-open-record="<%= openRecord %>">
+    <div class="fs-nums is-3" id="fpNums">
+      <div class="fs-num"><span>This week</span><b id="fpNumWeek" data-fs-money>&nbsp;</b><small>Collected since Monday</small></div>
+      <div class="fs-num"><span>Online</span><b id="fpNumOnline" data-fs-money>&nbsp;</b><small>Last 30 days</small></div>
+      <div class="fs-num"><span>At the office</span><b id="fpNumOffice" data-fs-money>&nbsp;</b><small>Cash, checks, transfers · 30 days</small></div>
+    </div>
+    <div class="fs-tools">
+      <input type="search" id="fpSearch" placeholder="Search student, parent or reference" aria-label="Search payments">
+      <select id="fpHow" aria-label="How paid">
+        <option value="">How paid: any</option><option value="card">Card</option><option value="autopay">Autopay</option><option value="cash">Cash</option>
+        <option value="check">Check</option><option value="bank">Bank transfer</option><option value="credit">Credit</option><option value="other">Other</option>
+      </select>
+    </div>
+    <div class="fs-tablebox">
+      <table class="fs-table fp-table">
+        <thead><tr><th>Date</th><th>Student</th><th>Bill</th><th>How paid</th><th class="n">Amount</th><th></th></tr></thead>
+        <tbody id="fpBody"><tr><td colspan="6" class="fs-muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div id="fpPager"></div>
+  </div>
+<% } %>
+
+<% if (can.payouts) { %>
+  <div class="fp" id="fpoRoot" data-pane="payouts" <%= tab === 'payouts' ? '' : 'hidden' %> data-currency-list="<%= payouts.currencies.join(',') %>">
+    <p class="fs-flash is-bad fpo-nocard" id="fpoNoCardBanner" hidden>Add a card to pay staff and vendors. <button type="button" class="fs-link" data-fpo-cards>Add a card</button></p>
+    <div class="fs-tools">
+      <input type="search" id="fpoSearch" placeholder="Search name or email" aria-label="Search payouts">
+      <button type="button" class="fs-btn" data-fpo-cards>Add a card</button>
+    </div>
+    <div class="fs-tablebox">
+      <table class="fs-table fp-table">
+        <thead><tr><th>Payee</th><th class="n">Amount</th><th>How often</th><th>Next date</th><th>Status</th><th></th></tr></thead>
+        <tbody id="fpoBody"><tr><td colspan="6" class="fs-muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div id="fpoPager"></div>
+  </div>
+<% } %>
+</div>
+
+<%- include('_foot') %>
+<% if (can.record) { %>
+<aside class="fs-drawer" id="fpRecord" hidden role="dialog" aria-modal="true" aria-labelledby="fpRecordTitle">
+  <header><div><h2 id="fpRecordTitle">Record a payment</h2><p>For cash, checks and bank transfers you received.</p></div><button type="button" class="fs-x" data-fs-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <form class="fs-body" id="fpRecordForm" autocomplete="off">
+    <div class="fs-field">
+      <label for="fpStudent">Student</label>
+      <input id="fpStudent" type="search" placeholder="Search by name" role="combobox" aria-expanded="false" aria-controls="fpStudentList">
+      <div class="fp-pick" id="fpStudentList" role="listbox" hidden></div>
+      <div class="fp-picked" id="fpStudentPicked" hidden><b id="fpStudentName"></b><button type="button" class="fs-link" id="fpStudentChange">Change</button></div>
+    </div>
+    <div class="fs-field"><label for="fpBill">Bill</label><select id="fpBill" disabled><option value="">Choose a student first</option></select><small id="fpBillHint"></small></div>
+    <div class="fs-row2">
+      <div class="fs-field"><label for="fpAmount">Amount</label><input id="fpAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+      <div class="fs-field"><label for="fpMethod">How</label><select id="fpMethod"><option value="cash">Cash</option><option value="cheque">Check</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></div>
+    </div>
+    <div class="fs-row2">
+      <div class="fs-field"><label for="fpRef">Reference</label><input id="fpRef" maxlength="120" placeholder="Check or transfer number"></div>
+      <div class="fs-field"><label for="fpDate">Date received</label><input id="fpDate" type="date"></div>
+    </div>
+    <div class="fs-field"><label for="fpPayer">Paid by</label><select id="fpPayer"><option value="">Not saved</option></select></div>
+    <div class="fs-field"><label for="fpNotes">Note</label><input id="fpNotes" maxlength="200" placeholder="Optional"></div>
+    <p class="fs-flash is-bad" id="fpRecordErr" role="alert" hidden></p>
+  </form>
+  <div class="fs-foot"><button type="button" class="fs-btn" data-fs-close>Cancel</button><button type="submit" form="fpRecordForm" class="fs-btn is-primary" id="fpRecordSave">Record payment</button></div>
+</aside>
+<% } %>
+
+<% if (can.payments) { %>
+<aside class="fs-drawer" id="fpDetail" hidden role="dialog" aria-modal="true" aria-labelledby="fpDetailTitle">
+  <header><div><h2 id="fpDetailTitle">Payment</h2><p id="fpDetailSub"></p></div><button type="button" class="fs-x" data-fs-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="fs-body" id="fpDetailBody"></div>
+  <div class="fs-foot" id="fpDetailFoot"></div>
+</aside>
+<% } %>
+<% if (can.payments) { %>
+<aside class="fs-drawer" id="fpColl" hidden role="dialog" aria-modal="true" aria-labelledby="fpCollTitle">
+  <header><div><h2 id="fpCollTitle">Class collections</h2><p>Money teachers took in class. Open one to sign it off.</p></div><button type="button" class="fs-x" data-fs-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="fs-body" id="fpCollBody"><p class="fs-muted">Loading…</p></div>
+</aside>
+<% } %>
+<% if (can.payouts) { %>
+<aside class="fs-drawer" id="fpoForm" hidden role="dialog" aria-modal="true" aria-labelledby="fpoFormTitle">
+  <header><div><h2 id="fpoFormTitle">Pay someone</h2><p id="fpoFormSub">Paid from a card your school has saved.</p></div><button type="button" class="fs-x" data-fs-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <form class="fs-body" id="fpoFormEl" autocomplete="off">
+    <div class="fs-field"><label for="fpoName">What it's for</label><input id="fpoName" maxlength="120" placeholder="e.g. Salary, Jordan Lee"></div>
+    <div class="fs-field" id="fpoWho">
+      <span class="fs-label">Who gets it</span>
+      <div class="fs-seg" role="group" aria-label="Who gets it"><button type="button" aria-pressed="true" data-mode="staff">Someone at the school</button><button type="button" aria-pressed="false" data-mode="other">Someone else</button></div>
+      <div id="fpoStaffBox">
+        <input id="fpoFind" type="search" placeholder="Search by name or email">
+        <div class="fp-pick" id="fpoFindList" hidden></div>
+        <div class="fp-picked" id="fpoPicked" hidden><b id="fpoPickedName"></b><button type="button" class="fs-link" id="fpoPickedChange">Change</button></div>
+      </div>
+      <div id="fpoOtherBox" hidden class="fs-row2">
+        <div class="fs-field"><label for="fpoOName">Full name</label><input id="fpoOName" placeholder="Jordan Lee"></div>
+        <div class="fs-field"><label for="fpoOEmail">Email</label><input id="fpoOEmail" type="email" placeholder="jordan@example.com"></div>
+      </div>
+    </div>
+    <div class="fs-row2">
+      <div class="fs-field"><label for="fpoAmount">Amount</label><input id="fpoAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="500.00"></div>
+      <div class="fs-field"><label for="fpoCur">Currency</label><select id="fpoCur"><% payouts.currencies.forEach(function (c) { %><option value="<%= c %>"><%= c %></option><% }) %></select></div>
+    </div>
+    <div class="fs-field"><label for="fpoCard">Pay from</label><select id="fpoCard"></select><small><button type="button" class="fs-link" data-fpo-cards id="fpoCardsLink">Add a card</button></small><small id="fpoNoCard" hidden>No card yet. <button type="button" class="fs-link" data-fpo-cards>Add a card</button></small></div>
+    <div class="fs-row2" id="fpoSched">
+      <div class="fs-field"><label for="fpoFreq">How often</label><select id="fpoFreq"><option value="once">Once</option><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="monthly">Every month</option></select></div>
+      <div class="fs-field"><label for="fpoStart" id="fpoStartL">Pay on</label><input id="fpoStart" type="date"></div>
+      <div class="fs-field" id="fpoEndBox" hidden><label for="fpoEnd">Last date</label><input id="fpoEnd" type="date"></div>
+    </div>
+    <small id="fpoEditNote" hidden class="fs-muted">To change who is paid or when, remove this and make a new one.</small>
+    <p class="fs-flash is-bad" id="fpoErr" role="alert" hidden></p>
+  </form>
+  <div class="fs-foot"><button type="button" class="fs-btn" data-fs-close>Cancel</button><button type="submit" form="fpoFormEl" class="fs-btn is-primary" id="fpoSave">Save</button></div>
+</aside>
+<aside class="fs-drawer" id="fpoDetail" hidden role="dialog" aria-modal="true" aria-labelledby="fpoDetailTitle">
+  <header><div><h2 id="fpoDetailTitle"></h2><p id="fpoDetailSub"></p></div><button type="button" class="fs-x" data-fs-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="fs-body" id="fpoDetailBody"></div>
+  <div class="fs-foot" id="fpoDetailFoot"></div>
+</aside>
+<%- include('_cards') %>
+<script src="<%= assetUrl('/js/financeCards.js') %>" defer></script>
+<script src="<%= assetUrl('/js/financePayouts.js') %>" defer></script>
+<% } %>
+<script src="<%= assetUrl('/js/financePayments.js') %>" defer></script>

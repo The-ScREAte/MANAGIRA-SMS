@@ -22,7 +22,8 @@
     { key: 'staff', label: 'Classroom', icon: 'staff', short: 'Teachers fill it in' },
     { key: 'parent', label: 'Parent portal', icon: 'parent', short: 'Parents fill it in' },
     { key: 'student', label: 'Student portal', icon: 'student', short: 'Students fill it in' },
-    { key: 'driver', label: 'Driver portal', icon: 'bus', short: 'For students on their bus' }
+    { key: 'driver', label: 'Driver portal', icon: 'bus', short: 'For students on their bus' },
+    { key: 'website', label: 'School website', icon: 'globe', short: 'Visitors fill it in on your site' }
   ];
   // How often a section is collected. "many" is a list that grows.
   // How often a section is collected: once, or many times, and then how often.
@@ -38,9 +39,13 @@
     { key: 'any', label: 'Any time', text: 'A list that grows: add an entry whenever something happens, like a log.' }
   ];
   var CHANNELS = boot.channels || {};
+  var WEBSITE_TYPES = boot.websiteTypes || [];
   // Report remarks (every school has it; null only when its remark types couldn't be read): the
   // remarks a field can print as, and the library's Report remarks made from the school's own remarks.
   var REMARKS = boot.remarks || null;
+  // Payment fields (feature form_payments): only in a form a parent or a student fills in.
+  function canPay(section) { return Boolean(boot.formPayments) && (section.filledBy === 'parent' || section.filledBy === 'student'); }
+  function hasPayField(section) { return section.fields.some(function (f) { return f.type === 'payment' && !f.retired; }); }
   function slotLabel(key, fallback) {
     var slot = ((REMARKS && REMARKS.slots) || []).filter(function (x) { return x.key === key; })[0];
     return slot ? slot.label : (fallback || String(key || '').replace(/^custom:/, '').replace(/[-_]+/g, ' '));
@@ -56,6 +61,16 @@
   };
   // Choices that no longer fit what the section now is are switched off (the server does the same).
   function tidy(s) {
+    if (s.filledBy === 'website') {
+      // A form on the school website: each visit is one answer, nothing about classes or families.
+      s.multiple = false; s.once = false; s.repeat = ''; s.reportCard = false; s.attendance = false; s.beside = false; s.tile = false;
+      s.protected = false; s.required = false; s.dueDate = null; s.classIds = []; s.showParents = false; s.showStudents = false;
+      s.via = { email: false, sms: false, whatsapp: false };
+      s.tell = { teacher: false, builders: s.tell.builders !== false };
+      s.site = s.site || { button: true, text: '' };
+      s.fields = (s.fields || []).filter(function (f) { return WEBSITE_TYPES.indexOf(f.type) !== -1; });
+      return;
+    }
     if (s.multiple) { s.once = false; s.reportCard = false; }
     if (s.protected || s.repeat === 'day' || s.repeat === 'week') s.reportCard = false;
     if (s.filledBy !== 'staff' || s.repeat !== 'day') s.attendance = false;
@@ -299,7 +314,7 @@
   }
 
   function blank() {
-    return { id: null, name: '', icon: 'form', notes: '', multiple: false, once: false, repeat: '', reportCard: false, beside: false, tile: false, attendance: false, tell: { teacher: true, builders: false }, via: { email: false, sms: false, whatsapp: false }, filledBy: 'staff', classIds: [], showParents: false, showStudents: false, protected: false, required: false, dueDate: null, status: 'live', fields: [], entries: 0 };
+    return { id: null, name: '', icon: 'form', notes: '', multiple: false, once: false, repeat: '', reportCard: false, beside: false, tile: false, attendance: false, payment: null, tell: { teacher: true, builders: false }, site: { button: true, text: '' }, via: { email: false, sms: false, whatsapp: false }, filledBy: 'staff', classIds: [], showParents: false, showStudents: false, protected: false, required: false, dueDate: null, status: 'live', fields: [], entries: 0 };
   }
 
   // ── Modal ─────────────────────────────────────────────────────────────────────────────
@@ -344,6 +359,7 @@
     return plural(s.classIds.length, 'class', 'classes');
   }
   function metaLine(s) {
+    if (s.filledBy === 'website') return ['School website', s.site && s.site.button ? 'Button on' : 'No button', plural((s.fields || []).length, 'field'), s.entries ? plural(s.entries, 'answer') : ''].filter(Boolean).join(' · ');
     return [placeOf(s.filledBy).label, classesLabel(s), collectLabel(s), plural((s.fields || []).length, 'field'), s.entries ? plural(s.entries, 'answer') : ''].filter(Boolean).join(' · ');
   }
   function render() {
@@ -410,7 +426,7 @@
     var daily = s.repeat === 'day';
     var counted = daily || s.repeat === 'week';
     var hears = s.filledBy !== 'staff' || s.multiple;
-    var moreOpen = state.moreOpen || s.dueDate || s.required || s.protected || s.notes || s.reportCard || s.tile || s.attendance || (REMARKS && s.beside)
+    var moreOpen = state.moreOpen || (canPay(s) && hasPayField(s)) || s.dueDate || s.required || s.protected || s.notes || s.reportCard || s.tile || s.attendance || (REMARKS && s.beside)
       || s.via.email || s.via.sms || s.via.whatsapp || s.tell.builders || !s.tell.teacher || (!portal && (s.showParents || s.showStudents));
     var more = (portal ? row('Due', '<div class="cf-inline"><input type="date" class="cf-input cf-input--auto" data-bind="dueDate" value="' + esc(s.dueDate || '') + '" aria-label="Due date" />'
         + check('required', s.required, 'Required') + '</div>') : '')
@@ -426,10 +442,19 @@
       + (s.filledBy === 'staff' && daily && boot.attendanceUsed !== false ? row('Attendance', check('attendance', s.attendance, 'On attendance page')) : '')
       + (!s.multiple && !s.protected && !counted ? row('Report card', check('reportCard', s.reportCard, 'On report card')) : '')
       + (REMARKS && s.filledBy === 'staff' ? row('Students list', check('beside', s.beside, 'Beside each student')) : '')
+      + (canPay(s) && hasPayField(s) ? row('Take payment', seg('data-pay-mode', (s.payment && s.payment.mode) || 'bills', [['bills', 'Add to the child’s bills']].concat(s.filledBy === 'parent' ? [['now', 'Pay now']] : []))) : '')
       + row('Tile', check('tile', s.tile, 'Own tile'))
       + row('Notes', '<textarea class="cf-input" rows="2" data-bind="notes" maxlength="2000" placeholder="Optional">' + esc(s.notes || '') + '</textarea>');
     var every = everyOf(s);
     var builtin = Boolean(s.builtin);
+    var web = s.filledBy === 'website';
+    if (web) {
+      moreOpen = true;
+      more = row('Button', '<div class="cf-inline">' + check('site.button', s.site.button, 'Show a button on the website')
+        + '</div><input type="text" class="cf-input" data-bind="site.text" maxlength="40" placeholder="Button text (' + esc(s.name || 'Contact us') + ')" value="' + esc(s.site.text || '') + '" aria-label="Button text" style="margin-top:8px;max-width:320px" />')
+        + row('Tell', '<div class="cf-inline">' + check('tell.builders', s.tell.builders, 'Form builders hear when someone sends it') + '</div>')
+        + row('Intro', '<textarea class="cf-input" rows="2" data-bind="notes" maxlength="2000" placeholder="Optional: shown under the title">' + esc(s.notes || '') + '</textarea>');
+    }
     if (builtin) {
       more = (REMARKS ? row('Students list', check('beside', s.beside, 'Beside each student')) : '')
         + row('Notes', '<textarea class="cf-input" rows="2" data-bind="notes" maxlength="2000" placeholder="Optional">' + esc(s.notes || '') + '</textarea>');
@@ -443,11 +468,11 @@
       + (live && !wasLive && s.filledBy === 'parent' ? '<div class="cf-sec__note">' + icon('bell', 15) + '<span>Families are notified on save.' + (s.via.email || s.via.sms || s.via.whatsapp ? ' Also ' + [s.via.email ? 'email' : '', s.via.sms ? 'text' : '', s.via.whatsapp ? 'WhatsApp' : ''].filter(Boolean).join(', ') + '.' : '') + '</span></div>' : '')
       + (builtin ? '<div class="cf-sec__note">' + icon('pencil', 15) + '<span>' + (live ? 'Teachers write these each term and each prints in its usual place on the report card. Turn it off to leave it out; answers are kept.' : 'Report remarks is off: teachers don’t see it and report cards skip it. Turn it on to bring it back.') + '</span></div>' : '')
       + '<div class="cf-props">'
-      + (builtin ? '' : row('Place', '<div class="cf-places">' + PLACES.map(function (p) {
+      + (builtin ? '' : row('Place', '<div class="cf-places">' + PLACES.filter(function (p) { return p.key !== 'website' || boot.publicForms || web; }).map(function (p) {
         return '<button type="button" class="cf-place" data-place="' + p.key + '" aria-pressed="' + (s.filledBy === p.key) + '"><span class="cf-place__icon">' + icon(p.icon, 17) + '</span><span><strong>' + p.label + '</strong></span></button>';
       }).join('') + '</div>'))
-      + row('Classes', seg('data-classes', classMode, [['all', 'All'], ['some', 'Choose']]) + (classMode === 'some' ? classPicker(s) : ''))
-      + (builtin ? '' : row('Collect', seg('data-collect', collect, COLLECT.map(function (x) { return [x.key, x.label]; }))
+      + (web ? '' : row('Classes', seg('data-classes', classMode, [['all', 'All'], ['some', 'Choose']]) + (classMode === 'some' ? classPicker(s) : '')))
+      + (builtin || web ? '' : row('Collect', seg('data-collect', collect, COLLECT.map(function (x) { return [x.key, x.label]; }))
         + (collect === 'many' ? '<div style="margin-top:8px">' + seg('data-every', every, EVERY.map(function (x) { return [x.key, x.label]; })) + '</div>' : '')
         
         + (s.multiple ? '' : '<div style="margin-top:8px">' + check('once', s.once, 'Lock once sent') + '</div>')
@@ -468,7 +493,7 @@
       + '<details class="cf-more"' + (moreOpen ? ' open' : '') + '><summary>More</summary><div class="cf-props">' + more + '</div></details>'
       + '<div class="cf-sec__foot">' + (s.id && !builtin ? '<button type="button" class="cf-link cf-link--danger" data-act="delete">' + icon('trash', 15) + 'Delete</button>' : '') + '<span class="cf-spacer"></span>'
       + (s.id ? '<button type="button" class="cf-btn cf-btn--sm" data-responses="' + s.id + '">' + icon('list', 15) + 'Answers</button>'
-        + '<button type="button" class="cf-btn cf-btn--sm" data-report="' + s.id + '">' + icon('report', 15) + 'Report</button>' : '')
+        + (web ? '' : '<button type="button" class="cf-btn cf-btn--sm" data-report="' + s.id + '">' + icon('report', 15) + 'Report</button>') : '')
       + '<button type="button" class="cf-btn cf-btn--sm" data-act="close">Cancel</button>'
       + '<button type="button" class="cf-btn cf-btn--primary cf-btn--sm" data-act="save">Save</button></div>'
       + '</article>';
@@ -559,6 +584,8 @@
       title: 'Add field', foot: false,
       // A seat belongs to a classroom section answered once per student per period, one per section.
       body: '<div class="cf-typegrid">' + TYPES.filter(function (t) {
+        if (t.key === 'payment' && !canPay(state.current)) return false;
+        if (state.current.filledBy === 'website') return WEBSITE_TYPES.indexOf(t.key) !== -1;
         return t.key !== 'seat' || (state.current.filledBy === 'staff' && !state.current.multiple && !state.current.fields.some(function (f) { return f.type === 'seat'; }));
       }).map(function (t) {
         return '<button type="button" class="cf-typebtn" data-type="' + t.key + '"><span class="cf-ftype">' + icon(t.key, 16) + '</span><span>' + esc(t.label) + '</span></button>';
@@ -569,7 +596,7 @@
       if (!b) return;
       m.close();
       var type = b.getAttribute('data-type');
-      editField(null, F(type, type === 'instructions' ? 'Please read' : '', typeOf[type].options ? { options: ['Option 1', 'Option 2'], display: 'dropdown' } : {}));
+      editField(null, F(type, type === 'instructions' ? 'Please read' : '', typeOf[type].options ? { options: ['Option 1', 'Option 2'], display: 'dropdown' } : type === 'payment' ? { pay: { kind: 'fixed', price: '', qty: false, maxQty: 10, items: [] } } : {}));
     });
   }
   function opsFor(field) {
@@ -658,7 +685,7 @@
       var builtinSection = Boolean(state.current.builtin);
       form.innerHTML = ''
         + (builtinSection ? '<div><label class="cf-label" for="cfm-label">Name</label><input id="cfm-label" class="cf-input" data-f="label" maxlength="60" value="' + esc(f.label) + '" placeholder="Head Teacher remark" autocomplete="off" /></div>'
-          : '<div class="cf-row"><div><label class="cf-label" for="cfm-type">Type</label><select id="cfm-type" class="cf-input" data-f="type">' + TYPES.map(function (x) {
+          : '<div class="cf-row"><div><label class="cf-label" for="cfm-type">Type</label><select id="cfm-type" class="cf-input" data-f="type">' + TYPES.filter(function (x) { return x.key !== 'payment' || canPay(state.current) || f.type === 'payment'; }).map(function (x) {
           return '<option value="' + x.key + '"' + (x.key === f.type ? ' selected' : '') + '>' + esc(x.label) + '</option>';
         }).join('') + '</select></div>'
         + '<div><label class="cf-label" for="cfm-label">' + (f.type === 'instructions' ? 'Heading' : 'Label') + '</label><input id="cfm-label" class="cf-input" data-f="label" maxlength="200" value="' + esc(f.label) + '" placeholder="' + (f.type === 'instructions' ? 'Heading' : 'Question') + '" /></div></div>')
@@ -666,6 +693,7 @@
         + (REMARKS && isTyped(f) ? suggestionsHtml(f) : '')
         + (REMARKS && isTyped(f) && state.current.reportCard && state.current.filledBy === 'staff' && !builtinSection ? printsAsHtml(f) : '')
         + (t.options ? optionsHtml(f) : '')
+        + (f.type === 'payment' ? payConfigHtml(f) : '')
         + (f.type === 'yesno' ? '<div><span class="cf-label">Show as</span><div class="cf-seg"><button type="button" data-display="text" aria-pressed="' + (f.display !== 'icons') + '">Words</button><button type="button" data-display="icons" aria-pressed="' + (f.display === 'icons') + '">' + icon('check', 15) + ' ' + icon('close', 15) + ' Icons</button></div></div>' : '')
         + (f.type === 'seat' ? '<div><span class="cf-label">Show</span><div class="cf-seg"><button type="button" data-display="photos" aria-pressed="' + (f.display !== 'names') + '">Photos</button><button type="button" data-display="names" aria-pressed="' + (f.display === 'names') + '">Names</button></div></div>' : '')
         + (f.type !== 'instructions' ? '<label class="cf-check"><input type="checkbox" data-f-check="required"' + (f.required ? ' checked' : '') + ' /><span>Required</span></label>' : '')
@@ -700,6 +728,19 @@
           return '<option value="' + esc(x.key) + '"' + (field.printsAs === x.key ? ' selected' : '') + (by ? ' disabled' : '') + '>' + esc(x.label + (by ? ' (used by “' + by + '”)' : '')) + '</option>';
         }).join('')
         + '</select></div>';
+    }
+    // A Payment field's prices: one fixed price, or a price for each choice, each optionally times a quantity.
+    function payConfigHtml(field) {
+      var pay = field.pay || (field.pay = { kind: 'fixed', price: '', qty: false, maxQty: 10, items: [] });
+      var text = field._payText !== undefined ? field._payText : (pay.items || []).map(function (i) { return i.label + ' | ' + i.price; }).join('\n');
+      return '<div><span class="cf-label">Price</span><div class="cf-seg"><button type="button" data-pay-kind="fixed" aria-pressed="' + (pay.kind !== 'choices') + '">One price</button>'
+        + '<button type="button" data-pay-kind="choices" aria-pressed="' + (pay.kind === 'choices') + '">Price for each choice</button></div></div>'
+        + (pay.kind === 'choices'
+          ? '<div><label class="cf-label" for="cfm-payitems">Choices and prices</label><textarea id="cfm-payitems" class="cf-input" rows="5" maxlength="4000" data-pay-items placeholder="Small | 15&#10;Medium | 18&#10;Large | 20">' + esc(text) + '</textarea>'
+            + '<p class="cf-hint">One per line: the name, then | and the price in dollars.</p></div>'
+          : '<div><label class="cf-label" for="cfm-payprice">Price ($)</label><input id="cfm-payprice" class="cf-input cf-input--auto" inputmode="decimal" data-pay="price" maxlength="12" value="' + esc(pay.price) + '" placeholder="12.50" /></div>')
+        + '<label class="cf-check"><input type="checkbox" data-pay-check="qty"' + (pay.qty ? ' checked' : '') + ' /><span>Ask how many</span></label>'
+        + (pay.qty ? '<div><label class="cf-label" for="cfm-paymax">Most they can order</label><input id="cfm-paymax" type="number" min="1" max="100" class="cf-input cf-input--auto" data-pay="maxQty" value="' + esc(pay.maxQty || 10) + '" /></div>' : '');
     }
     function optionsHtml(field) {
       return '<div><div style="display:flex;align-items:center;justify-content:space-between"><span class="cf-label">Choices</span>'
@@ -742,6 +783,9 @@
       }
       if (e.target.getAttribute('data-cond') === 'value' && f.cond) f.cond.value = e.target.value;
       if (e.target.hasAttribute('data-f-sugg')) f._sugg = e.target.value;
+      if (e.target.hasAttribute('data-pay-items')) f._payText = e.target.value;
+      var pk = e.target.getAttribute('data-pay');
+      if (pk && f.pay) f.pay[pk] = e.target.value;
     });
     form.addEventListener('change', function (e) {
       var k = e.target.getAttribute('data-f');
@@ -753,8 +797,10 @@
         fitIcons();
         if (f.type === 'choice' && !f.display) f.display = 'dropdown';
         if (f.type === 'instructions') f.required = false;
+        if (f.type === 'payment' && !f.pay) f.pay = { kind: 'fixed', price: '', qty: false, maxQty: 10, items: [] };
         draw();
       }
+      if (e.target.getAttribute('data-pay-check') === 'qty' && f.pay) { f.pay.qty = e.target.checked; draw(); }
       var c = e.target.getAttribute('data-f-check');
       if (c) f[c] = e.target.checked;
       var cd = e.target.getAttribute('data-cond');
@@ -777,6 +823,8 @@
       if (cd === 'value' && f.cond) f.cond.value = e.target.value;
     });
     form.addEventListener('click', function (e) {
+      var pkind = e.target.closest('[data-pay-kind]');
+      if (pkind && f.pay) { f.pay.kind = pkind.getAttribute('data-pay-kind'); draw(); return; }
       var w = e.target.closest('[data-width]');
       if (w) { f.width = w.getAttribute('data-width'); draw(); return; }
       var d = e.target.closest('[data-display]');
@@ -845,6 +893,27 @@
         if (f.type !== 'choice') delete f.display;
       } else if (f.type !== 'yesno' && f.type !== 'seat') { delete f.options; delete f.display; delete f.icons; }
       else { delete f.options; delete f.icons; }
+      if (f.type === 'payment') {
+        var pay = f.pay || {};
+        if (pay.kind === 'choices') {
+          var seenName = {};
+          pay.items = String(f._payText !== undefined ? f._payText : (pay.items || []).map(function (i) { return i.label + ' | ' + i.price; }).join('\n')).split(/\r?\n/).map(function (line) {
+            var mt = /^(.+?)\s*[|:=]\s*\$?([0-9][0-9.,]*)\s*$/.exec(line.trim());
+            return mt ? { label: mt[1].trim(), price: Number(mt[2].replace(/,/g, '')) } : null;
+          }).filter(function (i) { var low = i && i.label.toLowerCase(); if (!i || !i.label || !(i.price > 0) || seenName[low]) return false; seenName[low] = true; return true; });
+          if (!pay.items.length) { toast('Add at least one choice with a price, like Medium | 18.', true); return; }
+          delete pay.price;
+        } else {
+          pay.kind = 'fixed';
+          pay.price = Number(String(pay.price || '').replace(/[$,\s]/g, ''));
+          if (!(pay.price > 0)) { toast('Enter a price above zero.', true); return; }
+          pay.items = [];
+        }
+        pay.maxQty = Math.min(100, Math.max(1, Math.floor(Number(pay.maxQty) || 10)));
+        f.pay = pay;
+        if (!state.current.payment) state.current.payment = { mode: 'bills' };
+      } else { delete f.pay; }
+      delete f._payText;
       // Suggestions and "Prints as" belong to typed answers (one phrase per line, no repeats).
       if (!isTyped(f)) { delete f.suggestions; delete f.printsAs; }
       else if (REMARKS) {
@@ -908,11 +977,70 @@
   }
   function responses(id, studentId) {
     var s = state.sections.filter(function (x) { return x.id === id; })[0];
+    if (s && s.filledBy === 'website') return webAnswers(s);
     if (!s || !window.CustomFormsFill) return;
     var m = modal({ title: 'Answers: ' + s.name, size: 'wide', foot: false, body: '<div data-answers></div>', focus: false });
     m.el.querySelector('.cfm__box').classList.add('cfm__box--tall');
     // A copy: the answers view keeps only the fields in use, and must not touch the section being edited.
     window.CustomFormsFill.mount(m.body.querySelector('[data-answers]'), { base: '/common/forms', sections: [clone(s)], selected: { section: id, student: studentId || null } });
+  }
+
+  // The answers sent to a form on the school website: newest first, a page at a time, drawn with textContent only.
+  function webAnswers(s) {
+    var m = modal({ title: 'Answers: ' + s.name, size: 'wide', foot: false, focus: false, body: '<div class="cf-wa"></div>' });
+    m.el.querySelector('.cfm__box').classList.add('cfm__box--tall');
+    var root = m.body.querySelector('.cf-wa');
+    var base = '/common/custom-forms/' + s.id + '/web-answers';
+    var st = { page: 1, per: 20, status: '' };
+    function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+    function button(label, fn, cls) { var b = el('button', 'cf-btn cf-btn--sm' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.addEventListener('click', fn); return b; }
+    function act(path, ids, extra) { return post(base + path, Object.assign({ ids: ids }, extra || {})).then(load).catch(function (e) { toast(e.message, true); }); }
+    function draw(d) {
+      root.textContent = '';
+      var top = el('div', 'cf-wa__top');
+      var seg = el('div', 'cf-seg');
+      [['', 'All'], ['new', 'New (' + d.counts.new + ')'], ['read', 'Read'], ['spam', 'Spam (' + d.counts.spam + ')']].forEach(function (o) {
+        var b = el('button', '', o[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(st.status === o[0]));
+        b.addEventListener('click', function () { st.status = o[0]; st.page = 1; load(); });
+        seg.appendChild(b);
+      });
+      top.appendChild(seg);
+      top.appendChild(el('span', 'cf-spacer'));
+      var dl = el('a', 'cf-btn cf-btn--sm', 'Download as CSV'); dl.href = base + '.csv'; dl.setAttribute('download', ''); top.appendChild(dl);
+      root.appendChild(top);
+      if (!d.rows.length) root.appendChild(el('div', 'cf-empty-list', 'No answers yet'));
+      d.rows.forEach(function (r) {
+        var card = el('article', 'cf-wa__row' + (r.status === 'new' ? ' is-new' : ''));
+        var head = el('div', 'cf-wa__head');
+        head.appendChild(el('strong', '', new Date(r.at).toLocaleString()));
+        head.appendChild(el('span', 'cf-pill' + (r.status === 'new' ? ' cf-pill--accent' : ''), r.status === 'new' ? 'New' : r.status === 'spam' ? 'Spam' : 'Read'));
+        head.appendChild(el('span', 'cf-spacer'));
+        if (r.status !== 'read') head.appendChild(button('Mark read', function () { act('/mark', [r.id], { status: 'read' }); }));
+        if (r.status === 'read') head.appendChild(button('Mark new', function () { act('/mark', [r.id], { status: 'new' }); }));
+        if (r.status !== 'spam') head.appendChild(button('Spam', function () { act('/mark', [r.id], { status: 'spam' }); }));
+        head.appendChild(button('Delete', function () { confirmBox('Delete this answer?', 'It can’t be brought back.', 'Delete', true).then(function (ok) { if (ok) act('/delete', [r.id]); }); }, 'cf-btn--danger'));
+        card.appendChild(head);
+        var dl2 = el('dl', 'cf-wa__vals');
+        d.fields.forEach(function (f, i) { if (!r.values[i]) return; dl2.appendChild(el('dt', '', f.label)); dl2.appendChild(el('dd', '', r.values[i])); });
+        card.appendChild(dl2);
+        root.appendChild(card);
+      });
+      var pages = Math.max(1, Math.ceil(d.total / d.per));
+      var foot = el('div', 'cf-wa__foot');
+      var from = d.total ? (d.page - 1) * d.per + 1 : 0;
+      foot.appendChild(el('span', 'cf-hint', from + '–' + Math.min(d.total, d.page * d.per) + ' of ' + d.total));
+      var prev = button('Prev', function () { st.page -= 1; load(); }); prev.disabled = d.page <= 1;
+      var next = button('Next', function () { st.page += 1; load(); }); next.disabled = d.page >= pages;
+      foot.appendChild(prev); foot.appendChild(next);
+      root.appendChild(foot);
+    }
+    function load() {
+      return fetch(base + '?page=' + st.page + '&per=' + st.per + (st.status ? '&status=' + st.status : ''), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (!d.success) throw new Error(d.error || 'The answers could not load.'); draw(d); })
+        .catch(function (e) { root.textContent = e.message; });
+    }
+    load();
   }
 
   // ── Opening, saving, removing ─────────────────────────────────────────────────────────
@@ -1046,6 +1174,7 @@
       s.filledBy = t.getAttribute('data-place');
       if (s.filledBy === 'parent') s.showParents = true;
       if (s.filledBy === 'student') s.showStudents = true;
+      if (s.filledBy === 'website') { s.site = s.site || { button: true, text: '' }; s.tell.builders = true; }
       return tidy(s), changed(true);
     }
     if ((t = e.target.closest('[data-collect]'))) {
@@ -1054,6 +1183,7 @@
       else if (!s.multiple && !s.repeat) s.repeat = 'term';
       return tidy(s), changed(true);
     }
+    if ((t = e.target.closest('[data-pay-mode]'))) { s.payment = { mode: t.getAttribute('data-pay-mode') }; return changed(true); }
     if ((t = e.target.closest('[data-every]'))) {
       var how = t.getAttribute('data-every');
       s.multiple = how === 'any';
@@ -1079,6 +1209,7 @@
   listEl.addEventListener('input', function (e) {
     if (!state.current) return;
     var k = e.target.getAttribute('data-bind');
+    if (k === 'site.text') { state.current.site = state.current.site || { button: true, text: '' }; state.current.site.text = e.target.value; return changed(false); }
     if (k) {
       state.current[k] = e.target.value || (k === 'dueDate' ? null : '');
       return changed(false);

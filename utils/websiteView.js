@@ -265,6 +265,8 @@ function buildSiteModel(input = {}) {
     slides,
     stills,
     registration: registrationInfo(org, now),
+    // Forms from the Custom editor with a button on the site: [{ id, text, url }].
+    forms: Array.isArray(input.forms) ? input.forms.slice(0, 6) : [],
     gallery,
     articles,
     events,

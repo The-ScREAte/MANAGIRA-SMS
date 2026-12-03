@@ -10,7 +10,8 @@
     ? function(person){ return formatDisplayName(person); }
     : function(person){ return [person && person.first_name, person && person.last_name].filter(Boolean).join(' ').trim(); };
   function billedTotal(a){ return Math.max(Number(a.scheduled_billed_total ?? a.amount ?? 0), 0); }
-  function balance(a){ return Math.max(billedTotal(a) + Number(a.late_fee_applied||0) - Number(a.amount_paid||0), 0); }
+  // A bill shared between parents shows this parent's part, never more than the bill still owes.
+  function balance(a){ if (a.share) return Math.max(Number(a.scheduled_outstanding_total||0), 0); return Math.max(billedTotal(a) + Number(a.late_fee_applied||0) - Number(a.amount_paid||0), 0); }
   function statusClass(s){ return ({paid:'paid',partial:'partial',overdue:'overdue',pending:'pending'})[s||'pending']; }
 %>
 
@@ -1342,14 +1343,15 @@
   }
 </style>
 
-<% if (allowedMethods && allowedMethods.stripeOn && pspSettings && pspSettings.stripe_publishable_key) { %>
+<% const _autopayNeedsStripe = typeof autopayState !== 'undefined' && autopayState && autopayState.shown && autopayState.school && autopayState.school.available && !autopayState.school.fake; %>
+<% if ((allowedMethods && allowedMethods.stripeOn && pspSettings && pspSettings.stripe_publishable_key) || _autopayNeedsStripe) { %>
   <script src="https://js.stripe.com/v3/"></script>
 <% } %>
 
 <div class="pg-wrap">
   <div class="pg-container">
 
-    <%- include('../partials/portalHead', { title: 'PayGira', icon: 'paygira', sub: 'Pay school bills for all your children.', back: { href: '/guardian/dashboard', label: 'Dashboard' }, extraHtml: '<span class="pt-chip" title="Encrypted payments"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>Secure</span>' }) %>
+    <%- include('../partials/portalHead', { title: 'Finance (PayGira)', icon: 'paygira', sub: 'Pay school bills for all your children.', back: { href: '/guardian/dashboard', label: 'Dashboard' }, extraHtml: '<span class="pt-chip" title="Encrypted payments"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>Secure</span>' }) %>
 
     <% if (messages && messages.success && messages.success.length) { %>
       <div class="pg-flash success"><%= messages.success[0] %></div>
@@ -1375,6 +1377,8 @@
       </div>
     </div>
     <% } %>
+
+    <%- include('../partials/paygiraFamily') %>
 
     <div class="pg-stats">
       <div class="pg-stat"><div class="label">Total Billed</div><div class="value"><%= money(totals.billed) %></div><div class="sub">All children combined</div></div>
@@ -1403,7 +1407,7 @@
                  alt="<%= childDisplayName || child.first_name %>">
             <div class="pg-child-copy">
               <div class="pg-child-name"><%= childDisplayName %></div>
-              <div class="pg-child-meta"><%= child.class_name || 'Unassigned class' %> · <%= kidAssignments.length %> bill<%= kidAssignments.length !== 1 ? 's' : '' %> due<% if (Number(child.student_credit || 0) > 0) { %> · Balance available <%= money(child.student_credit) %><% } %></div>
+              <div class="pg-child-meta"><%= child.class_name || 'Unassigned class' %> · <%= kidAssignments.length %> bill<%= kidAssignments.length !== 1 ? 's' : '' %> due<% if (Number(child.student_credit || 0) > 0) { %> · Balance available <%= money(child.student_credit) %><% } %><% if (Number(child.paid_by_others || 0) > 0) { %> · <%= child.paid_by_others %> bill<%= child.paid_by_others === 1 ? ' is' : 's are' %> paid by another parent<% } %></div>
             </div>
             <div class="pg-child-head-right">
               <span class="pg-child-pill">Outstanding <strong><%= money(childOutstanding) %></strong></span>
@@ -1426,7 +1430,7 @@
             <div class="pg-bill-row"
                  <% if (canPay) { %>data-onclick="guardian-paygira.1" data-mga0="<%= a.assignment_id %>"<% } %>>
               <div>
-                <div class="pg-bill-title"><%= a.bill_title %></div>
+                <div class="pg-bill-title"><%= a.bill_title %><% if (a.share) { %><span class="pgf-share" title="This bill is shared with another parent"><%= a.share.whole ? 'You pay this bill' : 'Your part: ' + Number(a.share.percent) + '%' %></span><% } %></div>
                 <div class="pg-bill-sub">
                   Due <%= _guardianDateFormat(a.due_date) %>
                   <% if (recurring && a.recurrence) { %> · Recurs <%= a.recurrence %><% } %>
@@ -1975,7 +1979,12 @@
       // Only a card is kept for next time, which the server asks for on the card alone.
       var elementsOptions = { mode: 'payment', amount: amountMinor, currency: stripeCurrency };
       if (Array.isArray(stripeCheckoutConfig.types) && stripeCheckoutConfig.types.length) {
-        elementsOptions.paymentMethodTypes = stripeCheckoutConfig.types;
+        // Pay-over-time methods only between Stripe's amounts (utils/stripeMethods.js AMOUNT_LIMITS).
+        var limits = { affirm: [3500, 3000000], afterpay_clearpay: [100, 400000], klarna: [1000, 1000000], cashapp: [100, 750000] };
+        elementsOptions.paymentMethodTypes = stripeCheckoutConfig.types.filter(function(id) {
+          var l = limits[id];
+          return !l || (amountMinor >= l[0] && amountMinor <= l[1]);
+        });
       }
       stripeElements = stripe.elements(elementsOptions);
       stripeMountedAmount = amountMinor;
@@ -2057,7 +2066,7 @@
         options.push({ value: 'stripe', channel: '', label: 'Card', desc: getStripeMethodSummary(), icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></svg>' });
       }
       if (allowedMethods && allowedMethods.bankOn && record && record.accepts_transfer) {
-        options.push({ value: 'bank_transfer', channel: '', label: 'Bank transfer', desc: 'Transfer, then record it here', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg>' });
+        options.push({ value: 'bank_transfer', channel: '', label: 'Bank transfer', desc: 'Transfer, then let the school know', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg>' });
       }
       if (record && record.accepts_cash) {
         options.push({ value: 'cash', channel: '', label: 'Cash', desc: 'Pay at the school office', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/></svg>' });
@@ -2073,7 +2082,7 @@
           allowedMethods && allowedMethods.bank && allowedMethods.bank.holder ? '<div><strong>Account name:</strong> ' + escapeHtml(allowedMethods.bank.holder) + '</div>' : '',
           allowedMethods && allowedMethods.bank && allowedMethods.bank.account ? '<div><strong>Account number:</strong> ' + escapeHtml(allowedMethods.bank.account) + '</div>' : '',
           allowedMethods && allowedMethods.bank && allowedMethods.bank.branch ? '<div><strong>Branch:</strong> ' + escapeHtml(allowedMethods.bank.branch) + '</div>' : '',
-          '<div>Complete the transfer, then submit this payment so the bill reflects what you just paid.</div>'
+          '<div>Complete the transfer, then send this so the school knows. The bill shows as paid once the school sees the money.</div>'
         ].filter(Boolean).join('');
       } else if (methodValue === 'cash') {
         offlineTitle.textContent = 'Pay with cash';
@@ -2120,7 +2129,7 @@
         return;
       }
       if (method === 'bank_transfer') {
-        submitButton.textContent = 'Confirm Bank Transfer →';
+        submitButton.textContent = 'I sent the transfer';
         return;
       }
       if (method === 'cash') {
@@ -2510,6 +2519,11 @@
             window.location.href = intentData.returnUrl + '?payment_intent=' + encodeURIComponent(savedConfirm.paymentIntent.id);
             return;
           }
+          // A payment the parent declined or abandoned inside Stripe's own window (Cash App's QR code,
+          // for one) comes back with no error but still unpaid: say so, never stay silent.
+          if (savedConfirm.paymentIntent && savedConfirm.paymentIntent.status === 'requires_payment_method') {
+            throw new Error((savedConfirm.paymentIntent.last_payment_error && savedConfirm.paymentIntent.last_payment_error.message) || 'The payment was not completed. Please try again or choose another way to pay.');
+          }
         } else {
           if (!submittedFirst) {
             ensureStripeElements();
@@ -2528,6 +2542,11 @@
           if (confirmation.paymentIntent && (confirmation.paymentIntent.status === 'succeeded' || confirmation.paymentIntent.status === 'processing')) {
             window.location.href = intentData.returnUrl + '?payment_intent=' + encodeURIComponent(confirmation.paymentIntent.id);
             return;
+          }
+          // A payment the parent declined or abandoned inside Stripe's own window (Cash App's QR code,
+          // for one) comes back with no error but still unpaid: say so, never stay silent.
+          if (confirmation.paymentIntent && confirmation.paymentIntent.status === 'requires_payment_method') {
+            throw new Error((confirmation.paymentIntent.last_payment_error && confirmation.paymentIntent.last_payment_error.message) || 'The payment was not completed. Please try again or choose another way to pay.');
           }
         }
       } catch (error) {
@@ -2644,4 +2663,8 @@
     });
   })();
 </script>
+<% if (locals.openPay) { %><script nonce="<%= locals.cspNonce || '' %>">
+  // A form that takes payment sends the parent here (?pay=<bill>): the pay panel for that bill opens at once.
+  (function () { var id = <%- JSON.stringify(Number(openPay)) %>; function go() { if (typeof window.openPgPay === 'function') window.openPgPay(id); } if (document.readyState === 'complete') setTimeout(go, 50); else window.addEventListener('load', function () { setTimeout(go, 50); }); })();
+</script><% } %>
 <script src="<%= locals.assetUrl ? assetUrl('/js/mgActions.js') : '/js/mgActions.js' %>"></script>

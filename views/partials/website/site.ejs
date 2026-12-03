@@ -502,6 +502,13 @@
     };
     const footerLinks = site.blocks.filter((k) => k !== 'quickFacts').slice(0, 8);
   %>
+  <% if (site.forms && site.forms.length) { %>
+    <section class="sw-forms" aria-label="Forms">
+      <div class="sw-wrap sw-forms__row">
+        <% site.forms.forEach((f) => { %><a class="sw-btn sw-btn--primary" href="<%= f.url %>"><%= f.text %></a><% }) %>
+      </div>
+    </section>
+  <% } %>
   <footer class="sw-footer">
     <div class="sw-wrap sw-footer__grid">
       <div class="sw-footer__brand">

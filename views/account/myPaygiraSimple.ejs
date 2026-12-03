@@ -1,0 +1,130 @@
+<%
+  const _cur = (financeCurrency && financeCurrency.code) ? financeCurrency.code : 'USD';
+  const _loc = (financeCurrency && financeCurrency.locale) ? financeCurrency.locale : 'en-US';
+  const _prefs = (typeof displayPreferences !== 'undefined' && displayPreferences) || {};
+  const _am = (typeof allowedMethods !== 'undefined' && allowedMethods) || {};
+  const _methods = [{ v: 'cash', t: 'Cash' }];
+  if (_am.stripeOn) _methods.push({ v: 'card', t: 'Card' });
+  if (_am.bankOn) _methods.push({ v: 'bank_transfer', t: 'Bank transfer' });
+  if (_am.momoOn) _methods.push({ v: 'mobile_money', t: 'Mobile money' });
+  _methods.push({ v: 'other', t: 'Other' });
+  const _byBill = {};
+  (assignments || []).forEach(a => { (_byBill[a.bill_id] = _byBill[a.bill_id] || []).push(a); });
+  const _q = isEmbedded ? ('?embed=workspace' + (viewClassId ? ('&classId=' + viewClassId) : '')) : '';
+  const _data = (bills || []).map(b => ({
+    bill_id: b.bill_id, title: b.title, bill_type: b.bill_type, recurrence: b.recurrence,
+    due_date: b.due_date, recurrence_end_date: b.recurrence_end_date, term_end_date: b.term_end_date,
+    scheduled_occurrence_dates: b.scheduled_occurrence_dates || [], signed_off_dates: b.signed_off_dates || [],
+    students: (_byBill[b.bill_id] || []).map(a => ({
+      assignment_id: a.assignment_id, first_name: a.first_name, last_name: a.last_name,
+      image_url: publicImageUrl(a.image_url), class_name: a.class_name,
+      amount: a.amount, scheduled_billed_total: a.scheduled_billed_total, amount_paid: a.amount_paid, last_payment_id: a.last_payment_id || null,
+      late_fee_applied: a.late_fee_applied, status: a.status
+    }))
+  }));
+%>
+<link rel="stylesheet" href="<%= assetUrl('/css/myPaygiraSimple.css') %>">
+<div class="mps" id="mps" data-embed="<%= isEmbedded ? 'workspace' : '' %>">
+  <% if (!isEmbedded) { %><h1 class="mps-title">My collections</h1><% } %>
+  <% if (messages && messages.success && messages.success.length) { %><div class="mps-flash ok"><%= messages.success[0] %></div><% } %>
+  <% if (messages && messages.error && messages.error.length) { %><div class="mps-flash bad"><%= messages.error[0] %></div><% } %>
+
+  <% if (!bills.length) { %>
+    <div class="mps-empty">
+      <b>Nothing to collect right now</b>
+      <span>When the office asks you to collect a bill in class, it shows up here.</span>
+    </div>
+  <% } else { %>
+  <section class="mps-top">
+    <label class="mps-pick">
+      <span>Bill</span>
+      <select id="mpsBill" aria-label="Bill"></select>
+    </label>
+    <label class="mps-pick" id="mpsDateWrap" hidden>
+      <span>For</span>
+      <select id="mpsDate" aria-label="Date"></select>
+    </label>
+  </section>
+
+  <section class="mps-nums" aria-live="polite">
+    <div><span>Collected</span><b id="mpsCollected" class="good">-</b></div>
+    <div><span>Still to collect</span><b id="mpsLeft">-</b></div>
+    <div><span>Students</span><b id="mpsCount">-</b><small id="mpsCountSub"></small></div>
+  </section>
+
+  <section class="mps-card">
+    <div class="mps-tools">
+      <input type="search" id="mpsSearch" placeholder="Find a student" aria-label="Find a student">
+      <button type="button" class="mps-btn quiet" id="mpsSeveral">Mark several as paid</button>
+    </div>
+    <div class="mps-several" id="mpsSeveralBar" hidden>
+      <label class="mps-check"><input type="checkbox" id="mpsAll"> Select everyone who owes</label>
+      <span class="mps-grow"></span>
+      <button type="button" class="mps-btn quiet" id="mpsSeveralCancel">Cancel</button>
+      <button type="button" class="mps-btn primary" id="mpsSeveralGo" disabled>Mark as paid</button>
+    </div>
+    <div class="mps-list" id="mpsList"><div class="mps-loading">Loading…</div></div>
+  </section>
+
+  <section class="mps-card mps-hand" id="mpsHand">
+    <div>
+      <b>Hand to the office</b>
+      <p id="mpsHandText"></p>
+    </div>
+    <button type="button" class="mps-btn primary" id="mpsSignoff">Sign off and hand to the office</button>
+  </section>
+  <% } %>
+</div>
+
+<!-- Mark paid (amount, how) -->
+<div class="dlg-overlay" id="mpsPayDlg" hidden>
+  <form class="dlg dlg--sm" role="dialog" aria-modal="true" aria-labelledby="mpsPayTitle" id="mpsPayForm" method="POST" action="/account/settings/my-paygira/collect<%= _q %>">
+    <div class="dlg-head"><h3 id="mpsPayTitle">Record payment</h3><button type="button" class="dlg-close" data-close aria-label="Close">&times;</button></div>
+    <div class="dlg-body mps-form">
+      <input type="hidden" name="embedMode" value="<%= isEmbedded ? 'workspace' : '' %>">
+      <input type="hidden" name="assignment_id" id="mpsPayAid">
+      <input type="hidden" name="occurrence_date" id="mpsPayOcc">
+      <p class="mps-who" id="mpsPayWho"></p>
+      <label>Amount (<%= _cur %>)<input type="number" step="0.01" min="0.01" name="amount" id="mpsPayAmount" required inputmode="decimal"></label>
+      <label>How was it paid?<select name="method" id="mpsPayMethod"><% _methods.forEach(m => { %><option value="<%= m.v %>"><%= m.t %></option><% }) %></select></label>
+      <label>Reference (optional)<input type="text" name="reference" placeholder="Receipt number"></label>
+      <label>Note (optional)<input type="text" name="notes"></label>
+    </div>
+    <div class="dlg-foot"><button type="button" class="mps-btn quiet" data-close>Cancel</button><button type="submit" class="mps-btn primary" id="mpsPayGo">Record payment</button></div>
+  </form>
+</div>
+
+<!-- Mark several -->
+<div class="dlg-overlay" id="mpsManyDlg" hidden>
+  <form class="dlg dlg--md" role="dialog" aria-modal="true" aria-labelledby="mpsManyTitle" id="mpsManyForm" method="POST" action="/account/settings/my-paygira/collect/bulk<%= _q %>">
+    <div class="dlg-head"><h3 id="mpsManyTitle">Mark as paid</h3><button type="button" class="dlg-close" data-close aria-label="Close">&times;</button></div>
+    <div class="dlg-body mps-form">
+      <div class="mps-manylist" id="mpsManyList"></div>
+      <label>How was it paid?<select id="mpsManyMethod"><% _methods.forEach(m => { %><option value="<%= m.v %>"><%= m.t %></option><% }) %></select></label>
+      <label>Reference (optional)<input type="text" id="mpsManyRef" placeholder="Receipt batch"></label>
+      <div class="mps-total"><span id="mpsManyCount"></span><b id="mpsManyTotal"></b></div>
+    </div>
+    <div class="dlg-foot"><button type="button" class="mps-btn quiet" data-close>Cancel</button><button type="submit" class="mps-btn primary" id="mpsManyGo">Record payments</button></div>
+  </form>
+</div>
+
+<!-- Sign off -->
+<div class="dlg-overlay" id="mpsSignDlg" hidden>
+  <form class="dlg dlg--sm" role="dialog" aria-modal="true" aria-labelledby="mpsSignTitle" id="mpsSignForm" method="POST" action="/account/settings/my-paygira/signoff<%= _q %>">
+    <div class="dlg-head"><h3 id="mpsSignTitle">Sign off and hand to the office</h3><button type="button" class="dlg-close" data-close aria-label="Close">&times;</button></div>
+    <div class="dlg-body mps-form">
+      <input type="hidden" name="embedMode" value="<%= isEmbedded ? 'workspace' : '' %>">
+      <input type="hidden" name="bill_id" id="mpsSignBill">
+      <input type="hidden" name="occurrence_date" id="mpsSignOcc">
+      <div class="mps-handover" id="mpsSignSummary"></div>
+      <label>Your full name<input type="text" name="full_name" id="mpsSignName" required autocomplete="name"></label>
+      <label>Your password<input type="password" name="password" required autocomplete="current-password"></label>
+      <p class="mps-hint">Your name is recorded with the sign-off. Once signed off, this moves to the office's records.</p>
+    </div>
+    <div class="dlg-foot"><button type="button" class="mps-btn quiet" data-close>Cancel</button><button type="submit" class="mps-btn primary" id="mpsSignGo">Sign off</button></div>
+  </form>
+</div>
+
+<div class="mps-toast" id="mpsToast" role="status" aria-live="polite"></div>
+<script nonce="<%= locals.cspNonce || '' %>" id="mpsData" type="application/json"><%- JSON.stringify({ bills: _data, currency: _cur, locale: _loc, nameFormat: _prefs.nameDisplayFormat === 'last_first' ? 'last_first' : 'first_last', dateFormat: ['dd_mm_yyyy','mm_dd_yyyy','yyyy_mm_dd'].includes(_prefs.dateDisplayFormat) ? _prefs.dateDisplayFormat : 'dd_mm_yyyy', classId: (typeof viewClassId !== 'undefined' ? viewClassId : null) || null, query: _q }) %></script>
+<script src="<%= assetUrl('/js/myPaygiraSimple.js') %>" defer></script>

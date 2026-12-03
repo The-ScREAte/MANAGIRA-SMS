@@ -117,7 +117,7 @@ module.exports = [
         title: "Parents and guardians",
         images: [],
         list: [
-          "<strong>Sees:</strong> their children, as <strong>My Children</strong> cards. The menu has <strong>Dashboard</strong>, <strong>School website</strong>, <strong>Activities</strong>, <strong>Calendar</strong>, <strong>Messages</strong>, <strong>PayGira</strong> (when the school uses it), <strong>Settings</strong> and <strong>Logout</strong>.",
+          "<strong>Sees:</strong> their children, as <strong>My Children</strong> cards. The menu has <strong>Dashboard</strong>, <strong>School website</strong>, <strong>Activities</strong>, <strong>Calendar</strong>, <strong>Messages</strong>, <strong>Finance (PayGira)</strong> (when the school uses it), <strong>Settings</strong> and <strong>Logout</strong>.",
           "<strong>Can:</strong> open grades, attendance, report cards, messages and bills for their own children, and follow the bus.",
           "<strong>Learn more:</strong> " + link("parent-portal", "The parent portal") + ".",
         ],

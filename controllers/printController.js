@@ -38,6 +38,7 @@ const { ensureObsoleteSchema, usesOf, inUseMessage, obsoleteSignaturePaths, setS
 const { REPORT_SIGNATURE_TERM_ID, ensurePersistentReportSignatures } = require("../utils/reportSignature");
 const { UNIFORM_SUBJECT_SCALING_TERM_ID, normalizeUniformSubjectScaling, calculateUniformSubjectScores } = require("../utils/uniformSubjectScaling");
 const termTotals = require("../utils/termTotals");
+const reportClassTeachers = require("../utils/reportClassTeachers");
 // Lightweight async wrapper to avoid dependency errors
 const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const organizationCache = {};
@@ -1902,6 +1903,8 @@ const printController = (db) => ({
           gpa:             secVis.gpa === true,
           // Overall lunch: off until the school turns it on.
           lunch:           secVis.lunch === true && schoolSvc.lunch,
+          // Teachers under the report card (utils/reportClassTeachers.js): off until ticked.
+          classTeachers:   reportClassTeachers.normalize(secVis.classTeachers),
         },
       };
 
@@ -2005,6 +2008,11 @@ const printController = (db) => ({
         ).then((r) => r.rows).catch(() => []);
         for (const row of lunchRows) lunchMap.set(Number(row.student_id), { days: Number(row.had) || 0, taken: Number(row.taken) || 0 });
       }
+
+      // Teachers under the report card (Report Settings › What prints › Class teachers): the same for every pupil of the class.
+      const reportTeacherLines = displaySettings.sections.classTeachers.enabled
+        ? reportClassTeachers.linesFor((await reportClassTeachers.forClasses(db, organizationId, [parsedClassId]).catch(() => new Map())).get(parsedClassId), displaySettings.sections.classTeachers)
+        : [];
 
       await ensureReportPaygiraManualOverridesTable(db);
       const studentIds = students.map((student) => Number(student.student_id)).filter((id) => Number.isFinite(id) && id > 0);
@@ -2675,6 +2683,7 @@ const printController = (db) => ({
       // Render the report
       const isEmbedded = isEmbeddedRequest(req, "printStudentReport");
       const reportLocals = {
+        reportTeacherLines,
         title: "Student Final Report",
         isEmbedded,
         hideGlobalHeader: isEmbedded,
@@ -3229,6 +3238,7 @@ const printController = (db) => ({
             customSectionsVisibility: normalizeCustomSectionsVisibility(sec.customSectionsVisibility),
             gpa:             sec.gpa === true,
             lunch:           sec.lunch === true,
+            classTeachers:   reportClassTeachers.normalize(sec.classTeachers),
           },
         };
       });
@@ -3430,6 +3440,7 @@ const printController = (db) => ({
           customSectionsVisibility: normalizeCustomSectionsVisibility(secVis2.customSectionsVisibility),
           gpa:             secVis2.gpa === true,
           lunch:           secVis2.lunch === true,
+          classTeachers:   reportClassTeachers.normalize(secVis2.classTeachers),
         },
       };
 
@@ -3477,7 +3488,15 @@ const printController = (db) => ({
         classServicesMap[id] = { attendance: svc.attendance, lunch: svc.lunch };
         classServicesWhy[id] = { attendance: schoolSvcNow.attendance ? "class" : "school", lunch: schoolSvcNow.lunch ? "class" : "school" };
       });
+      // Class teachers (What prints › Class teachers): each class's main and assistant teachers and its subjects' teachers, by name.
+      const classTeacherInfo = await reportClassTeachers.forClasses(db, organizationId, organizationClasses.map((cls) => cls.class_id)).catch(() => new Map());
+      const classTeachersMap = {};
+      const strip = (list) => list.map((p) => p.name);
+      classTeacherInfo.forEach((info, id) => {
+        classTeachersMap[id] = { main: strip(info.main), assistants: strip(info.assistants), phoneShared: info.phoneShared, subjects: info.subjects.map((s) => ({ id: s.id, name: s.name, teachers: strip(s.teachers) })) };
+      });
       res.render("print/reportSettings", {
+        classTeachersMap,
         classServicesMap,
         classServicesWhy,
         reportRemarks,
@@ -3671,6 +3690,7 @@ const printController = (db) => ({
           ...sections,
           classroomRemarkTypes: effectiveClassroomRemarkTypes,
           customSectionsVisibility: normalizeCustomSectionsVisibility(sections.customSectionsVisibility),
+          classTeachers: reportClassTeachers.normalize(sections.classTeachers),
           paygiraBills: {
             ...paygiraBills,
             manual: {

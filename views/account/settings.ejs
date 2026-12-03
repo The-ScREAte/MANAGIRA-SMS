@@ -3846,11 +3846,12 @@
           %>
           <div class="card security-card" id="payout-accounts-card">
             <h4>Where parent payments go</h4>
-            <small>The account that receives what parents pay through PayGira and online admission.</small>
+            <small>Set up and managed in Finance (PayGira) › Settings.</small>
             <div class="content-row">
               <div class="text-muted-sm"><span class="payout-dot <%= (_poStripe || _poPaystack) ? 'is-on' : '' %>" aria-hidden="true"></span><%= _poWords %></div>
               <div style="display:flex; gap:8px; align-items:center;">
-                <button class="btn-primary btn-link btn-inline" id="open-payout-modal" type="button"><%= (_poStripe || _poPaystack) ? 'Manage account' : 'Set up an account' %></button>
+                <%# PayGira is the one place for this; it opens in its own tab. %>
+                <a class="btn-primary btn-link btn-inline" href="/account/settings/finance?section=settings" target="_blank" rel="noopener" data-no-spa><%= (_poStripe || _poPaystack) ? 'Manage account' : 'Set up an account' %> ↗</a>
               </div>
             </div>
             <style>
@@ -4728,16 +4729,18 @@
               </h4>
               <small class="google-integration-description">
                 <%= def.description %>
-                <% if (psConfigured) { %>
-                <br><span class="sms-connection-state <%= ps.credentialsReadable === false || ps.lastStatus === 'error' ? 'is-error' : (ps.lastStatus === 'success' ? 'is-success' : '') %>" data-provider="<%= def.key %>">
-                  <% if (ps.credentialsReadable === false) { %><%= ps.credentialError || 'Saved key cannot be read. Restore the original server encryption key or enter a new key.' %>
-                  <% } else if (ps.lastStatus === 'success') { %>Connection verified
-                  <% } else if (ps.lastStatus === 'error') { %>Last connection check failed
-                  <% } else { %>Connection not checked yet<% } %>
-                  <% if (ps.firstConnectedAt && ps.credentialsReadable !== false && ps.lastStatus === 'success') { %> · <%= new Date(ps.firstConnectedAt).toLocaleString() %><% } %>
+                <% if (psConfigured) {
+                     const _unreadable = ps.credentialsReadable === false;
+                     const _state = _unreadable || ps.lastStatus === 'error' ? 'is-error' : (ps.lastStatus === 'success' ? 'is-success' : '');
+                     const _checked = ps.lastTestedAt ? new Date(ps.lastTestedAt) : null;
+                     const _stale = !_checked || (Date.now() - _checked.getTime()) > 7 * 24 * 3600 * 1000; %>
+                <br><span class="sms-connection-state <%= _state %>" data-provider="<%= def.key %>" data-autocheck="<%= (!_unreadable && psActivated && (ps.lastStatus !== 'success' || _stale)) ? '1' : '0' %>">
+                  <% if (_unreadable) { %><%= ps.credentialError || 'Saved key cannot be read. Restore the original server encryption key or enter a new key.' %>
+                  <% } else if (ps.lastStatus === 'success') { %>Connected<%= _checked ? ' · checked ' + _checked.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '' %>
+                  <% } else if (ps.lastStatus === 'error') { %>Needs attention<%= ps.lastError ? ': ' + ps.lastError : '' %><%= _checked ? ' (checked ' + _checked.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ')' : '' %>
+                  <% } else { %>Not checked yet<% } %>
                 </span>
                 <% } %>
-                <% if (ps.lastError && ps.credentialsReadable !== false) { %><br><span style="color:#b91c1c;"><%= ps.lastError %></span><% } %>
                 <% const psCoverage = integrationCoverage[def.key]; %>
                 <% if (psIsActive && orgCountryCode && Array.isArray(psCoverage) && !psCoverage.includes(orgCountryCode)) { %>
                 <span class="sms-coverage-note"><%= def.label.replace(/ SMS$/, '') %> doesn't cover <%= orgCountryName || orgCountryCode %>. Texts to local numbers may not arrive; switch to a provider marked Available.</span>
@@ -4759,6 +4762,7 @@
 
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
                 <% if (psConfigured) { %>
+                <button type="button" class="btn-link sms-check-button" data-provider="<%= def.key %>" style="font-size:12.5px;padding:6px 10px;">Check connection</button>
                 <button type="button" class="btn-link sms-compose-toggle" data-provider="<%= def.key %>" style="font-size:12.5px;padding:6px 10px;">
                   Send a test text
                 </button>
@@ -9596,9 +9600,9 @@
                   const checkedAt = result.firstConnectedAt
                     ? new Date(result.firstConnectedAt).toLocaleString()
                     : "";
-                  connectionEl.textContent = `Connection verified${checkedAt ? ` · ${checkedAt}` : ""}`;
+                  connectionEl.textContent = `Connected · checked ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
                 } else {
-                  connectionEl.textContent = result.message || "Connection check failed.";
+                  connectionEl.textContent = "Needs attention: " + (result.message || "the connection check failed.") + " (checked " + new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ")";
                 }
               }
             } catch (error) {
@@ -9616,6 +9620,12 @@
               button.textContent = previousLabel.trim() || "Check connection";
             }
           });
+        });
+
+        // A saved "failed" (or very old) status is checked again quietly, so a stale error never lingers.
+        document.querySelectorAll('.sms-connection-state[data-autocheck="1"]').forEach((el, i) => {
+          const checkButton = document.querySelector(`.sms-check-button[data-provider="${el.dataset.provider}"]`);
+          if (checkButton) setTimeout(() => checkButton.click(), 1200 + i * 800);
         });
 
         document.querySelectorAll(".sms-config-toggle").forEach((button) => {

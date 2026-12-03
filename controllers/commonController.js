@@ -4928,7 +4928,10 @@ const commonController = {
 
       // One content model for every website layout (views/partials/website).
       const websiteView = require("../utils/websiteView");
+      // Forms made in the Custom editor that show as buttons (feature public_forms).
+      const websiteForms = await require("../utils/publicForms").formsForSite(db, organizationId).catch(() => []);
       const site = websiteView.buildSiteModel({
+        forms: websiteForms,
         orgDetails,
         aboutDetails,
         slideshowImages,

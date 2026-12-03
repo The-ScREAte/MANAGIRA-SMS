@@ -61,6 +61,12 @@ module.exports = {
       // Student files on Add student (student files): required or not, off by default.
       const studentDocs = require("../utils/studentDocuments");
       const filesSettings = canAdmissions ? await studentDocs.settingsFor(db, organizationId) : null;
+      // Application fees are paid online to the school's own account: say whether that is set up.
+      const payments = website
+        ? await require("../utils/payoutDestination").resolveSchoolPayoutDestination(organizationId, db)
+          .then((d) => ({ connected: Boolean(d && d.provider), provider: d && d.provider === "paystack" ? "Paystack" : "Stripe" }))
+          .catch(() => ({ connected: false, provider: "Stripe" }))
+        : null;
       const tabs = [website && "online", canAdmissions && "forms", canFamily && "family"].filter(Boolean);
       const tab = tabs.includes(req.query.tab) ? req.query.tab : tabs[0];
       return res.render("common/admissionSettings", {
@@ -75,6 +81,7 @@ module.exports = {
         org,
         organizationId,
         registrationStatus: websiteExtras.registrationState(org),
+        payments,
         formFields: list,
         filesSettings: filesSettings && filesSettings.ready ? filesSettings : null,
         fieldTypes: fields.FIELD_TYPES,

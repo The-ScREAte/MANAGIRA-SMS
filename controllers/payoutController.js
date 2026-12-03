@@ -48,10 +48,12 @@ module.exports = {
         `SELECT id, provider, card_type, last4, exp_month, exp_year, display_name, is_primary
            FROM stored_cards
           WHERE organization_id = $1 AND is_active = true
+            AND COALESCE((to_jsonb(stored_cards)->>'use_for_payouts')::boolean, true)
           ORDER BY is_primary DESC, id ASC`,
         [orgId]
       );
-      return res.json({ success: true, payouts: payouts.rows, cards: cards.rows });
+      const fromStripe = (await require("../utils/paygira/stripeBalance").jobsFor(orgId).catch(() => ({}))).payouts === true;
+      return res.json({ success: true, payouts: payouts.rows, cards: cards.rows, fromStripe });
     } catch (error) {
       console.error("[payoutsListJsonGet]", error.message);
       return res.status(500).json({ success: false, message: "Unable to load payouts." });
@@ -118,8 +120,10 @@ module.exports = {
       let recipientEmail = String(body.recipient_email || "").trim().toLowerCase();
 
       if (!name) throw new Error("Give this payout a name.");
-      if (!(amount > 0)) throw new Error("Enter a valid amount.");
-      if (!Number.isInteger(cardId)) throw new Error("Choose a card to charge.");
+      if (!(amount > 0) || !Number.isFinite(amount) || amount > 1000000) throw new Error("Enter a valid amount.");
+      // When the school's Stripe balance pays staff and vendors (Finance › Settings), no card is needed.
+      const fromStripe = (await require("../utils/paygira/stripeBalance").jobsFor(orgId).catch(() => ({}))).payouts === true;
+      if (!fromStripe && !Number.isInteger(cardId)) throw new Error("Choose a card to charge.");
 
       if (Number.isInteger(recipientUserId) && recipientUserId > 0) {
         const userRow = (await db.query(
@@ -134,11 +138,12 @@ module.exports = {
       if (!recipientName) throw new Error("Enter a recipient name.");
       if (!recipientEmail) throw new Error("Enter a recipient email.");
 
-      const cardRow = (await db.query(
-        `SELECT id FROM stored_cards WHERE id=$1 AND organization_id=$2 AND is_active=true`,
+      const cardRow = fromStripe ? { id: null } : (await db.query(
+        `SELECT id FROM stored_cards WHERE id=$1 AND organization_id=$2 AND is_active=true
+            AND COALESCE((to_jsonb(stored_cards)->>'use_for_payouts')::boolean, true)`,
         [cardId, orgId]
       )).rows[0];
-      if (!cardRow) throw new Error("That card is not available for this school.");
+      if (!cardRow) throw new Error("That card can't pay staff and vendors. Turn on Payouts for it in Finance › Settings.");
 
       if (endDate && frequency !== "once" && endDate < startDate) {
         throw new Error("End date cannot be before the start date.");
@@ -156,7 +161,7 @@ module.exports = {
           orgId, name, amount, currency,
           Number.isInteger(recipientUserId) ? recipientUserId : null,
           recipientName, recipientEmail,
-          cardId, frequency, startDate, endDate, nextRunAt,
+          cardRow.id, frequency, startDate, endDate, nextRunAt,
           req.session?.userId || req.session?.user?.user_id || null,
         ]
       );
@@ -203,17 +208,19 @@ module.exports = {
       const amount = body.amount !== undefined ? Number(body.amount) : Number(existing.amount);
       const cardId = body.card_id !== undefined ? parseInt(body.card_id, 10) : existing.card_id;
       if (!name) throw new Error("Give this payout a name.");
-      if (!(amount > 0)) throw new Error("Enter a valid amount.");
+      if (!(amount > 0) || !Number.isFinite(amount) || amount > 1000000) throw new Error("Enter a valid amount.");
 
-      const cardRow = (await db.query(
-        `SELECT id FROM stored_cards WHERE id=$1 AND organization_id=$2 AND is_active=true`,
+      const fromStripe = (await require("../utils/paygira/stripeBalance").jobsFor(orgId).catch(() => ({}))).payouts === true;
+      const cardRow = fromStripe && !Number.isInteger(cardId) ? { id: null } : (await db.query(
+        `SELECT id FROM stored_cards WHERE id=$1 AND organization_id=$2 AND is_active=true
+            AND COALESCE((to_jsonb(stored_cards)->>'use_for_payouts')::boolean, true)`,
         [cardId, orgId]
       )).rows[0];
-      if (!cardRow) throw new Error("That card is not available for this school.");
+      if (!cardRow) throw new Error("That card can't pay staff and vendors. Turn on Payouts for it in Finance › Settings.");
 
       const updated = await db.query(
         `UPDATE org_payouts SET name=$2, amount=$3, card_id=$4 WHERE payout_id=$1 RETURNING *`,
-        [payoutId, name, amount, cardId]
+        [payoutId, name, amount, cardRow.id]
       );
       return res.json({ success: true, payout: updated.rows[0], message: "Payout updated." });
     } catch (error) {
@@ -253,8 +260,26 @@ module.exports = {
       if (payoutRow.status === "cancelled") {
         return res.status(400).json({ success: false, message: "This payout was cancelled." });
       }
-
-      const outcome = await executePayoutCharge(payoutRow, { dbClient: db });
+      if (payoutRow.status === "completed") {
+        return res.status(400).json({ success: false, message: "This payout is already paid." });
+      }
+      // One Pay now at a time per payout (a double click, two tabs), and never twice within two minutes.
+      const lock = await db.connect();
+      let locked = false;
+      try {
+        locked = (await lock.query("SELECT pg_try_advisory_lock(hashtext('payout-pay-now'), $1) AS ok", [payoutId])).rows[0].ok === true;
+        if (!locked) return res.status(409).json({ success: false, message: "This payout is being paid right now." });
+        const recent = (await lock.query(
+          "SELECT 1 FROM org_payout_transactions WHERE payout_id = $1 AND status = 'succeeded' AND executed_at > NOW() - interval '2 minutes' LIMIT 1", [payoutId]
+        )).rows.length;
+        if (recent) return res.status(409).json({ success: false, message: "This payout was just paid." });
+        const fresh = (await lock.query("SELECT * FROM org_payouts WHERE payout_id = $1 AND organization_id = $2", [payoutId, orgId])).rows[0];
+        if (!fresh || fresh.status === "completed" || fresh.status === "cancelled") return res.status(400).json({ success: false, message: "This payout is already paid." });
+        var outcome = await executePayoutCharge(fresh, { dbClient: db });
+      } finally {
+        if (locked) await lock.query("SELECT pg_advisory_unlock(hashtext('payout-pay-now'), $1)", [payoutId]).catch(() => null);
+        lock.release();
+      }
       if (!outcome.success) {
         return res.status(400).json({ success: false, message: outcome.message || "Charge failed." });
       }

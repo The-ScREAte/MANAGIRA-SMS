@@ -8,6 +8,6 @@
 <% if (!_bare) { %><section class="ar-card" data-alert-card id="alerts"><% } %>
   <% if (!_bare && (typeof hideTitle === 'undefined' || !hideTitle)) { %><h2 style="margin:0 0 4px;font-size:1.05rem;font-weight:800;color:#0f172a;">Alerts</h2><% } %>
   <% if (typeof alertIntro !== 'undefined' && alertIntro) { %><p style="margin:0 0 12px;font-size:.86rem;color:#64748b;"><%= alertIntro %></p><% } %>
-  <div data-alert-rules<% if (typeof studentId !== 'undefined' && studentId) { %> data-student-id="<%= studentId %>"<% } %>></div>
+  <div data-alert-rules<% if (typeof studentId !== 'undefined' && studentId) { %> data-student-id="<%= studentId %>"<% } %><% if (typeof own !== 'undefined' && own) { %> data-own="1"<% } %>></div>
 <% if (!_bare) { %></section><% } %>
 <script src="/js/alertRules.js?v=<%= typeof assetV !== 'undefined' ? assetV : '1' %>" defer></script>

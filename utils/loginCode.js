@@ -10,7 +10,8 @@
 // nothing but the wait for the code, and the code page is shown. The right code puts the
 // sign-in back, in another new session, and sends the person where they were going.
 const crypto = require("crypto");
-const { sendEmailInBackground, renderCleanEmail } = require("./emailHelper");
+const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("./emailHelper");
+const firstNameOf = (session) => String((session && (session.firstName || (session.user && (session.user.first_name || session.user.firstName)))) || "").trim().slice(0, 60);
 const { settingsFor } = require("./tenantSettings");
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0, O, 1 or I: easy to read and type
@@ -59,7 +60,10 @@ function wanted(session) {
 }
 
 // `organizationId` / `hubId`: the account's school or hub (it decides the email's look).
-function sendCode(email, code, { organizationId = null, hubId = null } = {}) {
+// The code is in the subject and the preview line, so a phone's notification shows it and Mail
+// offers it to fill in; and the email goes without the "automated mail" headers (`personal`),
+// which sent it to Gmail's Updates tab, where nothing notifies.
+function sendCode(email, code, { organizationId = null, hubId = null, firstName = "" } = {}) {
   // Local development only: show the code in the terminal so signing in never depends on mail working.
   if (process.env.NODE_ENV !== "production") console.log(`[Login code] (development) code for ${masked(email)}: ${code}`);
   const minutes = Math.round(LIFETIME_MS / 60000);
@@ -71,7 +75,8 @@ function sendCode(email, code, { organizationId = null, hubId = null } = {}) {
     organizationId,
     hubId,
     title: "Your verification code",
-    preheader: `Enter it to finish signing in. ${expiry}`,
+    preheader: `Your code is ${code}. ${expiry}`,
+    greeting: firstName ? `Hi ${escapeHtml(firstName)},` : "Hello,",
     paragraphs: [
       intro,
       `<div style="margin:4px 0 4px;padding:16px 20px;border-radius:12px;background:#f1f5f9;text-align:center;font:700 30px/1.2 'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:8px;color:#0f172a;">${code}</div>`,
@@ -79,13 +84,15 @@ function sendCode(email, code, { organizationId = null, hubId = null } = {}) {
     ],
   });
   const text = [
+    firstName ? `Hi ${firstName},` : "Hello,",
+    "",
     intro,
     "",
     code,
     "",
     `${expiry} ${notYou}`,
   ].join("\n");
-  return sendEmailInBackground({ to: email, subject: "Your Managira verification code", html, text, sender: "reminders", senderName: "Managira Security" }, "Login code");
+  return sendEmailInBackground({ to: email, subject: `Your Managira code is ${code}`, html, text, sender: "reminders", senderName: "Managira Security", personal: true }, "Login code");
 }
 
 // ---------- a browser that has already entered a code ----------
@@ -235,7 +242,7 @@ function holdForCode(req, res, next) {
       codeHash: hashOf(code), expiresAt: Date.now() + LIFETIME_MS, tries: 0, sends: 1, sentAt: Date.now(),
     };
     await save(req);
-    sendCode(email, code, { organizationId: snapshot.organizationId || null, hubId: snapshot.hubId || null }).catch(() => {});
+    sendCode(email, code, { organizationId: snapshot.organizationId || null, hubId: snapshot.hubId || null, firstName: firstNameOf(snapshot) }).catch(() => {});
     res.set("X-Managira-Login", "code");
     res.set("Cache-Control", "no-store");
     return require("../controllers/accountController").loginGet(req, res, req.app.get("db") || require("../config/db"), { step: "code" });
@@ -347,7 +354,7 @@ async function resend(req, res, db) {
   Object.assign(pending, { codeHash: hashOf(code), expiresAt: Date.now() + LIFETIME_MS, tries: 0, sends: pending.sends + 1, sentAt: Date.now() });
   await save(req);
   const account = pending.snapshot || {};
-  sendCode(pending.to, code, { organizationId: account.organizationId || null, hubId: account.hubId || null }).catch(() => {});
+  sendCode(pending.to, code, { organizationId: account.organizationId || null, hubId: account.hubId || null, firstName: firstNameOf(account) }).catch(() => {});
   return accountController.loginGet(req, res, db, { step: "code", codeNote: "We sent a new code." });
 }
 

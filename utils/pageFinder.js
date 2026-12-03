@@ -69,7 +69,7 @@ const PAGES = [
 
 // What people call each PayGira tab, so "bill" finds Bills and not every PayGira page.
 const PAYGIRA_WORDS = {
-  overview: "collected outstanding summary", "all bills": "invoices charges fees create bill", repeating: "recurring subscriptions monthly fees",
+  overview: "collected outstanding summary", "all bills": "invoices charges fees create bill", repeating: "recurring subscriptions monthly fees", "yearly agreements": "tuition agreement contract sign families payment plan installments",
   balances: "ledger student owed fees statement credit", overdue: "arrears late owing recovery reminders", payments: "receipts record payment refund",
   "pay staff & vendors": "payouts salaries suppliers send money", settings: "online methods card fees who pays service fee",
 };
@@ -79,7 +79,7 @@ function paygiraPages(access) {
   const out = [];
   for (const place of (access.paygira && access.paygira.menu) || []) {
     for (const tab of place.tabs) {
-      out.push({ label: `PayGira: ${tab.label}`, group: "Money", url: tab.url, words: `paygira money ${PAYGIRA_WORDS[String(tab.label).toLowerCase()] || ""}`.trim() });
+      out.push({ label: `Finance (PayGira): ${tab.label}`, group: "Money", url: tab.url, words: `finance paygira money ${PAYGIRA_WORDS[String(tab.label).toLowerCase()] || ""}`.trim() });
     }
   }
   return out;

@@ -42,7 +42,7 @@ const FIELD_GROUPS = [
     ['student.files_count', 'Files shared with the family (number)', '3'],
   ] },
   { group: 'Teachers', note: 'From the class’s staff (Users / Employees). Drivers and staff on hold are never listed.', fields: [
-    ['teacher.main', 'Main teacher of the class', 'Ms. Rivera'], ['teacher.main_phone', 'Main teacher’s phone (only when Class settings › Share with › Teacher’s phone is on for parents)', '555-0100'], ['teacher.assistants', 'Assistant teachers (comma between)', 'Mr. Chen, Ms. Okoye'], ['teacher.all', 'Main and assistant teachers', 'Ms. Rivera, Mr. Chen'],
+    ['teacher.main', 'Main teacher of the class', 'Ms. Rivera'], ['teacher.main_phone', 'Main teacher’s phone (only when Class settings › Share with › Teacher’s phone is on for parents)', '555-0100'], ['teacher.assistants', 'Assistant teachers (comma between)', 'Mr. Chen, Ms. Okoye'], ['teacher.assistant_phones', 'Assistant teachers’ phones, in the same order (only when Class settings › Share with › Teacher’s phone is on for parents)', '555-0101, 555-0102'], ['teacher.all', 'Main and assistant teachers', 'Ms. Rivera, Mr. Chen'],
   ] },
   { group: 'Parents & guardians', note: 'The student’s parents and guardians (Parents & guardians), in the order they were added. Use guardian[2], guardian[3] … for the next ones.', fields: guardianFields(1, 'guardian').concat([
     ['guardians.all', 'Every parent and guardian’s name', 'Mary Smith, John Smith'],

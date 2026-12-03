@@ -136,6 +136,10 @@ module.exports = (db) => {
   );
   // Public website contact form (no sign-in).
   router.post("/publicContact", require("../utils/humanCheck").requireHuman("school-contact", { perHour: 10 }), websiteController.publicContact);
+  // A Custom editor form that lives on the school's website (feature public_forms, utils/publicForms.js).
+  const publicForm = require("../controllers/publicFormController");
+  router.get("/publicDashboard/form/:id(\\d+)", checkFeatureAccess, (req, res) => publicForm.page(req, res, db));
+  router.post("/publicDashboard/form/:id(\\d+)", checkFeatureAccess, publicForm.limit, require("../utils/humanCheck").requireHuman("public-form", { perHour: 10 }), (req, res) => publicForm.send(req, res, db));
   router.get("/publicDashboard", checkFeatureAccess, redirectToExternalSchoolWebsite(db), async (req, res) => {
     const isProduction = process.env.NODE_ENV === "production";
 
@@ -1417,6 +1421,11 @@ module.exports = (db) => {
   router.get("/migration/old-records", isAuthenticated, (req, res) => migration.oldRecords(req, res, db));
   router.get("/migration/documents/:documentId(\\d+)", isAuthenticated, requirePermission(PERMISSIONS.MANAGE_STUDENTS), (req, res) => migration.documentFile(req, res, db));
   router.post("/custom-forms/save", ...formBuilders, express.json({ limit: "1mb" }), (req, res) => customForms.saveSection(req, res, db));
+  // Answers sent to a form on the school website: read, marked and removed here only.
+  router.get("/custom-forms/:id(\\d+)/web-answers", ...formBuilders, (req, res) => publicForm.answers(req, res, db));
+  router.post("/custom-forms/:id(\\d+)/web-answers/mark", ...formBuilders, express.json({ limit: "20kb" }), (req, res) => publicForm.mark(req, res, db));
+  router.post("/custom-forms/:id(\\d+)/web-answers/delete", ...formBuilders, express.json({ limit: "20kb" }), (req, res) => publicForm.remove(req, res, db));
+  router.get("/custom-forms/:id(\\d+)/web-answers.csv", ...formBuilders, (req, res) => publicForm.download(req, res, db));
   router.post("/custom-forms/report-remarks/on", ...formBuilders, (req, res) => customForms.remarksOn(req, res, db));
   router.post("/custom-forms/:id(\\d+)/delete", ...formBuilders, (req, res) => customForms.deleteSection(req, res, db));
   router.post("/custom-forms/order", ...formBuilders, express.json(), (req, res) => customForms.order(req, res, db));

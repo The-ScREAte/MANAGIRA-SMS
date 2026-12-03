@@ -1,0 +1,17 @@
+<%# The cards used for payouts, managed in one side panel (public/js/financeCards.js): list, add,
+    make default, remove. Shared by Settings and Payments › Payouts; nothing leaves PayGira. %>
+<aside class="fs-drawer fcards" id="fcardsPanel" hidden role="dialog" aria-modal="true" aria-labelledby="fcardsTitle">
+  <header><div><h2 id="fcardsTitle">Add a card</h2><p>Saved securely with Stripe.</p></div><button type="button" class="fs-x" data-fs-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="fs-body">
+    <ul class="fcards-list" id="fcardsList" aria-live="polite" hidden></ul>
+    <form class="fcards-add" id="fcardsForm" autocomplete="off" hidden>
+      <div class="fs-field"><label for="fcardsEl">New card</label><div id="fcardsEl" class="fset-stripe"></div></div>
+    </form>
+    <p class="fs-flash is-bad" id="fcardsErr" role="alert" hidden></p>
+  </div>
+  <div class="fs-foot">
+    <button type="button" class="fs-btn" data-fs-close id="fcardsDone">Done</button>
+    <button type="button" class="fs-btn is-primary" id="fcardsAdd" hidden>Add a card</button>
+    <button type="button" class="fs-btn is-primary" id="fcardsSave" hidden>Save card</button>
+  </div>
+</aside>

@@ -1,0 +1,27 @@
+<%# Paystack accounts list (bank or mobile money) in a side panel: Make primary, Edit, Remove, Add. %>
+<%# Paystack accounts (bank or mobile money): add or edit one in a side panel; the list, Make primary and
+    Remove are on the Settings page itself (public/js/financePaystack.js). Uses the same routes as before. %>
+<aside class="fs-drawer" id="fpsPanel" hidden role="dialog" aria-modal="true" aria-labelledby="fpsTitle">
+  <header><div><h2 id="fpsTitle">Add a Paystack account</h2><p>Where Paystack pays out what families pay.</p></div><button type="button" class="fs-x" data-fs-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <form class="fs-body" id="fpsForm" autocomplete="off" novalidate>
+    <input type="hidden" name="id" id="fpsId">
+    <div class="fs-field"><span class="fs-label">Type</span>
+      <div class="fs-seg" role="group" aria-label="Type" id="fpsType">
+        <button type="button" data-type="mobile_money" aria-pressed="true">Mobile money</button>
+        <button type="button" data-type="bank" aria-pressed="false">Bank account</button>
+      </div>
+    </div>
+    <div class="fs-field"><label for="fpsBusiness">School or business name</label><input id="fpsBusiness" name="business_name" maxlength="120" required></div>
+    <div class="fs-field"><label for="fpsHolder">Name on the account</label><input id="fpsHolder" name="account_holder_name" maxlength="120"></div>
+    <div data-fps="mobile_money" class="fs-row2">
+      <div class="fs-field"><label for="fpsProvider">Provider</label><select id="fpsProvider" name="momo_provider"><option value="">Choose…</option><option value="mtn">MTN Mobile Money</option><option value="vodafone">Vodafone Cash</option><option value="airtel_tigo">AirtelTigo Money</option><option value="orange">Orange Money</option><option value="other">Other</option></select></div>
+      <div class="fs-field"><label for="fpsMomo">Wallet number</label><input id="fpsMomo" name="momo_number" inputmode="tel" maxlength="20"></div>
+    </div>
+    <div data-fps="bank" class="fs-row2" hidden>
+      <div class="fs-field"><label for="fpsBank">Bank</label><select id="fpsBank"><option value="">Loading banks…</option></select><input id="fpsBankName" placeholder="Bank name" hidden></div>
+      <div class="fs-field"><label for="fpsNumber">Account number</label><input id="fpsNumber" name="account_number" inputmode="numeric" maxlength="20"></div>
+    </div>
+    <p class="fs-flash is-bad" id="fpsErr" role="alert" hidden></p>
+  </form>
+  <div class="fs-foot"><button type="button" class="fs-btn" data-fs-close>Cancel</button><button type="button" class="fs-btn is-primary" id="fpsSave">Save</button></div>
+</aside>

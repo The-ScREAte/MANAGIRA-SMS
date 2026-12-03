@@ -2708,6 +2708,17 @@
       #advancedDsAccordion #advancedDsPanel .paygira-adv-box { margin-left: 26px !important; margin-right: 0 !important; }
     }
     #advancedDsAccordion #advancedDsPanel .rs-opt--split:has(#ds-adv-turnOffAutoAttendance:not(:checked)) .rs-opt__aside { display: none; }
+    /* Teachers: who prints opens under it, and Add their phone beside it, only while it's ticked. */
+    #advancedDsAccordion #advancedDsPanel .rs-teach__sub { margin: 0 0 4px 26px; }
+    #advancedDsAccordion #advancedDsPanel .rs-teach:has(#ds-adv-teachers:not(:checked)) .rs-teach__sub,
+    #advancedDsAccordion #advancedDsPanel .rs-teach:has(#ds-adv-teachers:not(:checked)) .rs-teach__phone { display: none; }
+    #advancedDsAccordion #advancedDsPanel .rs-teach:has(#ds-adv-teachersPhone:not(:checked)) .rs-teach__note { display: none; }
+    #advancedDsAccordion #advancedDsPanel .rs-teach__phone { gap: 8px; color: #1e293b; cursor: pointer; }
+    #advancedDsAccordion #advancedDsPanel .rs-teach .rs-teach__phone input { width: 16px; height: 16px; }
+    #advancedDsAccordion #advancedDsPanel .rs-teach__who { margin-left: auto; padding-left: 12px; color: var(--muted, #64748b); font-size: 0.8rem; text-align: right; }
+    #advancedDsAccordion #advancedDsPanel .rs-teach__who.is-none { font-style: italic; }
+    #advancedDsAccordion #advancedDsPanel .rs-teach__head { padding: 8px 8px 2px; font-size: 0.74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #64748b); }
+    #advancedDsAccordion #advancedDsPanel .rs-teach__note { display: block; padding: 4px 8px; }
     /* Overall: its two parts sit under it and show only while it's ticked. */
     #advancedDsAccordion #advancedDsPanel .rs-overall-opts { margin-top: 2px; }
     #advancedDsAccordion #advancedDsPanel .rs-overall-sub { margin-left: 26px; }
@@ -8083,6 +8094,31 @@
           </div>
         </div>
 `;
+      // Teachers under the report card (utils/reportClassTeachers.js): main and assistant teachers ticked by default,
+      // then the subjects whose teachers should print, and Add their phone beside it. Shown only once Teachers is ticked.
+      const teachersInfo = (<%- JSON.stringify(locals.classTeachersMap || {}) %>)[String(classId)] || { main: [], assistants: [], subjects: [], phoneShared: false };
+      const teachersSet = ds.sections.classTeachers || {};
+      const teachersPicked = new Set((teachersSet.subjectIds || []).map(Number));
+      const whoText = (names) => names.length ? `<span class="rs-teach__who">${dsEsc(names.join(', '))}</span>` : '<span class="rs-teach__who is-none">None yet</span>';
+      const teachersHtml = `
+        <div class="rs-teach">
+          <div class="ds-adv-flat-lbl rs-opt rs-opt--split">
+            <label class="rs-opt__main">
+              <input type="checkbox" id="ds-adv-teachers" ${teachersSet.enabled === true ? 'checked' : ''}>
+              <span class="rs-opt__text"><b>Show teachers</b></span>
+            </label>
+            <label class="rs-opt__aside rs-teach__phone">
+              <input type="checkbox" id="ds-adv-teachersPhone" ${teachersSet.phone === true ? 'checked' : ''}> Add their phone
+            </label>
+          </div>
+          <div class="rs-teach__sub">
+            <label class="ds-adv-sub-lbl"><input type="checkbox" id="ds-adv-teachersMain" ${teachersSet.main !== false ? 'checked' : ''}> Main teacher ${whoText(teachersInfo.main)}</label>
+            <label class="ds-adv-sub-lbl"><input type="checkbox" id="ds-adv-teachersAssistants" ${teachersSet.assistants !== false ? 'checked' : ''}> Assistant teachers ${whoText(teachersInfo.assistants)}</label>
+            ${teachersInfo.subjects.length ? `<div class="rs-teach__head">Subject teachers</div>
+            ${teachersInfo.subjects.map((subject) => `<label class="ds-adv-sub-lbl"><input type="checkbox" class="ds-adv-teach-subject" data-subject-id="${Number(subject.id)}" ${teachersPicked.has(Number(subject.id)) ? 'checked' : ''}> ${dsEsc(subject.name)} ${whoText(subject.teachers)}</label>`).join('')}` : ''}
+            ${teachersInfo.phoneShared ? '' : `<span class="rs-svc-note rs-teach__note">Phones print once this class shares Teacher's phone with parents (Management › Class settings).</span>`}
+          </div>
+        </div>`;
       const gpaHtml = gpaWeightsHtml(classId);
       panel.innerHTML = `
         <div class="rs-groups">
@@ -8094,6 +8130,7 @@
             ${group('Promotion', '', activatePromotionRow + secRow('promotion'))}
             ${group('Attendance &amp; lunch', '', secRow('attendance') + secRow('lunch') + attendanceManualRow)}
             ${group('Remarks', 'Which remarks print.', secRow('teacherRemarks') + secRow('conductRemarks') + secRow('attitudeRemarks') + secRow('interestRemarks') + customRows)}
+            ${group('Teachers', '', teachersHtml)}
             ${group('Also on the report card', '', secRow('gradeKey') + secRow('choiceResults') + secRow('gpa') + secRow('customSections') + cfSectionsHtml)}
           </div>
         </div>
@@ -8819,6 +8856,15 @@
       sections.manualAttendanceOutOf = manualAttendanceOutOfRaw !== '' && Number.isFinite(manualAttendanceOutOfParsed) && manualAttendanceOutOfParsed > 0
         ? manualAttendanceOutOfParsed
         : null;
+      // Teachers under the report card. Without its controls (they always render), what was saved stays.
+      const teachersCb = panel.querySelector('#ds-adv-teachers');
+      sections.classTeachers = teachersCb ? {
+        enabled: teachersCb.checked,
+        main: !!panel.querySelector('#ds-adv-teachersMain')?.checked,
+        assistants: !!panel.querySelector('#ds-adv-teachersAssistants')?.checked,
+        subjectIds: Array.from(panel.querySelectorAll('.ds-adv-teach-subject:checked')).map((cb) => Number(cb.dataset.subjectId)).filter((id) => id > 0),
+        phone: !!panel.querySelector('#ds-adv-teachersPhone')?.checked,
+      } : (savedSecs.classTeachers || { enabled: false });
       // The Overall line of this class's report cards, and its two parts.
       sections.overall = !!panel.querySelector('#ds-adv-overall')?.checked;
       sections.overallScore = !!panel.querySelector('#ds-adv-overallScore')?.checked;

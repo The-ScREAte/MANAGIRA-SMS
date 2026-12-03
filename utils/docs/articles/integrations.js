@@ -18,7 +18,7 @@ module.exports = [
         title: "Open Integrations",
         steps: [
           ["Open the menu and choose <strong>Management</strong>. In the list on the left, select <strong>Integrations</strong>.", "integrations-page.webp", "Management Tools, Integrations: one card for each add-on."],
-          ["Find the menu item. It is near the bottom of the list, below <strong>PayGira</strong>."],
+          ["Find the menu item. It is near the bottom of the list, below <strong>Finance (PayGira)</strong>."],
           ["Read the badges beside each name. One says <strong>Active</strong> or <strong>Inactive</strong> (a few say what is missing, such as <strong>Setup Required</strong> or <strong>Connection Required</strong>). The other says whether it is available for your school."],
           "Select <strong>Expand</strong> to open a card. <strong>Collapse</strong> closes it again.",
         ],

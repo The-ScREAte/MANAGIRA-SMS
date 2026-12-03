@@ -1914,25 +1914,27 @@
       lab('E21', 'CANTEEN:'); merge('E21:F21'); field('G21:H21', money + '{{fee[Canteen].amount}}', { align: 'center' });
       lab('A22', 'CONDUCT:'); field('B22:H22', '{{remarks.conduct}}');
       lab('A23', 'REMARKS:'); field('B23:H23', '{{remarks.teacher}}');
-      // Class teacher (the phone follows Class settings › Share with › Teacher's phone)
+      // Class teacher and assistant teachers (phones follow Class settings › Share with › Teacher's phone)
       lab('A25', 'CLASS TEACHER:'); field('B25:D25', '{{teacher.main}}');
       lab('E25', 'CONTACT:'); field('F25:H25', '{{teacher.main_phone}}');
+      lab('A26', 'ASSISTANT TEACHER:'); field('B26:D26', '{{teacher.assistants}}');
+      lab('E26', 'CONTACT:'); field('F26:H26', '{{teacher.assistant_phones}}');
       // School bills: one row per fee on the report card (typed-in, per class and per pupil, or from PayGira), then the total
-      put('A27', 'SCHOOL BILLS', head); merge('A27:H27');
-      put('A28', '{{fee.name}}', { fs: 11 }); merge('A28:F28');
-      put('G28', money + '{{fee.amount}}', { fs: 11, align: 'right' }); merge('G28:H28');
-      put('A29', 'TOTAL', { b: 1, fs: 11 }); merge('A29:F29');
-      put('G29', money + '{{fees.total}}', { b: 1, fs: 11, align: 'right' }); merge('G29:H29');
-      grid('A27:H29');
+      put('A28', 'SCHOOL BILLS', head); merge('A28:H28');
+      put('A29', '{{fee.name}}', { fs: 11 }); merge('A29:F29');
+      put('G29', money + '{{fee.amount}}', { fs: 11, align: 'right' }); merge('G29:H29');
+      put('A30', 'TOTAL', { b: 1, fs: 11 }); merge('A30:F30');
+      put('G30', money + '{{fees.total}}', { b: 1, fs: 11, align: 'right' }); merge('G30:H30');
+      grid('A28:H30');
       // Signatures
-      put('A31', '\n\n ', {}); merge('A31:C33'); // blank lines keep the box tall enough to sign in
-      grid('A31:C33');
-      put('A34', "CLASS TEACHER'S SIGNATURE", { b: 1, align: 'center', fs: 10 }); merge('A34:C34'); grid('A34:C34');
-      put('E31', '{{signature.image:55}}', { align: 'center' }); merge('E31:H33'); grid('E31:H33');
-      put('E34', "HEAD TEACHER'S SIGNATURE", { b: 1, align: 'center', fs: 10 }); merge('E34:H34'); grid('E34:H34');
-      put('E35', '{{signature.name}}', { align: 'center', fs: 11, b: 1 }); merge('E35:H35');
-      put('E36', '{{signature.title}}', { align: 'center', fs: 10 }); merge('E36:H36');
-      return { cells, styles: st, merges: mg, colWidths: { 0: 190, 1: 80, 2: 82, 3: 82, 4: 82, 5: 82, 6: 95, 7: 100 }, rowCount: 38, colCount: 10, settings: { grid: true, fontSize: 11, padding: 2 } };
+      put('A32', '\n\n ', {}); merge('A32:C34'); // blank lines keep the box tall enough to sign in
+      grid('A32:C34');
+      put('A35', "CLASS TEACHER'S SIGNATURE", { b: 1, align: 'center', fs: 10 }); merge('A35:C35'); grid('A35:C35');
+      put('E32', '{{signature.image:55}}', { align: 'center' }); merge('E32:H34'); grid('E32:H34');
+      put('E35', "HEAD TEACHER'S SIGNATURE", { b: 1, align: 'center', fs: 10 }); merge('E35:H35'); grid('E35:H35');
+      put('E36', '{{signature.name}}', { align: 'center', fs: 11, b: 1 }); merge('E36:H36');
+      put('E37', '{{signature.title}}', { align: 'center', fs: 10 }); merge('E37:H37');
+      return { cells, styles: st, merges: mg, colWidths: { 0: 190, 1: 80, 2: 82, 3: 82, 4: 82, 5: 82, 6: 95, 7: 100 }, rowCount: 39, colCount: 10, settings: { grid: true, fontSize: 11, padding: 2 } };
     }
 
     function sampleSheet(kind) {

@@ -37,3 +37,4 @@
   .tc-card { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .tc-photos img { transition: none; } }
+html body .tc-contact a, html body .tc-contact a:hover { text-decoration: none; }

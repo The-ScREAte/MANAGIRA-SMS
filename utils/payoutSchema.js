@@ -22,7 +22,7 @@ async function ensurePayoutSchema(db) {
       recipient_user_id INT REFERENCES users(user_id) ON DELETE SET NULL,
       recipient_name VARCHAR(160) NOT NULL,
       recipient_email VARCHAR(255) NOT NULL,
-      card_id INT NOT NULL REFERENCES stored_cards(id) ON DELETE RESTRICT,
+      card_id INT REFERENCES stored_cards(id) ON DELETE RESTRICT,
       frequency VARCHAR(20) NOT NULL DEFAULT 'once',
       start_date DATE NOT NULL,
       end_date DATE,

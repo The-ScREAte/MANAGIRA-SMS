@@ -90,4 +90,21 @@ function normalizeChoice(raw) {
   return ["card", ...new Set(list.map((id) => String(id || "").trim().toLowerCase()).filter((id) => BY_ID.has(id) && id !== "card"))];
 }
 
-module.exports = { CATALOG, platformMethods, chosenBy, checkoutFor, choicesFor, normalizeChoice };
+// Pay-over-time methods only work between Stripe's amounts (US dollars, in cents); asking for one
+// outside them makes Stripe refuse the whole payment ("Amount must be no less than $35.00 for
+// Affirm"), so each payment offers only the methods its amount allows.
+const AMOUNT_LIMITS = {
+  affirm: [3500, 3000000],
+  afterpay_clearpay: [100, 400000],
+  klarna: [1000, 1000000],
+  cashapp: [100, 750000],
+};
+function typesForAmount(types, amountMinor) {
+  const amount = Number(amountMinor) || 0;
+  return (types || []).filter((id) => {
+    const limit = AMOUNT_LIMITS[id];
+    return !limit || (amount >= limit[0] && amount <= limit[1]);
+  });
+}
+
+module.exports = { CATALOG, AMOUNT_LIMITS, platformMethods, chosenBy, checkoutFor, choicesFor, normalizeChoice, typesForAmount };

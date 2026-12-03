@@ -1,0 +1,26 @@
+<%# The school's Stripe account in a pop-up (public/js/financeStripe.js): Connect, Manage and
+    "Check it works", all without leaving PayGira. Stripe's own screens are embedded (Connect embedded
+    components); the person confirms their own password first, once per sign-in. %>
+<aside class="fs-drawer is-wide fstripe" id="fstripePanel" hidden role="dialog" aria-modal="true" aria-labelledby="fstripeTitle">
+  <header><div><h2 id="fstripeTitle">Stripe</h2><p id="fstripeSub">Where families’ payments go.</p></div><button type="button" class="fs-x" data-fs-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="fs-body fstripe-body">
+    <form class="fstripe-pass" id="fstripePass" hidden autocomplete="off">
+      <label for="fstripePassword"><b>Confirm your password</b></label>
+      <input type="password" id="fstripePassword" autocomplete="current-password" required>
+      <button type="submit" class="fs-btn is-primary">Continue</button>
+    </form>
+    <div class="fs-seg" id="fstripeTabs" role="tablist" hidden>
+      <button type="button" data-fstripe-tab="account-management" aria-pressed="true">Account</button>
+      <button type="button" data-fstripe-tab="payouts" aria-pressed="false">Deposits</button>
+    </div>
+    <div id="fstripeBanner"></div>
+    <div id="fstripeMount"></div>
+    <div id="fstripeCheck" hidden></div>
+    <p class="fs-flash is-bad" id="fstripeErr" role="alert" hidden></p>
+  </div>
+  <div class="fs-foot">
+    <button type="button" class="fs-btn" data-fs-close>Close</button>
+    <button type="button" class="fs-btn" id="fstripeTest" hidden>Send a $1 test payment</button>
+    <button type="button" class="fs-btn is-primary" id="fstripeCheckBtn" hidden>Check it works</button>
+  </div>
+</aside>

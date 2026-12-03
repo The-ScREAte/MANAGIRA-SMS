@@ -136,3 +136,31 @@ a.ap-tab { text-decoration: none; }
 }
 /* A hub plan add-on: room for "per parent with access". */
 .ahb-mini select[data-ahb-unit] { min-width: 196px; }
+
+/* Payment settings: the banner, Stripe's two modes with what each still needs, cards that line up. */
+.ap-two { align-items: stretch; }
+.ap-two > .ap-card, .ap-two > .ap-card + .ap-card { margin: 0; display: flex; flex-direction: column; }
+.ap-two > .ap-card > form { flex: 1; display: flex; flex-direction: column; }
+.ap-two > .ap-card > form > .ap-card__foot { margin-top: auto; }
+.ap-banner { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid; font-size: .9rem; line-height: 1.5; }
+.ap-banner > i { margin-top: 3px; }
+.ap-banner--live { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+.ap-banner--test { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.ap-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ap-mode { position: relative; display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 12px; cursor: pointer; background: #fff; }
+.ap-mode:hover { border-color: #cbd5e1; }
+.ap-mode.is-on { border-color: #0f766e; box-shadow: 0 0 0 1px #0f766e inset; background: #f8fffe; }
+.ap-mode input { position: absolute; opacity: 0; pointer-events: none; }
+.ap-mode:focus-within { outline: 2px solid #0f766e; outline-offset: 2px; }
+.ap-mode__name { font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+.ap-mode__warn { font-style: normal; font-size: .7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #fee2e2; color: #991b1b; }
+.ap-mode__desc { color: #64748b; font-size: .82rem; }
+.ap-checks { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: .8rem; color: #334155; }
+.ap-checks li { display: flex; align-items: flex-start; gap: 6px; }
+.ap-checks li i { margin-top: 2px; }
+.ap-checks .is-ok i { color: #15803d; }
+.ap-checks .is-no i { color: #b91c1c; }
+.ap-checks .is-opt i { color: #94a3b8; }
+.ap-note--warn { color: #b45309; margin: 0; }
+.ap-stripe .ap-card__foot .ap-note { max-width: 60%; }
+@media (max-width: 760px) { .ap-modes { grid-template-columns: 1fr; } .ap-stripe .ap-card__foot { flex-wrap: wrap; } .ap-stripe .ap-card__foot .ap-note { max-width: none; } }

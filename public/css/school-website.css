@@ -891,3 +891,7 @@ body[data-sw-layout="academy"] header#top-header .header-mobile-left .siteName {
 .sw-slider[data-sw-dots="dark"] .sw-slider__dot { background: rgba(15, 23, 42, .28); }
 .sw-slider[data-sw-dots="dark"] .sw-slider__dot.is-active { background: #0f172a; }
 .sw-slider[data-sw-dots="dark"] .sw-slider__dots { filter: none; }
+
+/* Forms from the Custom editor (feature public_forms): one quiet strip of buttons above the footer. */
+.sw-forms { margin-top: clamp(24px, 4vw, 40px); }
+.sw-forms__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }

@@ -50,11 +50,11 @@
     root.textContent = "";
     var form = el("div", "ns");
     var same = null;
-    if (data.studentId) {
+    if (data.studentId && !root.hasAttribute("data-own")) {
       var top = el("div", "ns-row ns-same");
       var main = el("div", "ns-main");
-      main.appendChild(el("strong", "ns-name", "Use my alerts for all my children"));
-      var s = makeSwitch(!data.custom, "Use my alerts for all my children");
+      main.appendChild(el("strong", "ns-name", "Same as All my children"));
+      var s = makeSwitch(!data.custom, "Same as All my children");
       same = s.input;
       main.appendChild(s.wrap);
       top.appendChild(main);
@@ -101,7 +101,7 @@
         }
         main.appendChild(name);
         cols.forEach(function (channel) {
-          if (alert.offered.indexOf(channel) === -1) { main.appendChild(el("span", "ns-cell ns-na", "—")); return; }
+          if (alert.offered.indexOf(channel) === -1) { main.appendChild(el("span", "ns-cell ns-na", "")); return; }
           var cell = el("span", "ns-cell");
           cell.setAttribute("data-label", CHANNEL_NAMES[channel]);
           var sw = makeSwitch(alert.enabled && alert.channels.indexOf(channel) !== -1, alert.name + ": " + CHANNEL_NAMES[channel]);

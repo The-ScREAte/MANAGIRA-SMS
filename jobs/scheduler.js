@@ -107,6 +107,19 @@ if (shouldRunScheduler) {
     }
   });
 
+  // Automatic payments (utils/paygira/autopay.js): once a day, each parent who has them on pays
+  // what is due, with their saved card. 14:00 UTC is the morning across the United States.
+  cron.schedule('0 14 * * *', 'paygira-autopay', async () => {
+    try {
+      const summary = await require('../utils/paygira/autopay').run(require('../config/db'));
+      if (summary.paid || summary.failed || summary.needsAction) {
+        console.log(`[Autopay] schools=${summary.schools} paid=${summary.paid} failed=${summary.failed} confirm=${summary.needsAction} amount=${summary.amount}`);
+      }
+    } catch (error) {
+      console.error('[Autopay] run failed:', error.message);
+    }
+  });
+
   // Schedule to run every minute for dynamic billing
   cron.schedule('* * * * *', 'recurring-billing', async () => {
     try {

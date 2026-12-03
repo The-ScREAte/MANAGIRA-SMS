@@ -189,6 +189,14 @@ module.exports = (db) => {
     financeController.receiptGet(req, res, db)
   );
 
+  // ===== Automatic payments and yearly agreements (controllers/familyBillingController.js) =====
+  const familyBilling = require("../controllers/familyBillingController");
+  router.post("/autopay/setup", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.autopaySetupPost);
+  router.post("/autopay/on", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.autopayOnPost);
+  router.post("/autopay/off", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.autopayOffPost);
+  router.get("/agreements/:id", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.agreementPageGet);
+  router.post("/agreements/:id/sign", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.agreementSignPost);
+
   // ===== Saved Cards & Billing (PayGira wallet) =====
   router.post("/cards/setup-intent", isGuardianAuthenticated, (req, res) =>
     financeController.guardianCardSetupIntentPost(req, res, db)

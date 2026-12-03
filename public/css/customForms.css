@@ -575,3 +575,18 @@ html.cf-in-drawer .cf.cf-ed { padding-top: 14px; }
   html.cf-in-drawer .cf-sec__bar, html.cf-in-drawer .cf-block__head { flex-wrap: wrap; }
   html.cf-in-drawer .cf-sec__bar .cf-nameinput { flex: 1 1 120px; min-width: 0; }
 }
+
+/* Answers to a form on the school website (public forms). */
+.cfm .cf-wa__top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.cfm .cf-wa__row { border: 1px solid var(--cf-line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: var(--cf-surface); }
+.cfm .cf-wa__row.is-new { border-color: var(--cf-accent); }
+.cfm .cf-wa__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.cfm .cf-wa__vals { margin: 0; display: grid; grid-template-columns: minmax(90px, 30%) 1fr; gap: 4px 12px; }
+.cfm .cf-wa__vals dt { color: var(--cf-muted); font-size: 13px; }
+.cfm .cf-wa__vals dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cfm .cf-wa__foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+@media (max-width: 600px) { .cfm .cf-wa__vals { grid-template-columns: 1fr; } }
+/* Take payment: the two choices sit on one line, the row takes two columns */
+.cf .cf-prop:has([data-pay-mode]) { grid-column: span 2; }
+.cf .cf-seg:has([data-pay-mode]) { flex-wrap: nowrap; }
+.cf .cf-seg [data-pay-mode] { white-space: nowrap; }

@@ -1,0 +1,213 @@
+/* The simpler Finance (feature finance_simple): one look for Families, Bills, Payments and Settings
+   (views/account/finance/*.ejs). The school's colour leads; everything else is quiet. A page's own
+   rules go in its own file; components used on more than one page belong here.
+   Pages strip <footer> tags: a side panel's buttons go in <div class="fs-foot">.
+   Components: .fs-head, .fs-nums/.fs-num, .fs-attn/.fs-chip, .fs-tools (search, .fs-seg, selects),
+   .fs-table (inside .fs-tablebox), .fs-pill, .fs-tag, .fs-bar, .fs-btn, .fs-drawer (+ .fs-scrim),
+   .fs-field/.fs-row2, .fs-opt, .fs-line, .fs-sec, .fs-empty, .fs-flash, .fs-toast, .fs-bulk. */
+.fs {
+  --fs-brand: var(--org-primary-color, #01535b);
+  --fs-brand-hover: var(--org-primary-hover, #014a51);
+  --fs-brand-soft: color-mix(in srgb, var(--fs-brand) 9%, #fff);
+  --fs-fg: #0f1b1d; --fs-muted: #5f6f72; --fs-line: #e3e9ea; --fs-soft: #f4f7f7; --fs-card: #fff;
+  --fs-good: #15803d; --fs-good-bg: #dcfce7; --fs-warn: #b45309; --fs-warn-bg: #fef3c7; --fs-bad: #b91c1c; --fs-bad-bg: #fee2e2;
+  display: grid; gap: 16px; align-content: start; padding: 20px; color: var(--fs-fg);
+  font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.fs *, .fs *::before, .fs *::after { box-sizing: border-box; }
+@media (max-width: 640px) { .fs { padding: 14px; } }
+
+.fs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.fs-head h1 { margin: 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -.01em; }
+.fs-head p { margin: 2px 0 0; color: var(--fs-muted); font-size: .84rem; }
+.fs-head-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.fs-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fs-nums.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .fs-nums, .fs-nums.is-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fs-num { border: 1px solid var(--fs-line); border-radius: 12px; padding: 12px 14px; background: var(--fs-card); min-width: 0; }
+.fs-num span { display: block; color: var(--fs-muted); font-size: .68rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.fs-num b { display: block; font-size: clamp(1rem, 4.4vw, 1.4rem); font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-num small { display: block; color: var(--fs-muted); font-size: .76rem; }
+.fs-num.is-good b { color: var(--fs-good); } .fs-num.is-bad b { color: var(--fs-bad); }
+
+.fs-attn { display: flex; flex-wrap: wrap; gap: 8px; }
+.fs .fs-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; margin: 0; border-radius: 999px; cursor: pointer;
+  border: 1px solid transparent; background: var(--fs-soft); color: var(--fs-fg); font: 600 .8rem/1 inherit; box-shadow: none;
+}
+.fs-chip i { font-style: normal; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; font-size: .7rem; background: #fff; }
+.fs .fs-chip.is-warn { background: var(--fs-warn-bg); color: var(--fs-warn); }
+.fs .fs-chip.is-bad { background: var(--fs-bad-bg); color: var(--fs-bad); }
+.fs .fs-chip[aria-pressed="true"] { border-color: currentColor; }
+
+.fs-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fs-tools input[type="search"], .fs-tools input[type="text"], .fs-tools select {
+  height: 36px; border: 1px solid var(--fs-line); border-radius: 9px; padding: 0 10px; font: inherit; font-size: .86rem; background: #fff; color: var(--fs-fg); margin: 0;
+}
+.fs-tools input[type="search"] { flex: 1 1 220px; min-width: 0; }
+.fs-seg { display: inline-flex; border: 1px solid var(--fs-line); border-radius: 9px; overflow: hidden; background: #fff; }
+.fs .fs-seg button { height: 34px; padding: 0 12px; margin: 0; border: 0; border-radius: 0; background: transparent; color: var(--fs-muted); font: 600 .8rem/1 inherit; cursor: pointer; box-shadow: none; min-width: 0; }
+.fs .fs-seg button[aria-pressed="true"] { background: var(--fs-fg); color: #fff; }
+
+.fs-tablebox { overflow-x: auto; border: 1px solid var(--fs-line); border-radius: 12px; background: #fff; }
+.fs-table { width: 100%; border-collapse: collapse; min-width: 620px; }
+.fs-table th, .fs-table td { padding: 10px 12px; text-align: left; border: 0; border-bottom: 1px solid var(--fs-line); vertical-align: middle; font-size: .86rem; }
+.fs-table th { font-size: .68rem; letter-spacing: .07em; text-transform: uppercase; color: var(--fs-muted); font-weight: 700; background: var(--fs-soft); white-space: nowrap; }
+.fs-table tr:last-child td { border-bottom: 0; }
+.fs-table tbody tr[data-open] { cursor: pointer; }
+.fs-table tbody tr[data-open]:hover { background: var(--fs-soft); }
+.fs-table .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fs-table small { display: block; color: var(--fs-muted); font-size: .76rem; }
+.fs-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fs-av { width: 30px; height: 30px; border-radius: 50%; flex: 0 0 30px; display: grid; place-items: center; background: var(--fs-brand-soft); color: var(--fs-brand); font-weight: 700; font-size: .72rem; overflow: hidden; }
+.fs-av img { width: 100%; height: 100%; object-fit: cover; }
+
+.fs-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.fs-pill.is-paid { background: var(--fs-good-bg); color: var(--fs-good); }
+.fs-pill.is-owes { background: var(--fs-soft); color: var(--fs-fg); }
+.fs-pill.is-part { background: var(--fs-warn-bg); color: var(--fs-warn); }
+.fs-pill.is-late { background: var(--fs-bad-bg); color: var(--fs-bad); }
+.fs-pill.is-quiet { background: transparent; color: var(--fs-muted); border: 1px solid var(--fs-line); }
+.fs-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--fs-brand-soft); color: var(--fs-brand); font-size: .66rem; font-weight: 700; vertical-align: 1px; }
+.fs-bar { height: 6px; width: 120px; max-width: 100%; background: var(--fs-soft); border-radius: 999px; overflow: hidden; }
+.fs-bar span { display: block; height: 100%; background: var(--fs-good); border-radius: inherit; }
+
+.fs .fs-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; margin: 0; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--fs-line); background: #fff; color: var(--fs-fg); font: 600 .82rem/1 inherit; text-decoration: none; white-space: nowrap; box-shadow: none; width: auto;
+}
+.fs .fs-btn:hover { background: var(--fs-soft); }
+.fs .fs-btn.is-primary { background: var(--fs-brand); border-color: var(--fs-brand); color: #fff; }
+.fs .fs-btn.is-primary:hover { background: var(--fs-brand-hover); }
+.fs .fs-btn.is-quiet { border-color: transparent; background: transparent; color: var(--fs-muted); }
+.fs .fs-btn.is-danger { color: var(--fs-bad); border-color: #fca5a5; background: #fff; }
+.fs .fs-btn[disabled] { opacity: .55; cursor: default; }
+.fs-btn:focus-visible, .fs-chip:focus-visible, .fs-seg button:focus-visible, .fs-opt:focus-visible { outline: 2px solid var(--fs-brand); outline-offset: 2px; }
+.fs-link { color: var(--fs-brand); font-weight: 600; text-decoration: none; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
+.fs-link:hover { text-decoration: underline; }
+
+.fs-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--fs-brand-soft); color: var(--fs-brand); font-weight: 600; font-size: .84rem; }
+
+/* A side panel from the right. Inside a hub panel there is no app header, so it starts at the top. */
+.fs-scrim { position: fixed; inset: 0; z-index: 9989; background: rgba(8, 18, 20, .38); }
+.fs-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 9990; width: min(560px, 100%); display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #fff; color: var(--fs-fg); box-shadow: -20px 0 40px rgba(15, 23, 42, .16);
+  --fs-brand: var(--org-primary-color, #01535b); --fs-brand-hover: var(--org-primary-hover, #014a51); --fs-brand-soft: color-mix(in srgb, var(--fs-brand) 9%, #fff);
+  --fs-fg: #0f1b1d; --fs-muted: #5f6f72; --fs-line: #e3e9ea; --fs-soft: #f4f7f7; --fs-good: #15803d; --fs-good-bg: #dcfce7; --fs-warn: #b45309; --fs-warn-bg: #fef3c7; --fs-bad: #b91c1c; --fs-bad-bg: #fee2e2;
+  font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.fs-drawer[hidden], .fs-scrim[hidden] { display: none; }
+.fs-drawer.is-wide { width: min(760px, 100%); }
+.fs-drawer > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 20px 12px; border-bottom: 1px solid var(--fs-line); }
+.fs-drawer > header h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.fs-drawer > header p { margin: 2px 0 0; color: var(--fs-muted); font-size: .8rem; }
+.fs-drawer .fs-x { width: 32px; height: 32px; flex: 0 0 32px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--fs-muted); cursor: pointer; box-shadow: none; }
+.fs-drawer .fs-x:hover { background: var(--fs-soft); color: var(--fs-fg); }
+.fs-drawer > .fs-body { overflow: auto; padding: 16px 20px; display: grid; gap: 16px; align-content: start; }
+.fs-drawer > footer, .fs-drawer > .fs-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--fs-line); }
+.fs-drawer > footer .is-danger, .fs-drawer > .fs-foot .is-danger { margin-right: auto; }
+.fs-drawer .fs-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; margin: 0; border-radius: 9px; cursor: pointer; border: 1px solid var(--fs-line); background: #fff; color: var(--fs-fg); font: 600 .84rem/1 inherit; width: auto; box-shadow: none; }
+.fs-drawer .fs-btn.is-primary { background: var(--fs-brand); border-color: var(--fs-brand); color: #fff; }
+.fs-drawer .fs-btn.is-danger { color: var(--fs-bad); border-color: #fca5a5; }
+.fs-drawer .fs-btn[disabled] { opacity: .55; cursor: default; }
+@media (prefers-reduced-motion: no-preference) { .fs-drawer:not([hidden]) { animation: fs-in .18s ease; } @keyframes fs-in { from { transform: translateX(24px); opacity: .6; } } }
+
+.fs-sec { display: grid; gap: 6px; }
+.fs-sec > h3 { margin: 0; font-size: .7rem; letter-spacing: .07em; text-transform: uppercase; color: var(--fs-muted); font-weight: 700; }
+.fs-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--fs-line); font-size: .86rem; }
+.fs-line:last-child { border-bottom: 0; }
+.fs-line small { display: block; color: var(--fs-muted); font-size: .76rem; }
+.fs-line .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.fs-field { display: grid; gap: 5px; min-width: 0; }
+.fs-field > label, .fs-field > .fs-label { font-size: .7rem; font-weight: 700; color: var(--fs-muted); letter-spacing: .05em; text-transform: uppercase; }
+.fs-field input, .fs-field select, .fs-field textarea {
+  width: 100%; height: 40px; border: 1px solid var(--fs-line); border-radius: 9px; padding: 0 11px; margin: 0; font: inherit; font-size: .9rem; background: #fff; color: var(--fs-fg);
+}
+.fs-field textarea { height: auto; min-height: 72px; padding: 9px 11px; resize: vertical; }
+.fs-field input:focus, .fs-field select:focus, .fs-field textarea:focus { outline: 2px solid color-mix(in srgb, var(--fs-brand) 55%, transparent); outline-offset: 0; border-color: var(--fs-brand); }
+.fs-field small { color: var(--fs-muted); font-size: .76rem; }
+.fs-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 520px) { .fs-row2 { grid-template-columns: 1fr; } }
+.fs-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 520px) { .fs-opts { grid-template-columns: 1fr; } }
+.fs-opt { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--fs-line); border-radius: 10px; cursor: pointer; background: #fff; text-align: left; font: inherit; color: var(--fs-fg); margin: 0; }
+.fs-opt b { font-size: .86rem; } .fs-opt small { color: var(--fs-muted); font-size: .76rem; }
+.fs-opt[aria-pressed="true"], .fs-opt:has(input:checked) { border-color: var(--fs-brand); box-shadow: inset 0 0 0 1px var(--fs-brand); }
+.fs-opt input { position: absolute; opacity: 0; pointer-events: none; }
+
+.fs-empty { margin: 0; padding: 28px 16px; text-align: center; color: var(--fs-muted); border: 1px dashed var(--fs-line); border-radius: 12px; }
+.fs-flash { margin: 0; padding: 10px 14px; border-radius: 10px; font-size: .86rem; font-weight: 600; }
+.fs-flash.is-ok { background: var(--fs-good-bg); color: var(--fs-good); }
+.fs-flash.is-bad { background: var(--fs-bad-bg); color: var(--fs-bad); }
+.fs-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9995; max-width: min(92vw, 460px); padding: 10px 16px; border-radius: 10px; background: #0f1b1d; color: #fff; font: 600 13px/1.4 Inter, system-ui, sans-serif; box-shadow: 0 10px 30px rgba(15, 23, 42, .25); }
+.fs-toast.is-bad { background: #b91c1c; }
+.fs-muted { color: var(--fs-muted); }
+
+/* The app's own rules style every button, select and heading; inside Finance these win. */
+html body .fs .fs-head h1 { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; color: var(--fs-fg); }
+html body .fs .fs-head p { margin: 2px 0 0; }
+html body .fs .fs-tools select, html body .fs .fs-head-tools select { width: auto; max-width: 100%; }
+html body .fs .fs-btn, html body .fs-drawer .fs-btn { width: auto; min-width: 0; flex: 0 0 auto; text-transform: none; letter-spacing: 0; }
+html body .fs-drawer > header h2 { font-size: 17px; line-height: 1.3; }
+html body .fs-drawer .fs-field input, html body .fs-drawer .fs-field select, html body .fs-drawer .fs-field textarea { width: 100%; max-width: 100%; }
+html body .fs .fs-chip, html body .fs .fs-seg button { width: auto; min-width: 0; flex: 0 0 auto; }
+/* A page that wraps its content in a second .fs is padded once, by the outer one. */
+.fs .fs { padding: 0; }
+
+/* The chosen option of a segmented control: the school's colour, readable on every theme. */
+html body .fs .fs-seg button[aria-pressed="true"], html body .fs .fs-seg [aria-current="page"] { background: var(--fs-brand) !important; color: #fff !important; }
+html body .fs .fs-seg button[aria-pressed="false"] { background: transparent !important; color: var(--fs-muted) !important; }
+html body .fs .fs-seg button { outline: none; }
+html body .fs .fs-seg button:focus-visible { box-shadow: inset 0 0 0 2px var(--fs-brand); }
+.fs button:focus:not(:focus-visible), .fs-drawer button:focus:not(:focus-visible) { outline: none; }
+
+/* Privacy: the eye beside a page's title blurs every amount marked data-fs-money (remembered on this device). */
+html body .fs .fs-eye { width: 34px; height: 34px; padding: 0; margin: 0; display: inline-grid; place-items: center; border: 1px solid var(--fs-line); border-radius: 9px; background: #fff; color: var(--fs-muted); cursor: pointer; flex: 0 0 34px; }
+html body .fs .fs-eye:hover { color: var(--fs-fg); }
+.fs-eye svg { width: 18px; height: 18px; }
+.fs-eye .fs-eye-off, .fs-private .fs-eye .fs-eye-on { display: none; }
+.fs-private .fs-eye .fs-eye-off { display: block; }
+/* Hidden amounts read "***" in place of the figure (the figure keeps its space, so nothing jumps). */
+.fs-private [data-fs-money] { position: relative; color: transparent !important; user-select: none; }
+.fs-private [data-fs-money] * { color: transparent !important; }
+.fs-private [data-fs-money]::after { content: "***"; position: absolute; inset: 0; display: flex; align-items: center; color: var(--fs-fg); letter-spacing: 0; }
+.fs-private td.n[data-fs-money]::after, .fs-private .n [data-fs-money]::after, .fs-private [data-fs-money].n::after { justify-content: flex-end; padding-right: inherit; }
+.fs-head-text { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fs-head-text > div { min-width: 0; }
+
+/* Cards for payouts (views/account/finance/_cards.ejs) and the school's Stripe pop-up (_stripe.ejs). */
+.fcards-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.fcards-item { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--fs-line); }
+.fcards-item:last-child { border-bottom: 0; }
+.fcards-name { display: grid; flex: 1; min-width: 0; }
+.fcards-name small { color: var(--fs-muted); font-size: .78rem; }
+.fcards-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.fcards-acts .fs-btn { height: 32px; padding: 0 12px; font-size: .8rem; }
+.fcards-empty { color: var(--fs-muted); padding: 6px 0; }
+.fcards-note { margin: 6px 0 0; font-size: .78rem; }
+.fset-stripe { padding: 12px; border: 1px solid var(--fs-line); border-radius: 9px; background: #fff; }
+.fstripe-body { min-height: 320px; }
+.fstripe-pass { display: grid; gap: 10px; max-width: 380px; }
+.fstripe-pass input { height: 40px; padding: 0 12px; border: 1px solid var(--fs-line); border-radius: 9px; font: inherit; }
+.fstripe-checks { list-style: none; margin: 0; padding: 0; display: grid; }
+.fstripe-checks li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--fs-line); }
+.fstripe-checks li:last-child { border-bottom: 0; }
+.fstripe-checks .ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--fs-good); }
+.fstripe-checks .is-no .ic { background: var(--fs-bad); }
+.fstripe-checks small { display: block; color: var(--fs-muted); font-size: .78rem; }
+.fstripe-result { padding: 12px 14px; border-radius: 10px; font-weight: 600; }
+.fstripe-result.is-ok { background: var(--fs-good-bg); color: var(--fs-good); }
+.fstripe-result.is-no { background: var(--fs-warn-bg); color: var(--fs-warn); }
+.fstripe-loading { color: var(--fs-muted); padding: 20px 0; }
+
+/* Side panels sit outside .fs: give their parts the same look, and let [hidden] win over display rules. */
+.fs-drawer [hidden], html body .fs-drawer .fs-btn[hidden], .fs-drawer .fs-seg[hidden], .fstripe-pass[hidden] { display: none !important; }
+html body .fs-drawer .fs-seg button { height: 34px; padding: 0 14px; margin: 0; border: 0; border-radius: 0; background: transparent !important; color: var(--fs-muted) !important; font: 600 .8rem/1 inherit; cursor: pointer; box-shadow: none; width: auto; min-width: 0; flex: 0 0 auto; }
+html body .fs-drawer .fs-seg button[aria-pressed="true"] { background: var(--fs-brand) !important; color: #fff !important; }
+html body .fs-drawer .fs-seg button:focus-visible { box-shadow: inset 0 0 0 2px var(--fs-brand); outline: none; }
+html body .fs-drawer .fs-link { background: none; border: 0; padding: 0; margin: 0; width: auto; height: auto; color: var(--fs-brand); font: 600 .82rem/1.4 inherit; text-decoration: underline; cursor: pointer; box-shadow: none; }
+.fstripe-pass .fs-btn { justify-self: start; }
+.fs-drawer .fs-x:focus:not(:focus-visible) { outline: none; }

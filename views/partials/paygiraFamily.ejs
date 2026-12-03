@@ -1,0 +1,92 @@
+<%#
+  The parent's Finance page: agreements waiting to be signed, and automatic payments
+  (utils/paygira/agreements.js, autopay.js; public/js/guardianAutopay.js).
+  Needs: autopayState, familyAgreements, cards, formatMoney, schoolName.
+%>
+<%
+  const _ap = (typeof autopayState !== 'undefined' && autopayState) || {};
+  const _agreements = (typeof familyAgreements !== 'undefined' && Array.isArray(familyAgreements)) ? familyAgreements : [];
+  const _waiting = _agreements.filter((a) => a.status === 'waiting');
+  const _signed = _agreements.filter((a) => a.status === 'signed');
+  const _fm = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : ('$' + Number(v || 0).toFixed(2)));
+  const _day = (d) => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
+  const _cards = (typeof cards !== 'undefined' && Array.isArray(cards)) ? cards : [];
+  const _apOn = Boolean(_ap.shown && _ap.school && _ap.school.available);
+%>
+<link rel="stylesheet" href="<%= assetUrl('/css/paygiraFamily.css') %>">
+
+<% _waiting.forEach(function (a) { %>
+<section class="pgf-sign" aria-label="Agreement to sign">
+  <span class="pgf-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9.5 17.5c1.2-1.6 2.2-2.4 3-2.4.9 0 .4 1.9 1.4 1.9.6 0 1.1-.5 1.6-1"/></svg></span>
+  <div class="pgf-body">
+    <strong><%= a.title %></strong>
+    <p>Your family's total is <b><%= _fm(a.total) %></b>. Choose how you'll pay and sign<%= a.sign_by ? ' by ' + _day(a.sign_by) : '' %>.</p>
+  </div>
+  <a class="pgf-btn is-primary" href="/guardian/agreements/<%= a.id %>">Review and sign</a>
+</section>
+<% }); %>
+
+<% if (_apOn) { %>
+<section class="pgf-auto<%= _ap.on ? ' is-on' : '' %>" id="pgfAutopay" aria-labelledby="pgfAutoTitle"
+         data-required="<%= _ap.school.setting === 'required' ? '1' : '' %>" data-fake="<%= _ap.school.fake ? '1' : '' %>">
+  <span class="pgf-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/><path d="M12 8v4l2.5 1.5"/></svg></span>
+  <div class="pgf-body">
+    <div class="pgf-head">
+      <strong id="pgfAutoTitle">Automatic payments</strong>
+      <%# One switch: on asks which card, off asks to confirm (public/js/guardianAutopay.js). %>
+      <label class="pgf-switch" title="<%= _ap.on && _ap.school.setting === 'required' ? 'Your school requires automatic payments' : '' %>"><input type="checkbox" data-autopay-switch aria-labelledby="pgfAutoTitle" <%= _ap.on ? 'checked' : '' %> <%= _ap.on && _ap.school.setting === 'required' ? 'disabled' : '' %>><span></span></label>
+    </div>
+    <% if (_ap.on && _ap.card) { %>
+      <p><%= (_ap.card.brand || 'Card').replace(/^./, (c) => c.toUpperCase()) %> •••• <%= _ap.card.last4 %> pays each bill on its due date. You get a receipt every time.</p>
+      <% if (_ap.next) { %><p class="pgf-next">Next: <b><%= _fm(_ap.next.amount) %></b> on <%= _day(_ap.next.dueOn) %> · <%= _ap.next.items.map((i) => i.billTitle + ' for ' + i.studentName).join(', ') %></p><% } else { %><p class="pgf-next">Nothing is due in the next two months.</p><% } %>
+    <% } else if (_ap.on) { %>
+      <p class="pgf-warn">Your card was removed. Choose a card to keep paying automatically.</p>
+    <% } else { %>
+      <p>Pay each bill on its due date with your saved card. You get a receipt every time, and you can turn it off whenever you like.</p>
+      <% if (_ap.school.setting === 'required') { %><p class="pgf-ask">Your school asks every family to pay automatically.</p><% } %>
+    <% } %>
+    <% if (_ap.problem) { %>
+      <p class="pgf-warn"><%= _ap.problem.status === 'needs_action' ? 'Your bank asked you to confirm' : 'Your last automatic payment didn’t go through' %>: <%= _ap.problem.billTitle %>, <%= _fm(_ap.problem.amount) %>. Pay it below<%= _ap.on ? ' or change your card' : '' %>.</p>
+    <% } %>
+  </div>
+  <div class="pgf-actions">
+    <% if (_ap.on) { %>
+      <button type="button" class="pgf-btn" data-autopay-open="change">Change card</button>
+    <% } %>
+  </div>
+</section>
+
+<div class="dlg-overlay pgf-dlg" id="pgfAutopayDialog" hidden>
+  <div class="dlg dlg--sm" role="dialog" aria-modal="true" aria-labelledby="pgfDlgTitle">
+    <div class="dlg-head">
+      <h2 id="pgfDlgTitle">Turn on automatic payments</h2>
+      <button type="button" class="dlg-close" data-autopay-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <div data-autopay-step="card">
+        <p class="pgf-dlg-lead">Which card should pay?</p>
+        <div class="pgf-cards" role="radiogroup" aria-label="Card">
+          <% _cards.forEach(function (c, i) { %>
+          <label class="pgf-card"><input type="radio" name="pgfCard" value="<%= c.card_id %>"<%= (_ap.card ? _ap.card.cardId === c.card_id : i === 0) ? ' checked' : '' %>>
+            <span><b><%= (c.brand || 'Card').replace(/^./, (x) => x.toUpperCase()) %> •••• <%= c.last4 %></b><small>Expires <%= String(c.exp_month || '').padStart(2, '0') %>/<%= String(c.exp_year || '').slice(-2) %></small></span></label>
+          <% }); %>
+          <label class="pgf-card"><input type="radio" name="pgfCard" value="new"<%= _cards.length ? '' : ' checked' %>><span><b>A new card</b><small>Saved securely by Stripe</small></span></label>
+        </div>
+        <div class="pgf-newcard" data-autopay-newcard hidden><div id="pgfCardElement" class="pgf-card-element"></div></div>
+        <% if (_ap.dueNow && _ap.dueNow.count && !_ap.on) { %><p class="pgf-note"><%= _fm(_ap.dueNow.amount) %> is already due: pay it on this page. Automatic payments start with bills due from today.</p><% } %>
+        <p class="pgf-note">You allow <%= schoolName || 'your school' %> to charge this card for your children's bills on their due dates. You can turn it off at any time.</p>
+      </div>
+      <div data-autopay-step="off" hidden>
+        <p class="pgf-dlg-lead">Turn off automatic payments?</p>
+        <p class="pgf-note">You'll pay each bill yourself on this page.</p>
+      </div>
+      <p class="pgf-said" data-autopay-said role="alert" hidden></p>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="dlg-btn" data-autopay-close>Cancel</button>
+      <button type="button" class="dlg-btn dlg-btn--primary" data-autopay-go>Turn on</button>
+    </div>
+  </div>
+</div>
+<script src="<%= assetUrl('/js/guardianAutopay.js') %>" defer></script>
+<% } %>

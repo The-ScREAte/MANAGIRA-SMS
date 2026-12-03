@@ -26,7 +26,10 @@
     var words = loader.querySelector('[data-loader-text]');
     var message = <%- JSON.stringify(typeof loaderText !== 'undefined' ? loaderText : 'Signing you in').replace(/</g, '\\u003c') %>;
     var slow, stuck;
-    var TOO_LONG = 'That took too long. Check your connection and try again.';
+    // The browser is still waiting for the sign-in, and the next page usually still opens, so a slow
+    // answer is never called a failure: the words change, and only after a long wait does the screen
+    // step aside so the person can try again (a failed connection shows the browser's own page).
+    var TOO_LONG = 'This is taking longer than usual. Wait a moment, or try again.';
     function hide() { loader.hidden = true; clearTimeout(slow); clearTimeout(stuck); }
     // No endless spinner: when nothing came back in time, say so and let the person try again.
     function tooLong() {
@@ -36,7 +39,7 @@
         note = document.createElement('div');
         note.id = 'authTooLong';
         note.setAttribute('role', 'alert');
-        note.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147483001;max-width:420px;margin:0 auto;padding:14px 16px;border-radius:12px;background:#991b1b;color:#fff;font:600 15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;box-shadow:0 10px 30px rgba(15,23,42,.3)';
+        note.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147483001;max-width:420px;margin:0 auto;padding:14px 16px;border-radius:12px;background:#1f2937;color:#fff;font:500 15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;box-shadow:0 10px 30px rgba(15,23,42,.3)';
         document.body.appendChild(note);
       }
       note.textContent = TOO_LONG;
@@ -48,8 +51,11 @@
       words.textContent = text || message;
       loader.hidden = false;
       clearTimeout(slow); clearTimeout(stuck);
-      slow = setTimeout(function () { words.textContent = 'Almost there'; }, 5000);
-      stuck = setTimeout(tooLong, 15000);
+      slow = setTimeout(function () {
+        words.textContent = 'Almost there';
+        slow = setTimeout(function () { words.textContent = 'Still working'; }, 10000);
+      }, 5000);
+      stuck = setTimeout(tooLong, 45000);
     }
     window.showAuthLoader = show;
     window.showAuthTooLong = tooLong;
@@ -63,6 +69,6 @@
       show(form.getAttribute('data-loader-text') || message);
     });
     // Coming back with the browser's Back button shows the form again, not a loading screen.
-    window.addEventListener('pageshow', hide);
+    window.addEventListener('pageshow', function () { hide(); var note = document.getElementById('authTooLong'); if (note) note.hidden = true; });
   })();
 </script>

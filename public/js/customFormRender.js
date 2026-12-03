@@ -32,6 +32,7 @@
     thumbsDown: '<path d="M7 13V4H4v9z"/><path d="M7 13l4 7a2 2 0 0 0 2.8-1.8L13 14h5.3a2 2 0 0 0 2-2.4l-1.4-6A2 2 0 0 0 17 4H7"/>',
     lunch: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 3c-2 0-3 2.5-3 5.5s1 4.5 3 4.5V3zM17 13v8"/>',
     apple: '<path d="M12 7.5c-1.5-1.5-4-1.5-5.5 0-2 2-1.5 6.2.5 9.2 1.2 1.8 2.6 2.5 5 1.5 2.4 1 3.8.3 5-1.5 2-3 2.5-7.2.5-9.2-1.5-1.5-4-1.5-5.5 0z"/><path d="M12 7.5c0-2 1-3.5 3-4"/>',
+    payment: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
     seat: '<path d="M7 4h10v9H7z"/><path d="M5 13h14v3H5zM7 16v5M17 16v5"/>',
     groups: '<circle cx="12" cy="8" r="3"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="18.5" cy="10" r="2.2"/><path d="M6.5 20c.4-3.2 2.6-5 5.5-5s5.1 1.8 5.5 5M2 18.5c.3-2 1.5-3.2 3.5-3.4M22 18.5c-.3-2-1.5-3.2-3.5-3.4"/>',
     music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
@@ -173,6 +174,29 @@
     var d = new Date(String(v) + 'T00:00:00');
     return isNaN(d.getTime()) ? String(v) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
+  function money(n) { return '$' + (Number(n) || 0).toFixed(2); }
+  // A Payment field: the family picks (a choice and a quantity, or just ticks a fixed price); the total shown is only a
+  // convenience, the school's saved prices decide the amount on the server.
+  function payUnit(field, v) {
+    var pay = field.pay || {};
+    if (pay.kind === 'fixed') return v ? Number(pay.price) || 0 : 0;
+    var item = (pay.items || []).filter(function (i) { return i.label === (v && v.choice); })[0];
+    return item ? item.price : 0;
+  }
+  function payHtml(field, id, value) {
+    var pay = field.pay || {}, v = value && typeof value === 'object' ? value : null;
+    var qty = pay.qty ? '<label class="cff-payqty">Quantity <input class="cff-input" type="number" min="1" max="' + (pay.maxQty || 10) + '" step="1" inputmode="numeric" data-pay-qty value="' + esc(v && v.qty ? v.qty : 1) + '" /></label>' : '';
+    var body;
+    if (pay.kind === 'choices') {
+      body = '<select class="cff-input" id="' + id + '" data-pay-choice><option value="">Choose…</option>' + (pay.items || []).map(function (i) {
+        return '<option value="' + esc(i.label) + '"' + (v && v.choice === i.label ? ' selected' : '') + '>' + esc(i.label) + ' - ' + money(i.price) + '</option>';
+      }).join('') + '</select>' + qty;
+    } else {
+      body = (field.required ? '<p class="cff-help" style="margin:0">' + money(pay.price) + (pay.qty ? ' each' : '') + '</p><input type="checkbox" data-pay-on checked hidden />'
+        : '<label class="cff-check"><input type="checkbox" data-pay-on' + (v ? ' checked' : '') + ' /> Add ' + money(pay.price) + (pay.qty ? ' each' : '') + '</label>') + qty;
+    }
+    return '<div class="cff-pay">' + body + '<p class="cff-help cff-paytotal" data-pay-total aria-live="polite"></p></div>';
+  }
   function display(field, v) {
     if (isEmpty(v)) return '';
     if (field.type === 'yesno') return v ? 'Yes' : 'No';
@@ -181,6 +205,7 @@
     if (field.type === 'time') { var hm = String(v).split(':'); return new Date(2000, 0, 1, Number(hm[0]), Number(hm[1])).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
     if (field.type === 'signature') return 'Signed by ' + v.name + (v.at ? ' on ' + new Date(v.at).toLocaleDateString() : '');
     if (field.type === 'seat') return 'Row ' + v.r + ', seat ' + v.c;
+    if (field.type === 'payment') return (v.choice ? v.choice + (v.qty > 1 ? ' x ' + v.qty : '') + ' - ' : v.qty > 1 ? 'x ' + v.qty + ' - ' : '') + money(v.amount);
     return asText(v);
   }
   function answerIcon(field, value) {
@@ -258,6 +283,7 @@
           stars += '<label class="' + (value >= n ? 'is-on' : '') + '" title="' + n + ' of 5"><input type="radio" name="' + id + '" value="' + n + '"' + (value === n ? ' checked' : '') + ' />' + STAR + '</label>';
         }
         return '<div class="cff-stars" role="radiogroup">' + stars + '</div>';
+      case 'payment': return payHtml(field, id, value);
       case 'file':
         var files = Array.isArray(value) ? value : [];
         return '<label class="cff-drop">' + icon('file') + '<span>' + (opts.preview ? 'Upload a file' : 'Choose a file to upload') + '</span><input type="file" id="' + id + '" /></label>'
@@ -304,6 +330,7 @@
     container.innerHTML = fields.length ? fields.map(function (f) { return fieldHtml(f, values[f.id], uid, opts); }).join('')
       : '<div class="cff-empty">' + (opts.preview ? 'Add a field and it shows here.' : 'This form has no fields yet.') + '</div>';
 
+    fields.forEach(function (f) { if (f.type === 'payment') read(f); });
     function wrapOf(el) { return el.closest('[data-field]'); }
     function fieldOf(el) { var w = wrapOf(el); return w ? byId[w.getAttribute('data-field')] : null; }
     function apply() {
@@ -331,6 +358,13 @@
       } else if (f.type === 'seat') {
         var row = Number(w.querySelector('[data-seat="r"]').value), place = Number(w.querySelector('[data-seat="c"]').value);
         values[f.id] = row >= 1 && place >= 1 ? { r: row, c: place } : null;
+      } else if (f.type === 'payment') {
+        var pay = f.pay || {}, qIn = w.querySelector('[data-pay-qty]'), q = qIn ? Math.max(1, Math.floor(Number(qIn.value) || 1)) : 1, out = null;
+        if (pay.kind === 'choices') { var ch = w.querySelector('[data-pay-choice]'); if (ch && ch.value) out = pay.qty ? { choice: ch.value, qty: q } : { choice: ch.value }; }
+        else { var on = w.querySelector('[data-pay-on]'); if (on && on.checked) out = pay.qty ? { qty: q } : { on: true }; } // never an empty object: the form would drop it
+        values[f.id] = out;
+        var tot = w.querySelector('[data-pay-total]');
+        if (tot) tot.textContent = out ? 'Total ' + money(payUnit(f, out || {}) * q) : '';
       } else if (f.type === 'file') {
         return;
       } else {

@@ -44,7 +44,7 @@ async function fieldsOf(db, organizationId) {
       ORDER BY COALESCE(s.position, 9999), f.position, f.field_id`,
     [organizationId]
   ).then((r) => r.rows).catch(() => []);
-  const sections = require('./customForms').listSections(db, organizationId, { status: 'live' }).catch(() => []);
+  const sections = require('./customForms').listSections(db, organizationId, { status: 'live' }).then((list) => list.filter((section) => section.filledBy !== 'website')).catch(() => []);
   const switches = require('./integrationSwitches').switchesFor(db, organizationId).catch(() => null);
   return Promise.all([studentFields, contactFields, sections, switches]);
 }
@@ -92,8 +92,8 @@ function needs(templateContent) {
     profile: has(/student\.field\[/),
     guardians: has(/guardians?(\[\d+\])?\./),
     contacts: has(/guardian(\[\d+\])?\.field\[/),
-    teachers: has(/teacher\.(main|assistants|all)|class\.teacher/),
-    phone: has(/teacher\.main_phone/),
+    teachers: has(/teacher\.(main|assistant|all)|class\.teacher/),
+    phone: has(/teacher\.(main|assistant)_phones?/),
     currency: has(/school\.currency/),
     subjectTeachers: has(/subject(\[[^\]]+\]|\.\d+)?\.teacher/),
     transport: has(/transport\./),
@@ -174,12 +174,15 @@ async function load(db, organizationId, { students, classId, termId, template, s
         ORDER BY u.first_name, u.last_name, u.user_id`, [organizationId, classId]
     );
     const lead = rows.filter((r) => r.main)[0];
-    const teachers = { main: lead ? fullName(lead) : '', assistants: rows.filter((r) => r.assistant && !r.main).map(fullName), mainPhone: lead ? text(lead.phone_number) : '' };
-    // A printed card goes to families, so the teacher's phone follows Class settings › Share with › Teacher's phone for parents.
-    const shares = need.phone && teachers.mainPhone ? await require('./classSettings').sharedFor(db, organizationId, ids, 'parents').catch(() => new Map()) : new Map();
+    const assistantRows = rows.filter((r) => r.assistant && !r.main);
+    const teachers = { main: lead ? fullName(lead) : '', assistants: assistantRows.map(fullName), mainPhone: lead ? text(lead.phone_number) : '', assistantPhones: assistantRows.map((r) => text(r.phone_number)) };
+    // A printed card goes to families, so teachers' phones follow Class settings › Share with › Teacher's phone for parents.
+    const anyPhone = teachers.mainPhone || teachers.assistantPhones.some(Boolean);
+    const shares = need.phone && anyPhone ? await require('./classSettings').sharedFor(db, organizationId, ids, 'parents').catch(() => new Map()) : new Map();
     students.forEach((s) => {
       const share = shares.get(Number(s.student_id));
-      s.classTeachers = Object.assign({}, teachers, { mainPhone: share && share.teacherPhone === true ? teachers.mainPhone : '' });
+      const phonesOn = Boolean(share && share.teacherPhone === true);
+      s.classTeachers = Object.assign({}, teachers, { mainPhone: phonesOn ? teachers.mainPhone : '', assistantPhones: phonesOn ? teachers.assistantPhones : [] });
     });
   })());
 
@@ -270,6 +273,7 @@ function resolve(t, ctx, student, subject) {
   if (t === 'guardians.all') return (student.guardians || []).map((g) => g.name).filter(Boolean).join(', ');
   if (t === 'school.currency') return student.schoolCurrency || '';
   if (t === 'teacher.main_phone') return (student.classTeachers || {}).mainPhone || '';
+  if (t === 'teacher.assistant_phones' || t === 'teacher.assistant_phone') return ((student.classTeachers || {}).assistantPhones || []).filter(Boolean).join(', ');
   if ((m = /^(?:teacher|class)\.(main|assistants|all|teacher)$/i.exec(t))) {
     const c = student.classTeachers; if (!c) return '';
     const k = m[1].toLowerCase();

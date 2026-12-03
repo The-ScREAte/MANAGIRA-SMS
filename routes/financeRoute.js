@@ -205,6 +205,21 @@ router.get("/finance/signoffs/:id/report", isAuthenticated, paygiraPage(PERMISSI
 
 
 // Student detail JSON
+// The simpler Finance's pages (feature finance_simple): each page's own actions.
+for (const page of ["families", "bills", "payments", "payouts", "settings"]) {
+	require(`./finance/${page}`)({ router, isAuthenticated, paygiraPage, PERMISSIONS });
+}
+
+// Shared bills, yearly agreements (controllers/familyBillingController.js).
+const familyBilling = require("../controllers/familyBillingController");
+router.post("/finance/students/:id/payers", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_BILLS, PERMISSIONS.PAYGIRA_ORG_BILLS), familyBilling.payersPost);
+router.post("/finance/agreements", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_BILLS), familyBilling.agreementSavePost);
+router.post("/finance/agreements/:id", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_BILLS), familyBilling.agreementSavePost);
+router.post("/finance/agreements/:id/send", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_BILLS), familyBilling.agreementSendPost);
+router.post("/finance/agreements/:id/remind", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_BILLS), familyBilling.agreementRemindPost);
+router.post("/finance/agreements/:id/close", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_BILLS), familyBilling.agreementClosePost);
+router.post("/finance/agreements/:id/delete", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_BILLS), familyBilling.agreementDeletePost);
+router.get("/finance/agreements/:id/detail.json", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_BILLS), familyBilling.agreementDetailGet);
 router.get("/finance/students/:id/detail.json", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_BILLS, PERMISSIONS.PAYGIRA_ORG_BILLS, PERMISSIONS.PAYGIRA_PAYMENTS, PERMISSIONS.PAYGIRA_RECORD_PAYMENTS, PERMISSIONS.PAYGIRA_RECOVERY), c.studentDetailGet);
 
 

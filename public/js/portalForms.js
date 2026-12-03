@@ -103,13 +103,15 @@
         body: JSON.stringify({ entryId: entry ? entry.id : null, values: form.values() })
       }).then(function (res) { return res.json().then(function (j) { if (!res.ok || !j.success) { var e = new Error(j.error || 'It could not be sent. Try again.'); e.errors = j.errors; throw e; } return j; }); })
         .then(function (res) {
+          // "Pay now": the form made a bill, so the parent goes straight to its pay panel.
+          if (res.pay && res.pay.url && /^\/guardian\/paygira\?/.test(res.pay.url)) { window.location.href = res.pay.url; return; }
           var saved = { id: res.entry.id, data: res.entry.data, updatedAt: res.entry.updatedAt, mine: true };
           f.entries = [saved].concat(f.entries.filter(function (e) { return !entry || e.id !== entry.id; }));
           f.todo = false;
           open[f.id] = true;
           render();
           var again = app.querySelector('[data-body="' + f.id + '"] [data-msg]') || app.querySelector('[data-form="' + f.id + '"] .cfp-form__head small');
-          if (again && again.hasAttribute('data-msg')) { again.className = 'cfp-msg cfp-msg--ok'; again.textContent = 'Sent. Thank you!'; }
+          if (again && again.hasAttribute('data-msg')) { again.className = 'cfp-msg cfp-msg--ok'; again.textContent = res.notice || 'Sent. Thank you!'; }
           var head = app.querySelector('[data-form="' + f.id + '"]');
           if (head) head.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         })

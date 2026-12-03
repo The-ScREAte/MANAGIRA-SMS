@@ -40,6 +40,8 @@ const FIELD_TYPES = {
   file: { label: "File upload" },
   signature: { label: "Signature" },
   seat: { label: "Seat (seating chart)" },
+  // A price a family pays (feature form_payments, utils/formPayAmount.js): only in a parent or student portal form.
+  payment: { label: "Payment" },
   instructions: { label: "Instructions", input: false },
 };
 // Section icons (drawn by public/js/customFormRender.js), in the order the picker shows them.
@@ -50,7 +52,10 @@ const ICONS = ["form", "clipboard", "check", "survey", "star", "medal", "trophy"
   "bus", "pickup", "home", "camera", "shirt", "box", "ticket", "gift", "money"];
 const OPS = ["is", "is_not", "contains", "filled", "empty", "more", "less"];
 // Where a section lives: the classroom (staff), the parent, student or driver portal.
-const FILLED_BY = ["staff", "parent", "student", "driver"];
+const FILLED_BY = ["staff", "parent", "student", "driver", "website"];
+// A section that lives on the school website (feature public_forms) is filled in by anyone who
+// visits: only plain answers, never files, signatures, seats or ratings.
+const WEBSITE_TYPES = new Set(["text", "textarea", "number", "date", "email", "phone", "choice", "yesno", "checklist", "instructions"]);
 const REPEATS = ["day", "week", "term", "year"];
 // Fields answered with a tap. A section made only of these (a few, none shown on a condition)
 // is "quick": its list carries each student's answer, so a class can be filled in on one screen
@@ -152,6 +157,8 @@ function normalizeField(raw, used) {
   if (type === "yesno" && raw.display === "icons") field.display = "icons";
   if (type === "seat" && raw.display === "names") field.display = "names";
   if (type === "instructions") field.help = text(raw.help, 4000);
+  // A Payment field's prices (the family's amount is always worked out on the server from these).
+  if (type === "payment") field.pay = require("./formPayAmount").normalizePay(raw.pay);
   // A typed answer may offer phrases to tap (each fills the answer or is added to it), and may
   // print as a report-card remark (normalizeSection keeps that only where it fits).
   if (type === "text" || type === "textarea") {
@@ -184,7 +191,12 @@ function originOf(raw) {
 // A section as the editor sent it, made safe and complete. Unknown values fall back to defaults.
 function normalizeSection(raw = {}) {
   const used = { ids: new Set(), keys: new Set() };
-  const fields = (Array.isArray(raw.fields) ? raw.fields : []).slice(0, MAX_FIELDS).map((field) => normalizeField(field || {}, used));
+  const web = raw.filledBy === "website";
+  // A Payment field lives only in a form a parent or a student fills in.
+  const payable = raw.filledBy === "parent" || raw.filledBy === "student";
+  const fields = (Array.isArray(raw.fields) ? raw.fields : []).filter((field) => !web || WEBSITE_TYPES.has(field && field.type))
+    .filter((field) => payable || !field || field.type !== "payment")
+    .slice(0, MAX_FIELDS).map((field) => normalizeField(field || {}, used));
   const fieldIds = new Set(fields.map((field) => field.id));
   fields.forEach((field) => {
     const cond = normalizeCondition(field.cond, fieldIds);
@@ -194,12 +206,12 @@ function normalizeSection(raw = {}) {
   // Deadlines and "required" are for what families and students fill in.
   const portal = filledBy === "parent" || filledBy === "student";
   const dueDate = portal && DAY.test(String(raw.dueDate || "")) ? String(raw.dueDate) : null;
-  const multiple = raw.multiple === true;
+  const multiple = !web && raw.multiple === true;
   const repeat = !multiple && REPEATS.includes(raw.repeat) ? raw.repeat : "";
   const tell = raw.tell && typeof raw.tell === "object" ? raw.tell : {};
   const via = raw.via && typeof raw.via === "object" ? raw.via : {};
   // Prints on report cards (never a list, a daily or weekly count, or a protected section).
-  const reportCard = !multiple && raw.protected !== true && raw.reportCard === true && repeat !== "day" && repeat !== "week";
+  const reportCard = !web && !multiple && raw.protected !== true && raw.reportCard === true && repeat !== "day" && repeat !== "week";
   // "Prints as" a remark belongs to a classroom section on report cards: one field per remark,
   // the first one wins.
   const slotsTaken = new Set();
@@ -208,15 +220,16 @@ function normalizeSection(raw = {}) {
     if (!reportCard || filledBy !== "staff" || field.retired || slotsTaken.has(field.printsAs)) delete field.printsAs;
     else slotsTaken.add(field.printsAs);
   });
+  const siteRaw = raw.site && typeof raw.site === "object" ? raw.site : {};
   return {
     name: text(raw.name, 120) || "Untitled section",
     icon: ICONS.includes(raw.icon) ? raw.icon : "form",
     notes: text(raw.notes, 2000),
     multiple,
     // Locked once sent: it can't be changed and leaves the filler's list.
-    once: !multiple && raw.once === true,
+    once: !web && !multiple && raw.once === true,
     // Collected again every day, week, term or school year (a list just keeps growing).
-    repeat,
+    repeat: web ? "" : repeat,
     reportCard,
     // Its icon beside each student in the classroom's Students list (a classroom section).
     beside: filledBy === "staff" && raw.beside === true,
@@ -224,24 +237,36 @@ function normalizeSection(raw = {}) {
     attendance: filledBy === "staff" && repeat === "day" && raw.attendance === true,
     // Who hears when someone sends it: the class's main teacher (unless switched off) and,
     // when asked, the people who build forms.
-    tell: { teacher: tell.teacher !== false, builders: tell.builders === true },
+    tell: web ? { teacher: false, builders: tell.builders !== false } : { teacher: tell.teacher !== false, builders: tell.builders === true },
+    // The website button (a section that lives on the school website): shown or not, and its words.
+    site: web ? { button: siteRaw.button !== false, text: text(siteRaw.text, 40) } : { button: false, text: "" },
     // How families hear about a parent form, besides their bell (text and WhatsApp only go out
     // while the school has them switched on).
     via: { email: filledBy === "parent" && via.email === true, sms: filledBy === "parent" && via.sms === true, whatsapp: filledBy === "parent" && via.whatsapp === true },
     // Its own tile or menu item where it lives, instead of sitting under "Forms".
-    tile: raw.tile === true,
+    tile: !web && raw.tile === true,
     filledBy,
-    classIds: [...new Set((Array.isArray(raw.classIds) ? raw.classIds : []).map(Number).filter((id) => Number.isInteger(id) && id > 0))].slice(0, 500),
+    classIds: web ? [] : [...new Set((Array.isArray(raw.classIds) ? raw.classIds : []).map(Number).filter((id) => Number.isInteger(id) && id > 0))].slice(0, 500),
     // Whoever fills it in always sees it.
-    showParents: filledBy === "parent" || raw.showParents === true,
-    showStudents: filledBy === "student" || raw.showStudents === true,
-    protected: raw.protected === true,
+    showParents: !web && (filledBy === "parent" || raw.showParents === true),
+    showStudents: !web && (filledBy === "student" || raw.showStudents === true),
+    protected: !web && raw.protected === true,
     required: portal && raw.required === true,
     dueDate,
     status: ["draft", "live", "archived"].includes(raw.status) ? raw.status : "draft",
     origin: originOf(raw.origin),
+    // What happens to a Payment field's total: a bill on the child's account, or (parents) a bill paid right away.
+    payment: paymentOf(raw.payment, filledBy, fields),
     fields,
   };
+}
+
+// "Take payment": "bills" adds a bill to the child's account, "now" (parents only) also takes the parent to pay it.
+function paymentOf(raw, filledBy, fields) {
+  const mode = raw && typeof raw === "object" ? raw.mode : "";
+  if (!["bills", "now"].includes(mode) || !(filledBy === "parent" || filledBy === "student")) return null;
+  if (!fields.some((field) => field.type === "payment" && !field.retired)) return null;
+  return { mode: mode === "now" && filledBy !== "parent" ? "bills" : mode };
 }
 
 // ── Which fields show ───────────────────────────────────────────────────────────────────
@@ -363,6 +388,10 @@ function cleanValue(field, raw, { organizationId, previous }) {
       const kept = previous && previous.name === name && previous.at ? previous.at : new Date().toISOString();
       return { value: { name, agreed: true, at: kept } };
     }
+    case "payment": {
+      const result = require("./formPayAmount").compute(field, raw);
+      return result.error ? { error: `${field.label}: ${result.error}` } : { value: result.value };
+    }
     default: return { value: null };
   }
 }
@@ -411,6 +440,7 @@ function display(field, value) {
   }
   if (field && field.type === "signature") return `Signed by ${value.name}`;
   if (field && field.type === "seat") return `Row ${value.r}, seat ${value.c}`;
+  if (field && field.type === "payment") return require("./formPayAmount").words(field, value);
   if (field && field.type === "date") {
     const d = new Date(`${value}T00:00:00`);
     return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -473,6 +503,7 @@ function fromRow(row) {
     tile: options.tile === true,
     attendance: row.filled_by === "staff" && options.repeat === "day" && options.attendance === true,
     tell: { teacher: !(options.tell && options.tell.teacher === false), builders: Boolean(options.tell && options.tell.builders === true) },
+    site: { button: row.filled_by === "website" && !(options.site && options.site.button === false), text: text(options.site && options.site.text, 40) },
     via: { email: Boolean(options.via && options.via.email), sms: Boolean(options.via && options.via.sms), whatsapp: Boolean(options.via && options.via.whatsapp) },
     filledBy: row.filled_by,
     classIds: (row.class_ids || []).map(Number),
@@ -483,6 +514,7 @@ function fromRow(row) {
     dueDate: row.due_date ? (row.due_date instanceof Date ? row.due_date.toISOString().slice(0, 10) : String(row.due_date).slice(0, 10)) : null,
     status: row.status,
     origin: originOf(options.origin),
+    payment: paymentOf(options.payment, row.filled_by, Array.isArray(row.fields) ? row.fields : []),
     fields: Array.isArray(row.fields) ? row.fields : [],
     position: Number(row.position || 0),
     updatedAt: row.updated_at,
@@ -562,7 +594,7 @@ async function saveSection(db, organizationId, raw, actorId, { builtin = false }
   }
   const clean = normalizeSection(isBuiltin ? asBuiltinRemarks(raw) : raw);
   if (isBuiltin) await giveRemarkSlots(db, organizationId, clean);
-  const options = { repeat: clean.repeat, reportCard: clean.reportCard, beside: clean.beside, tile: clean.tile, attendance: clean.attendance, tell: clean.tell, via: clean.via, ...(clean.origin ? { origin: clean.origin } : {}), ...(isBuiltin ? { builtin: BUILTIN_REMARKS } : {}),
+  const options = { repeat: clean.repeat, reportCard: clean.reportCard, beside: clean.beside, tile: clean.tile, attendance: clean.attendance, tell: clean.tell, via: clean.via, ...(clean.filledBy === "website" ? { site: clean.site } : {}), ...(clean.origin ? { origin: clean.origin } : {}), ...(clean.payment ? { payment: clean.payment } : {}), ...(isBuiltin ? { builtin: BUILTIN_REMARKS } : {}),
     // The school itself unticked "Beside each student" (kept, so it is never switched back on for it).
     ...(isBuiltin && !clean.beside && was && (was.chosen === "true" || was.beside === "true") ? { besideChosen: true } : {}) };
   const values = [clean.name, clean.icon, clean.notes || null, clean.multiple, clean.filledBy, clean.classIds, clean.showParents, clean.showStudents,
@@ -728,6 +760,8 @@ async function staffReach(db, req, { builder = false, riders = null } = {}) {
 function sectionsForStaff(sections, reach) {
   return sections.filter((section) => {
     if (section.status === "archived") return false;
+    // A form that lives on the school website is read in the Custom editor only, never in a classroom.
+    if (section.filledBy === "website") return false;
     if (section.status !== "live" && !reach.builder) return false;
     if (section.protected && !reach.builder) return false;
     if (reach.driver) return section.filledBy === "driver";
@@ -951,7 +985,15 @@ async function saveEntry(db, { organizationId, section, studentId, entryId = nul
       [organizationId, section.id, studentId, JSON.stringify(data), saver.type, saver.id || null, saver.name || null, now.termId, now.yearId, dayOf(now), periodKey(section, now)]
     ));
   }
-  return { entry: { id: Number(row.entry_id), data: row.data, createdAt: row.created_at, updatedAt: row.updated_at }, created: !existing };
+  const result = { entry: { id: Number(row.entry_id), data: row.data, createdAt: row.created_at, updatedAt: row.updated_at }, created: !existing };
+  // A family's answer to a form that takes payment becomes (or updates) one bill on the child's account
+  // (feature form_payments). Staff entering a paper form, partial taps and drivers never make one.
+  if (!paperOnly && !partial && ["parent", "student"].includes(saver.type) && section.payment) {
+    result.payment = await require("./formPayments").afterSave(db, {
+      organizationId, section, studentId, entryId: Number(row.entry_id), data: row.data, period: now, saver,
+    }).catch((error) => { console.error("[Form payments] bill:", error.message); return { failed: true }; });
+  }
+  return result;
 }
 
 async function deleteEntry(db, organizationId, sectionId, entryId) {
@@ -959,6 +1001,8 @@ async function deleteEntry(db, organizationId, sectionId, entryId) {
     "DELETE FROM custom_section_entries WHERE organization_id = $1 AND section_id = $2 AND entry_id = $3",
     [organizationId, sectionId, entryId]
   );
+  // An answer taken away cancels its bill unless anything was paid on it.
+  if (rowCount > 0) await require("./formPayments").afterDelete(db, organizationId, entryId).catch((error) => console.error("[Form payments] delete:", error.message));
   return rowCount > 0;
 }
 
@@ -1591,13 +1635,13 @@ async function studentDashboard(db, organizationId, studentId, { day = null } = 
 }
 
 module.exports = {
-  FIELD_TYPES, ICONS, OPS, keyFrom,
+  WEBSITE_TYPES, FIELD_TYPES, ICONS, OPS, keyFrom,
   normalizeSection, normalizeEntry, conditionMet, isVisible, isEmpty, display,
   ready, readySync, staffReach, sectionsForStaff, inSection, liveFor, tilesFor, ownTile,
   listSections, getSection, saveSection, deleteSection, saveOrder, entryCounts, forget, setClassRemarks,
   currentPeriod, periodFor,
   studentsFor, studentInfo, entriesFor, saveEntry, deleteEntry, portalForms, toDoMany,
-  afterSave, announce, runReminders, remindMissing, exportRows, reportCardSections, reportCard, studentToDo, studentDashboard,
+  buildersOf, afterSave, announce, runReminders, remindMissing, exportRows, reportCardSections, reportCard, studentToDo, studentDashboard,
   quickFields, attendanceColumns, REPEATS, ANSWER_ICONS,
   // Report-card remarks and forms beside each student (feature report_remarks_forms).
   REMARK_SLOTS, REMARK_LABELS, REMARKS_NAME, remarkSlot, remarksOn, ensureRemarksSection, remarksCard, turnOnRemarks, remarkFields, remarkSectionsFor, classRemarks, besideFor,

@@ -22,6 +22,29 @@ async function listFor(req, res, db, people, audience, linkFor) {
   return res.json({ success: true, bucket, requests: items, newCount: (waiting || items).length });
 }
 
+// A family's yearly agreements as request items: waiting ones to sign, signed ones done.
+async function agreementItems(db, organizationId, guardianId) {
+  try {
+    const list = await require("../utils/paygira/agreements").forParent(db, organizationId, guardianId);
+    return list.map((a) => ({
+      kind: "agreement",
+      key: `agreement-${a.id}`,
+      title: a.title,
+      studentName: ((a.lines && a.lines.children) || []).map((c) => c.name).join(", "),
+      required: true,
+      dueDate: a.sign_by || null,
+      href: `/guardian/agreements/${a.id}`,
+      status: a.status === "signed" ? "sent" : "new",
+      sentAt: a.signed_at || null,
+      sentBy: a.signed_name || "",
+      actionLabel: "Review and sign",
+      doneLabel: "Signed",
+    }));
+  } catch (_) {
+    return [];
+  }
+}
+
 module.exports = {
   // A parent's requests from every school on their sign-in (feature family_link): the school they
   // signed in at, and each other school whose invitation they accepted. Each school's forms are read
@@ -44,7 +67,10 @@ module.exports = {
           bucket === "new" ? null : portalRequests.forms(db, school.organizationId, children, "parent", { bucket: "new", day, linkFor }),
         ]);
         const named = (list) => (schools.length > 1 ? list.map((item) => ({ ...item, schoolName: school.name })) : list);
-        return { items: named(items), newCount: (waiting || items).length };
+        // Yearly agreements to sign (utils/paygira/agreements.js), at the school signed in to.
+        const signs = school.organizationId === home.organizationId ? await agreementItems(db, school.organizationId, school.guardianId) : [];
+        const mine = signs.filter((item) => (bucket === "new" ? item.status === "new" : item.status === "sent"));
+        return { items: named(items.concat(mine)), newCount: (waiting || items).length + signs.filter((item) => item.status === "new").length };
       }));
       const requests = lists.flatMap((l) => l.items);
       if (bucket === "new") requests.sort((a, b) => String(a.dueDate || "9999").localeCompare(String(b.dueDate || "9999")) || Number(b.required) - Number(a.required));

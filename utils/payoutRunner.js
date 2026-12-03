@@ -121,26 +121,58 @@ async function executePayoutCharge(payoutRow, { dbClient = db, rescheduleOnFailu
     return missing;
   }
 
-  const cardResult = await dbClient.query(
-    `SELECT id, provider, authorization_code, last4, is_active
-       FROM stored_cards WHERE id = $1 AND organization_id = $2`,
-    [payoutRow.card_id, payoutRow.organization_id]
-  );
-  const card = cardResult.rows[0];
-  if (!card || !card.is_active) {
-    const noCard = await recordFailure(dbClient, payoutRow, "stripe", "The saved card for this payout is no longer available.");
-    if (rescheduleOnFailure) await scheduleAfterFailure(dbClient, payoutRow, org, noCard.message);
-    return noCard;
-  }
-
+  // Paid from the school's Stripe balance (Finance › Settings › Cards and accounts), or a card.
+  const balance = require("./paygira/stripeBalance");
+  const jobs = await balance.jobsFor(payoutRow.organization_id, dbClient).catch(() => ({}));
   const amountMinor = Math.round(Number(payoutRow.amount) * 100);
   const currency = String(payoutRow.currency || "USD").toLowerCase();
+  const fromBalance = async (suffix) => {
+    const key = (await payoutAttemptReference(dbClient, payoutRow)) + suffix;
+    const r = await balance.debit({
+      organizationId: payoutRow.organization_id, amountMinor, currency, idempotencyKey: key,
+      description: `Payout — ${payoutRow.name}`, metadata: { flow: "org_payout", payout_id: String(payoutRow.payout_id) }, dbClient,
+    });
+    return r.success ? { success: true, reference: r.id } : { success: false, declined: r.declined, message: r.message };
+  };
 
   let outcome;
-  if (card.provider === "paystack") {
-    outcome = await chargePaystackCard({ org, card, amountMinor, currency, payoutRow, dbClient });
+  let usedCard = { provider: "stripe" };
+  if (jobs.payouts) {
+    outcome = await fromBalance(":balance");
   } else {
-    outcome = await chargeStripeCard({ org, card, amountMinor, currency, payoutRow, dbClient });
+    const cardResult = await dbClient.query(
+      `SELECT id, provider, authorization_code, last4, is_active
+         FROM stored_cards WHERE id = $1 AND organization_id = $2`,
+      [payoutRow.card_id, payoutRow.organization_id]
+    );
+    const card = cardResult.rows[0];
+    if (!card || !card.is_active) {
+      const noCard = await recordFailure(dbClient, payoutRow, "stripe", "The saved card for this payout is no longer available.");
+      if (rescheduleOnFailure) await scheduleAfterFailure(dbClient, payoutRow, org, noCard.message);
+      return noCard;
+    }
+    usedCard = card;
+    if (card.provider === "paystack") {
+      outcome = await chargePaystackCard({ org, card, amountMinor, currency, payoutRow, dbClient });
+    } else {
+      outcome = await chargeStripeCard({ org, card, amountMinor, currency, payoutRow, dbClient });
+      // Declined (never an unanswered request, which might still have gone through): the backup is
+      // tried: the school's Stripe balance, or its backup card, each with its own key.
+      if (!outcome.success && outcome.declined) {
+        if (jobs.backup) {
+          const next = await fromBalance(":backup:balance");
+          if (next.success) outcome = { ...next, message: `Paid from the Stripe balance after the card ending ${card.last4 || ""} was declined.` };
+        } else {
+          const backups = (await require("./orgChargeCards").getOrgChargeCards(dbClient, payoutRow.organization_id, "stripe"))
+            .filter((c) => c.is_backup && Number(c.id) !== Number(card.id));
+          for (const backup of backups) {
+            const next = await chargeStripeCard({ org, card: backup, amountMinor, currency, payoutRow, dbClient, keySuffix: `:backup:${backup.id}` });
+            if (next.success) { outcome = { ...next, message: `Paid with the backup card ending ${backup.last4 || ""} after the card ending ${card.last4 || ""} was declined.` }; usedCard = backup; break; }
+            if (!next.declined) break;
+          }
+        }
+      }
+    }
   }
 
   await dbClient.query(
@@ -152,7 +184,7 @@ async function executePayoutCharge(payoutRow, { dbClient = db, rescheduleOnFailu
       payoutRow.organization_id,
       payoutRow.amount,
       payoutRow.currency,
-      card.provider,
+      usedCard.provider,
       outcome.reference || null,
       outcome.success ? "succeeded" : "failed",
       outcome.success ? null : outcome.message,
@@ -175,7 +207,7 @@ async function executePayoutCharge(payoutRow, { dbClient = db, rescheduleOnFailu
         WHERE payout_id = $1`,
       [payoutRow.payout_id, nextRunAt]
     );
-    await sendPayoutReceiptEmail(org, payoutRow, card).catch(() => {});
+    await sendPayoutReceiptEmail(org, payoutRow, usedCard).catch(() => {});
   } else {
     await dbClient.query(
       `UPDATE org_payouts SET last_run_at = NOW(), last_error = $2 WHERE payout_id = $1`,
@@ -201,14 +233,14 @@ async function recordFailure(dbClient, payoutRow, provider, message) {
   return { success: false, message };
 }
 
-async function chargeStripeCard({ org, card, amountMinor, currency, payoutRow, dbClient = db }) {
+async function chargeStripeCard({ org, card, amountMinor, currency, payoutRow, dbClient = db, keySuffix = "" }) {
   let idempotencyKey = null;
   try {
     const stripe = await getStripeClient(db);
     if (!org.stripe_customer_id) {
       return { success: false, message: "This school has no Stripe customer on file for its saved cards." };
     }
-    idempotencyKey = await payoutAttemptReference(dbClient, payoutRow);
+    idempotencyKey = (await payoutAttemptReference(dbClient, payoutRow)) + keySuffix;
     const paymentIntent = await stripe.paymentIntents.create(
       {
         amount: amountMinor,
@@ -232,10 +264,12 @@ async function chargeStripeCard({ org, card, amountMinor, currency, payoutRow, d
     }
     return {
       success: false,
+      declined: true,
       message: paymentIntent.last_payment_error?.message || `Card declined (status: ${paymentIntent.status}).`,
     };
   } catch (error) {
     const message = error?.message || "Stripe charge failed.";
+    if (error?.type === "StripeCardError") return { success: false, declined: true, message };
     // The request may have reached Stripe: retrying with the same key returns the same
     // payment rather than making a second one.
     if (idempotencyKey && (error?.type === "StripeConnectionError" || error?.type === "StripeAPIError")) {

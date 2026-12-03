@@ -45,6 +45,35 @@
     overflow-wrap: anywhere;
   }
 
+  /* Same cards as the staff Settings: a bordered card each, icon tile, title, one line, Expand pill. */
+  .settings-list { display: grid; gap: 14px; border: 0; background: none; overflow: visible; }
+  .settings-list > details.settings-card { border: 1px solid #e5e9ef !important; border-radius: 14px !important; background: #fff !important; box-shadow: none !important; overflow: hidden; margin: 0 !important; }
+  .settings-list > .settings-card > .accordion-summary { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #fff; cursor: pointer; list-style: none; }
+  .settings-list > .settings-card > .accordion-summary .accordion-badge { width: 36px; height: 36px; border-radius: 10px; background: var(--org-primary-soft, #e6f2f1); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .settings-list > .settings-card > .accordion-summary .accordion-title { font-size: .95rem; font-weight: 700; color: var(--org-primary-color, #0f766e); }
+  .settings-list > .settings-card > .accordion-summary .accordion-subtitle { font-size: .85rem; color: #64748b; }
+  .settings-list > .settings-card > .accordion-summary .accordion-chevron { display: none; }
+  .settings-list > .settings-card > .accordion-summary::after { content: "Expand"; margin-left: auto; flex: none; padding: 6px 14px; border-radius: 999px; background: #f1f5f9; color: #1e293b; font-size: .8rem; font-weight: 700; }
+  .settings-list > .settings-card[open] > .accordion-summary::after { content: "Collapse"; }
+  .settings-list > .settings-card[open] > .accordion-summary { border-bottom: 1px solid #eef1f4; }
+  .settings-list > .settings-card > .accordion-body { padding: 16px; background: #fff; }
+  .settings-list .profile-settings-shell > .accordion-body { padding: 0; }
+  .settings-list .profile-settings-shell > .accordion-body > form > details,
+  .settings-list .profile-settings-shell > .accordion-body details.settings-accordion { border: 0; border-bottom: 1px solid #eef1f4; border-radius: 0; box-shadow: none; background: #fff; }
+  .settings-list .profile-settings-shell details details > .accordion-summary { padding: 12px 16px; background: #fff; }
+  .settings-list .profile-settings-shell details details > .accordion-summary .accordion-badge { width: 32px; height: 32px; border-radius: 9px; background: var(--org-primary-soft, #e6f2f1); display: inline-flex; align-items: center; justify-content: center; }
+  .settings-list .profile-settings-shell details > .accordion-summary .accordion-title { font-size: .92rem; font-weight: 700; }
+  .settings-list .profile-settings-shell .accordion-body .accordion-body { padding: 4px 16px 16px; }
+  .settings-list .paygira-link { color: var(--org-primary-color, #0f766e); font-weight: 700; font-size: .88rem; text-decoration: none; }
+  .settings-list .btn-primary { background: var(--org-primary-color, #0f766e); color: #fff; border: 0; border-radius: 10px; padding: 9px 18px; font-weight: 700; font-size: .9rem; box-shadow: none; }
+  .settings-list .btn-secondary { background: #fff; color: #1e293b; border: 1px solid #d5dbe3; border-radius: 10px; padding: 9px 18px; font-weight: 700; font-size: .9rem; box-shadow: none; }
+  .settings-list .cards-heading { margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
+  .settings-list .paygira-intro { color: #64748b; font-size: .88rem; margin: 6px 0 14px; }
+  .settings-list .paygira-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .settings-list .paygira-secure-badge { font-size: .7rem; }
+  .settings-list .wallet-card .wallet-action-btn { background: #fff !important; color: #1e293b !important; border: 1px solid #d5dbe3 !important; box-shadow: none !important; border-radius: 10px; padding: 7px 12px; font-size: .82rem; font-weight: 700; }
+  .settings-list .wallet-card .wallet-action-btn--danger { color: #b42318 !important; border-color: #f3c7c2 !important; }
+  .settings-list .paygira-empty-state { border: 1px dashed #d5dbe3; border-radius: 12px; padding: 14px; color: #64748b; font-size: .88rem; text-align: center; background: #fafbfc; }
   .settings-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -787,37 +816,8 @@
 <div class="settings-page">
   <%- include('../partials/portalHead', { title: 'Settings', icon: 'settings', sub: 'Your profile, emails and saved cards.', back: { href: '/guardian/dashboard', label: 'Dashboard' } }) %>
 
-  <div class="settings-grid">
-    <div class="settings-column">
-      <%# Notifications: alerts and emails, one switch each (alerts need the feature; emails need the list). %>
-      <% const _hasEmails = (typeof notificationPrefs !== 'undefined' && Array.isArray(notificationPrefs) && notificationPrefs.length);
-         const _saved = (typeof savedNotificationPrefs !== 'undefined' && savedNotificationPrefs) ? savedNotificationPrefs : {}; %>
-      <link rel="stylesheet" href="/css/alertRules.css?v=<%= typeof assetV !== 'undefined' ? assetV : '1' %>">
-      <details id="notifications" class="settings-card settings-accordion">
-        <summary class="accordion-summary">
-          <span class="accordion-badge"><%- navIcon('notifications') %></span>
-          <span class="accordion-copy">
-            <span class="accordion-title">Notifications</span>
-          </span>
-          <span class="accordion-chevron" aria-hidden="true">⌄</span>
-        </summary>
-        <div class="accordion-body" data-ns-scope>
-          <div data-alert-rules-wrap>
-            <%- include('../partials/alertRules', { hideTitle: true, bare: true }) %>
-          </div>
-          <% if (_hasEmails) { %>
-          <h3 class="ns-group__title" style="margin:18px 0 8px;">Emails</h3>
-          <%- include('../partials/notificationSwitches', { prefs: notificationPrefs, saved: _saved, action: '/guardian/settings/notifications', name: 'preferences', idPrefix: 'g' }) %>
-          <% } %>
-          <%- include('../partials/notificationSaveBar') %>
-        </div>
-      </details>
-
-      <section class="settings-card ap-card">
-        <h2 class="ap-card__title">Appearance</h2>
-        <p class="ap-card__sub">Light, Classic or Dark, just for you.</p>
-        <%- include('../partials/appearancePicker') %>
-      </section>
+  <%# One list, one row style: Profile, Saved cards, Appearance, then Notifications. %>
+  <div class="settings-list">
       <details class="settings-card settings-accordion profile-settings-shell">
         <summary class="accordion-summary">
           <span class="accordion-badge"><%- navIcon('profile') %></span>
@@ -832,7 +832,7 @@
         <form action="/guardian/settings" method="POST" enctype="multipart/form-data" class="settings-form" data-onsubmit="guardian-settings.1">
           <details class="settings-accordion">
             <summary class="accordion-summary">
-              <span class="accordion-badge">👤</span>
+              <span class="accordion-badge"><%- navIcon('profile') %></span>
               <span class="accordion-copy">
                 <span class="accordion-title">Your Profile Image</span>
                 <span class="accordion-subtitle">Upload and preview your current guardian picture.</span>
@@ -864,7 +864,7 @@
           <% if (students && students.length > 0) { %>
           <details class="settings-accordion" id="studentImagesAccordion">
             <summary class="accordion-summary">
-              <span class="accordion-badge">🧒</span>
+              <span class="accordion-badge"><%- navIcon('students') %></span>
               <span class="accordion-copy">
                 <span class="accordion-title">Student Images</span>
                 <span class="accordion-subtitle">Choose a student and replace their current profile image.</span>
@@ -906,7 +906,7 @@
 
           <details class="settings-accordion">
             <summary class="accordion-summary">
-              <span class="accordion-badge">🪪</span>
+              <span class="accordion-badge"><%- navIcon('guardians') %></span>
               <span class="accordion-copy">
                 <span class="accordion-title">Personal Information</span>
                 <span class="accordion-subtitle">Update your names, contact information, and location details in one place.</span>
@@ -952,15 +952,12 @@
           </details>
 
           <div class="form-actions">
-            <button type="submit" class="btn-primary">💾 Save Changes</button>
+            <button type="submit" class="btn-primary">Save changes</button>
             <a href="/guardian/dashboard" class="btn-secondary">Cancel</a>
           </div>
         </form>
         </div>
       </details>
-    </div>
-
-    <div class="settings-column">
       <details id="cards" class="settings-card settings-accordion">
         <summary class="accordion-summary">
           <span class="accordion-badge"><%- navIcon('billing') %></span>
@@ -972,7 +969,7 @@
         </summary>
         <div class="accordion-body">
           <div class="paygira-topbar">
-            <h2 style="margin:0;font-size:1.25rem;font-weight:800;letter-spacing:-0.01em;">💳 Pay<span style="color:#00d4aa;font-style:italic;">Gira</span> — Cards &amp; Billing</h2>
+            <h2 class="cards-heading">Cards on file</h2>
             <span class="paygira-secure-badge">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
               <span class="paygira-secure-text">Secure</span>
@@ -1099,12 +1096,55 @@
 
           <% if (Array.isArray(allowedFeatures) && allowedFeatures.includes('PayGira')) { %>
           <div class="paygira-link-wrap">
-            <a href="/guardian/paygira" class="paygira-link">Go to PayGira to pay a bill →</a>
+            <a href="/guardian/paygira" class="paygira-link">Pay a bill in Finance (PayGira)</a>
           </div>
           <% } %>
         </div>
       </details>
-    </div>
+      <details id="appearance" class="settings-card settings-accordion">
+        <summary class="accordion-summary">
+          <span class="accordion-badge"><%- navIcon('settings') %></span>
+          <span class="accordion-copy">
+            <span class="accordion-title">Appearance</span>
+            <span class="accordion-subtitle">Light, Classic or Dark, just for you.</span>
+          </span>
+          <span class="accordion-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="accordion-body"><%- include('../partials/appearancePicker') %></div>
+      </details>
+      <%# Notifications: alerts and emails, one switch each (alerts need the feature; emails need the list). %>
+      <% const _hasEmails = (typeof notificationPrefs !== 'undefined' && Array.isArray(notificationPrefs) && notificationPrefs.length);
+         const _saved = (typeof savedNotificationPrefs !== 'undefined' && savedNotificationPrefs) ? savedNotificationPrefs : {}; %>
+      <link rel="stylesheet" href="/css/alertRules.css?v=<%= typeof assetV !== 'undefined' ? assetV : '1' %>">
+      <details id="notifications" class="settings-card settings-accordion">
+        <summary class="accordion-summary">
+          <span class="accordion-badge"><%- navIcon('notifications') %></span>
+          <span class="accordion-copy">
+            <span class="accordion-title">Notifications</span>
+            <span class="accordion-subtitle">Alerts and emails.</span>
+          </span>
+          <span class="accordion-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="accordion-body" data-ns-scope>
+          <div data-alert-rules-wrap>
+            <h3 class="ns-group__title" style="margin:0 0 8px;">Alerts</h3>
+            <%# One row per child: each child has alerts of their own. %>
+            <% const _kids = (typeof children !== 'undefined' && Array.isArray(children)) ? children : [];
+               const _kidName = function (kid) { return kid.display_name || [kid.first_name, kid.last_name].filter(Boolean).join(' '); }; %>
+            <% _kids.forEach(function (kid) { %>
+            <details class="ns-child" data-alert-child<%= _kids.length === 1 ? ' open' : '' %>>
+              <summary><span><%= _kidName(kid) %></span></summary>
+              <div class="ns-child__body"><%- include('../partials/alertRules', { hideTitle: true, bare: true, studentId: kid.student_id, own: true }) %></div>
+            </details>
+            <% }) %>
+          </div>
+          <% if (_hasEmails) { %>
+          <h3 class="ns-group__title" style="margin:18px 0 8px;">Emails</h3>
+          <%- include('../partials/notificationSwitches', { prefs: notificationPrefs, saved: _saved, action: '/guardian/settings/notifications', name: 'preferences', idPrefix: 'g' }) %>
+          <% } %>
+          <%- include('../partials/notificationSaveBar') %>
+        </div>
+      </details>
   </div>
 </div>
 
@@ -1140,6 +1180,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cardsSection) {
       cardsSection.open = true;
       cardsSection.scrollIntoView({ block: 'start' });
+    }
+  }
+  // #notifications opens Notifications; ?alerts=<child> also opens that child's alerts.
+  const _openNotes = window.location.hash === '#notifications' || /[?&](alerts|open=notifications)/.test(window.location.search);
+  if (_openNotes) {
+    const box = document.getElementById('notifications');
+    if (box) {
+      box.open = true;
+      const child = new URLSearchParams(window.location.search).get('alerts');
+      const kid = child && box.querySelector('[data-alert-child] [data-student-id="' + CSS.escape(child) + '"]');
+      if (kid) kid.closest('details').open = true;
+      (kid ? kid.closest('details') : box).scrollIntoView({ block: 'start' });
     }
   }
 

@@ -13,7 +13,7 @@ const student = {
     { id: 5, name: "Mary Lee", first_name: "Mary", last_name: "Lee", relationship: "Mother", phone: "555", email: "m@x.org", address: "2 St", fields: { work_phone: "777" } },
     { id: 6, name: "Joe Lee", first_name: "Joe", last_name: "Lee", relationship: "", phone: "", email: "", address: "", fields: {} },
   ],
-  classTeachers: { main: "Ms Rivera", assistants: ["Mr Chen", "Ms Okoye"] },
+  classTeachers: { main: "Ms Rivera", assistants: ["Mr Chen", "Ms Okoye"], mainPhone: "555-0100", assistantPhones: ["555-0101", "555-0102"] },
   bus: { bus: "Bus 4", route: "North", stop: "Maple", pickup: "07:20", dropoff: "15:40" },
   familyFiles: 2,
   customSections: [{ name: "Effort", rows: [{ label: "Level", value: "High" }] }],
@@ -48,6 +48,10 @@ test("teachers, bus, subject teacher, attendance %, term start, forms", () => {
   assert.equal(get("teacher.main"), "Ms Rivera");
   assert.equal(get("teacher.assistants"), "Mr Chen, Ms Okoye");
   assert.equal(get("teacher.all"), "Ms Rivera, Mr Chen, Ms Okoye");
+  assert.equal(get("teacher.main_phone"), "555-0100");
+  assert.equal(get("teacher.assistant_phones"), "555-0101, 555-0102");
+  assert.equal(fields.needs("{{teacher.assistant_phones}}").teachers, true);
+  assert.equal(fields.needs("{{teacher.assistant_phones}}").phone, true);
   assert.equal(get("transport.stop"), "Maple");
   assert.equal(get("transport.pickup_time"), "07:20");
   assert.equal(get("subject.teacher", student.subjects[0]), "Mr Chen");

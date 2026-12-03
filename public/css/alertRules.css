@@ -75,3 +75,14 @@ html[data-appearance="dark"] .ns-track { background: #7890b2; }
   .ns-form .ns-main, .ns-same .ns-main { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
   .ns-form .ns-switch { grid-column: auto !important; }
 }
+
+/* Parent Settings › Notifications: each child opens to their own alerts. */
+.ns-child { margin: 10px 0 0; border: 1px solid #e5e9ef; border-radius: 12px; background: #fff; }
+.ns-child > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; font-weight: 700; color: #0f172a; }
+.ns-child > summary::-webkit-details-marker { display: none; }
+.ns-child > summary small { font-weight: 500; color: #64748b; font-size: .8rem; }
+.ns-child > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid #94a3b8; border-bottom: 2px solid #94a3b8; transform: rotate(45deg); margin-left: 8px; transition: transform .15s; }
+.ns-child[open] > summary::after { transform: rotate(-135deg); }
+.ns-child__body { padding: 0 14px 12px; }
+/* A child who follows the common alerts shows only that switch (no repeated, greyed list). */
+

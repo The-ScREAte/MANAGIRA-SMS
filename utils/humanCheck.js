@@ -17,7 +17,7 @@ const { BoundedMap } = require("./boundedMap");
 const MAX_NUMBER = 120000; // the puzzle's size: ~0.3-1 s in a browser, at most MAX_NUMBER hashes
 const MIN_SECONDS = 3;
 const MAX_AGE_MS = 2 * 60 * 60 * 1000;
-const FORMS = ["help", "demo", "job", "school-contact", "admission", "register"];
+const FORMS = ["help", "demo", "job", "school-contact", "admission", "register", "public-form"];
 const TRAPS = ["company_website", "website_url"]; // hidden fields: a person never fills them
 
 const secret = () => require("./sessionSecret").sessionSecret(process.env.HUMAN_CHECK_SECRET);

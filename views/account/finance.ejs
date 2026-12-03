@@ -176,6 +176,59 @@
   .fin-ledger-sort[data-on="down"]::after { content:' ↓'; opacity:1; }
   .fin-ledger-sort[data-on="up"]::after { content:' ↑'; opacity:1; }
   .fin-ledger-credit { color:var(--fin-success); font-size:.72rem; font-weight:600; }
+  /* Automatic payments and shared bills (utils/paygira) */
+  .fin-autopay-tag { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; background:#e0f2f1; color:#0f766e; font-size:.66rem; font-weight:700; letter-spacing:.02em; vertical-align:1px; }
+  .fin-ledger-auto { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 12px; font-size:.82rem; color:var(--fin-text); }
+  .fin-ledger-auto .fin-autopay-tag { margin-left:0; }
+  .fin-ledger-auto small { color:var(--fin-muted); }
+  .fin-who { display:grid; gap:10px; margin:0 0 6px; }
+  .fin-who-modes { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:.86rem; }
+  .fin-who-modes label { display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+  .fin-who-split { display:grid; gap:6px; }
+  .fin-who-row, .fin-who-bill { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; border:1px solid var(--fin-border); border-radius:10px; font-size:.86rem; }
+  .fin-who-row small { color:var(--fin-muted); }
+  .fin-who-pct { display:inline-flex; align-items:center; gap:4px; font-weight:600; }
+  .fin-who-pct input { width:64px; height:32px; padding:0 8px; border:1px solid var(--fin-border); border-radius:8px; text-align:right; font:inherit; }
+  .fin-who-bill select { max-width:55%; height:32px; border:1px solid var(--fin-border); border-radius:8px; font:inherit; font-size:.82rem; }
+  .fin-who-bills summary { cursor:pointer; font-size:.84rem; font-weight:600; color:var(--fin-text); margin-bottom:6px; }
+  .fin-who-bills { display:grid; gap:6px; }
+  .fin-who-sum, .fin-who-note { margin:0; color:var(--fin-muted); font-size:.78rem; }
+  .fin-who-sum.is-bad, .fin-who-said.is-bad { color:var(--fin-red, #b91c1c); }
+  .fin-who-said.is-ok { color:var(--fin-success); }
+  .fin-who-actions { display:flex; align-items:center; gap:10px; }
+  .fin-who-said { font-size:.8rem; color:var(--fin-muted); }
+  .fin-autopay-card { margin-bottom:20px; }
+  .fin-autopay-h { margin:14px 0 8px; font-size:.9rem; font-weight:700; color:var(--fin-text); }
+  .fin-autopay-sub { display:block; color:var(--fin-muted); font-size:.74rem; font-weight:400; }
+  /* Yearly agreements */
+  .fin-ag-empty { display:grid; gap:10px; justify-items:start; padding:18px; border:1px dashed var(--fin-border); border-radius:12px; }
+  .fin-ag-empty p { margin:0; color:var(--fin-muted); font-size:.88rem; }
+  .fin-ag-progress { display:block; width:120px; max-width:100%; height:6px; border-radius:999px; background:#e2e8f0; overflow:hidden; }
+  .fin-ag-progress span { display:block; height:100%; background:var(--fin-success, #15803d); border-radius:inherit; }
+  .fin-ag-fees { display:grid; gap:6px; margin-bottom:6px; }
+  .fin-ag-fee { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1fr) 30px; gap:6px; align-items:center; }
+  .fin-ag-fee input, .fin-ag-fee select, .fin-ag-inline input, .fin-ag-inline select { height:36px; min-width:0; }
+  .fin-ag-x { width:30px; height:30px; border:0; background:transparent; color:var(--fin-muted); font-size:18px; cursor:pointer; border-radius:8px; }
+  .fin-ag-x:hover { background:#f1f5f9; color:var(--fin-text); }
+  .fin-ag-ticks { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:.86rem; }
+  .fin-ag-ticks label, .fin-ag-check { display:inline-flex; align-items:center; gap:6px; font-weight:400 !important; text-transform:none !important; letter-spacing:0 !important; font-size:.86rem !important; color:var(--fin-text) !important; cursor:pointer; }
+  .fin-ag-classes .fin-ag-ticks { max-height:160px; overflow:auto; padding:8px; border:1px solid var(--fin-border); border-radius:10px; }
+  .fin-ag-inline { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px; font-size:.86rem; }
+  .fin-ag-inline input { width:90px; }
+  .fin-ag-inline small { flex-basis:100%; color:var(--fin-muted); font-size:.74rem; }
+  .fin-ag-preview { margin:-4px 0 12px; padding:10px 12px; border-radius:10px; background:#f8fafc; color:var(--fin-muted); font-size:.8rem; line-height:1.6; }
+  .fin-ag-preview b { color:var(--fin-text); }
+  .fin-ag-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+  .fin-ag-actions { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+  .fin-ag-actions form { margin:0; }
+  .fin-ag-danger { color:var(--fin-red, #b91c1c) !important; }
+  .fin-ag-find { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px; }
+  .fin-ag-find input { flex:1 1 200px; height:36px; padding:0 10px; border:1px solid var(--fin-border); border-radius:9px; font:inherit; font-size:.86rem; }
+  .fin-ag-seg { display:inline-flex; border:1px solid var(--fin-border); border-radius:9px; overflow:hidden; }
+  .fin-ag-seg button { height:34px; padding:0 12px; border:0; background:#fff; color:var(--fin-muted); font:600 .8rem/1 inherit; cursor:pointer; margin:0; border-radius:0; }
+  .fin-ag-seg button[aria-pressed="true"] { background:var(--fin-text, #0f172a); color:#fff; }
+  .fin-form .fin-ag-inline input, .fin-form .fin-ag-inline select { width:auto !important; flex:0 0 auto; }
+  .fin-form .fin-ag-inline input { width:90px !important; }
   .fin-ledger-empty { margin:0; padding:26px 12px; text-align:center; color:var(--fin-muted); }
   .fin-ledger-hint { margin:10px 2px 0; color:var(--fin-muted); font-size:.8rem; }
   .fin-ledger-ask { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 12px; }
@@ -1734,7 +1787,7 @@
       <div class="fin-page-head" style="display:flex;justify-content:space-between;align-items:center;gap:16px;position:relative;flex-wrap:wrap;">
         <%
           // The title is the place's name; a place with two pages shows them as tabs under it.
-          const _finHere = paygiraAccess.menu.find((place) => place.id === (paygiraAccess.placeOf(sec) || 'overview')) || { label: 'PayGira', tabs: [] };
+          const _finHere = paygiraAccess.menu.find((place) => place.id === (paygiraAccess.placeOf(sec) || 'overview')) || { label: 'Finance (PayGira)', tabs: [] };
         %>
         <div class="fin-page-head-main-title<%= _finHere.tabs.length > 1 ? ' fin-has-tabs' : '' %>">
           <h1><%= _finHere.label %></h1>
@@ -1781,6 +1834,7 @@
         <% if (sec === 'bills') { %><button type="button" class="fin-btn sm fin-head-action" data-onclick="account-finance.2">+ New bill</button><% } %>
         <% if (sec === 'payments' && paygiraAccess.canRecordPayments) { %><button type="button" class="fin-btn sm fin-head-action" data-onclick="account-finance.3">+ Record a payment</button><% } %>
         <% if (sec === 'payouts') { %><button type="button" class="fin-btn sm fin-head-action" data-onclick="account-finance.4">+ Pay someone</button><% } %>
+        <% if (sec === 'agreements') { %><button type="button" class="fin-btn sm fin-head-action" data-ag-new>+ New agreement</button><% } %>
         </div>
       </div>
 
@@ -1789,6 +1843,130 @@
       <% } %>
       <% if (messages && messages.error && messages.error.length) { %>
         <div class="fin-flash error"><%= messages.error[0] %></div>
+      <% } %>
+
+      <% if (sec === 'overview' && typeof familyBilling !== 'undefined' && familyBilling && familyBilling.autopaySummary) { const _as = familyBilling.autopaySummary; %>
+        <div class="fin-card fin-autopay-card">
+          <div class="section-head"><h2>Automatic payments</h2></div>
+          <p class="fin-settings-line"><b><%= _as.familiesOn %></b> famil<%= _as.familiesOn === 1 ? 'y pays' : 'ies pay' %> automatically<% if (_as.paid.count) { %> · <b><%= fmt(_as.paid.amount) %></b> paid automatically in the last 30 days<% } %>.</p>
+          <% if (_as.problems.length) { %>
+          <h3 class="fin-autopay-h">Didn't go through</h3>
+          <div class="fin-table-wrap"><table class="fin-table no-global-sort">
+            <thead><tr><th>Parent</th><th>For</th><th class="num">Amount</th><th>What happened</th></tr></thead>
+            <tbody>
+            <% _as.problems.forEach(function (p) { %>
+              <tr><td><%= p.parent || 'Parent' %></td><td><%= p.billTitle %><small class="fin-autopay-sub"><%= p.student %></small></td><td class="num"><%= fmt(p.amount) %></td><td><%= p.status === 'needs_action' ? 'The bank asked the parent to confirm' : (p.message || 'The card was declined') %></td></tr>
+            <% }); %>
+            </tbody>
+          </table></div>
+          <p class="fin-settings-line">Parents were told at once and asked to pay on their Finance page. A declined card is tried again twice, three days apart.</p>
+          <% } %>
+        </div>
+      <% } %>
+
+      <% if (sec === 'agreements') { const _fbA = (typeof familyBilling !== 'undefined' && familyBilling) || {}; const _ags = _fbA.agreements || []; const _agDraft = (typeof agreementDraft !== 'undefined' && agreementDraft) || null; %>
+        <div class="fin-card">
+          <div class="section-head"><h2>Yearly agreements</h2></div>
+          <p class="fin-settings-line">Set the year's fees once. Each family sees its own total, chooses how to pay and signs, and signing adds its bills. Nothing is billed before a family signs.</p>
+          <% if (!_ags.length) { %>
+            <div class="fin-ag-empty">
+              <p><b>No agreements yet.</b> Start with this year's tuition: the fees, a sibling discount if you give one, and the ways families may pay.</p>
+              <button type="button" class="fin-btn sm primary" data-ag-new>+ New agreement</button>
+            </div>
+          <% } else { %>
+          <div class="fin-table-wrap"><table class="fin-table no-global-sort fin-ag-table">
+            <thead><tr><th>Agreement</th><th>Signed</th><th class="num fin-col-md">Signed total</th><th class="fin-col-md">First due</th><th></th></tr></thead>
+            <tbody>
+            <% _ags.forEach(function (a) { const pct = a.families ? Math.round(a.signed / a.families * 100) : 0; %>
+              <tr class="fin-click-row" data-ag-open="<%= a.agreement_id %>">
+                <td><strong><%= a.title %></strong><small class="fin-autopay-sub"><%= a.status === 'draft' ? 'Draft: not sent yet' : (a.status === 'closed' ? 'Closed' : 'Sent to families') %></small></td>
+                <td><% if (a.status === 'draft') { %>—<% } else { %><span class="fin-ag-progress"><span style="width:<%= pct %>%"></span></span><small class="fin-autopay-sub"><%= a.signed %> of <%= a.families %> families</small><% } %></td>
+                <td class="num fin-col-md"><%= fmt(a.signed_total) %></td>
+                <td class="fin-col-md"><%= a.first_due ? new Date(a.first_due + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '' %></td>
+                <td class="num"><button type="button" class="fin-btn sm quiet" data-ag-open="<%= a.agreement_id %>">Open</button></td>
+              </tr>
+            <% }); %>
+            </tbody>
+          </table></div>
+          <% } %>
+        </div>
+
+        <%# New / edit: the agreement's fees, discount and ways to pay. %>
+        <div class="fin-card fin-accordion fin-sheet" id="agSheet" role="dialog" aria-modal="true" aria-labelledby="agSheetTitle" aria-hidden="true" data-below-header="open" data-popup-lift>
+          <div class="fin-sheet__head">
+            <div><h2 class="fin-sheet__title" id="agSheetTitle">New yearly agreement</h2><p class="fin-sheet__hint">Families see this, with their own total.</p></div>
+            <button type="button" class="fin-sheet__close" aria-label="Close" data-ag-close>&times;</button>
+          </div>
+          <div class="fin-acc-body">
+            <form class="fin-form" id="agForm" method="POST" action="/account/settings/finance/agreements">
+              <input type="hidden" name="then_send" value="">
+              <div class="fin-field"><label for="agTitle">Name</label><input id="agTitle" name="title" maxlength="120" placeholder="Tuition 2026-27" required></div>
+              <div class="fin-row">
+                <div class="fin-field"><label for="agYear">School year</label>
+                  <select id="agYear" name="school_year_id"><option value="">None</option><% (_fbA.agreementYears || []).forEach(function (y) { %><option value="<%= y.id %>"<%= y.current ? ' selected' : '' %>><%= y.year_label %><%= y.current ? ' (current)' : '' %></option><% }); %></select></div>
+                <div class="fin-field"><label for="agScope">For</label>
+                  <select id="agScope" name="class_scope"><option value="all">Every class</option><option value="some">Some classes</option></select></div>
+              </div>
+              <div class="fin-field fin-ag-classes" data-ag-classes hidden>
+                <label>Classes</label>
+                <div class="fin-ag-ticks"><% (_fbA.agreementClasses || []).forEach(function (c) { %><label><input type="checkbox" name="class_ids" value="<%= c.class_id %>"> <%= c.class_name %></label><% }); %></div>
+              </div>
+
+              <div class="fin-field">
+                <label>Fees</label>
+                <div class="fin-ag-fees" data-ag-fees></div>
+                <button type="button" class="fin-btn sm quiet" data-ag-addfee>+ Add a fee</button>
+              </div>
+
+              <div class="fin-field">
+                <label class="fin-ag-check"><input type="checkbox" name="sibling_on" value="1" data-ag-sibling> Discount for brothers and sisters</label>
+                <div class="fin-ag-inline" data-ag-sibling-box hidden>
+                  From the <select name="sibling_from" aria-label="From which child"><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option></select> child:
+                  <input type="number" name="sibling_value" min="0" step="0.01" inputmode="decimal" aria-label="Discount" value="10">
+                  <select name="sibling_kind" aria-label="Kind of discount"><option value="percent">% off</option><option value="amount">off each child</option></select>
+                  <small>On each child's own fees, oldest child first.</small>
+                </div>
+              </div>
+
+              <div class="fin-field">
+                <label>Ways families may pay</label>
+                <div class="fin-ag-ticks fin-ag-plans">
+                  <label><input type="checkbox" name="plans" value="full" checked> Pay in full</label>
+                  <label><input type="checkbox" name="plans" value="two" checked> 2 payments</label>
+                  <label><input type="checkbox" name="plans" value="four"> 4 payments</label>
+                  <label><input type="checkbox" name="plans" value="monthly" checked> Monthly</label>
+                </div>
+              </div>
+              <div class="fin-row">
+                <div class="fin-field"><label for="agFirst">First payment due</label><input type="date" id="agFirst" name="first_due" required></div>
+                <div class="fin-field"><label for="agSpread">Spread over</label>
+                  <select id="agSpread" name="spread_months"><% for (let n = 12; n >= 2; n--) { %><option value="<%= n %>"<%= n === 10 ? ' selected' : '' %>><%= n %> months</option><% } %></select></div>
+              </div>
+              <p class="fin-ag-preview" data-ag-preview aria-live="polite"></p>
+              <div class="fin-row">
+                <div class="fin-field"><label for="agSignBy">Sign by <small>(optional)</small></label><input type="date" id="agSignBy" name="sign_by"></div>
+              </div>
+              <div class="fin-field"><label for="agNote">Message to families <small>(optional)</small></label><textarea id="agNote" name="note" rows="3" maxlength="1000" placeholder="Questions? Call the office at …"></textarea></div>
+              <div class="fin-form-actions">
+                <button type="submit" class="fin-btn sm primary" data-ag-send>Save and send to families</button>
+                <button type="submit" class="fin-btn sm quiet" data-ag-draft>Save draft</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <%# One agreement: where each family stands, and what can be done. %>
+        <div class="fin-card fin-accordion fin-sheet" id="agDetail" role="dialog" aria-modal="true" aria-labelledby="agDetailTitle" aria-hidden="true" data-below-header="open" data-popup-lift>
+          <div class="fin-sheet__head">
+            <div><h2 class="fin-sheet__title" id="agDetailTitle">Agreement</h2><p class="fin-sheet__hint" data-ag-detail-hint></p></div>
+            <button type="button" class="fin-sheet__close" aria-label="Close" data-ag-close>&times;</button>
+          </div>
+          <div class="fin-acc-body" data-ag-detail-body><p class="fin-settings-line">Loading…</p></div>
+        </div>
+        <script nonce="<%= locals.cspNonce || '' %>" id="agData" type="application/json"><%- JSON.stringify({ agreements: _ags, currency: (financeCurrency && financeCurrency.code) || 'USD', open: (typeof agreementOpen !== 'undefined' && agreementOpen) || null, draft: _agDraft }) %></script>
+        <link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>">
+        <script src="<%= assetUrl('/js/listPager.js') %>" defer></script>
+        <script src="<%= assetUrl('/js/paygiraAgreements.js') %>" defer></script>
       <% } %>
 
       <% if (sec === 'overview') { %>
@@ -2202,7 +2380,8 @@
         <%
           // The ledger: who was billed, what they paid and what they still owe. Sent as compact
           // rows and drawn in the browser (a page of ready-made rows for every student was 4 MB).
-          // [id, name, shown id, class id, class name, billed, paid, credit, owed, photo]
+          // [id, name, shown id, class id, class name, billed, paid, credit, owed, photo, pays automatically]
+          const _ledgerAutopay = new Set(((typeof familyBilling !== 'undefined' && familyBilling && familyBilling.autopayStudents) || []).map(Number));
           const _ledgerRows = (studentBilling || []).map((st) => {
             const owedGross = Number(st.outstanding || 0);
             const credit = Number(st.student_credit || 0);
@@ -2217,8 +2396,10 @@
               credit,
               Number(st.net_outstanding || Math.max(owedGross - credit, 0)),
               (st.image_url && String(st.image_url).trim() && String(st.image_url).trim() !== 'profilePlaceholder.png') ? resolveAvatar(st.image_url) : '',
+              _ledgerAutopay.has(Number(st.student_id)) ? 1 : 0,
             ];
           });
+          const _ledgerAutopayCount = _ledgerRows.filter((row) => row[10]).length;
           const _ledgerSum = (index) => _ledgerRows.reduce((sum, row) => sum + row[index], 0);
           const _ledgerOwing = _ledgerRows.filter((row) => row[8] > 0).length;
           const _ledgerBilled = _ledgerRows.filter((row) => row[5] > 0).length;
@@ -2300,6 +2481,7 @@
                   <option value="billed"<%= !_ledgerOwing && _ledgerBilled ? ' selected' : '' %>>Everyone billed (<%= _ledgerBilled %>)</option>
                   <option value="paid">Paid in full</option>
                   <% if (_ledgerCredit) { %><option value="credit">With credit (<%= _ledgerCredit %>)</option><% } %>
+                  <% if (typeof familyBilling !== 'undefined' && familyBilling && familyBilling.autopayFeature) { %><option value="autopay">Pay automatically (<%= _ledgerAutopayCount %>)</option><% } %>
                   <option value="all"<%= !_ledgerOwing && !_ledgerBilled ? ' selected' : '' %>>All students (<%= _ledgerRows.length %>)</option>
                 </select>
               </div>
@@ -2357,6 +2539,7 @@
                     if (mode === 'billed') return row[5] > 0;
                     if (mode === 'paid') return row[5] > 0 && row[8] <= 0;
                     if (mode === 'credit') return row[7] > 0;
+                    if (mode === 'autopay') return Boolean(row[10]);
                     return true;
                   });
                   list.sort(function (x, y) {
@@ -2386,6 +2569,7 @@
                     var copy = document.createElement('div'); copy.className = 'fin-student-copy';
                     var name = document.createElement('strong'); name.className = 'fin-student-name'; name.textContent = row[1];
                     var meta = document.createElement('div'); meta.className = 'fin-student-meta'; meta.textContent = 'ID ' + row[2];
+                    if (row[10]) { var auto = document.createElement('span'); auto.className = 'fin-autopay-tag'; auto.textContent = 'Autopay'; auto.title = 'A parent pays this student\'s bills automatically'; meta.appendChild(auto); }
                     copy.appendChild(name); copy.appendChild(meta); main.appendChild(avatar); main.appendChild(copy); who.appendChild(main);
                     tr.appendChild(who);
                     var klassCell = cell('fin-col-md'); var chip = document.createElement('span'); chip.className = 'fin-class-chip'; chip.textContent = row[4] || 'No class'; klassCell.appendChild(chip); tr.appendChild(klassCell);
@@ -3120,6 +3304,15 @@
           <p class="fin-settings-line">
             Where the money goes is set in <a href="/account/settings?section=billing" target="_top">Settings, Billing &amp; Plan</a>, under <strong>Where parent payments go</strong>. Bills can be paid online once that account is connected.
           </p>
+          <style>
+              .fin-methods { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; margin-top:4px; }
+              .fin-field label.fin-method { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--fin-line, #e2e8f0); border-radius:10px; cursor:pointer; font-weight:400; text-transform:none; letter-spacing:0; font-size:inherit; color:var(--fin-text, #0f172a); margin:0; }
+              .fin-method input { margin-top:3px; }
+              .fin-method span { display:grid; gap:2px; }
+              .fin-method strong { font-size:.86rem; text-transform:none; letter-spacing:0; }
+              .fin-method small { font-size:.74rem; color:var(--fin-muted, #64748b); text-transform:none; letter-spacing:0; font-weight:400; }
+              .fin-method.is-fixed { cursor:default; background:var(--fin-soft, #f8fafc); }
+          </style>
           <form class="fin-form" method="POST" action="/account/settings/finance/psp/general" style="margin-top:14px;">
             <div class="fin-field">
               <label for="finInvoiceNote">Note at the bottom of every invoice</label>
@@ -3141,15 +3334,21 @@
               </div>
               <small style="color:var(--fin-muted);font-size:.72rem;">Parents see the ones ticked when they pay a bill online, once the account that receives their payments is connected. Apple Pay and Google Pay show only on devices that support them. The platform fee applies the same way to each.</small>
             </div>
-            <style>
-              .fin-methods { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; margin-top:4px; }
-              .fin-field label.fin-method { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--fin-line, #e2e8f0); border-radius:10px; cursor:pointer; font-weight:400; text-transform:none; letter-spacing:0; font-size:inherit; color:var(--fin-text, #0f172a); margin:0; }
-              .fin-method input { margin-top:3px; }
-              .fin-method span { display:grid; gap:2px; }
-              .fin-method strong { font-size:.86rem; text-transform:none; letter-spacing:0; }
-              .fin-method small { font-size:.74rem; color:var(--fin-muted, #64748b); text-transform:none; letter-spacing:0; font-weight:400; }
-              .fin-method.is-fixed { cursor:default; background:var(--fin-soft, #f8fafc); }
-            </style>
+            <% } %>
+            <% const _fb = (typeof familyBilling !== 'undefined' && familyBilling) || {}; %>
+            <% if (_fb.autopayFeature) { const _ap = _fb.autopaySetting || 'off'; %>
+            <div class="fin-field">
+              <label>Automatic payments</label>
+              <div class="fin-methods fin-autopay-choice">
+                <% [['off', 'Off', 'Parents pay each bill themselves.'], ['offered', 'Families can turn it on', 'Each family decides on its Finance page. Bills are paid on their due date with their saved card.'], ['required', 'Ask every family to turn it on', 'Parents see it as a request and can only turn it off through the office.']].forEach(function (o) { %>
+                <label class="fin-method">
+                  <input type="radio" name="autopay" value="<%= o[0] %>" <%= _ap === o[0] ? 'checked' : '' %>>
+                  <span><strong><%= o[1] %></strong><small><%= o[2] %></small></span>
+                </label>
+                <% }); %>
+              </div>
+              <% if (!_fb.autopayStripeReady) { %><small style="color:var(--fin-muted);font-size:.72rem;">Works once card payments are connected in <a href="/account/settings?section=billing" target="_top">Where parent payments go</a>.</small><% } else { %><small style="color:var(--fin-muted);font-size:.72rem;">Parents get a receipt for every automatic payment. If a card is declined they're told at once, and it's tried again twice, three days apart.</small><% } %>
+            </div>
             <% } %>
             <div class="fin-form-actions" style="justify-content:flex-start;"><button class="fin-btn sm primary">Save</button></div>
           </form>
@@ -4269,7 +4468,7 @@ If you've already paid, thank you, and please disregard this message.
         var method = String(p.method || '').toLowerCase();
         return '<tr><td class="fin-date-muted">' + ledgerText(p.received_display || '—') + '</td>'
           + '<td class="fin-ledger-what">' + ledgerText(p.bill_title || '—') + (p.reference ? '<small>Ref ' + ledgerText(p.reference) + '</small>' : '') + '</td>'
-          + '<td>' + ledgerText(ledgerMethodWords[method] || p.method || '') + '</td>'
+          + '<td>' + ledgerText(ledgerMethodWords[method] || p.method || '') + (d.paidBy && d.paidBy[p.payment_id] ? '<small>' + ledgerText(d.paidBy[p.payment_id]) + '</small>' : '') + '</td>'
           + '<td class="num fin-money-positive">' + fmt(p.amount) + '</td>'
           + '<td class="num"><a class="fin-ledger-link" target="_blank" rel="noopener" href="/account/settings/my-paygira/receipt/' + encodeURIComponent(p.payment_id) + '">Receipt</a></td></tr>';
       }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--fin-muted);padding:20px;">No payments yet.</td></tr>';
@@ -4287,11 +4486,94 @@ If you've already paid, thank you, and please disregard this message.
               + '<small>Emails the parents what is owed, with a link to pay.</small></div>'
             : '')
         + '<p class="fin-ledger-said" id="ledgerSaid" role="status" hidden></p>'
+        + ledgerAutopayHtml(d)
+        + ledgerWhoPaysHtml(d, bills)
         + '<h4 class="fin-ledger-h">Bills</h4>'
         + '<div class="fin-table-wrap"><table class="fin-table no-global-sort"><thead><tr><th>Bill</th><th class="num">Billed</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>' + billRows + '</tbody></table></div>'
         + '<h4 class="fin-ledger-h">Payments</h4>'
         + '<div class="fin-table-wrap"><table class="fin-table no-global-sort"><thead><tr><th>Date</th><th>Bill</th><th>Paid by</th><th class="num">Amount</th><th></th></tr></thead><tbody>' + payRows + '</tbody></table></div>';
     }
+
+    // Which parents pay this student's bills automatically (utils/paygira/autopay.js).
+    function ledgerAutopayHtml(d) {
+      if (!d.autopay || !d.autopay.length) return '';
+      return '<p class="fin-ledger-auto"><span class="fin-autopay-tag">Autopay</span>'
+        + d.autopay.map(function (a) { return ledgerText(a.parent) + (a.card ? ' <small>' + ledgerText(a.card) + '</small>' : ''); }).join(' · ')
+        + ' pays each bill on its due date.</p>';
+    }
+
+    // Who pays: the whole family, or shared between the parents by percentage, and any bill one
+    // parent pays alone (utils/paygira/payerShares.js). Saved with one button.
+    function ledgerWhoPaysHtml(d, bills) {
+      var w = d.payers;
+      if (!w) return '';
+      var parents = w.parents || [];
+      if (parents.length < 2) {
+        return '<h4 class="fin-ledger-h">Who pays</h4><p class="fin-who-note">The whole family. Bills can be shared once two parents are linked to this student.</p>';
+      }
+      var even = Math.floor(100 / parents.length);
+      var rows = parents.map(function (p, i) {
+        var value = p.percent != null ? p.percent : (i === parents.length - 1 ? 100 - even * (parents.length - 1) : even);
+        return '<label class="fin-who-row"><span>' + ledgerText(p.name) + (p.relationship ? ' <small>' + ledgerText(p.relationship) + '</small>' : '') + '</span>'
+          + '<span class="fin-who-pct"><input type="number" min="0" max="100" step="1" inputmode="numeric" data-who-pct="' + p.guardianId + '" value="' + Number(value) + '" aria-label="' + ledgerText(p.name) + '\'s share">%</span></label>';
+      }).join('');
+      var options = function (assignmentId) {
+        var chosen = w.soleParents && w.soleParents[assignmentId] != null ? String(w.soleParents[assignmentId]) : '';
+        return '<option value="">' + (w.shared ? 'Shared' : 'Whole family') + '</option>'
+          + parents.map(function (p) { return '<option value="' + p.guardianId + '"' + (chosen === String(p.guardianId) ? ' selected' : '') + '>' + ledgerText(p.name) + ' only</option>'; }).join('');
+      };
+      var billRows = (bills || []).filter(function (b) { return String(b.status || '') !== 'cancelled'; }).map(function (b) {
+        return '<label class="fin-who-bill"><span>' + ledgerText(b.title) + '</span><select data-who-bill="' + b.assignment_id + '">' + options(b.assignment_id) + '</select></label>';
+      }).join('');
+      var soleCount = Object.keys(w.soleParents || {}).length;
+      return '<section class="fin-who" data-who>'
+        + '<h4 class="fin-ledger-h">Who pays</h4>'
+        + '<div class="fin-who-modes" role="radiogroup" aria-label="Who pays">'
+        + '<label><input type="radio" name="whoMode" value="family"' + (w.shared ? '' : ' checked') + '> The whole family</label>'
+        + '<label><input type="radio" name="whoMode" value="shared"' + (w.shared ? ' checked' : '') + '> Shared between parents</label></div>'
+        + '<div class="fin-who-split"' + (w.shared ? '' : ' hidden') + '>' + rows + '<p class="fin-who-sum" data-who-sum></p></div>'
+        + (billRows ? '<details class="fin-who-bills"' + (soleCount ? ' open' : '') + '><summary>A bill one parent pays alone' + (soleCount ? ' (' + soleCount + ')' : '') + '</summary>' + billRows + '</details>' : '')
+        + '<p class="fin-who-note">Each parent sees and pays only their part on their Finance page.</p>'
+        + '<div class="fin-who-actions"><button type="button" class="fin-btn sm primary" data-who-save disabled>Save</button><span class="fin-who-said" data-who-said role="status"></span></div>'
+        + '</section>';
+    }
+    (function () {
+      var box = function () { return document.querySelector('#studentDrawerBody [data-who]'); };
+      var sum = function (b) {
+        var total = 0; b.querySelectorAll('[data-who-pct]').forEach(function (i) { total += Number(i.value || 0); });
+        return Math.round(total * 100) / 100;
+      };
+      var refresh = function (b) {
+        var shared = b.querySelector('input[name="whoMode"]:checked').value === 'shared';
+        b.querySelector('.fin-who-split').hidden = !shared;
+        var total = sum(b), line = b.querySelector('[data-who-sum]');
+        line.textContent = shared ? (total === 100 ? 'Adds up to 100%.' : 'Adds up to ' + total + '%. It must be 100%.') : '';
+        line.classList.toggle('is-bad', shared && total !== 100);
+        b.querySelector('[data-who-save]').disabled = shared && total !== 100;
+      };
+      document.addEventListener('input', function (e) { var b = box(); if (b && b.contains(e.target)) refresh(b); });
+      document.addEventListener('change', function (e) { var b = box(); if (b && b.contains(e.target)) refresh(b); });
+      document.addEventListener('click', function (e) {
+        var b = box(); var btn = e.target.closest && e.target.closest('[data-who-save]');
+        if (!b || !btn || !b.contains(btn)) return;
+        var shared = b.querySelector('input[name="whoMode"]:checked').value === 'shared';
+        var shares = shared ? Array.prototype.map.call(b.querySelectorAll('[data-who-pct]'), function (i) { return { guardianId: Number(i.getAttribute('data-who-pct')), percent: Number(i.value || 0) }; }) : [];
+        var sole = {}; b.querySelectorAll('[data-who-bill]').forEach(function (s) { sole[s.getAttribute('data-who-bill')] = s.value; });
+        var said = b.querySelector('[data-who-said]');
+        var studentId = document.getElementById('studentDrawer').getAttribute('data-student');
+        btn.disabled = true; said.textContent = 'Saving…'; said.className = 'fin-who-said';
+        fetch('/account/settings/finance/students/' + encodeURIComponent(studentId) + '/payers', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ shares: shares, soleParents: sole })
+        }).then(function (r) { return r.json().catch(function () { return { success: false }; }); }).then(function (res) {
+          said.textContent = res.success ? 'Saved.' : (res.message || 'That didn\'t save. Try again.');
+          said.className = 'fin-who-said ' + (res.success ? 'is-ok' : 'is-bad');
+          btn.disabled = false;
+          if (res.success && window.openStudentDrawer) setTimeout(function () { window.openStudentDrawer(studentId); }, 700);
+        }).catch(function () { said.textContent = 'That didn\'t save. Try again.'; said.className = 'fin-who-said is-bad'; btn.disabled = false; });
+      });
+    })();
 
     // Asking for payment, and copying the link, from a student's ledger.
     (function () {

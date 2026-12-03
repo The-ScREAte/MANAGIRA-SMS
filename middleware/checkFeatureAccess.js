@@ -62,7 +62,8 @@ function getFallbackFeatureNames(routePath) {
 const checkFeatureAccess = async (req, res, next) => {
   // Debug logs removed for production
   const routePath = req.originalUrl.split('?')[0];
-  const isPublicDashboard = routePath === '/common/publicDashboard';
+  // The website and the public forms made in the Custom editor (feature public_forms) open without signing in.
+  const isPublicDashboard = routePath === '/common/publicDashboard' || /^\/common\/publicDashboard\/form\/\d+$/.test(routePath);
 
   // Best-effort: re-hydrate the organization context from the logged-in user
   // before evaluating any feature guard. This prevents page refreshes from

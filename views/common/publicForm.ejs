@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title><%= title %></title>
+<%
+  const _pal = (typeof themePalette !== 'undefined' && themePalette) || {};
+  const _key = (orgDetails && orgDetails.theme_color) || 'teal';
+  const _th = _pal[_key] || (/^#[0-9a-f]{6}$/i.test(_key) ? { primary: _key, hover: _key } : (_pal.teal || { primary: '#0f5a66', hover: '#0b4650' }));
+  const _hex = String(_th.primary).replace('#', '');
+  const _lum = (_hex.length === 6 ? [0, 2, 4].map((i) => parseInt(_hex.slice(i, i + 2), 16) / 255) : [0.06, 0.35, 0.4])
+    .map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+%>
+<style>
+  :root { --pf-brand: <%= _th.primary %>; --pf-hover: <%= _th.hover || _th.primary %>; --pf-on: <%= _lum > 0.45 ? '#111827' : '#ffffff' %>;
+    --pf-bg: #f6f7f9; --pf-card: #fff; --pf-ink: #101828; --pf-muted: #667085; --pf-line: #e4e7ec; }
+  @media (prefers-color-scheme: dark) { :root { --pf-bg: #0f1419; --pf-card: #182028; --pf-ink: #f2f4f7; --pf-muted: #98a2b3; --pf-line: #2a3440; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--pf-bg); color: var(--pf-ink); font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .pf-bar { background: var(--pf-brand); color: var(--pf-on); }
+  .pf-bar div { max-width: 640px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .pf-bar img { width: 32px; height: 32px; object-fit: contain; border-radius: 6px; background: #fff; }
+  .pf-wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  .pf-card { background: var(--pf-card); border: 1px solid var(--pf-line); border-radius: 14px; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; line-height: 1.25; }
+  .pf-note { margin: 0 0 20px; color: var(--pf-muted); white-space: pre-line; }
+  .pf-field { margin: 0 0 16px; }
+  .pf-field > label, .pf-field > .pf-label { display: block; font-weight: 600; margin-bottom: 6px; font-size: .95rem; }
+  .pf-help { display: block; font-weight: 400; color: var(--pf-muted); font-size: .85rem; margin-top: 2px; }
+  .pf-req { color: #b42318; }
+  input[type=text], input[type=email], input[type=tel], input[type=number], input[type=date], select, textarea {
+    width: 100%; padding: 10px 12px; font: inherit; color: var(--pf-ink); background: var(--pf-card); border: 1px solid var(--pf-line); border-radius: 10px; }
+  textarea { min-height: 120px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--pf-brand); outline-offset: 1px; }
+  .pf-opt { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-weight: 400; }
+  .pf-opt input { width: 18px; height: 18px; margin: 0; accent-color: var(--pf-brand); }
+  .pf-instr { margin: 0 0 16px; color: var(--pf-muted); white-space: pre-line; }
+  .pf-btn { appearance: none; border: 0; cursor: pointer; background: var(--pf-brand); color: var(--pf-on); font: inherit; font-weight: 600; padding: 11px 22px; border-radius: 10px; }
+  .pf-btn:hover { background: var(--pf-hover); }
+  .pf-btn:disabled { opacity: .6; cursor: default; }
+  .pf-status { margin: 12px 0 0; font-size: .92rem; min-height: 1.4em; }
+  .pf-status.is-error { color: #b42318; } .pf-status.is-ok { color: #067647; }
+  .pf-done { text-align: center; padding: 16px 0; } .pf-done h2 { margin: 0 0 6px; }
+  .pf-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+</style>
+</head>
+<body>
+<header class="pf-bar"><div>
+  <% if (orgDetails.logo) { %><img src="<%= publicImageUrl(orgDetails.logo, { public: true, width: 96 }) %>" alt="" /><% } %>
+  <span><%= orgDetails.organization_name %></span>
+</div></header>
+<main class="pf-wrap">
+  <div class="pf-card">
+    <h1><%= section.name %></h1>
+    <% if (section.notes) { %><p class="pf-note"><%= section.notes %></p><% } %>
+    <% if (sent) { %>
+      <div class="pf-done"><h2>Thank you</h2><p class="pf-note">Your answers have been sent to the school.</p></div>
+    <% } else { %>
+    <form id="publicForm" method="POST" action="/common/publicDashboard/form/<%= section.id %>?organizationId=<%= organizationId %>" novalidate data-human-check="public-form">
+      <% section.fields.forEach((f) => {
+           const req = f.required; const hid = 'pf_' + f.id; %>
+        <% if (f.type === 'instructions') { %>
+          <p class="pf-instr"><%= f.help %></p>
+        <% } else if (f.type === 'checklist') { %>
+          <div class="pf-field" role="group" aria-labelledby="<%= hid %>_l"><span class="pf-label" id="<%= hid %>_l"><%= f.label %><% if (req) { %> <span class="pf-req">*</span><% } %><% if (f.help) { %><span class="pf-help"><%= f.help %></span><% } %></span>
+            <% (f.options || []).forEach((o) => { %><label class="pf-opt"><input type="checkbox" name="<%= f.id %>" value="<%= o %>"> <%= o %></label><% }) %></div>
+        <% } else if (f.type === 'yesno') { %>
+          <div class="pf-field" role="radiogroup" aria-labelledby="<%= hid %>_l"><span class="pf-label" id="<%= hid %>_l"><%= f.label %><% if (req) { %> <span class="pf-req">*</span><% } %><% if (f.help) { %><span class="pf-help"><%= f.help %></span><% } %></span>
+            <label class="pf-opt"><input type="radio" name="<%= f.id %>" value="yes"> Yes</label><label class="pf-opt"><input type="radio" name="<%= f.id %>" value="no"> No</label></div>
+        <% } else { %>
+          <div class="pf-field"><label for="<%= hid %>"><%= f.label %><% if (req) { %> <span class="pf-req">*</span><% } %><% if (f.help) { %><span class="pf-help"><%= f.help %></span><% } %></label>
+            <% if (f.type === 'textarea') { %><textarea id="<%= hid %>" name="<%= f.id %>" maxlength="5000"></textarea>
+            <% } else if (f.type === 'choice') { %><select id="<%= hid %>" name="<%= f.id %>"><option value="">Choose…</option><% (f.options || []).forEach((o) => { %><option value="<%= o %>"><%= o %></option><% }) %></select>
+            <% } else { %><input id="<%= hid %>" name="<%= f.id %>" maxlength="500" type="<%= ({ email: 'email', phone: 'tel', number: 'text', date: 'date' })[f.type] || 'text' %>"<%= f.type === 'number' ? ' inputmode=decimal' : '' %><%= f.type === 'email' ? ' autocomplete=email' : f.type === 'phone' ? ' autocomplete=tel' : '' %>>
+            <% } %></div>
+        <% } %>
+      <% }) %>
+      <div class="pf-hp" aria-hidden="true"><label>Company website <input type="text" name="company_website" tabindex="-1" autocomplete="off"></label></div>
+      <button type="submit" class="pf-btn">Send</button>
+      <p class="pf-status<%= error ? ' is-error' : '' %>" id="pfStatus" role="status" aria-live="polite"><%= error %></p>
+    </form>
+    <% } %>
+  </div>
+</main>
+<script src="<%= assetUrl('/js/publicForm.js') %>" defer></script>
+<script src="<%= assetUrl('/js/humanCheck.js') %>" defer></script>
+</body>
+</html>

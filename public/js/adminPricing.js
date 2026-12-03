@@ -13,6 +13,28 @@
     return Number.isFinite(v) ? v : 0;
   };
 
+  // ---------- Stripe mode: the chosen card lights up, Switch mode wakes only for a change, and the
+  // switch asks first, naming what it does to every school.
+  document.addEventListener('change', (e) => {
+    const input = e.target.closest('[data-ap-stripe] input[name="stripe_mode"]');
+    if (!input) return;
+    const form = input.form;
+    form.querySelectorAll('.ap-mode').forEach((m) => m.classList.toggle('is-on', m.contains(input)));
+    const changed = input.value !== form.dataset.current;
+    const save = form.querySelector('[data-ap-stripe-save]');
+    if (save) save.disabled = !changed;
+    if (!changed) { delete form.dataset.ahAsk; form.removeAttribute('data-ah-danger'); return; }
+    if (input.value === 'test') {
+      form.dataset.ahAsk = 'Every school switches to test mode at once. Parents won\'t be able to pay with real cards or bank accounts until you switch back to Live.';
+      form.dataset.ahAskOk = 'Switch every school to Test';
+      form.setAttribute('data-ah-danger', '');
+    } else {
+      form.dataset.ahAsk = 'Every school starts taking real payments. Only switch once each check above is ticked.';
+      form.dataset.ahAskOk = 'Switch every school to Live';
+      form.removeAttribute('data-ah-danger');
+    }
+  });
+
   // ---------- tabs
   document.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-ap-tab]');

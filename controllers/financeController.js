@@ -1717,6 +1717,7 @@ async function loadPspSettings(orgId) {
 }
 
 async function loadGuardianAssignmentForPayment(client, orgId, guardianId, assignmentId) {
+  if (!/^\d{1,10}$/.test(String(assignmentId == null ? "" : assignmentId))) return null;
   const verify = await client.query(
     `SELECT a.*, b.title AS bill_title, b.due_date, b.bill_type, b.recurrence, b.recurrence_end_date,
             b.term_id, b.exclude_non_school_days,
@@ -1764,6 +1765,8 @@ async function buildGuardianPaygiraPaymentPlan({
 
   const isRecurringBill = String(row.bill_type || '') === 'recurring';
   const wantsCredit = Boolean(parseBoolean(applyCredit));
+  // A bill shared between parents: this parent pays only their part (utils/paygira/payerShares.js).
+  const shareLimit = await require("../utils/paygira/payerShares").limitFor(client, orgId, guardianId, row);
   if (isRecurringBill && !selectedOccurrenceDates.length) {
     throw new PaygiraRequestError('Select at least one recurring date to pay.', 400);
   }
@@ -1796,7 +1799,8 @@ async function buildGuardianPaygiraPaymentPlan({
       return accumulator;
     }, {});
     paymentEntries = selectedOccurrenceDates.reduce((entries, dateValue) => {
-      const outstandingAmount = Math.max(Number(row.amount || 0) - Number(paidByDate[dateValue] || 0), 0);
+      const familyLeft = Math.max(Number(row.amount || 0) - Number(paidByDate[dateValue] || 0), 0);
+      const outstandingAmount = shareLimit ? shareLimit.perDate(dateValue, familyLeft) : familyLeft;
       if (!(outstandingAmount > 0)) return entries;
       entries.push({
         amount: outstandingAmount,
@@ -1826,7 +1830,11 @@ async function buildGuardianPaygiraPaymentPlan({
     });
     totalExternalAmount = paymentEntries.reduce((sum, entry) => sum + Number(entry.externalAmount || 0), 0);
   } else {
-    const currentOutstanding = Math.max(Number(row.amount || 0) + Number(row.late_fee_applied || 0) - Number(row.amount_paid || 0), 0);
+    const familyOutstanding = Math.max(Number(row.amount || 0) + Number(row.late_fee_applied || 0) - Number(row.amount_paid || 0), 0);
+    const currentOutstanding = shareLimit ? shareLimit.outstanding : familyOutstanding;
+    if (shareLimit && requestedAmount > currentOutstanding + 0.004) {
+      throw new PaygiraRequestError(`Your part of this bill is ${currentOutstanding.toFixed(2)}.`, 400);
+    }
     creditApplied = wantsCredit
       ? Math.min(availableCredit, Math.max(currentOutstanding - requestedAmount, 0))
       : 0;
@@ -1958,7 +1966,17 @@ async function updatePendingGuardianStripePaymentStatus(client, paymentIntentId,
   );
 }
 
-async function finalizePendingGuardianStripePayment(database, paymentIntentId) {
+// Which parent made these payments (a parent's share of a shared bill counts only their own;
+// utils/paygira/payerShares.js). Nothing to do before the column exists.
+async function tagPaymentsWithPayer(client, guardianId, paymentIds) {
+  const ids = (paymentIds || []).filter(Boolean);
+  if (!guardianId || !ids.length) return;
+  if (!(await require("../utils/paygira/payerShares").ready(client))) return;
+  await client.query("UPDATE finance_payments SET paid_by_guardian = $1 WHERE payment_id = ANY($2::int[])", [guardianId, ids]);
+}
+
+// `stripe`: the Stripe client to read the payment with (automatic payments pass theirs).
+async function finalizePendingGuardianStripePayment(database, paymentIntentId, { stripe: stripeClient = null } = {}) {
   let client;
   try {
     client = typeof database.connect === 'function' ? await database.connect() : database;
@@ -1979,10 +1997,11 @@ async function finalizePendingGuardianStripePayment(database, paymentIntentId) {
       };
     }
 
-    const pspSettings = await loadPspSettings(pending.organization_id);
-    const orgProfile = await loadOrganizationProfile(pending.organization_id);
-    const stripeRuntime = await resolveFinanceStripeRuntime(pending.organization_id, pspSettings, orgProfile);
-    const stripe = getFinanceStripeClient(stripeRuntime);
+    const stripe = stripeClient || getFinanceStripeClient(await resolveFinanceStripeRuntime(
+      pending.organization_id,
+      await loadPspSettings(pending.organization_id),
+      await loadOrganizationProfile(pending.organization_id)
+    ));
     const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
       expand: ['payment_method'],
     });
@@ -1993,6 +2012,16 @@ async function finalizePendingGuardianStripePayment(database, paymentIntentId) {
       });
       await client.query('COMMIT');
       return { status: 'processing' };
+    }
+
+    // A bank account Stripe can't confirm at once (ACH): the parent still has to verify it with the
+    // two small deposits. The payment isn't paid and isn't failed; it stays open until Stripe says so.
+    if (paymentIntent.status === 'requires_action' && paymentIntent.next_action?.type === 'verify_with_microdeposits') {
+      await updatePendingGuardianStripePaymentStatus(client, paymentIntentId, 'processing', {
+        stripeMethodType: resolveStripeFinanceMethod(paymentIntent),
+      });
+      await client.query('COMMIT');
+      return { status: 'processing', needsBankVerification: true };
     }
 
     if (paymentIntent.status !== 'succeeded') {
@@ -2074,13 +2103,14 @@ async function finalizePendingGuardianStripePayment(database, paymentIntentId) {
     const platformFeeBearer = String(pending.platform_fee_bearer || 'parent').toLowerCase() === 'school' ? 'school' : 'parent';
     let totalPlatformFeeAmount = 0;
 
+    const paidIds = []; // the payments this parent made (finance_payments.paid_by_guardian)
     if (creditApplied > 0) {
       for (const entry of effectiveEntries) {
         if (!(Number(entry.creditAmount || 0) > 0)) continue;
-        await client.query(
+        const inserted = await client.query(
           `INSERT INTO finance_payments
             (organization_id, assignment_id, bill_id, student_id, amount, method, reference, notes, occurrence_date, platform_fee_bearer)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING payment_id`,
           [
             pending.organization_id,
             row.assignment_id,
@@ -2094,6 +2124,7 @@ async function finalizePendingGuardianStripePayment(database, paymentIntentId) {
             platformFeeBearer,
           ]
         );
+        paidIds.push(inserted.rows[0].payment_id);
       }
       await setStudentCreditBalance(client, pending.organization_id, row.student_id, Math.max(availableCredit - creditApplied, 0));
     }
@@ -2103,10 +2134,10 @@ async function finalizePendingGuardianStripePayment(database, paymentIntentId) {
         if (!(Number(entry.externalAmount || 0) > 0)) continue;
         const chargeBreakdown = buildFinancePaymentChargeBreakdown(entry.externalAmount, payMethod, platformFeePercentage, 0, platformFeeBearer);
         totalPlatformFeeAmount += chargeBreakdown.platformFeeAmount;
-        await client.query(
+        const inserted = await client.query(
           `INSERT INTO finance_payments
             (organization_id, assignment_id, bill_id, student_id, amount, method, reference, notes, occurrence_date, platform_fee_percentage, platform_fee_amount, platform_fee_bearer, tax_amount)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING payment_id`,
           [
             pending.organization_id,
             row.assignment_id,
@@ -2123,8 +2154,10 @@ async function finalizePendingGuardianStripePayment(database, paymentIntentId) {
             chargeBreakdown.taxAmount,
           ]
         );
+        paidIds.push(inserted.rows[0].payment_id);
       }
     }
+    await tagPaymentsWithPayer(client, pending.guardian_id, paidIds);
 
     const isRecurringBill = String(row.bill_type || '') === 'recurring';
     const newPaid = Number(row.amount_paid || 0) + totalExternalAmount + creditApplied;
@@ -2765,6 +2798,30 @@ async function syncBillAssignmentsForAudience(database, orgId, billId, options =
   const assignmentsToInsert = eligibleStudentIds.filter((studentId) => !existingByStudentId.has(studentId));
   if (assignmentsToInsert.length && status !== "draft") {
     const statusValue = recalcAssignmentStatus(amount, 0, 0, dueDate);
+    // Sibling and staff discounts (feature finance_discounts): only for assignments made now, never for
+    // ones that exist, and never for a yearly agreement's bills. Nothing here when it's off.
+    const discounts = require("../utils/paygira/discounts");
+    let discounted = new Map();
+    if (discounts.isOn(orgId) && amount > 0) {
+      const billRow = (await database.query("SELECT bill_type FROM finance_bills WHERE bill_id = $1 AND organization_id = $2", [billId, orgId])).rows[0];
+      const isAgreement = await require("../utils/paygira/agreements").isAgreementBill(database, orgId, billId).catch(() => false);
+      if (billRow && !isAgreement) discounted = await discounts.plan(database, orgId, assignmentsToInsert, amount, billRow.bill_type || "one_time");
+    }
+    if (discounted.size) {
+      const ids = assignmentsToInsert;
+      const owed = ids.map((id) => (discounted.has(id) ? discounted.get(id).amount : amount));
+      const was = ids.map((id) => (discounted.has(id) ? discounted.get(id).original : null));
+      const cut = ids.map((id) => (discounted.has(id) ? discounted.get(id).discount : null));
+      const label = ids.map((id) => (discounted.has(id) ? discounted.get(id).label : null));
+      const state = ids.map((id) => (discounted.has(id) && discounted.get(id).amount <= 0 ? "paid" : statusValue));
+      await database.query(
+        `INSERT INTO finance_bill_assignments (organization_id, bill_id, student_id, amount, status, original_amount, discount_amount, discount_label)
+         SELECT $1, $2, t.s, t.a, t.st, t.o, t.d, t.l
+           FROM unnest($3::int[], $4::numeric[], $5::text[], $6::numeric[], $7::numeric[], $8::text[]) AS t(s, a, st, o, d, l)`,
+        [orgId, billId, ids, owed, state, was, cut, label]
+      );
+      return resolvedTargets;
+    }
     for (const studentId of assignmentsToInsert) {
       await database.query(
         `INSERT INTO finance_bill_assignments (organization_id, bill_id, student_id, amount, status)
@@ -4223,6 +4280,11 @@ module.exports = {
         next.online_methods = require("../utils/stripeMethods").normalizeChoice(req.body.online_methods);
       }
       if (req.body) { delete req.body.online_methods; delete req.body.online_methods_shown; }
+      // Automatic payments (utils/paygira/autopay.js): off, offered or required, nothing else.
+      if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'autopay')) {
+        next.autopay = require("../utils/paygira/autopay").settingOf({ autopay: req.body.autopay });
+        delete req.body.autopay;
+      }
       // Stripe payment methods come as a multi-checkbox group → normalize to an array
       if (Object.prototype.hasOwnProperty.call(req.body || {}, 'stripe_methods')) {
         const raw = req.body.stripe_methods;
@@ -4248,6 +4310,7 @@ module.exports = {
          ON CONFLICT (organization_id) DO UPDATE SET data = $2::jsonb, updated_at = now()`,
         [orgId, JSON.stringify(next)]
       );
+      invalidateFinanceCache(orgId);
       req.flash && req.flash("success", provider === "general" ? "Settings saved." : `${provider.toUpperCase()} settings saved.`);
       await logPaygira(req, {
         actionType: "Saved",
@@ -4276,7 +4339,9 @@ module.exports = {
 
     // Only the pages this person was given; anything else goes to their first one.
     const paygiraAccess = res.locals.workspaceAccess().paygira;
-    const paygiraPages = ["overview", "bills", "students", "subscriptions", "payments", "arrears", "payouts", "settings"].filter((page) => paygiraAccess[page]);
+    // The simpler Finance (feature finance_simple): three pages and Settings (utils/paygira/pages).
+    if (paygiraAccess.simple) return require("../utils/paygira/pages").show(req, res, paygiraAccess);
+    const paygiraPages = ["overview", "bills", "students", "subscriptions", "agreements", "payments", "arrears", "payouts", "settings"].filter((page) => paygiraAccess[page]);
     if (!paygiraPages.length) {
       req.flash && req.flash("error", "You do not have permission to access PayGira settings.");
       return res.redirect("/account/settings?section=profile");
@@ -4301,7 +4366,7 @@ module.exports = {
     }
     if (wantsHub) {
       return res.render("account/paygiraHub", {
-        title: "PayGira",
+        title: "Finance (PayGira)",
         disableMainZoom: true,
         initialSection: String(req.query.section || "overview").toLowerCase(),
         messages: req.flash ? req.flash() : {},
@@ -4488,7 +4553,17 @@ module.exports = {
         } catch (_) { onlineMethodChoices = []; }
       }
 
+      // Automatic payments, shared bills and yearly agreements (utils/paygira), for this section only.
+      const familyBilling = await require("../utils/paygira/familyBillingPage")
+        .forSection(db, orgId, section, { stripeOn: stripeRuntime.stripeOn })
+        .catch((error) => { console.error("[PayGira] family billing:", error.message); return {}; });
+
+      const agreementDraft = req.session.agreementDraft || null;
+      if (agreementDraft) delete req.session.agreementDraft;
       res.render("account/finance", {
+        familyBilling,
+        agreementOpen: Number(req.query.agreement) || null,
+        agreementDraft,
         onlineMethodChoices,
         title: "Finance & Billing",
         section,
@@ -4621,7 +4696,7 @@ module.exports = {
       if (!String(title || '').trim()) {
         throw new PaygiraRequestError('Bill title is required.');
       }
-      if (!(Number(amount) > 0)) {
+      if (!(Number(amount) > 0) || !Number.isFinite(Number(amount)) || Number(amount) > 10000000) {
         throw new PaygiraRequestError('Enter a bill amount greater than zero.');
       }
       if (!school_year_id || !term_id) {
@@ -4800,6 +4875,11 @@ module.exports = {
 
   billCancelPost: async (req, res) => {
     if (!(await isFinanceAdmin(req))) return res.redirect("/account/settings");
+    // A bill a yearly agreement made carries each family's own amount: it changes only through the agreement.
+    if (await require("../utils/paygira/agreements").isAgreementBill(db, req.session.organizationId, req.params.id).catch(() => false)) {
+      req.flash("error", "This bill comes from a yearly agreement, so it can't be changed on its own. Close the agreement instead, or record or refund payments for a family.");
+      return res.redirect("/account/settings/finance?section=bills");
+    }
     const orgId = req.session.organizationId;
     try {
       const billRow = (await db.query(`SELECT title FROM finance_bills WHERE bill_id=$1 AND organization_id=$2`, [req.params.id, orgId])).rows[0];
@@ -4822,6 +4902,11 @@ module.exports = {
 
   billDeletePost: async (req, res) => {
     if (!(await isFinanceAdmin(req))) return res.redirect("/account/settings");
+    // A bill a yearly agreement made carries each family's own amount: it changes only through the agreement.
+    if (await require("../utils/paygira/agreements").isAgreementBill(db, req.session.organizationId, req.params.id).catch(() => false)) {
+      req.flash("error", "This bill comes from a yearly agreement, so it can't be changed on its own. Close the agreement instead, or record or refund payments for a family.");
+      return res.redirect("/account/settings/finance?section=bills");
+    }
     const orgId = req.session.organizationId;
     try {
       const billRow = (await db.query(`SELECT title FROM finance_bills WHERE bill_id=$1 AND organization_id=$2`, [req.params.id, orgId])).rows[0];
@@ -4853,8 +4938,9 @@ module.exports = {
       );
       if (!a.rows.length) { req.flash("error", "Choose the bill and student this payment is for."); return res.redirect("/account/settings/finance?section=payments"); }
       const row = a.rows[0];
-      const amt = Number(amount || 0);
-      if (amt <= 0) { req.flash("error", "Enter the amount received."); return res.redirect("/account/settings/finance?section=payments"); }
+      const amt = Math.round(Number(amount || 0) * 100) / 100;
+      // NaN, Infinity and amounts beyond any school fee are refused (Postgres keeps a "NaN" numeric).
+      if (!Number.isFinite(amt) || amt <= 0 || amt > 10000000) { req.flash("error", "Enter the amount received."); return res.redirect("/account/settings/finance?section=payments"); }
       const normalizedMethod = String(method || 'cash').toLowerCase();
       const { percentage: platformFeePercentage } = await getPlatformFeeSettings(db);
       const platformFeeBearer = await getOrgPlatformFeeBearer(orgId, db);
@@ -5442,6 +5528,11 @@ module.exports = {
   // Edit bill
   billEditPost: async (req, res) => {
     if (!(await isFinanceAdmin(req))) return res.redirect("/account/settings");
+    // A bill a yearly agreement made carries each family's own amount: it changes only through the agreement.
+    if (await require("../utils/paygira/agreements").isAgreementBill(db, req.session.organizationId, req.params.id).catch(() => false)) {
+      req.flash("error", "This bill comes from a yearly agreement, so it can't be changed on its own. Close the agreement instead, or record or refund payments for a family.");
+      return res.redirect("/account/settings/finance?section=bills");
+    }
     const orgId = req.session.organizationId;
     const billId = req.params.id;
     let client;
@@ -5656,9 +5747,17 @@ module.exports = {
           }, scheduleContext)
         : null;
 
+      // A discounted assignment keeps its discount (in proportion) when the bill's amount changes.
+      const discountedNow = await require("../utils/paygira/discounts").existing(client, orgId, billId);
       for (const assignmentRow of assignmentRows) {
+        const kept = discountedNow.get(Number(assignmentRow.assignment_id));
+        // A discounted share that is already paid in full never changes.
+        if (kept && Number(assignmentRow.amount_paid || 0) > 0
+          && Number(assignmentRow.amount_paid) + 0.005 >= Number(assignmentRow.amount || 0) + Number(assignmentRow.late_fee_applied || 0)) continue;
+        const nextAmount = kept ? kept.scaled(next.amount) : { amount: Number(next.amount), original: null, discount: null };
+        const ratio = Number(next.amount) > 0 ? nextAmount.amount / Number(next.amount) : 1;
         const oldTotalDue = Number(assignmentRow.amount || 0) + Number(assignmentRow.late_fee_applied || 0);
-        const newTotalDue = Number(next.bill_type === 'recurring' ? recurringScheduledTotal : next.amount) + Number(assignmentRow.late_fee_applied || 0);
+        const newTotalDue = Number(next.bill_type === 'recurring' ? recurringScheduledTotal * ratio : nextAmount.amount) + Number(assignmentRow.late_fee_applied || 0);
         const paidAmount = Number(assignmentRow.amount_paid || 0);
         const creditDelta = Math.max(paidAmount - newTotalDue, 0) - Math.max(paidAmount - oldTotalDue, 0);
         if (creditDelta > 0.000001) {
@@ -5667,14 +5766,20 @@ module.exports = {
         const recalculatedStatus = next.bill_type === 'recurring'
           ? (paidAmount >= newTotalDue && newTotalDue > 0
               ? 'paid'
-              : (paidAmount > 0 ? 'partial' : recalcAssignmentStatus(next.amount, assignmentRow.late_fee_applied, paidAmount, next.due_date)))
-          : recalcAssignmentStatus(next.amount, assignmentRow.late_fee_applied, paidAmount, next.due_date);
+              : (paidAmount > 0 ? 'partial' : recalcAssignmentStatus(nextAmount.amount, assignmentRow.late_fee_applied, paidAmount, next.due_date)))
+          : recalcAssignmentStatus(nextAmount.amount, assignmentRow.late_fee_applied, paidAmount, next.due_date);
         await client.query(
           `UPDATE finance_bill_assignments
               SET amount=$1, status=$2, updated_at=now()
             WHERE assignment_id=$3`,
-          [next.amount, recalculatedStatus, assignmentRow.assignment_id]
+          [nextAmount.amount, recalculatedStatus, assignmentRow.assignment_id]
         );
+        if (kept) {
+          await client.query(
+            "UPDATE finance_bill_assignments SET original_amount = $1, discount_amount = $2 WHERE assignment_id = $3",
+            [nextAmount.original, nextAmount.discount, assignmentRow.assignment_id]
+          );
+        }
       }
 
       // Sync collectors junction table
@@ -5767,6 +5872,7 @@ module.exports = {
         (async () => {
           const assignmentRows = await db.query(
             `SELECT a.assignment_id, a.amount, a.amount_paid, a.late_fee_applied, a.status,
+                    (to_jsonb(a)->>'discount_amount')::numeric AS discount_amount, to_jsonb(a)->>'discount_label' AS discount_label,
                     b.title, b.bill_type, b.due_date, b.recurrence, b.recurrence_end_date,
                     b.term_id, b.exclude_non_school_days,
                     tm.end_date AS term_end_date
@@ -5825,6 +5931,8 @@ module.exports = {
         credit: Number(credit.rows[0]?.credit || 0),
         // The link this student's parents pay with (PayGira in the parent portal), to copy and send.
         payUrl: parentPayUrl(req, (await db.query("SELECT nickname FROM organizations WHERE organization_id = $1", [orgId])).rows[0]?.nickname),
+        // Who pays (shared bills), who pays automatically, and which parent made each payment.
+        ...(await require("../utils/paygira/familyBillingPage").forStudentLedger(db, orgId, studentId).catch(() => ({}))),
       });
     } catch (e) { console.error(e); res.status(500).json({ error: "Could not load student detail." }); }
   },
@@ -5933,7 +6041,10 @@ module.exports = {
             `SELECT a.*, b.title AS bill_title, b.due_date, b.bill_type, b.recurrence, b.recurrence_end_date,
                     b.term_id, b.exclude_non_school_days,
                     tm.end_date AS term_end_date,
-                    s.first_name, s.last_name, s.image_url, s.class_id, c.class_name
+                    s.first_name, s.last_name, s.image_url, s.class_id, c.class_name,
+                    (SELECT p.payment_id FROM finance_payments p
+                      WHERE p.assignment_id = a.assignment_id AND NOT COALESCE(p.is_refund, FALSE)
+                      ORDER BY p.received_at DESC, p.payment_id DESC LIMIT 1) AS last_payment_id
                FROM finance_bill_assignments a
                JOIN finance_bills b ON b.bill_id = a.bill_id
                JOIN students s ON s.student_id = a.student_id
@@ -6002,8 +6113,9 @@ module.exports = {
       const allowedMethods = computeAllowedMethods(pspSettings, { stripeOn: stripeRuntime.stripeOn });
       allowedMethods.currency = display.financeCurrency.code;
 
+      // The class's page keeps its original look (the simpler view, myPaygiraSimple, is no longer used).
       res.render("account/myPaygira", {
-        title: "My PayGira",
+        title: "Finance (PayGira)",
         bills: staffData.bills,
         assignments: staffData.assignments,
         stats: staffData.stats,
@@ -6020,7 +6132,7 @@ module.exports = {
       });
     } catch (err) {
       console.error("[staffMyPaygiraGet]", err);
-      req.flash && req.flash("error", "Unable to load My PayGira.");
+      req.flash && req.flash("error", "Unable to load Finance (PayGira).");
       const isEmbeddedFallback = String(req.query.embed || '').toLowerCase() === 'workspace';
       res.redirect(isEmbeddedFallback ? "/account/settings/my-paygira?embed=workspace" : "/account/settings");
     }
@@ -6492,7 +6604,7 @@ module.exports = {
       })();
 
       const guardianCacheKey = { guardianId };
-      const [cardsR, guardianData, payoutAccountsR] = await Promise.all([
+      let [cardsR, guardianData, payoutAccountsR] = await Promise.all([
         cachedLoad(orgId, "guardianCards", guardianCacheKey, () => database.query(
           `SELECT card_id, brand, last4, holder_name, exp_month, exp_year, is_default, student_id
              FROM guardian_payment_methods
@@ -6605,6 +6717,11 @@ module.exports = {
             }));
           }
 
+          // Bills shared between parents show only this parent's part (utils/paygira/payerShares.js).
+          const sharedView = await require("../utils/paygira/payerShares").forParent(database, orgId, guardianId, assignments);
+          assignments = sharedView.assignments;
+          hydratedChildren.forEach((child) => { child.paid_by_others = sharedView.paidByOthers.get(child.student_id) || 0; });
+
           const visibleAssignments = assignments.filter((assignment) => {
             const outstandingAmount = Number(
               assignment.scheduled_outstanding_total != null
@@ -6626,6 +6743,8 @@ module.exports = {
             guardian: gp.rows[0] || {},
             children: hydratedChildren,
             assignments: visibleAssignments,
+            // Bills already paid in full (the simpler page folds them under "Show paid bills").
+            paidAssignments: assignments.filter((assignment) => !visibleAssignments.includes(assignment)),
             payments,
             totals,
           };
@@ -6687,11 +6806,50 @@ module.exports = {
         _pgPlatformFeeBearer = await getOrgPlatformFeeBearer(orgId, database);
       } catch (_) { /* defaults */ }
 
-      res.render("guardian/paygira", {
-        title: "PayGira — Pay Bills",
+      // Automatic payments and yearly agreements for this parent (utils/paygira).
+      const [autopayState, familyAgreements] = await Promise.all([
+        require("../utils/paygira/autopay").parentState(database, orgId, guardianId).catch((error) => { console.error("[guardianPaygiraGet] autopay:", error.message); return { shown: false }; }),
+        require("../utils/paygira/agreements").forParent(database, orgId, guardianId).catch(() => []),
+      ]);
+
+      // Opened from one child's page (?studentId=, one of this parent's own children): that child only,
+      // their bills, payments, credit and totals.
+      let forChild = null;
+      const wantedChild = Number.parseInt(req.query.studentId, 10) || 0;
+      if (wantedChild) {
+        const kid = (guardianData.children || []).find((c) => Number(c.student_id) === wantedChild);
+        if (kid) {
+          const keep = (list) => (list || []).filter((x) => Number(x.student_id) === wantedChild);
+          const open = keep(guardianData.assignments), paid = keep(guardianData.paidAssignments);
+          const both = open.concat(paid);
+          const totals = {
+            billed: both.reduce((sum, a) => sum + Number(a.scheduled_billed_total || 0), 0),
+            paid: both.reduce((sum, a) => sum + Number(a.amount_paid || 0), 0),
+            outstanding: both.reduce((sum, a) => sum + Number(a.scheduled_outstanding_total || 0), 0),
+            credit: Number(kid.student_credit || 0),
+          };
+          totals.net_outstanding = Math.max(totals.outstanding - totals.credit, 0);
+          guardianData = { ...guardianData, children: [kid], assignments: open, paidAssignments: paid, payments: keep(guardianData.payments), totals };
+          forChild = { id: wantedChild, name: [kid.first_name, kid.last_name].filter(Boolean).join(" ") };
+        }
+      }
+
+      // ?pay=<bill> (a form that takes payment): opens that bill's pay panel, only for a bill of this parent's own children.
+      const wantedPay = Number.parseInt(req.query.pay, 10) || 0;
+      const openPay = wantedPay && (guardianData.assignments || []).some((a) => Number(a.assignment_id) === wantedPay) ? wantedPay : 0;
+
+      // The simpler Finance (feature finance_simple) draws the parent's page from its own view.
+      const _simpleFinance = require("../utils/shards/features").isOn("finance_simple", { organizationId: orgId });
+      res.render(_simpleFinance ? "guardian/paygiraSimple" : "guardian/paygira", {
+        autopayState,
+        familyAgreements,
+        forChild,
+        openPay,
+        title: "Finance (PayGira)",
         guardian: guardianData.guardian,
         children: guardianData.children,
         assignments: guardianData.assignments,
+        paidAssignments: guardianData.paidAssignments || [],
         payments: guardianData.payments,
         cards: cardsR.rows,
         totals: guardianData.totals,
@@ -7005,7 +7163,7 @@ module.exports = {
         // Exactly the ways the school offers (the form shows the same list), so nothing else
         // can be paid with. Only a card is kept for next time: Link, Cash App Pay and the
         // others can't be saved that way, and asking for it would hide them.
-        payment_method_types: savedPaymentMethodId ? ['card'] : stripeCheckoutConfig.types,
+        payment_method_types: savedPaymentMethodId ? ['card'] : require('../utils/stripeMethods').typesForAmount(stripeCheckoutConfig.types, Math.round(chargeBreakdown.totalChargedAmount * 100)),
         transfer_data: { destination: stripeRuntime.connectedAccountId },
         ...(savedPaymentMethodId
           ? { payment_method: savedPaymentMethodId }
@@ -7064,7 +7222,7 @@ module.exports = {
         currency: String(display.financeCurrency.code || 'USD').toUpperCase(),
         returnUrl: `${req.protocol}://${req.get('host')}/guardian/paygira/stripe-return`,
         paymentMethodOrder: stripeCheckoutConfig.paymentMethodOrder,
-        paymentMethodTypes: stripeCheckoutConfig.types,
+        paymentMethodTypes: require('../utils/stripeMethods').typesForAmount(stripeCheckoutConfig.types, Math.round(chargeBreakdown.totalChargedAmount * 100)),
         expressWallets: stripeCheckoutConfig.expressWallets,
         isSavedCard: Boolean(savedPaymentMethodId),
       };
@@ -7137,6 +7295,26 @@ module.exports = {
 
         const pending = req.session.guardianPaygiraPaystackPending || {};
         req.session.guardianPaygiraPaystackPending = null;
+        // The verified payment must be this one: its reference used once, and at least the amount
+        // this parent started paying (an old or smaller payment can't settle a bigger bill).
+        const usedBefore = (await database.query(
+          "SELECT 1 FROM finance_payments WHERE organization_id = $1 AND reference = $2 LIMIT 1",
+          [orgId, paystackReference]
+        )).rows.length;
+        const paidMinor = Number(paystackData.amount || 0);
+        const startedMinor = Math.round(Number(pending.amount || 0) * 100);
+        // ...and it must be the payment this parent started: the reference the checkout was opened with
+        // (kept in their session), made for this school, parent and bill. Any other successful Paystack
+        // payment (another flow, school or parent) must never settle this bill.
+        const startedHere = Boolean(pending.payment_reference) && String(pending.payment_reference) === paystackReference
+          && String(paystackMeta.organization_id || '') === String(orgId)
+          && String(paystackMeta.guardian_id || '') === String(guardianId)
+          && String(paystackMeta.assignment_id || '') === String(pending.assignment_id || '');
+        if (usedBefore || !startedHere || !pending.assignment_id || !(paidMinor > 0) || paidMinor + 1 < startedMinor) {
+          req.flash && req.flash('error', usedBefore ? 'That payment was already recorded.' : 'This payment does not match the bill. Contact the school.');
+          return res.redirect('/guardian/paygira');
+        }
+        req._paygiraVerified = true;
         req.body = {
           assignment_id: pending.assignment_id,
           amount: pending.amount,
@@ -7170,15 +7348,16 @@ module.exports = {
       if (result.status === 'completed') {
         const orgProfile = await loadOrganizationProfile(orgId);
         const display = await buildFinanceDisplayContext(req, orgId, await loadPspSettings(orgId), orgProfile.organization_country, orgProfile.organization_currency);
-        const messageParts = [];
-        if (result.creditApplied > 0) messageParts.push(`${display.formatMoney(result.creditApplied)} applied from available balance`);
-        if (result.totalExternalAmount > 0) messageParts.push(`${display.formatMoney(result.totalExternalAmount)} applied to the bill`);
-        if (result.totalPlatformFeeAmount > 0) messageParts.push(`${display.formatMoney(result.totalPlatformFeeAmount)} charged as platform fee`);
-        req.flash && req.flash('success', messageParts.length
-          ? `Stripe payment completed. ${messageParts.join(' and ')}.`
-          : 'Stripe payment completed successfully.');
+        // "Paid $42.00. Thank you." with the credit used and the service fee, when there are any.
+        const extras = [];
+        if (result.creditApplied > 0) extras.push(`${display.formatMoney(result.creditApplied)} from your credit`);
+        if (result.totalPlatformFeeAmount > 0) extras.push(`${display.formatMoney(result.totalPlatformFeeAmount)} service fee`);
+        const paid = Number(result.totalExternalAmount || 0) + Number(result.creditApplied || 0);
+        req.flash && req.flash('success', `Paid ${display.formatMoney(paid)}${extras.length ? ` (${extras.join(', ')})` : ''}. Thank you. Your receipt is below.`);
       } else if (result.status === 'already_processed') {
-        req.flash && req.flash('success', 'This Stripe payment was already applied to the bill.');
+        req.flash && req.flash('success', 'This payment is already on the bill.');
+      } else if (result.status === 'processing' && result.needsBankVerification) {
+        req.flash && req.flash('success', 'Your bank needs to verify this account first. Stripe sends instructions by email (two small deposits take 1 to 2 business days). The bill stays unpaid until the bank payment clears.');
       } else if (result.status === 'processing') {
         req.flash && req.flash('success', 'Stripe is still processing this payment. PayGira will update automatically once Stripe confirms it.');
       } else if (result.status === 'failed') {
@@ -7318,7 +7497,8 @@ module.exports = {
     const orgId = req.session.organizationId;
     const guardianId = req.session.guardianId;
     if (!orgId || !guardianId) return res.redirect("/account/login");
-    const { assignment_id, amount, card_id, method, occurrence_date, occurrence_dates, apply_credit, payment_reference } = req.body;
+    const { amount, card_id, method, occurrence_date, occurrence_dates, apply_credit, payment_reference } = req.body;
+    const assignment_id = /^\d{1,10}$/.test(String(req.body.assignment_id || "")) ? Number(req.body.assignment_id) : 0;
     let client;
     let shouldReleaseClient = false;
     try {
@@ -7361,6 +7541,46 @@ module.exports = {
       const row = verify.rows[0];
       const isRecurringBill = String(row.bill_type || "") === "recurring";
       const wantsCredit = Boolean(parseBoolean(apply_credit));
+      // Money only counts once it is proven: a card or wallet payment is recorded by
+      // finalizePendingGuardianStripePayment after Stripe says it succeeded, and a Paystack payment
+      // reaches here only from its return page after Paystack verified it (`_paygiraVerified`, never
+      // something a browser can send). A parent saying they paid by bank transfer or cash tells the
+      // school, which records it once the money is there; it never marks the bill paid by itself.
+      const verifiedExternal = req._paygiraVerified === true;
+      const offlineMethod = ["bank_transfer", "cash", "check", "cheque", "other", "mobile_money"].includes(String(method || "").toLowerCase());
+      if (!verifiedExternal && offlineMethod) {
+        if (client && shouldReleaseClient) { client.release(); client = null; shouldReleaseClient = false; }
+        const said = Math.max(Number(amount || 0), 0);
+        const how = String(method || "").toLowerCase() === "cash" ? "cash" : String(method || "").toLowerCase() === "bank_transfer" ? "bank transfer" : "another way";
+        const allowed = String(method || "").toLowerCase() === "cash" ? row.accepts_cash : String(method || "").toLowerCase() === "bank_transfer" ? row.accepts_transfer : false;
+        if (!allowed) {
+          req.flash && req.flash("error", "This bill can't be paid that way. Choose a way the school offers.");
+          return res.redirect("/guardian/paygira");
+        }
+        const key = `paygira-told:${orgId}:${guardianId}:${row.assignment_id}`;
+        const { checkRateLimit } = require("../utils/rateLimiter");
+        if (checkRateLimit(key, { max: 3, windowMs: 24 * 60 * 60 * 1000 }).allowed) {
+          try {
+            const who = (await database.query("SELECT first_name, last_name FROM guardian_profiles WHERE guardian_id = $1 AND organization_id = $2", [guardianId, orgId])).rows[0] || {};
+            const kid = (await database.query("SELECT first_name, last_name FROM students WHERE student_id = $1 AND organization_id = $2", [row.student_id, orgId])).rows[0] || {};
+            const parentName = `${who.first_name || ""} ${who.last_name || ""}`.trim() || "A parent";
+            const childName = `${kid.first_name || ""} ${kid.last_name || ""}`.trim();
+            await require("../utils/notificationService").notifyByPermission(database, {
+              orgId,
+              permission: "paygira_record_payments",
+              type: "paygira",
+              title: `${parentName} says they paid by ${how}`,
+              body: `${said > 0 ? said.toFixed(2) + " for " : ""}${row.bill_title || "a bill"}${childName ? ` (${childName})` : ""}. Record it on Finance › Family accounts once the money is there.`,
+              link: "/account/settings/finance?section=families",
+              refId: row.assignment_id,
+            });
+          } catch (e) { console.error("[PayGira] tell school of an offline payment:", e.message); }
+        }
+        req.flash && req.flash("success", how === "cash"
+          ? "Thanks. Bring the cash to the school office; the bill shows as paid once the school records it."
+          : "Thanks, the school has been told. The bill shows as paid once the school sees the money and records it.");
+        return res.redirect("/guardian/paygira");
+      }
       if (isRecurringBill && !selectedOccurrenceDates.length) {
         req.flash && req.flash("error", "Select at least one recurring date to pay.");
         return res.redirect("/guardian/paygira");
@@ -7369,6 +7589,12 @@ module.exports = {
       const requestedAmount = Math.max(Number(amount || 0), 0);
       if (!isRecurringBill && requestedAmount <= 0 && !wantsCredit) {
         req.flash && req.flash("error", "Enter a valid amount.");
+        return res.redirect("/guardian/paygira");
+      }
+      // A bill shared between parents: this parent pays only their part (utils/paygira/payerShares.js).
+      const shareLimit = await require("../utils/paygira/payerShares").limitFor(client, orgId, guardianId, row);
+      if (shareLimit && !isRecurringBill && requestedAmount > shareLimit.outstanding + 0.004) {
+        req.flash && req.flash("error", `Your part of this bill is ${shareLimit.outstanding.toFixed(2)}.`);
         return res.redirect("/guardian/paygira");
       }
 
@@ -7398,7 +7624,8 @@ module.exports = {
           return accumulator;
         }, {});
         paymentEntries = selectedOccurrenceDates.reduce((entries, dateValue) => {
-          const outstandingAmount = Math.max(Number(row.amount || 0) - Number(paidByDate[dateValue] || 0), 0);
+          const familyLeft = Math.max(Number(row.amount || 0) - Number(paidByDate[dateValue] || 0), 0);
+          const outstandingAmount = shareLimit ? shareLimit.perDate(dateValue, familyLeft) : familyLeft;
           if (!(outstandingAmount > 0)) return entries;
           entries.push({
             amount: outstandingAmount,
@@ -7430,7 +7657,8 @@ module.exports = {
         });
         totalExternalAmount = paymentEntries.reduce((sum, entry) => sum + Number(entry.externalAmount || 0), 0);
       } else {
-        const currentOutstanding = Math.max(Number(row.amount || 0) + Number(row.late_fee_applied || 0) - Number(row.amount_paid || 0), 0);
+        const familyOutstanding = Math.max(Number(row.amount || 0) + Number(row.late_fee_applied || 0) - Number(row.amount_paid || 0), 0);
+        const currentOutstanding = shareLimit ? shareLimit.outstanding : familyOutstanding;
         creditApplied = wantsCredit
           ? Math.min(availableCredit, Math.max(currentOutstanding - requestedAmount, 0))
           : 0;
@@ -7447,6 +7675,11 @@ module.exports = {
       if (!(totalExternalAmount > 0 || creditApplied > 0)) {
         await client.query("ROLLBACK");
         req.flash && req.flash("error", "Enter a valid amount.");
+        return res.redirect("/guardian/paygira");
+      }
+      if (totalExternalAmount > 0 && !verifiedExternal) {
+        await client.query("ROLLBACK");
+        req.flash && req.flash("error", "Pay with the Pay button so your card or bank can confirm the payment.");
         return res.redirect("/guardian/paygira");
       }
 
@@ -7499,13 +7732,14 @@ module.exports = {
           : platformFeePercentage;
       let totalPlatformFeeAmount = 0;
 
+      const paidIds = []; // the payments this parent made (finance_payments.paid_by_guardian)
       if (creditApplied > 0) {
         for (const entry of paymentEntries) {
           if (!(Number(entry.creditAmount || 0) > 0)) continue;
-          await client.query(
+          const inserted = await client.query(
             `INSERT INTO finance_payments
               (organization_id, assignment_id, bill_id, student_id, amount, method, reference, notes, occurrence_date, platform_fee_bearer)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING payment_id`,
             [
               orgId,
               row.assignment_id,
@@ -7519,6 +7753,7 @@ module.exports = {
               platformFeeBearer,
             ]
           );
+          paidIds.push(inserted.rows[0].payment_id);
         }
         await setStudentCreditBalance(client, orgId, row.student_id, availableCredit - creditApplied);
       }
@@ -7532,10 +7767,10 @@ module.exports = {
             if (!(Number(entry.externalAmount || 0) > 0)) continue;
             const chargeBreakdown = buildFinancePaymentChargeBreakdown(entry.externalAmount, payMethod, effectivePlatformFeePercentage, 0, platformFeeBearer);
             totalPlatformFeeAmount += chargeBreakdown.platformFeeAmount;
-            await client.query(
+            const inserted = await client.query(
               `INSERT INTO finance_payments
                 (organization_id, assignment_id, bill_id, student_id, amount, method, reference, notes, occurrence_date, platform_fee_percentage, platform_fee_amount, platform_fee_bearer, tax_amount)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING payment_id`,
               [
                 orgId,
                 row.assignment_id,
@@ -7552,14 +7787,15 @@ module.exports = {
                 chargeBreakdown.taxAmount,
               ]
             );
+            paidIds.push(inserted.rows[0].payment_id);
           }
         } else {
           const chargeBreakdown = buildFinancePaymentChargeBreakdown(totalExternalAmount, payMethod, effectivePlatformFeePercentage, 0, platformFeeBearer);
           totalPlatformFeeAmount += chargeBreakdown.platformFeeAmount;
-          await client.query(
+          const inserted = await client.query(
             `INSERT INTO finance_payments
               (organization_id, assignment_id, bill_id, student_id, amount, method, reference, notes, occurrence_date, platform_fee_percentage, platform_fee_amount, platform_fee_bearer, tax_amount)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING payment_id`,
             [
               orgId,
               row.assignment_id,
@@ -7576,8 +7812,10 @@ module.exports = {
               chargeBreakdown.taxAmount,
             ]
           );
+          paidIds.push(inserted.rows[0].payment_id);
         }
       }
+      await tagPaymentsWithPayer(client, guardianId, paidIds);
 
       const newPaid = Number(row.amount_paid) + totalExternalAmount + creditApplied;
       const scheduleContext = createBillScheduleContextLoader(client, orgId);
@@ -8162,3 +8400,39 @@ function inferCardBrand(digits) {
   if (/^(50|56|57|58|6\d)/.test(digits)) return "Verve";
   return "Card";
 }
+
+// For utils/paygira/autopay.js and agreements.js: the same steps the parent's own payments and the
+// bill form use, so automatic payments and agreement bills are recorded exactly the same way.
+module.exports._internal = {
+  // The PayGira pages' own data (utils/paygira/pages).
+  loadOverviewStats,
+  loadPayments,
+  loadBills,
+  loadStudentBilling,
+  loadStudentCreditMap,
+  loadTemplates,
+  loadClassesAndStudents,
+  loadArrearsManagementData,
+  loadCollectionSignoffs,
+  loadCollectionSignoffHistory,
+  computeAllowedMethods,
+  maskPspSecrets,
+  resolveBillCollectionDestinations,
+  overviewFiltersFor,
+  isFinanceAdmin,
+  finalizePendingGuardianStripePayment,
+  upsertPendingGuardianStripePayment,
+  loadPspSettings,
+  loadOrganizationProfile,
+  resolveFinanceStripeRuntime,
+  getFinanceStripeClient,
+  enrichScheduledAssignment,
+  createBillScheduleContextLoader,
+  invalidateFinanceCache,
+  ensureFinanceSchema,
+  ensureGuardianCardsSchema,
+  buildFinanceDisplayContext,
+  loadBillAudienceTargets,
+  loadEligibleBillStudents,
+  syncBillAssignmentsForAudience,
+};

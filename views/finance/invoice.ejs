@@ -135,7 +135,13 @@
       <th>Description</th><th class="amt">Amount</th>
     </tr></thead>
     <tbody>
+      <% const _discount = Number(assignment.discount_amount || 0); const _hasDiscount = _discount > 0 && assignment.original_amount != null; %>
+      <% if (_hasDiscount) { %>
+        <tr><td><%= assignment.bill_title %></td><td class="amt"><%= moneyFmt(assignment.original_amount) %></td></tr>
+        <tr><td><%= assignment.discount_label || 'Discount' %></td><td class="amt">−<%= moneyFmt(_discount) %></td></tr>
+      <% } else { %>
       <tr><td><%= assignment.bill_title %></td><td class="amt"><%= moneyFmt(assignment.amount) %></td></tr>
+      <% } %>
       <% if (Number(assignment.late_fee_applied) > 0) { %>
         <tr><td>Late fee</td><td class="amt"><%= moneyFmt(assignment.late_fee_applied) %></td></tr>
       <% } %>

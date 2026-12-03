@@ -1,0 +1,24 @@
+<%# The top of every simpler-Finance page (feature finance_simple): the shared look and the page's
+    title, one line under it and its own buttons on the right (`pageTools`, HTML). %>
+<link rel="stylesheet" href="<%= assetUrl('/css/financeSimple.css') %>">
+<link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>">
+<div class="fs" data-school="<%= (typeof session !== 'undefined' && session && session.organizationId) || '' %>" data-section="<%= typeof section !== 'undefined' ? section : '' %>" data-currency="<%= typeof currency !== 'undefined' ? currency : 'USD' %>">
+  <header class="fs-head">
+    <div class="fs-head-text">
+      <div>
+        <h1><%= pageTitle %></h1>
+        <% if (typeof pageSub !== 'undefined' && pageSub) { %><p><%= pageSub %></p><% } %>
+      </div>
+      <% if (typeof showEye === 'undefined' || showEye) { %>
+      <button type="button" class="fs-eye" data-fs-eye aria-pressed="false" aria-label="Hide amounts" title="Hide amounts">
+        <svg class="fs-eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="fs-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10.6 10.6 0 0 0 5.4-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+      </button>
+      <% } %>
+    </div>
+    <% if (typeof pageTools !== 'undefined' && pageTools) { %><div class="fs-head-tools"><%- pageTools %></div><% } %>
+  </header>
+  <% if (typeof messages !== 'undefined' && messages) { %>
+    <% (messages.success || []).slice(0, 1).forEach(function (m) { %><p class="fs-flash is-ok" role="status"><%= m %></p><% }); %>
+    <% (messages.error || []).slice(0, 1).forEach(function (m) { %><p class="fs-flash is-bad" role="alert"><%= m %></p><% }); %>
+  <% } %>

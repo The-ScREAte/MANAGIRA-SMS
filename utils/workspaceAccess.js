@@ -11,6 +11,7 @@ const PAYGIRA_MENU = [
   { id: "bills", label: "Bills", icon: "bills", pages: [
     { id: "bills", label: "All bills", url: "/account/settings/finance?section=bills" },
     { id: "subscriptions", label: "Repeating", url: "/account/settings/finance?section=subscriptions" },
+    { id: "agreements", label: "Yearly agreements", url: "/account/settings/finance?section=agreements" },
   ] },
   { id: "students", label: "Student ledger", icon: "orgBills", pages: [
     { id: "students", label: "Balances", url: "/account/settings/finance?section=students" },
@@ -18,9 +19,21 @@ const PAYGIRA_MENU = [
   ] },
   { id: "payments", label: "Payments", icon: "payments", pages: [{ id: "payments", label: "Payments", url: "/account/settings/finance?section=payments" }] },
   // Money the school sends out. (Where parents' payments land is not here: Settings, Billing & Plan.)
+  // In the simpler Finance it is the Payouts tab of Payments (PAYGIRA_SIMPLE_MENU below).
   { id: "payouts", label: "Pay staff & vendors", icon: "payouts", pages: [{ id: "payouts", label: "Pay staff & vendors", url: "/account/settings/finance?section=payouts" }] },
   { id: "settings", label: "Settings", icon: "paygiraSettings", pages: [{ id: "settings", label: "Settings", url: "/account/settings/finance?section=settings" }] },
 ];
+// The simpler Finance (feature finance_simple): three places and Settings. Each place is one page;
+// what used to be separate pages are parts of these (Overview, the ledger and Overdue are Families;
+// Repeating and Yearly agreements are Bills; Pay staff & vendors is the Payouts tab of Payments).
+const PAYGIRA_SIMPLE_MENU = [
+  { id: "families", label: "Family accounts", icon: "guardians", pages: [{ id: "families", label: "Family accounts", url: "/account/settings/finance?section=families" }] },
+  { id: "bills", label: "Bills", icon: "bills", pages: [{ id: "bills", label: "Bills", url: "/account/settings/finance?section=bills" }] },
+  { id: "payments", label: "Payments", icon: "payments", pages: [{ id: "payments", label: "Payments", url: "/account/settings/finance?section=payments" }] },
+  { id: "settings", label: "Settings", icon: "paygiraSettings", pages: [{ id: "settings", label: "Settings", url: "/account/settings/finance?section=settings" }] },
+];
+// Where an old PayGira page lives in the simpler Finance.
+const PAYGIRA_SIMPLE_PLACE = { overview: "families", students: "families", arrears: "families", subscriptions: "bills", agreements: "bills", payouts: "payments" };
 // The places a person gets, each with the pages they hold; `url` is the first of them.
 const paygiraMenuFor = (pages) => PAYGIRA_MENU
   .map((place) => ({ id: place.id, label: place.label, icon: place.icon, tabs: place.pages.filter((page) => pages[page.id]) }))
@@ -94,6 +107,8 @@ function workspaceAccess({ permissions, features, role, featureOn } = {}) {
     bills: inMain("paygira_bills"),
     students: inMain("paygira_org_bills"),
     subscriptions: inMain("paygira_subscriptions"),
+    // Yearly agreements (utils/paygira/agreements.js): they make bills, so they need Bills.
+    agreements: inMain("paygira_bills") && released("paygira_agreements"),
     payments: inMain("paygira_payments", "paygira_record_payments", "paygira_delete_payments"),
     arrears: inMain("paygira_recovery"),
     payouts: inMain("paygira_payouts"),
@@ -131,8 +146,18 @@ function workspaceAccess({ permissions, features, role, featureOn } = {}) {
     paygira: {
       ...paygira,
       any: anyOf(paygira),
-      menu: paygiraMenuFor(paygira),
-      placeOf: paygiraPlaceOf,
+      // The simpler Finance: its four pages, each shown when any of what it holds is allowed.
+      simple: released("finance_simple"),
+      menu: released("finance_simple")
+        ? PAYGIRA_SIMPLE_MENU.filter((place) => ({
+          families: paygira.overview || paygira.students || paygira.arrears,
+          bills: paygira.bills || paygira.subscriptions,
+          // Payments holds both tabs: Payments (money in) and Payouts (staff and vendors).
+          payments: paygira.payments || paygira.payouts,
+          settings: paygira.settings,
+        })[place.id]).map((place) => ({ id: place.id, label: place.label, icon: place.icon, tabs: place.pages, url: place.pages[0].url }))
+        : paygiraMenuFor(paygira),
+      placeOf: released("finance_simple") ? (pageId) => PAYGIRA_SIMPLE_PLACE[pageId] || pageId : paygiraPlaceOf,
             canDeleteBills: inMain("paygira_bills") && inMain("paygira_delete_bills"),
       canSeePayments: inMain("paygira_payments"),
       canRecordPayments: inMain("paygira_record_payments"),

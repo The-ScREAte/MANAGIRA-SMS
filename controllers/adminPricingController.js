@@ -172,6 +172,21 @@ async function pricingGet(req, res) {
       getPlatformFeeSettings(db),
     ]);
     const stripeStatus = await getStripePlatformCredentials(db).catch(() => ({ mode: stripe.mode, issue: "Stripe platform key status could not be checked." }));
+    // What each Stripe mode needs before it can take payments (the same checks as switching).
+    const webhookSet = Boolean(String(process.env.STRIPE_FINANCE_WEBHOOK_SECRET || process.env.STRIPE_CONNECT_WEBHOOK_SECRET || process.env.STRIPE_WEBHOOK_SECRET || "").trim());
+    const stripeReadiness = Object.fromEntries(["test", "live"].map((mode) => {
+      const live = mode === "live";
+      const secret = String((live ? stripe.liveSecretKey : stripe.testSecretKey) || "").trim();
+      const publicKey = String((live ? stripe.livePublicKey : stripe.testPublicKey) || "").trim();
+      const connect = String((live ? process.env.STRIPE_CONNECT_LIVE_SECRET_KEY : process.env.STRIPE_CONNECT_TEST_SECRET_KEY) || process.env.STRIPE_CONNECT_SECRET_KEY || "").trim();
+      const prefix = live ? "sk_live_" : "sk_test_";
+      const checks = [
+        { label: "Secret and publishable keys", ok: Boolean(secret && publicKey && publicKey.startsWith(live ? "pk_live_" : "pk_test_")) },
+        { label: "Platform key for school payouts (Connect)", ok: [connect, secret].some((k) => k.startsWith(prefix)) },
+        { label: "Webhook signing secret", ok: webhookSet, needed: live },
+      ];
+      return [mode, { checks, ready: checks.every((c) => c.ok || c.needed === false) }];
+    }));
     res.render("admin/pricing", {
       title: "Pricing",
       tab: TABS.includes(req.query.tab) ? req.query.tab : "schools",
@@ -205,6 +220,7 @@ async function pricingGet(req, res) {
       stripeMode: stripe.mode,
       stripeKeys: stripe.masked || {},
       stripeStatus,
+      stripeReadiness,
       paymentProvider: provider,
       platformFeePercentage: Number(platformFee.percentage || 0),
       messages: req.flash(),

@@ -4,7 +4,8 @@
   _tiles.push({ href: '/guardian/child/schedule?' + _q, icon: 'schedule', name: 'Schedule' });
   if (locals.showTeachers) _tiles.push({ href: '/guardian/child/teachers?' + _q, icon: 'teachers', name: 'Teachers' });
   if (locals.showLunch) _tiles.push({ href: '/guardian/child/lunch?' + _q, icon: 'lunch', name: 'Lunch' });
-  if (locals.showAlerts) _tiles.push({ href: '/guardian/child/alerts?' + _q, icon: 'notifications', name: 'Alerts' });
+  // This child's bills and payments (alerts are set for every child in Settings › Notifications).
+  if (Array.isArray(locals.allowedFeatures) && allowedFeatures.includes('PayGira')) _tiles.push({ href: '/guardian/paygira?' + _q, icon: 'paygira', name: 'Finance (PayGira)' });
   if (showActivities) {
     _tiles.push({ href: '/guardian/calendar?' + _q, icon: 'calendar', name: 'Calendar' });
     _tiles.push({ href: '/guardian/child/activities?' + _q, icon: 'activities', name: 'Activities', count: 'activities' });

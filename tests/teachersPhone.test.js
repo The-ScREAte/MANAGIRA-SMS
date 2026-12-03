@@ -27,11 +27,10 @@ test("teacher cards: markup has the role pill, More toggle and photo hooks, no i
   assert.ok(js.includes("Escape") && js.includes("aria-expanded"));
 });
 
-test("settings pages: Notifications come before Appearance (parent, student, driver)", () => {
+test("settings pages: Notifications come before Appearance (student, driver); the parent page ends with Notifications", () => {
   const checks = [
     ["views/student/settings.ejs", 'id="notifications"', 'id="appearance"'],
     ["views/driver/settings.ejs", 'id="notifications"', 'id="drvAppearance"'],
-    ["views/guardian/settings.ejs", 'id="notifications"', "ap-card"],
   ];
   for (const [file, notif, appear] of checks) {
     const src = read(file);
@@ -41,6 +40,11 @@ test("settings pages: Notifications come before Appearance (parent, student, dri
     assert.ok(a < b, file + ": notifications must precede appearance");
   }
 });
+test("parent settings: Notifications is the last card", () => {
+  const src = read("views/guardian/settings.ejs");
+  assert.ok(src.indexOf('id="notifications"') > src.indexOf('id="cards"'), "notifications must come after saved cards");
+});
+
 
 test("settings pages: phone rules for the appearance tiles (3 across) and sticky save bar", () => {
   const css = read("public/css/portalsPhone2.css");

@@ -2,9 +2,9 @@
 <link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
 <style>
   .reports-container {
-    max-width: 1500px;
+    max-width: 1240px;
     margin: 0 auto;
-    padding: 18px 16px 28px;
+    padding: 20px 24px 56px;
   }
 
   .reports-hero {
@@ -259,7 +259,7 @@
   .delete-report-form { margin: 0; }
 
   .empty-state { text-align: center; padding: 48px 20px; border: 2px dashed #cbd5e1; border-radius: 14px; background: #fff; }
-  .empty-state-icon { font-size: 40px; margin-bottom: 10px; display: block; }
+  .empty-state-icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 14px; background: #e6efef; color: var(--org-primary-color, #0f5a66); }
   .empty-state h3 { color: #64748b; font-size: 1rem; margin: 0 0 6px; }
   .empty-state p { color: #94a3b8; font-size: 0.85rem; margin: 0 0 14px; }
 
@@ -326,7 +326,7 @@
   }
 
   @media (max-width: 640px) {
-    .reports-container { padding: 12px 10px 22px; }
+    .reports-container { padding: 16px 16px 40px; }
     .reports-hero { padding: 16px; border-radius: 14px; }
     .reports-header { align-items: center; }
     .reports-header-actions { width: auto; }
@@ -463,7 +463,7 @@
           <button type="button" class="report-menu-btn" data-onclick="guardian-reports.2" data-mga0="<%= report.report_id %>" title="Options">&#8942;</button>
           <div class="report-menu-dropdown">
             <form action="/guardian/reports/<%= report.report_id %>/delete" method="POST" class="delete-report-form" data-onsubmit="guardian-reports.3">
-              <button type="submit">&#128465; Delete</button>
+              <button type="submit">Delete</button>
             </form>
           </div>
         </div>
@@ -471,13 +471,13 @@
     <% }); %>
     </div>
     <div class="empty-state" id="reportsNoMatch" style="display:none; margin-top: 10px;">
-      <span class="empty-state-icon">🔎</span>
+      <span class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span>
       <h3>No matching messages.</h3>
       <p>Try a different search word or status.</p>
     </div>
   <% } else { %>
     <div class="empty-state">
-      <span class="empty-state-icon">📋</span>
+      <span class="empty-state-icon" aria-hidden="true"><%- navIcon('messages', 28) %></span>
       <h3>No messages yet.</h3>
       <p><% if (locals.onlyChild) { %>Send a message to start a conversation with <%= onlyChild.firstName || onlyChild.name %>’s teachers.<% } else { %>Send a message to start a conversation with your child's teachers.<% } %></p>
     </div>

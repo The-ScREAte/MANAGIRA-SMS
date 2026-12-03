@@ -350,7 +350,13 @@
         "list_bills"
       ],
       "change": [],
-      "never": "Payments, refunds, payouts, recording or correcting payments, payment settings"
+      "never": "Payments, refunds, payouts, recording or correcting payments, payment settings",
+      "features": [
+        "finance_simple",
+        "paygira_autopay",
+        "paygira_shared_bills",
+        "paygira_agreements"
+      ]
     },
     "website": {
       "read": [

@@ -48,6 +48,7 @@ module.exports = [
           ["<strong>Parent portal</strong>", "Parents", "Their child's page, and <strong>Requests</strong> on the dashboard. See " + link("parent-forms-and-portfolio", "Forms and your child's portfolio")],
           ["<strong>Student portal</strong>", "Students", "Their <strong>Forms</strong> page. See " + link("student-portal", "The student portal")],
           ["<strong>Driver portal</strong>", "Drivers, for students on their bus", "A <strong>Forms</strong> card on the driver's page"],
+          ["<strong>School website</strong>", "Anyone who visits your website", "A button on the website. See " + link("custom-editor-website-forms", "Add a form to your school website")],
         ],
       },
     ],
@@ -505,5 +506,89 @@ module.exports = [
       ["Where do I add a Head Teacher's remark?", "In the Custom editor on Report remarks, select <strong>Add remark</strong>. Report settings has a <strong>+ Add remark</strong> link to the same place."],
     ],
     related: ["custom-editor", "report-card", "report-settings", "report-card-templates"],
+  },
+  {
+    slug: "custom-editor-website-forms",
+    title: "Add a form to your school website",
+    topic: TOPIC,
+    order: 9,
+    summary: "Make a form in the Custom editor, show its button on your school website, and read what visitors send.",
+    tags: ["website form", "public form", "contact form", "school website", "inquiry form", "visitor form", "spam", "custom editor", "button"],
+    who: WHO_BUILD,
+    intro: "A form that lives on your school website lets visitors (families thinking of joining, volunteers, anyone) send you answers without signing in. You make it in the Custom editor, and its button shows on your website.",
+    sections: [
+      {
+        title: "Make the form",
+        steps: [
+          "Go to <strong>Management › Custom editor</strong> and select <strong>Create New Section</strong>, then a blank section.",
+          "Name it, and under <strong>Place</strong> choose <strong>School website</strong>. There are no classes to pick: every visit is one answer.",
+          "Add fields. A website form offers short and long text, number, date, email, phone, dropdown, Yes / No and checklist. File uploads are not offered, so nothing can be uploaded to your school.",
+          "Open <strong>More</strong>. <strong>Show a button on the website</strong> is on; type the <strong>Button text</strong> you want (it uses the form's name if you leave it empty). Keep <strong>Form builders hear when someone sends it</strong> on to get a bell notice.",
+          "Switch the section to <strong>Live</strong> and select <strong>Save</strong>.",
+        ],
+        note: "The button shows in a strip above the footer of your website, whichever design you use. <strong>Management › School website</strong> lists your forms with an <strong>Open</strong> link to try each one.",
+      },
+      {
+        title: "Read the answers",
+        steps: [
+          "In the Custom editor, select the <strong>Answers</strong> icon on the form (or the bell notice).",
+          "Answers are listed newest first, a page at a time. New ones are highlighted.",
+          "Use <strong>Mark read</strong>, <strong>Spam</strong> or <strong>Delete</strong> on an answer, or <strong>Download as CSV</strong> for a spreadsheet (answers marked as spam are left out).",
+        ],
+        note: "Only people with the <strong>Custom Editor</strong> permission can read the answers. They never appear in a classroom or a portal.",
+      },
+      {
+        title: "How spam is kept out",
+        list: [
+          "The page quietly checks that a person is sending it (nothing to click), and each network can send only a few forms an hour.",
+          "A form takes at most 200 answers a day. After that visitors are asked to come back tomorrow, and form builders are told once.",
+          "Only your form's own fields are accepted, every answer has a length limit, and required fields and email, phone, date and number answers are checked.",
+          "Managira never emails the visitor a confirmation, so the form can't be used to send mail to other people. It also keeps only a scrambled version of the visitor's network address, never the address itself.",
+        ],
+      },
+    ],
+    faq: [
+      ["Can a visitor upload a file?", "No. Website forms have no file fields."],
+      ["Why doesn't the button show?", "Check that the section is <strong>Live</strong>, <strong>Place</strong> is <strong>School website</strong>, <strong>Show a button on the website</strong> is on, and your school has the School Website."],
+      ["Will the visitor get an email?", "No. They see a thank-you message on the page."],
+    ],
+    related: ["custom-editor", "custom-editor-answers", "custom-editor-fields"],
+  },
+  {
+    slug: "custom-editor-payments",
+    title: "Take payment on a form",
+    topic: TOPIC,
+    order: 10,
+    summary: "Add a price to a parent or student form (a fee, a lunch, a shirt size) and have each answer become a bill on the child's account.",
+    tags: ["payment field", "form payment", "pay on a form", "lunch order", "shirt sizes", "trip fee", "pay now", "add to bills", "custom editor"],
+    who: WHO_BUILD,
+    intro: "A parent or student form can ask for money. Each answer becomes one bill on that child's account in Finance (PayGira), and the family pays it like any other bill. The amount is always worked out by Managira from the prices you set, never from anything typed into the page.",
+    sections: [
+      {
+        title: "Add a Payment field",
+        steps: [
+          "In the Custom editor, open a form that a <strong>Parent</strong> or <strong>Student</strong> fills in and select <strong>Add field › Payment</strong>.",
+          "Choose <strong>One price</strong> (for example a $12.50 trip fee) or <strong>Price for each choice</strong> (one line per choice, like <em>Medium | 18</em>).",
+          "Tick <strong>Ask how many</strong> if families can order more than one, and set the most they can order.",
+          "Open <strong>More</strong> and under <strong>Take payment</strong> choose <strong>Add to the child's bills</strong>, or <strong>Pay now</strong> (parents only), which takes the parent straight to the payment panel after they send the form.",
+        ],
+        note: "Payment fields are offered only in parent and student forms, and only where your school has Finance (PayGira). A form can have more than one Payment field; the bill is their total.",
+      },
+      {
+        title: "What happens to the bill",
+        list: [
+          "One bill is made for each answer, named after the form. A form that repeats makes one for each period's answer.",
+          "If the family changes their answer before paying anything, the bill changes with it. If they delete it, the bill is cancelled.",
+          "Once any money has been paid on a bill, it never changes. Staff can correct the bill in Finance.",
+          "If staff fill in a paper form for a family, no bill is made.",
+          "Money lands where all your parent payments go, and appears under <strong>Finance (PayGira) › Payments</strong>.",
+        ],
+      },
+    ],
+    faq: [
+      ["Can a family type their own amount?", "No. The amount always comes from the prices you set in the form."],
+      ["Where is the Payment field?", "It shows only in forms that a parent or student fills in, and only once Payments on forms is turned on for your school."],
+    ],
+    related: ["custom-editor", "custom-editor-fields", "paygira-bills"],
   },
 ];

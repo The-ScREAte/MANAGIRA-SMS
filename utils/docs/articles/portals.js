@@ -48,7 +48,7 @@ module.exports = [
         title: "The menu",
         steps: [
           ["Tap the three lines at the top right.", "parent-menu.webp", "The menu opens on the right."],
-          ["Pick a page: <strong>Dashboard</strong>, <strong>School website</strong>, <strong>Activities</strong>, <strong>Calendar</strong>, <strong>Messages</strong>, <strong>PayGira</strong>, <strong>Settings</strong> or <strong>Logout</strong>. <strong>Logout</strong> asks you first."],
+          ["Pick a page: <strong>Dashboard</strong>, <strong>School website</strong>, <strong>Activities</strong>, <strong>Calendar</strong>, <strong>Messages</strong>, <strong>Finance (PayGira)</strong>, <strong>Settings</strong> or <strong>Logout</strong>. <strong>Logout</strong> asks you first."],
         ],
         list: [
           "The bell shows what's new: grades, forms, bus and more. See " + link("parent-notifications-and-settings", "Notifications and settings") + ".",
@@ -65,9 +65,9 @@ module.exports = [
           ["See tests and homework", "Child's page › <strong>Testing Room</strong>", link("parent-tests-and-results", "Tests and results")],
           ["Fill in a form", "<strong>Requests</strong> tab", link("parent-forms-and-portfolio", "Forms and portfolio")],
           ["Message a teacher", "<strong>Messages</strong>", link("parent-messages", "Messages")],
-          ["Pay a bill", "<strong>PayGira</strong>", link("parent-pay-bills", "Pay school bills")],
+          ["Pay a bill", "<strong>Finance (PayGira)</strong>", link("parent-pay-bills", "Pay school bills")],
           ["Track the bus", "<strong>Bus</strong> button on a child's card", link("parent-bus", "The bus")],
-          ["Choose what you hear about", "<strong>Alerts</strong> and <strong>Settings</strong>", link("parent-alerts", "Alerts") + ", " + link("parent-notifications-and-settings", "Settings")],
+          ["Choose what you hear about", "<strong>Settings › Notifications</strong>", link("parent-alerts", "Alerts") + ", " + link("parent-notifications-and-settings", "Settings")],
           ["See a child at another school", "<strong>My Children</strong>", link("parent-children-at-several-schools", "Children at several schools")],
         ],
       },
@@ -133,7 +133,7 @@ module.exports = [
     title: "Your child's page and its tiles",
     topic: "Parent portal",
     order: 3,
-    summary: "One tile for each part of your child's school day: grades, schedule, lunch, alerts, calendar, tests, forms and more.",
+    summary: "One tile for each part of your child's school day: grades, schedule, lunch, bills, calendar, tests, forms and more.",
     tags: ["child page", "tiles", "homework", "parent portal", "view child", "app tiles"],
     who: "Parents and guardians.",
     intro: "Tap <strong>View</strong> on a child's card to open their page. It has a tile for each part of school.",
@@ -154,7 +154,7 @@ module.exports = [
           ["<strong>Schedule</strong>", "The week, class by class.", link("parent-schedule-lunch-and-teachers", "Schedule, lunch and teachers")],
           ["<strong>Teachers</strong>", "Who teaches your child, with a Message button.", link("parent-schedule-lunch-and-teachers", "Schedule, lunch and teachers")],
           ["<strong>Lunch</strong>", "Days with lunch, and a note for the kitchen.", link("parent-schedule-lunch-and-teachers", "Schedule, lunch and teachers")],
-          ["<strong>Alerts</strong>", "Choose what you hear about this child.", link("parent-alerts", "Alerts")],
+          ["<strong>Finance (PayGira)</strong>", "This child's bills, payments and invoices, and paying them.", link("parent-pay-bills", "Pay your child's school bills")],
           ["<strong>Calendar</strong> and <strong>Activities</strong>", "Classes, events, clubs and trips.", link("parent-calendar-and-activities", "Calendar and activities")],
           ["<strong>Homework</strong>", "Homework the teacher shared, with notes and files.", "Below."],
           ["<strong>Testing Room</strong>", "Tests the teacher shared with you.", link("parent-tests-and-results", "Tests and results")],
@@ -499,36 +499,46 @@ module.exports = [
     summary: "See what each child owes, pay a bill or part of it, and get an invoice or receipt.",
     tags: ["pay school fees", "pay a bill", "pay online", "parent payments", "pay in the parent portal", "fees", "tuition", "invoice", "receipt", "outstanding", "parent portal"],
     who: "Parents and guardians, where the school uses PayGira.",
-    intro: "The <strong>PayGira</strong> page lists every bill for all your children in one place.",
+    intro: "The <strong>Finance (PayGira)</strong> page lists every bill for all your children in one place.",
     sections: [
       {
         title: "Find your bills",
         steps: [
-          ["Tap the menu, then <strong>PayGira</strong>.", "parent-paygira.webp", "Totals at the top, then a card for each child."],
-          "The four boxes show <strong>Total billed</strong>, <strong>Total paid</strong>, <strong>Outstanding</strong> and <strong>Available balance</strong> (credit you can use), for all children together.",
-          "Under them, each child's card lists their bills with the amount left, how much is paid and a badge such as <strong>Paid</strong>, <strong>Partial</strong> or <strong>Pending</strong>.",
+          ["Tap the menu, then <strong>Finance (PayGira)</strong>."],
+          "At the top you see <strong>Total due</strong> and <strong>Pay next bill</strong>.",
+          "Under it, each child's bills show with <strong>Pay</strong> and <strong>Invoice</strong>. On a bill shared with another parent it says <strong>Your part: 50%</strong> (or whatever your share is), and you pay only that part.",
+          "<strong>Show paid bills</strong> lists the ones already paid.",
+          "On a child's page, the <strong>Finance (PayGira)</strong> tile opens the same page for that child alone: their bills, payments and what they owe.",
         ],
       },
       {
         title: "Pay a bill",
         steps: [
-          ["Tap <strong>Pay</strong> on the bill (<strong>Pay dates</strong> on a bill that repeats)."],
-          ["Check the <strong>Amount</strong>. You can pay part of a bill by typing less. Choose <strong>Pay with</strong> and follow the steps."],
-          "When the payment goes through, the bill and your totals update.",
+          ["Tap <strong>Pay</strong> on the bill, or <strong>Pay next bill</strong>."],
+          "Choose how to pay and follow the steps.",
+          "When the payment goes through, the bill and your total update.",
         ],
-        note: "Which ways to pay you see depends on your school. It can offer a card, other online ways and paying at the school office (cash). If the school takes cards, you can also save one in <strong>Settings</strong> for faster payments.",
+        note: "Which ways to pay you see depends on your school: a card, a bank account, and others. <strong>Saved cards</strong> opens your saved cards in <strong>Settings</strong>.",
       },
       {
-        title: "Invoice and receipt",
-        text: "Tap the small page icon beside a bill for its <strong>invoice</strong>, or a <strong>receipt</strong> after you have paid. <strong>Recent Payments</strong> at the bottom lists your payments.",
+        title: "Automatic payments",
+        text: "Where your school offers it, the automatic payments card lets you pay each bill on its due date with a saved card. You get a receipt by email. If a card is declined it is tried again twice, 3 days apart, and you are emailed. If your school requires automatic payments, only the office can turn it off.",
+      },
+      {
+        title: "Payment history, invoices and agreements",
+        steps: [
+          "<strong>Invoice</strong> beside a bill opens its invoice. Your payment history lists your latest 5 payments with receipts, and <strong>Show all</strong> lists the rest.",
+          "A yearly agreement from your school appears in <strong>Requests</strong> and on this page. Choose how to pay, type your name and sign. See <a href=\"/legal/user-documentation/paygira-yearly-agreements\">Yearly agreements</a>.",
+        ],
       },
     ],
     faq: [
-      ["Why does my child's card say Outstanding?", "It is what is still owed for that child's bills."],
       ["I paid in cash at the office.", "The school records it, and it shows here when they do."],
+      ["I paid by bank transfer. Why does the bill still show as owed?", "Choose <strong>Bank transfer</strong>, send the money using the details shown, then tap <strong>I sent the transfer</strong>. The school is told at once, and the bill shows as paid as soon as the school sees the money and records it."],
+      ["Why don't I see Affirm, Afterpay or Klarna?", "Pay-over-time options only appear for amounts they accept (for example, Affirm from $35)."],
       ["Is my card number kept?", "Only the last 4 digits are stored and shown."],
     ],
-    related: ["set-up-paygira-bills-collections-and-guardian-payments", "parent-notifications-and-settings", "parent-portal"],
+    related: ["set-up-paygira-bills-collections-and-guardian-payments", "paygira-autopay-and-split-bills", "parent-notifications-and-settings", "parent-portal"],
   },
   {
     slug: "parent-alerts",
@@ -541,22 +551,13 @@ module.exports = [
     intro: "Alerts tell you when something matters, such as a low score or an absence. You choose what and how.",
     sections: [
       {
-        title: "Alerts for one child",
+        title: "Set your alerts",
         steps: [
-          ["On your child's page, tap <strong>Alerts</strong>."],
-          ["The page lists alerts under <strong>Academics</strong>, <strong>Attendance</strong> and <strong>Bus</strong>. Each row has a switch for <strong>In Managira</strong>, <strong>Email</strong>, <strong>Text message</strong> and <strong>Weekly briefing</strong>.", "parent-alerts.webp", "Switches for each alert."],
-          "Turn on the ways you want. A row with nothing on is off.",
+          ["Open <strong>Settings</strong> from the menu and open <strong>Notifications</strong>."],
+          "Under <strong>Alerts</strong>, tap your child's name. Each child has their own list, under <strong>Academics</strong>, <strong>Attendance</strong> and <strong>Bus</strong>. Each row has a switch for <strong>In Managira</strong>, <strong>Email</strong>, <strong>Text message</strong> and <strong>Weekly briefing</strong>. A row with nothing on is off.",
           "For <strong>Needs improvement</strong> and <strong>Happy news</strong>, type the percentage that sets it off.",
           "Tap <strong>Save notifications</strong>. The button turns on once you change something.",
         ],
-      },
-      {
-        title: "Alerts for all your children",
-        steps: [
-          ["Open <strong>Settings</strong> from the menu and open <strong>Notifications</strong>. The same list is there, and what you save applies to every child.", "parent-settings-notifications.webp", "The same alerts in Settings, with the school's emails under them."],
-          ["On a child's Alerts page, the switch <strong>Use my alerts for all my children</strong> goes on while that child follows your common choices. Turn it off to set different alerts for just that child."],
-        ],
-        tip: "A child's own alerts replace your common ones for that child. Turn the switch on again to go back.",
       },
       {
         title: "What each alert means",
@@ -572,8 +573,8 @@ module.exports = [
       },
     ],
     faq: [
-      ["I don't see an Alerts tile.", "Your school keeps alerts off for your child's class. Ask the school office."],
-      ["I get a report card email I didn't ask for.", "Report cards and bus notices were always sent. Turn them off in Alerts."],
+      ["I don't see a child under Notifications.", "Your school keeps alerts off for that child's class. Ask the school office."],
+      ["I get a report card email I didn't ask for.", "Report cards and bus notices were always sent. Turn them off in Settings › Notifications."],
     ],
     related: ["parent-notifications-and-settings", "notifications-and-alerts", "weekly-briefing"],
   },
@@ -599,7 +600,7 @@ module.exports = [
       {
         title: "Open Settings",
         steps: [
-          ["Tap the menu, then <strong>Settings</strong>.", "parent-settings.webp", "Appearance first, then Profile, Notifications and Saved cards."],
+          ["Tap the menu, then <strong>Settings</strong>. It's one list: <strong>Profile</strong>, <strong>Saved cards</strong>, <strong>Appearance</strong> and <strong>Notifications</strong>. Tap a row to open it.", "parent-settings.webp", "Settings: one list of rows."],
           ["<strong>Appearance</strong>: choose <strong>Light</strong>, <strong>Classic</strong> or <strong>Dark</strong>. It changes at once, just for you."],
         ],
       },
@@ -613,7 +614,7 @@ module.exports = [
       {
         title: "Notifications and saved cards",
         list: [
-          "<strong>Notifications</strong>: one list for alerts and emails, saved with one button. See " + link("parent-alerts", "Alerts") + ".",
+          "<strong>Notifications</strong> (last): your alerts for all your children, each child's own alerts under their name, then emails, saved with one button. See " + link("parent-alerts", "Alerts") + ".",
           "<strong>Saved cards</strong>: cards for paying school bills. It says if your school doesn't take cards. See " + link("parent-pay-bills", "Pay school bills") + ".",
         ],
       },

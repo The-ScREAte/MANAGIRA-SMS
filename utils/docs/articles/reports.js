@@ -223,7 +223,7 @@ module.exports = [
         text: "The report card can carry a table of the student's bills and payments, so families see what is owed.",
         steps: [
           ["Open <strong>What prints on report cards</strong>, then <strong>Advanced</strong>. Under <strong>Fees</strong>, check <strong>Show fees and payments</strong>.", "reports-settings-fees-zoom.webp", "Fees, under Advanced."],
-          ["Choose <strong>Fill in from PayGira</strong> to take bills and payments from " + link("paygira-overview", "PayGira") + ", or <strong>Type it in</strong> to type the fees yourself."],
+          ["Choose <strong>Fill in from PayGira</strong> to take bills and payments from " + link("set-up-paygira-bills-collections-and-guardian-payments", "PayGira") + ", or <strong>Type it in</strong> to type the fees yourself."],
           ["With <strong>Fill in from PayGira</strong>, beside <strong>Bills</strong> choose <strong>Past</strong>, the dates (<strong>From</strong> … <strong>to</strong>), then tick the figures to print: <strong>Total billed</strong>, <strong>Total paid</strong>, <strong>Balance owed</strong>, <strong>Arrears</strong>, <strong>Overdue bills</strong> and <strong>Last payment date</strong>. Or choose <strong>Coming</strong> and either <strong>Link to create the bill</strong> or <strong>Name the bill</strong>."],
           ["With <strong>Type it in</strong>, select <strong>+ Add a column</strong> for each fee and type its name and amount (the same for all students); <strong>Apply to other classes</strong> adds it to other classes and <strong>×</strong> removes it. Use <strong>+ Add a total</strong> to add fees up (<strong>Fees in this total</strong>). <strong>Preview</strong> shows the result."],
           ["Select <strong>Save</strong>."],

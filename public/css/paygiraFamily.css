@@ -1,0 +1,119 @@
+/* The parent's Finance page: automatic payments, agreements to sign, and the agreement page
+   (views/partials/paygiraFamily.ejs, views/guardian/agreement.ejs). The school's colour leads. */
+.pgf-sign, .pgf-auto {
+  display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 14px 16px;
+  border: 1px solid var(--pg-border, rgba(15, 23, 42, .12)); border-radius: 14px; background: var(--pg-surface, #fff);
+}
+.pgf-sign { border-color: color-mix(in srgb, var(--org-primary-color, #01535b) 35%, transparent); background: color-mix(in srgb, var(--org-primary-color, #01535b) 5%, var(--pg-surface, #fff)); }
+.pgf-icon {
+  flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--org-primary-color, #01535b); background: color-mix(in srgb, var(--org-primary-color, #01535b) 10%, transparent);
+}
+.pgf-icon svg { width: 22px; height: 22px; }
+.pgf-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.pgf-body strong { font-size: .98rem; color: var(--pg-text, #111827); }
+.pgf-body p { margin: 0; font-size: .86rem; line-height: 1.45; color: var(--pg-muted, #6b7280); }
+.pgf-body p b { color: var(--pg-text, #111827); }
+.pgf-head { display: flex; align-items: center; gap: 8px; }
+.pgf-state { padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; background: #eef2f6; color: #475569; }
+.pgf-auto.is-on .pgf-state { background: #dcfce7; color: #166534; }
+.pgf-next { color: var(--pg-text, #111827) !important; }
+.pgf-ask { color: var(--org-primary-color, #01535b) !important; font-weight: 600; }
+.pgf-warn { color: #b45309 !important; font-weight: 600; }
+.pgf-actions { flex: 0 0 auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.pgf-btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 16px; border-radius: 10px;
+  border: 1px solid var(--pg-border, rgba(15, 23, 42, .16)); background: var(--pg-surface, #fff); color: var(--pg-text, #111827);
+  font: 600 .86rem/1 inherit; text-decoration: none; cursor: pointer; white-space: nowrap; margin: 0;
+}
+.pgf-btn.is-primary { background: var(--org-primary-color, #01535b); border-color: var(--org-primary-color, #01535b); color: #fff; }
+.pgf-btn.is-primary:hover { background: var(--org-primary-hover, #014a51); }
+.pgf-btn.is-quiet { border-color: transparent; background: transparent; color: var(--pg-muted, #6b7280); }
+.pgf-btn:focus-visible, .pgf-dlg button:focus-visible, .pgf-card:has(input:focus-visible) { outline: 2px solid var(--org-primary-color, #01535b); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .pgf-sign, .pgf-auto { flex-wrap: wrap; }
+  .pgf-actions { width: 100%; justify-content: stretch; }
+  .pgf-actions .pgf-btn { flex: 1 1 0; }
+}
+
+/* The turn-on window (the shared pop-up look, public/css/dialogs.css). The parent pages colour every
+   button; these keep the window's own look. */
+html body .pgf-dlg .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+html body .pgf-dlg .dlg-head h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--pg-text, #111827); }
+html body .pgf-dlg .dlg-close {
+  flex: 0 0 32px; width: 32px; height: 32px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center; background: transparent !important; color: var(--pg-muted, #6b7280) !important; box-shadow: none;
+}
+html body .pgf-dlg .dlg-close:hover { background: rgba(15, 23, 42, .06) !important; color: var(--pg-text, #111827) !important; }
+html body .pgf-dlg .dlg-foot > .dlg-btn { background: var(--pg-surface, #fff) !important; color: var(--pg-text, #111827) !important; border: 1px solid var(--pg-border, rgba(15, 23, 42, .16)) !important; box-shadow: none; }
+html body .pgf-dlg .dlg-foot > .dlg-btn--primary { background: var(--org-primary-color, #01535b) !important; border-color: var(--org-primary-color, #01535b) !important; color: #fff !important; }
+html body .pgf-dlg .dlg-foot > .dlg-btn--primary.dlg-danger { background: #b91c1c !important; border-color: #b91c1c !important; color: #fff !important; margin-right: 0; order: 0; }
+.pgf-dlg .dlg-btn[disabled] { opacity: .6; cursor: default; }
+.pgf-dlg-lead { margin: 0 0 10px; font-weight: 600; color: var(--pg-text, #111827); }
+.pgf-cards { display: grid; gap: 8px; }
+.pgf-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--pg-border, rgba(15, 23, 42, .14)); border-radius: 10px; cursor: pointer; }
+.pgf-card:has(input:checked) { border-color: var(--org-primary-color, #01535b); box-shadow: 0 0 0 1px var(--org-primary-color, #01535b) inset; }
+.pgf-card input { accent-color: var(--org-primary-color, #01535b); margin: 0; }
+.pgf-card span { display: grid; gap: 2px; font-size: .88rem; }
+.pgf-card small { color: var(--pg-muted, #6b7280); font-size: .76rem; }
+.pgf-newcard { margin-top: 10px; }
+.pgf-card-element { padding: 12px; border: 1px solid var(--pg-border, rgba(15, 23, 42, .16)); border-radius: 10px; background: #fff; }
+.pgf-note { margin: 10px 0 0; font-size: .8rem; line-height: 1.45; color: var(--pg-muted, #6b7280); }
+.pgf-said { margin: 10px 0 0; font-size: .84rem; color: #b91c1c; }
+
+/* Shared bills on the bill rows */
+.pgf-share { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: #eef2ff; color: #3730a3; }
+
+/* The agreement page */
+.ag-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .ag-grid { grid-template-columns: 1fr; } }
+.ag-card { padding: 18px 20px; border: 1px solid var(--pg-border, rgba(15, 23, 42, .12)); border-radius: 16px; background: var(--pg-surface, #fff); display: grid; gap: 12px; }
+.ag-card h2 { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--pg-text, #111827); }
+.ag-child { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--pg-border, rgba(15, 23, 42, .08)); }
+.ag-child strong { font-size: .92rem; }
+.ag-line { display: flex; justify-content: space-between; gap: 12px; font-size: .88rem; color: var(--pg-muted, #6b7280); font-variant-numeric: tabular-nums; }
+.ag-line span:last-child { color: var(--pg-text, #111827); }
+.ag-line.is-discount span:last-child { color: #15803d; }
+.ag-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.ag-total b { font-size: 1.35rem; }
+.ag-note { margin: 0; font-size: .82rem; line-height: 1.5; color: var(--pg-muted, #6b7280); white-space: pre-line; }
+.ag-form { display: grid; gap: 12px; }
+.ag-plans { display: grid; gap: 8px; }
+.ag-plan { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border: 1px solid var(--pg-border, rgba(15, 23, 42, .14)); border-radius: 12px; cursor: pointer; }
+.ag-plan:has(input:checked) { border-color: var(--org-primary-color, #01535b); box-shadow: 0 0 0 1px var(--org-primary-color, #01535b) inset; }
+.ag-plan input { margin-top: 3px; accent-color: var(--org-primary-color, #01535b); }
+.ag-plan span { display: grid; gap: 2px; }
+.ag-plan small { color: var(--pg-muted, #6b7280); font-size: .8rem; }
+.ag-label { font-size: .84rem; font-weight: 600; color: var(--pg-text, #111827); }
+.ag-input { height: 42px; padding: 0 12px; border: 1px solid var(--pg-border, rgba(15, 23, 42, .2)); border-radius: 10px; font: inherit; font-size: 1rem; }
+.ag-input:focus { outline: 2px solid var(--org-primary-color, #01535b); outline-offset: 1px; }
+.ag-agree { display: flex; gap: 8px; align-items: flex-start; font-size: .86rem; line-height: 1.45; color: var(--pg-text, #111827); }
+.ag-agree input { margin-top: 3px; accent-color: var(--org-primary-color, #01535b); }
+.ag-wide { width: 100%; height: 44px; font-size: .95rem; }
+.ag-done { display: flex; gap: 12px; align-items: center; }
+.ag-done p { margin: 2px 0 0; color: var(--pg-muted, #6b7280); font-size: .88rem; }
+.ag-check { flex: 0 0 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #dcfce7; color: #15803d; }
+.ag-check svg { width: 22px; height: 22px; }
+.ag-chosen { margin: 0; font-size: .9rem; }
+.ag-dates { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ag-dates li { display: flex; justify-content: space-between; font-size: .88rem; padding: 7px 10px; border-radius: 8px; background: var(--pg-bg, #f6f7f9); font-variant-numeric: tabular-nums; }
+
+/* Small switches on the parent's Finance page (Automatic payments; Use my balance in the pay window). */
+.pgf-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; margin-left: auto; cursor: pointer; font-size: .86rem; font-weight: 600; color: #0f172a; }
+.pgf-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.pgf-switch input + span { position: relative; flex: 0 0 auto; width: 30px; height: 18px; border-radius: 999px; background: #c5cfd1; transition: background .15s; }
+.pgf-switch input + span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.pgf-switch input:checked + span { background: var(--org-primary-color, #01535b); }
+.pgf-switch input:checked + span::after { transform: translateX(12px); }
+.pgf-switch input:disabled + span { opacity: .5; cursor: default; }
+.pgf-switch input:focus-visible + span { outline: 2px solid var(--org-primary-color, #01535b); outline-offset: 2px; }
+.pgf-head .pgf-switch { margin-left: auto; }
+.pgv2-use-balance { margin-left: 0; }
+#pgApplyBalanceBtn[hidden] { display: none !important; }
+
+/* The automatic-payments pop-up slides in from the right like the Pay window, under the app header. */
+html body .dlg-overlay.pgf-dlg { top: var(--pgf-top, 64px); align-items: stretch; justify-content: flex-end; padding: 0; }
+html body .pgf-dlg .dlg { width: min(440px, 100%); max-width: 440px; height: 100%; max-height: none; border-radius: 0; display: flex; flex-direction: column; animation: pgfDrawerIn .26s cubic-bezier(.22, 1, .36, 1); }
+html body .pgf-dlg .dlg-body { flex: 1 1 auto; overflow-y: auto; }
+@keyframes pgfDrawerIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { html body .pgf-dlg .dlg { animation: none; } }

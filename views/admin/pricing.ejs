@@ -296,6 +296,11 @@
 
   <%# ----------------------------------------------------------------- Payment settings %>
   <div class="ap-panel" data-ap-panel="payments"<%= tab === 'payments' ? '' : ' hidden' %>>
+    <% if (stripeMode === 'live') { %>
+      <div class="ap-banner ap-banner--live" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><div><strong>Payments are live.</strong> Parents pay schools with real cards and bank accounts.</div></div>
+    <% } else { %>
+      <div class="ap-banner ap-banner--test" role="status"><i class="fa-solid fa-flask" aria-hidden="true"></i><div><strong>Test mode is on for every school.</strong> No real money moves: only Stripe's test cards work, and parents can't pay for real until you switch to Live.</div></div>
+    <% } %>
     <div class="ap-two">
       <section class="ah-card ap-card" aria-labelledby="apGateway">
         <div class="ap-card__head"><div><h2 class="ah-card__title" id="apGateway">Gateway</h2><p class="ap-card__sub">Which payment provider schools pay through.</p></div></div>
@@ -323,25 +328,28 @@
         </form>
       </section>
 
-      <section class="ah-card ap-card" aria-labelledby="apStripe">
+      <section class="ah-card ap-card ap-stripe" aria-labelledby="apStripe">
         <div class="ap-card__head">
-          <div><h2 class="ah-card__title" id="apStripe">Stripe</h2><p class="ap-card__sub">Test or live. Keys come from the server's settings.</p></div>
+          <div><h2 class="ah-card__title" id="apStripe">Stripe</h2><p class="ap-card__sub">One switch for every school. Keys come from the server's settings.</p></div>
           <span class="ah-bill <%= stripeMode === 'live' ? 'ah-bill--green' : 'ah-bill--amber' %>"><%= stripeMode === 'live' ? 'Live' : 'Test' %></span>
         </div>
-        <form action="/admin/updateStripeSettings" method="POST" data-ah-ajax class="ap-stack">
-          <label class="ahb-field">
-            <span class="ahb-label">Mode</span>
-            <select name="stripe_mode" class="ahb-input">
-              <option value="test" <%= stripeMode !== 'live' ? 'selected' : '' %>>Test</option>
-              <option value="live" <%= stripeMode === 'live' ? 'selected' : '' %>>Live</option>
-            </select>
-          </label>
-          <dl class="ah-dl ap-keys">
-            <dt>Live keys</dt><dd><%= stripeKeys.liveSecretKey && stripeKeys.livePublicKey ? 'Set' : 'Missing' %></dd>
-            <dt>Test keys</dt><dd><%= stripeKeys.testSecretKey && stripeKeys.testPublicKey ? 'Set' : 'Missing' %></dd>
-            <dt>Connect payments</dt><dd><%= stripeStatus && stripeStatus.issue ? stripeStatus.issue : 'Ready' %></dd>
-          </dl>
-          <div class="ap-card__foot"><span></span><button type="submit" class="ah-btn ah-btn--primary"><i class="fa-solid fa-check" aria-hidden="true"></i> Save</button></div>
+        <form action="/admin/updateStripeSettings" method="POST" data-ah-ajax class="ap-stack" data-ap-stripe data-current="<%= stripeMode === 'live' ? 'live' : 'test' %>">
+          <div class="ap-modes" role="radiogroup" aria-label="Stripe mode">
+            <% [['test', 'Test', 'Test cards only. No real money moves.'], ['live', 'Live', 'Real cards and bank accounts.']].forEach(function (m) { var r = (stripeReadiness || {})[m[0]] || { checks: [], ready: false }; %>
+              <label class="ap-mode<%= stripeMode === m[0] || (m[0] === 'test' && stripeMode !== 'live') ? ' is-on' : '' %>">
+                <input type="radio" name="stripe_mode" value="<%= m[0] %>" <%= (m[0] === 'live' ? stripeMode === 'live' : stripeMode !== 'live') ? 'checked' : '' %>>
+                <span class="ap-mode__name"><%= m[1] %> <% if (!r.ready) { %><em class="ap-mode__warn">Not ready</em><% } %></span>
+                <span class="ap-mode__desc"><%= m[2] %></span>
+                <ul class="ap-checks">
+                  <% r.checks.forEach(function (c) { %>
+                    <li class="<%= c.ok ? 'is-ok' : (c.needed === false ? 'is-opt' : 'is-no') %>"><i class="fa-solid <%= c.ok ? 'fa-circle-check' : (c.needed === false ? 'fa-circle-minus' : 'fa-circle-xmark') %>" aria-hidden="true"></i> <%= c.label %><%= !c.ok && c.needed === false ? ' (needed for Live)' : '' %></li>
+                  <% }) %>
+                </ul>
+              </label>
+            <% }) %>
+          </div>
+          <% if (stripeStatus && stripeStatus.issue) { %><p class="ap-note ap-note--warn"><%= stripeStatus.issue %></p><% } %>
+          <div class="ap-card__foot"><span class="ap-note">Each school connects its own Stripe account in Finance › Settings; payments go straight to it.</span><button type="submit" class="ah-btn ah-btn--primary" data-ap-stripe-save disabled><i class="fa-solid fa-check" aria-hidden="true"></i> Switch mode</button></div>
         </form>
       </section>
 

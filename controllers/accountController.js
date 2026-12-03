@@ -4532,7 +4532,7 @@ const accountController = {
         });
       }
 
-      if (orgRow.is_hub_member) {
+      if (orgRow.is_hub_member && !req.forPayouts) {
         return res.status(400).json({
           success: false,
           message: "Hub-managed billing accounts cannot add cards here.",
@@ -4649,7 +4649,7 @@ const accountController = {
         });
       }
 
-      if (orgRow.is_hub_member) {
+      if (orgRow.is_hub_member && !req.forPayouts) {
         return res.status(400).json({
           success: false,
           message: "Hub-managed billing accounts cannot add cards here.",
@@ -4733,6 +4733,7 @@ const accountController = {
       // A school that owes a failed payment gets it tried again on the new card, in the
       // background, so the person never waits for it (and never twice at once: one charge per school).
       Promise.resolve().then(async () => {
+        if (orgRow.is_hub_member) return; // the hub pays this school's plan: its cards are for payouts
         const owed = await db.query(
           `SELECT 1 FROM billing_invoices WHERE organization_id = $1 AND status = 'failed' AND paid_at IS NULL LIMIT 1`,
           [orgId]
@@ -4785,30 +4786,33 @@ const accountController = {
           .json({ success: false, message: "Missing required parameters." });
       }
 
-      await db.query(
-        "UPDATE stored_cards SET is_primary = false WHERE organization_id = $1",
-        [orgId]
-      );
-
+      // One statement: exactly one active card is primary, however many clicks arrive at once
+      // (two separate updates left two primaries when they interleaved). Nothing changes when the
+      // card isn't this school's.
       const updateResult = await db.query(
-        "UPDATE stored_cards SET is_primary = true WHERE organization_id = $1 AND authorization_code = $2 RETURNING authorization_code",
+        `UPDATE stored_cards SET is_primary = (authorization_code = $2)
+          WHERE organization_id = $1
+            AND EXISTS (SELECT 1 FROM stored_cards s WHERE s.organization_id = $1 AND s.authorization_code = $2 AND s.is_active = true)
+          RETURNING authorization_code, is_primary`,
         [orgId, authorizationCode]
       );
 
-      if (updateResult.rows.length === 0) {
+      if (!updateResult.rows.some((r) => r.is_primary)) {
         return res.status(404).json({
           success: false,
           message: 'Card not found for this organization.',
         });
       }
 
+      // Billing names the card it charges, so Stripe's own "default card" is only kept in step,
+      // best effort: a failure there must not report the change (already saved) as failed.
       if (orgRow.billing_provider === "stripe" && orgRow.stripe_customer_id) {
         const stripe = await getStripeClient(db);
         await stripe.customers.update(orgRow.stripe_customer_id, {
           invoice_settings: {
             default_payment_method: authorizationCode,
           },
-        });
+        }).catch((error) => console.warn("[set-primary] Stripe default card not updated:", error.message));
       }
 
       res.json({ success: true, message: 'Primary card updated.' });
@@ -4968,7 +4972,11 @@ const accountController = {
         }
 
         const stripe = await getStripeClient(db);
-        await stripe.paymentMethods.detach(authorizationCode);
+        // A card Stripe no longer has (removed there, or never attached) is still removed here.
+        await stripe.paymentMethods.detach(authorizationCode).catch((error) => {
+          if (error && (error.code === "resource_missing" || /No such PaymentMethod|not attached/i.test(String(error.message)))) return null;
+          throw error;
+        });
 
         await db.query(
           `UPDATE stored_cards
@@ -4996,17 +5004,19 @@ const accountController = {
           );
         }
 
-        if (orgRow.stripe_customer_id) {
+        // The card is already removed here: telling Stripe which card is now the default is best
+        // effort (a failure there must not report the removal as failed).
+        if (orgRow.stripe_customer_id && nextCardCode) {
           await stripe.customers.update(orgRow.stripe_customer_id, {
             invoice_settings: {
               default_payment_method: nextCardCode,
             },
-          });
+          }).catch((error) => console.warn("[remove-card] default card at Stripe not updated:", error.message));
         }
 
         return res.json({
           success: true,
-          message: "Card removed successfully.",
+          message: "Card removed.",
         });
       }
 
@@ -7578,7 +7588,10 @@ const accountController = {
       });
 
       const publicSiteAppearance = await require("../utils/publicSiteAppearance").getPublicSiteAppearance(db, organizationId);
+      // Forms made in the Custom editor that live on the website (feature public_forms); null while off.
+      const publicForms = await require("../utils/publicForms").summary(db, organizationId).catch(() => null);
       res.render("account/managePublicContent", {
+        publicForms,
         registrationStatus,
         websiteOverview,
         schoolEmails,
@@ -11127,7 +11140,7 @@ const accountController = {
     } catch (err) {
       console.error('[StripeConnect] Onboard error:', err.message);
       req.flash('error', getStripeConnectOnboardingErrorMessage(err));
-      return res.redirect('/account/settings?section=billing');
+      return res.redirect('/account/settings/finance?section=settings');
     }
   },
 
@@ -11156,13 +11169,13 @@ const accountController = {
       if (isComplete) {
         req.flash('success', 'Your Stripe account is connected! Payments from parents will now be sent to your school.');
       } else {
-        req.flash('info', 'Almost there — Stripe may still need a few more details from you. You can complete setup from the Payout Accounts tab anytime.');
+        req.flash('info', 'Almost there — Stripe may still need a few more details from you. Finish it any time from Finance (PayGira) › Settings.');
       }
-      return res.redirect('/account/settings?section=billing&tab=payout');
+      return res.redirect('/account/settings/finance?section=settings');
     } catch (err) {
       console.error('[StripeConnect] Return error:', err.message);
-      req.flash('info', 'Stripe onboarding step completed. Check your Payout Accounts tab.');
-      return res.redirect('/account/settings?section=billing&tab=payout');
+      req.flash('info', 'Stripe step done. Check Finance (PayGira) › Settings.');
+      return res.redirect('/account/settings/finance?section=settings');
     }
   },
 

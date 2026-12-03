@@ -64,6 +64,9 @@ const REDIRECTS = {
   "email-other-notifications-reference": "email-notifications-reference",
   "promoting-repetition-graduation": "promote-students-and-manage-graduation",
   "invite-schools-into-a-hub-and-manage-multi-school-oversight": "school-districts-education-hubs",
+  "paygira-overview": "set-up-paygira-bills-collections-and-guardian-payments",
+  "paygira-overdue-balances": "paygira-student-ledger",
+  "paygira-pay-staff-and-vendors": "paygira-payments-arrears-and-payouts",
   "collection-through-paygira": "set-up-paygira-bills-collections-and-guardian-payments",
 };
 

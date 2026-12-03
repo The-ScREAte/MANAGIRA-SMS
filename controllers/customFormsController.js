@@ -149,6 +149,11 @@ async function editorPage(req, res, db) {
       icons: cf.ICONS,
       answerIcons: cf.ANSWER_ICONS,
       remarks: remarks ? { slots: remarks.slots, template: cf.remarksSection(remarks) } : null,
+      // A section can live on the school website (feature public_forms).
+      publicForms: await require("../utils/publicForms").ready(db) && require("../utils/publicForms").featureOn(organizationId),
+      // Payment fields and Take payment (feature form_payments).
+      formPayments: await require("../utils/formPayments").offered(db, organizationId),
+      websiteTypes: [...cf.WEBSITE_TYPES],
       drawer,
       addField: drawer && String(req.query.addField || "") === "1",
       // Lunch is built into attendance: the library doesn't offer a lunch count.
@@ -164,6 +169,12 @@ async function saveSectionApi(req, res, db) {
   try {
     const organizationId = orgOf(req);
     const { builtin, ...body } = req.body || {}; // the built-in section is never made from the editor
+    if (body.filledBy === "website" && !(await require("../utils/publicForms").ready(db) && require("../utils/publicForms").featureOn(organizationId))) {
+      return fail(res, 400, "Forms on the school website aren't available for your school yet.");
+    }
+    if ((Array.isArray(body.fields) && body.fields.some((f) => f && f.type === "payment")) && !(await require("../utils/formPayments").offered(db, organizationId))) {
+      return fail(res, 400, "Payments on forms aren't available for your school yet.");
+    }
     const saved = await cf.saveSection(db, organizationId, body, resolveActor(req).id);
     if (!saved) return fail(res, 404, "That section no longer exists.");
     if (saved.error) return fail(res, 400, saved.error);
@@ -428,7 +439,14 @@ async function portalSave(req, res, db, student, audience) {
   if (result.error) return fail(res, result.status || 400, result.error);
   await cf.afterSave(db, { organizationId, section, student, saver })
     .catch((error) => console.error("[Custom forms] notice:", error.message));
-  return res.json({ success: true, entry: result.entry });
+  // A form that takes payment: the bill made for this answer (and, for "Pay now", where to pay it).
+  const bill = result.payment || null;
+  const fp = require("../utils/formPayments");
+  return res.json({
+    success: true, entry: result.entry,
+    ...(bill && bill.failed ? { notice: "Your answers were saved, but the bill could not be made. Please send it again." } : {}),
+    ...(bill && bill.billed ? { pay: { url: bill.url || null, amount: bill.amount }, notice: fp.noticeFor(bill) } : {}),
+  });
 }
 
 async function portalUpload(req, res, db, student, audience) {

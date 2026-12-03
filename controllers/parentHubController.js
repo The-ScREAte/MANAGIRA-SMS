@@ -286,8 +286,8 @@ module.exports = {
   alerts: guard(withChild(async (req, res, db, child) => {
     const see = await parentsSeeChild(db, req.session.organizationId, child.id);
     if (!require("../utils/alertRules").featureOn(req.session.organizationId) || see.alerts === false) return backToDashboard(req, res);
-    res.set("Cache-Control", "private, no-store");
-    res.render("guardian/childAlerts", { title: "Alerts", child });
+    // A child's alerts live in Settings › Notifications now (each child opens to their own).
+    return res.redirect(`/guardian/settings?alerts=${child.id}#notifications`);
   })),
 
   activities: guard(withChild(async (req, res, db, child) => {

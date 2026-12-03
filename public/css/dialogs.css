@@ -75,9 +75,7 @@ html body :is(.modal-card > h2, .modal-header h2, .modal-header h3, .modal-title
 html body :is([role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog, [class*="modal"], [class*="-dialog"],
   [class*="__panel"], [class*="drawer"], .fin-sheet, .ux-panel, .rp-panel, .ed-panel, .dlg)
   :is(button, a, [role="button"], span):is(.modal-close, [class*="-close"], [class*="__close"], [class*="__x"],
-  [aria-label="Close"], [aria-label="Close panel"], [aria-label="Close dialog"], .dlg-close):not([class*="closed"]):not([class*="close-all"])
-  /* close buttons that carry the word "Close" keep their size */
-  :not(.mgds__x):not(.delivery-modal-close):not(.fit-modal-close) {
+  [aria-label="Close"], [aria-label="Close panel"], [aria-label="Close dialog"], .dlg-close):not([class*="closed"]):not([class*="close-all"]):not(.mgds__x):not(.delivery-modal-close):not(.fit-modal-close) {
   box-sizing: border-box;
   width: 32px !important;
   height: 32px !important;

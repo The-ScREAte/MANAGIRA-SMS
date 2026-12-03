@@ -1,0 +1,91 @@
+/* Finance › Bills (feature finance_simple). Shared pieces live in financeSimple.css. */
+.fs.fb { padding-top: 0; }
+.fb-table td:first-child { min-width: 220px; }
+.fb-table .fs-bar { width: 140px; }
+.fs-tag.fb-cancelled { background: var(--fs-bad-bg); color: var(--fs-bad); }
+.fb-table tbody tr[data-open] { cursor: pointer; }
+.fb-table tbody tr:focus-visible { outline: 2px solid var(--fs-brand); outline-offset: -2px; }
+.fb-paid { color: var(--fs-good); }
+.fs-drawer .fs-label { font-size: .7rem; font-weight: 700; color: var(--fs-muted); letter-spacing: .05em; text-transform: uppercase; }
+.fs-drawer .fs-flash { margin: 0; padding: 10px 14px; border-radius: 10px; font-size: .86rem; font-weight: 600; }
+.fs-drawer .fs-flash.is-bad { background: var(--fs-bad-bg); color: var(--fs-bad); }
+.fs-drawer .fs-muted, .fs-drawer small { color: var(--fs-muted); }
+.fs-drawer .fs-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fs-drawer .fs-num { border: 1px solid var(--fs-line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.fs-drawer .fs-num span { display: block; color: var(--fs-muted); font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.fs-drawer .fs-num b { font-size: 1.15rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fs-drawer .fs-num.is-good b { color: var(--fs-good); } .fs-drawer .fs-num.is-bad b { color: var(--fs-bad); }
+.fs-drawer .fs-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--fs-brand-soft); color: var(--fs-brand); font-size: .66rem; font-weight: 700; }
+.fs-drawer .fs-link { color: var(--fs-brand); font-weight: 600; background: none; border: 0; padding: 0; margin: 0; font: inherit; cursor: pointer; width: auto; height: auto; box-shadow: none; }
+.fs-drawer .fs-btn.is-quiet { border-color: transparent; background: transparent; color: var(--fs-muted); }
+.fs-drawer .fs-opt { min-height: 0; }
+.fs-drawer .fs-x { font-size: 20px; }
+
+.fb-sub { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--fs-line); border-radius: 12px; background: var(--fs-soft); }
+.fb-sub[hidden], .fb-pick[hidden], .fb-inline[hidden], [data-hide-for][hidden] { display: none; }
+.fb-pick { display: grid; gap: 6px; margin-top: 6px; }
+.fb-pick input[type="search"], .fb-sub input, .fb-sub select, .fb-sub textarea, .fb-more input:not([type="checkbox"]), .fb-more select, .fb-more textarea, .fb-inline input, .fb-inline select {
+  height: 38px; border: 1px solid var(--fs-line); border-radius: 9px; padding: 0 10px; margin: 0; font: inherit; font-size: .88rem; background: #fff; color: var(--fs-fg); min-width: 0;
+}
+.fb-sub textarea, .fb-more textarea { height: auto; padding: 8px 10px; width: 100%; }
+.fb-pick-list { max-height: 190px; overflow: auto; border: 1px solid var(--fs-line); border-radius: 10px; background: #fff; display: grid; align-content: start; }
+.fb-pick-list.is-short { max-height: 150px; }
+.fb-pick-list > p { margin: 0; padding: 12px; font-size: .84rem; }
+.fb-item { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-bottom: 1px solid var(--fs-line); cursor: pointer; font-size: .86rem; margin: 0; }
+.fb-item:last-child { border-bottom: 0; }
+.fb-item:hover { background: var(--fs-soft); }
+.fb-item input { margin: 0; width: 16px; height: 16px; flex: 0 0 16px; accent-color: var(--fs-brand); }
+.fb-item small { margin-left: auto; color: var(--fs-muted); font-size: .74rem; }
+.fb-check { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; margin: 0; cursor: pointer; }
+.fb-check input { margin: 0; width: 16px; height: 16px; accent-color: var(--fs-brand); }
+.fb-checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.fb-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.fb-inline input { flex: 1 1 140px; } .fb-inline select { flex: 1 1 160px; }
+.fb-part, .fb-fee { display: grid; grid-template-columns: 90px minmax(0, 1fr) 110px; gap: 8px; align-items: center; font-size: .84rem; }
+.fb-fee { grid-template-columns: minmax(0, 1fr) 90px 110px 32px; }
+.fb-fees, .fb-parts { display: grid; gap: 8px; }
+@media (max-width: 520px) { .fb-part { grid-template-columns: 70px minmax(0, 1fr) 90px; } .fb-fee { grid-template-columns: minmax(0, 1fr) 80px; } .fb-fee select { grid-column: 1; } }
+.fb-more { border: 1px solid var(--fs-line); border-radius: 12px; }
+.fb-more > summary { cursor: pointer; padding: 11px 14px; font-weight: 600; font-size: .86rem; color: var(--fs-brand); list-style: none; }
+.fb-more > summary::-webkit-details-marker { display: none; }
+.fb-more > summary::after { content: "▾"; float: right; color: var(--fs-muted); }
+.fb-more[open] > summary::after { content: "▴"; }
+.fb-more-body { display: grid; gap: 14px; padding: 4px 14px 14px; }
+.fb-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--fs-line); background: var(--fs-bad-bg); color: var(--fs-bad); font-size: .86rem; font-weight: 600; }
+.fb-ask[hidden] { display: none; }
+.fb-ask-btns { display: flex; gap: 8px; }
+.fs-drawer [hidden] { display: none !important; }
+.fs-head-text { text-align: left; }
+.fs-head h1 { text-align: left; }
+.fb .fs-tools { align-items: center; }
+.fb .fs-tools input[type="search"] { flex: 1 1 200px; width: auto; min-width: 160px; }
+.fb .fs-tools select { width: auto; flex: 0 0 auto; min-width: 0; max-width: 100%; }
+.fb .fs-seg { flex: 0 0 auto; max-width: 100%; overflow-x: auto; }
+.fs .fb-table + * , .fb .fs-seg button { white-space: nowrap; }
+.fb-table tbody tr:nth-child(even) { background: transparent; }
+.fb-table tbody tr[data-open]:hover { background: var(--fs-soft); }
+.fb-form .fs-field > label, .fb-form .fs-label { font-size: 12px; font-weight: 700; color: var(--fs-muted); letter-spacing: .05em; text-transform: uppercase; margin: 0; }
+.fb-form .fs-field > label small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.fb-form .fs-field { gap: 6px; }
+.fb .fs-seg { flex: 0 0 auto; overflow: visible; max-width: none; }
+.fb .fs-seg button { padding: 0 12px; width: auto; flex: 0 0 auto; }
+@media (max-width: 700px) { .fb .fs-seg { overflow-x: auto; max-width: 100%; } }
+.fs.fb { grid-template-columns: minmax(0, 1fr); }
+.fb-form .fs-field > label.fb-check { font-size: .86rem; font-weight: 500; color: var(--fs-fg); letter-spacing: 0; text-transform: none; }
+.fb-check { white-space: nowrap; width: auto; }
+.fb-checks { align-items: center; }
+.fb-check { justify-content: flex-start; }
+.fb-cancel-link { margin: 10px 0 0; text-align: center; }
+.fb-cancel-link .fs-link { width: auto; display: inline; margin: 0; background: none; border: 0; padding: 0; height: auto; font-size: .8rem; }
+.fb-cancel-link[hidden], #fbCancelled[hidden] { display: none; }
+.fb-form #fbHow { display: flex; width: 100%; overflow: hidden; }
+.fb-form #fbHow button { flex: 1 1 auto; padding: 0 6px; }
+
+/* Discount preview on New bill (feature finance_discounts) */
+.fb-disc { margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; background: #f2f7f7; font-size: .85rem; display: grid; gap: 4px; }
+.fb-disc-line { display: flex; justify-content: space-between; gap: 12px; }
+.fb-disc-line .n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Phones: the type filter fills the row and every choice stays visible. */
+@media (max-width: 520px) { .fb .fs-seg { display: flex; width: 100%; } .fb .fs-seg button { flex: 1 1 auto; padding: 0 8px; } }
+.fb-table td .fs-bar { margin-bottom: 4px; }
+html body .fb-form .fs-field > span.fs-label { font-size: 14px; }

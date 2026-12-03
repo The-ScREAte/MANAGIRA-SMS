@@ -34,7 +34,8 @@ function origins(env, miraOrigin) {
 function directives({ env = process.env, miraOrigin = "", nonce = "" } = {}) {
   const storage = storageHosts(env);
   const mira = origins(env, miraOrigin);
-  const stripe = ["https://js.stripe.com"];
+  // Stripe.js and Stripe Connect's embedded account screens (the school's Stripe in a pop-up).
+  const stripe = ["https://js.stripe.com", "https://connect-js.stripe.com"];
   const paystack = ["https://js.paystack.co", "https://checkout.paystack.com"];
   const maps = ["https://tile.openstreetmap.org", "https://a.tile.openstreetmap.org", "https://b.tile.openstreetmap.org", "https://c.tile.openstreetmap.org", "https://tiles.openfreemap.org", "https://a.basemaps.cartocdn.com", "https://b.basemaps.cartocdn.com", "https://c.basemaps.cartocdn.com", "https://d.basemaps.cartocdn.com"];
   const list = {
@@ -42,10 +43,10 @@ function directives({ env = process.env, miraOrigin = "", nonce = "" } = {}) {
     "script-src": ["'self'", nonce ? `'nonce-${nonce}'` : "'unsafe-inline'", ...CDNS, ...stripe, "https://js.paystack.co", "https://connect.facebook.net"],
     "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", ...CDNS],
     "font-src": ["'self'", "data:", "https://fonts.gstatic.com", ...CDNS],
-    "img-src": ["'self'", "data:", "blob:", "https://managira.com", ...storage, "https://flagcdn.com", "https://www.gstatic.com", "https://i.ytimg.com", ...maps, ...CDNS, "https://js.stripe.com", "https://www.facebook.com"],
+    "img-src": ["'self'", "data:", "blob:", "https://managira.com", ...storage, "https://flagcdn.com", "https://www.gstatic.com", "https://i.ytimg.com", ...maps, ...CDNS, "https://js.stripe.com", "https://*.stripe.com", "https://www.facebook.com"],
     "media-src": ["'self'", "blob:", "data:", ...storage],
-    "connect-src": ["'self'", ...mira, ...storage, "https://nominatim.openstreetmap.org", "https://tiles.openfreemap.org", "https://api.bigdatacloud.net", "https://ipapi.co", "https://ipwho.is", "https://api.stripe.com", "https://checkout.paystack.com", "https://api.paystack.co", "https://www.facebook.com", "https://connect.facebook.net", ...CDNS],
-    "frame-src": ["'self'", ...mira, "https://www.youtube.com", "https://www.youtube-nocookie.com", "https://player.vimeo.com", "https://maps.google.com", "https://www.google.com", "https://docs.google.com", "https://js.stripe.com", "https://hooks.stripe.com", "https://checkout.paystack.com", "https://www.facebook.com", "https://web.facebook.com", ...storage],
+    "connect-src": ["'self'", ...mira, ...storage, "https://nominatim.openstreetmap.org", "https://tiles.openfreemap.org", "https://api.bigdatacloud.net", "https://ipapi.co", "https://ipwho.is", "https://api.stripe.com", "https://connect-js.stripe.com", "https://checkout.paystack.com", "https://api.paystack.co", "https://www.facebook.com", "https://connect.facebook.net", ...CDNS],
+    "frame-src": ["'self'", ...mira, "https://www.youtube.com", "https://www.youtube-nocookie.com", "https://player.vimeo.com", "https://maps.google.com", "https://www.google.com", "https://docs.google.com", "https://js.stripe.com", "https://connect-js.stripe.com", "https://hooks.stripe.com", "https://checkout.paystack.com", "https://www.facebook.com", "https://web.facebook.com", ...storage],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
     "object-src": ["'none'"],

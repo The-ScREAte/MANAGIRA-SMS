@@ -257,9 +257,21 @@
             </label>
             <label class="as-field">Application fee<input type="number" min="0" step="0.01" name="price" value="<%= Number(org.public_registration_price) > 0 ? org.public_registration_price : '' %>" placeholder="0 (free)" /></label>
           </div>
+          <% if (locals.payments) { %>
+          <div class="as-paystatus <%= payments.connected ? 'is-on' : 'is-off' %>">
+            <span><%= payments.connected ? 'Application fees are paid online to your ' + payments.provider + ' account.' : 'To charge an application fee online, set up payments first.' %></span>
+            <a class="as-btn" href="/account/settings/finance?section=settings" target="_blank" rel="noopener" data-no-spa><%= payments.connected ? 'Payment settings' : 'Set up payments' %> ↗</a>
+          </div>
+          <% } %>
           <p class="as-flash as-flash--error" id="asDatesNeeded" role="status" hidden style="margin:12px 0 0">Set when applications open and close.</p>
           <div class="as-actions"><button type="submit" class="as-btn as-btn--primary">Save online admission</button></div>
         </form>
+        <style>
+          .as-paystatus { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; font-size: .88rem; }
+          .as-paystatus.is-on { background: #f0fdf4; color: #14532d; }
+          .as-paystatus.is-off { background: #fffbeb; color: #78350f; }
+          .as-paystatus .as-btn { flex: 0 0 auto; }
+        </style>
         <script nonce="<%= locals.cspNonce || '' %>">
           (function () {
             var f = document.getElementById('asDatesNeeded'); if (!f) return;
@@ -271,6 +283,34 @@
         </script>
       </div>
     </div>
+    <% if (canAdmissions) { %>
+    <%# What the online application asks: always-asked fields and the school's own (onApplication), edited
+        with the same dialog as Student fields. %>
+    <div class="as-card" id="asAppCard" style="margin-top:16px">
+      <div class="as-card__head">
+        <div><h2>Application form</h2></div>
+        <div class="as-tools">
+          <a class="as-btn" href="/common/publicRegister?organizationId=<%= organizationId %>" target="_blank" rel="noopener">Preview ↗</a>
+          <button type="button" class="as-btn as-btn--primary" data-as-add-app>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add field
+          </button>
+        </div>
+      </div>
+      <div class="as-card__body">
+        <div class="as-appstd"><span>Always asked</span><div class="as-chips"><% standardFields.application.forEach((f) => { %><span><%= f %></span><% }) %></div></div>
+        <div class="as-list" id="asAppList"></div>
+      </div>
+    </div>
+    <style>
+      .as-appstd { display: grid; gap: 8px; padding: 0 0 12px; margin-bottom: 4px; border-bottom: 1px solid var(--as-line, #e5e7eb); }
+      .as-appstd > span { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+      #asAppList .as-grip, #asAppList .as-row__where { display: none; }
+      #asAppList .as-row { grid-template-columns: minmax(0, 1fr) minmax(0, 160px) auto 36px; }
+      @media (max-width: 640px) { #asAppList .as-row { grid-template-columns: minmax(0, 1fr) auto 36px; } #asAppList .as-row__type { display: none; } }
+      #asAppList:empty::before { content: "No fields of your own yet. Add one to ask families more."; display: block; padding: 14px 2px; color: #64748b; font-size: .88rem; }
+    </style>
+    <% } %>
   </section>
   <% } %>
 
@@ -575,6 +615,49 @@
   });
 
   root.querySelector('[data-as-add]').addEventListener('click', () => fieldDialog(null));
+  // ---------- the Application form card (Online admission tab) ----------
+  const appList = document.getElementById('asAppList');
+  function renderApp() {
+    if (!appList) return;
+    appList.innerHTML = fields.filter((f) => f.onApplication && f.status === 'active').map((f) => rowHtml(f)
+      .replace('<button type="button" role="menuitem" data-edit>', (f.onStudentForm ? '<button type="button" role="menuitem" data-app-off>' + ICON.archive + 'Remove from application</button>' : '') + '<button type="button" role="menuitem" data-edit>')).join('');
+  }
+  const _drawList = render;
+  render = function () { _drawList(); renderApp(); };
+  const addApp = root.querySelector('[data-as-add-app]');
+  if (addApp) addApp.addEventListener('click', () => { const was = filter; filter = 'all'; fieldDialog(null); filter = was; });
+  if (appList) appList.addEventListener('click', async (e) => {
+    const mb = e.target.closest('[data-menu]');
+    if (mb) {
+      const menu = mb.parentNode.querySelector('.as-menu');
+      const was = menu.classList.contains('is-open');
+      appList.querySelectorAll('.as-menu.is-open').forEach((m) => m.classList.remove('is-open'));
+      if (!was) menu.classList.add('is-open');
+      return;
+    }
+    const row = e.target.closest('[data-field]');
+    const f = row && fields.find((x) => x.id === Number(row.dataset.field));
+    if (!f) return;
+    try {
+      if (e.target.closest('[data-edit]')) return fieldDialog(f);
+      if (e.target.closest('[data-app-off]')) {
+        await call(`/common/admissionSettings/fields/${f.id}`, {
+          label: f.label, type: f.type, options: (f.options || []).join('\n'), helpText: f.helpText || '', width: f.width || '',
+          required: f.required, onStudentForm: f.onStudentForm, section: secOf(f), onApplication: false,
+        });
+        toast('Removed from the application');
+        return render();
+      }
+      const status = e.target.closest('[data-status]');
+      if (status) { await call(`/common/admissionSettings/fields/${f.id}/status`, { status: status.dataset.status }); toast('Field is now obsolete'); return render(); }
+      if (e.target.closest('[data-delete]')) {
+        if (!await window.appConfirm(`Delete "${f.label}"? No one has answered it yet.`)) return;
+        await call(`/common/admissionSettings/fields/${f.id}/delete`);
+        toast('Field deleted');
+        return render();
+      }
+    } catch (err) { toast(err.message); render(); }
+  });
   const closeMenus = () => list.querySelectorAll('.as-menu.is-open').forEach((m) => { m.classList.remove('is-open'); const t = m.parentNode.querySelector('[data-menu]'); if (t) t.setAttribute('aria-expanded', 'false'); });
   document.addEventListener('click', (e) => { if (!e.target.closest('.as-menuwrap')) closeMenus(); });
   list.addEventListener('click', async (e) => {

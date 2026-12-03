@@ -2520,11 +2520,29 @@
             </div>
             <div class="mpc-admission__actions">
               <a class="mpc-btn-ghost" href="/common/publicRegister?organizationId=<%= organizationId %>" target="_blank" rel="noopener">Preview form</a>
-              <% if (_canAdmissionSettings) { %><a class="mpc-btn-ghost mpc-btn-ghost--brand" href="/common/admissions?panel=online-admission-settings&page=%2Fcommon%2FadmissionSettings&label=Admission%20Settings" target="_top">Admission settings</a><% } %>
+              <% if (_canAdmissionSettings) { %><a class="mpc-btn-ghost mpc-btn-ghost--brand" href="/common/admissions?panel=online-admission-settings&page=%2Fcommon%2FadmissionSettings&label=Admission%20Settings" target="_blank" rel="noopener" data-no-spa>Admission settings</a><% } %>
             </div>
           </div>
         </div>
 
+
+        <% if (typeof publicForms !== 'undefined' && publicForms) { %>
+        <!-- Public forms: made in the Custom editor (Lives in: School website); shown here as a status line. -->
+        <div class="content-container mpc-admission" id="mpcPublicForms">
+          <div class="mpc-admission__row">
+            <span class="mpc-admission__icon" aria-hidden="true"><i class="fa-solid fa-clipboard-list"></i></span>
+            <div class="mpc-admission__text">
+              <strong>Forms <span class="mpc-pill <%= publicForms.some((f) => f.live && f.button) ? 'is-on' : 'is-off' %>"><%= publicForms.filter((f) => f.live && f.button).length %> on the website</span></strong>
+              <% if (!publicForms.length) { %><span>Make a form in the Custom editor and choose “School website”. Its button shows here once it is live.</span>
+              <% } else { %><span><% publicForms.forEach((f, i) => { %><%= i ? ' · ' : '' %><%= f.name %> (<%= f.live && f.button ? 'on' : 'off' %><%= f.fresh ? ', ' + f.fresh + ' new' : '' %>)<% }) %></span><% } %>
+            </div>
+            <div class="mpc-admission__actions">
+              <% publicForms.filter((f) => f.live && f.button).slice(0, 3).forEach((f) => { %><a class="mpc-btn-ghost" href="<%= f.url %>" target="_blank" rel="noopener">Open <%= f.name %></a><% }) %>
+              <a class="mpc-btn-ghost mpc-btn-ghost--brand" href="/common/management?panel=custom-forms&page=%2Fcommon%2Fcustom-forms&label=Custom%20editor" target="_top" data-no-spa>Custom editor</a>
+            </div>
+          </div>
+        </div>
+        <% } %>
   <% } %>
 </div>
 

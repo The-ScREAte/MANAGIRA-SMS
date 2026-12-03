@@ -377,7 +377,7 @@
         var nextField = form.querySelector('input[name="next"]');
         if (nextField) body.set('next', nextField.value);
         var abort = window.AbortController ? new AbortController() : null;
-        var timer = setTimeout(function () { if (abort) abort.abort(); }, 15000);
+        var timer = setTimeout(function () { if (abort) abort.abort(); }, 12000);
         fetch('/account/login/continue', { method: 'POST', credentials: 'same-origin', signal: abort ? abort.signal : undefined, headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: body })
           .then(function (answer) { clearTimeout(timer); return answer.json(); })
           .then(function (data) {
@@ -391,8 +391,9 @@
           .catch(function () {
             clearTimeout(timer);
             submit.disabled = false;
-            // Too slow: say so and let the person try again; any other failure falls back to a full page load.
-            if (abort && abort.signal.aborted) { if (window.showAuthTooLong) window.showAuthTooLong(); return; }
+            // Too slow or failed: carry on as a normal page load (the server answers the same step as a
+            // page), with the loading screen, instead of telling the person to start again.
+            if (window.showAuthLoader) window.showAuthLoader('Checking your email');
             form.submit();
           });
       }

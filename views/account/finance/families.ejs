@@ -1,0 +1,77 @@
+<%
+  var _tools = '<select id="ffPeriod" class="ff-period-select" aria-label="Term">' + periodOptions.map(function (o) { return '<option value="' + o.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"' + (o.value === periodValue ? ' selected' : '') + '>' + String(o.label).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('') + '</select>';
+  if (can.bills) _tools += '<a class="fs-btn is-primary" href="/account/settings/finance?section=bills&new=1" data-fs-go>+ New bill</a>';
+%>
+<%- include('_head', { pageTitle: pageTitle, pageSub: pageSub, pageTools: _tools }) %>
+<link rel="stylesheet" href="<%= assetUrl('/css/financeFamilies.css') %>">
+<div class="fs ff" id="ffRoot">
+
+  <div class="fs-nums" id="ffNums"></div>
+  <div class="fs-attn" id="ffAttn" aria-label="Needs attention"></div>
+
+  <div class="fs-tools">
+    <input type="search" id="ffSearch" placeholder="Search student, parent or ID" aria-label="Search">
+    <div class="fs-seg" id="ffSeg" role="group" aria-label="Show">
+      <button type="button" data-seg="owes" aria-pressed="true">Owes</button>
+      <button type="button" data-seg="overdue" aria-pressed="false">Overdue</button>
+      <button type="button" data-seg="paid" aria-pressed="false">Paid</button>
+      <button type="button" data-seg="all" aria-pressed="false">All</button>
+    </div>
+    <select id="ffClass" aria-label="Class"><option value="">All classes</option></select>
+    <div class="ff-more" id="ffMore">
+      <button type="button" class="fs-btn" id="ffMoreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button>
+      <div class="ff-menu" id="ffMenu" role="menu" hidden></div>
+    </div>
+  </div>
+
+  <div class="ff-aging" id="ffAging" hidden aria-label="How late"></div>
+
+  <div class="fs-bulk" id="ffBulk" hidden>
+    <b id="ffBulkCount"></b>
+    <button type="button" class="fs-link" id="ffSelectAll" hidden></button>
+    <span class="ff-spacer"></span>
+    <% if (can.request) { %><button type="button" class="fs-btn" id="ffBulkRequest">Email a payment request</button><% } %>
+    <button type="button" class="fs-btn is-quiet" id="ffBulkDownload">Download</button>
+    <button type="button" class="fs-btn is-quiet" id="ffBulkClear">Clear</button>
+  </div>
+
+  <div class="fs-tablebox">
+    <table class="fs-table ff-table" id="ffTable">
+      <thead><tr>
+        <th class="ff-check"><input type="checkbox" id="ffCheckAll" aria-label="Select this page"></th>
+        <th><button type="button" class="ff-sort" data-sort="n">Student</button></th>
+        <th class="ff-hide-sm">Class</th>
+        <th class="n ff-hide-sm"><button type="button" class="ff-sort" data-sort="b">Billed</button></th>
+        <th class="n ff-hide-sm"><button type="button" class="ff-sort" data-sort="p">Paid</button></th>
+        <th class="n"><button type="button" class="ff-sort" data-sort="o">Owes</button></th>
+        <th><button type="button" class="ff-sort" data-sort="d">Status</button></th>
+      </tr></thead>
+      <tbody id="ffBody"><tr><td colspan="7" class="fs-muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <div id="ffPager"></div>
+</div>
+
+<%# The student's side panel %>
+<aside class="fs-drawer ff-drawer" id="ffStudent" hidden role="dialog" aria-modal="true" aria-labelledby="ffStudentName">
+  <header>
+    <div><h2 id="ffStudentName">Student</h2><p id="ffStudentSub"></p></div>
+    <button type="button" class="fs-x" data-fs-close aria-label="Close">&times;</button>
+  </header>
+  <div class="fs-body" id="ffStudentBody"></div>
+  <div class="fs-foot" id="ffStudentFoot"></div>
+</aside>
+
+<%# More: one panel for the less common things %>
+<aside class="fs-drawer ff-drawer" id="ffPanel" hidden role="dialog" aria-modal="true" aria-labelledby="ffPanelTitle">
+  <header>
+    <div><h2 id="ffPanelTitle"></h2><p id="ffPanelSub"></p></div>
+    <button type="button" class="fs-x" data-fs-close aria-label="Close">&times;</button>
+  </header>
+  <div class="fs-body" id="ffPanelBody"></div>
+  <div class="fs-foot" id="ffPanelFoot"></div>
+</aside>
+
+<script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="ffData"><%- JSON.stringify(data) %></script>
+<%- include('_foot') %>
+<script src="<%= assetUrl('/js/financeFamilies.js') %>" defer></script>
