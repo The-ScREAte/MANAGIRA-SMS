@@ -882,9 +882,8 @@ async function sendEmailSafely(mailOptions, context = "Email") {
         // Standard transactional-mail headers. We deliberately do NOT set X-Priority /
         // Importance / Priority: those are spam/Promotions signals on Gmail and Outlook.
         "X-Entity-Ref-ID": `managira-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        // A sign-in code (`personal: true`) leaves these out: they mark mail as machine-sent, and
-        // Gmail filed codes under Updates, where the phone never notified.
-        ...(mailOptions.personal ? {} : { "X-Auto-Response-Suppress": "All", "Auto-Submitted": "auto-generated" }),
+        // No Auto-Submitted / X-Auto-Response-Suppress on any email: they mark mail as machine-sent,
+        // and Gmail filed it under Updates, where the phone never notified.
       };
       // Only optional emails offer an unsubscribe, and it really works (RFC 8058 one-click).
       const link = category ? unsubscribeUrl(recipient, category.key) : null;
