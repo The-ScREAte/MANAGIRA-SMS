@@ -10,7 +10,10 @@ const db = require("../config/db");
 const R = require("../utils/reportLinkCodes");
 const messaging = require("../controllers/guardianMessagingController");
 
-test("60 parallel wrong guesses get at most 5 looks at the code, then the link is locked", async () => {
+const LOCAL_DB = /127\.0\.0\.1:55432|localhost:55432/.test(process.env.DB_CONNECTION_STRING || "");
+const DB_SKIP = LOCAL_DB ? false : "needs the local test database (:55432)";
+
+test("60 parallel wrong guesses get at most 5 looks at the code, then the link is locked", { skip: DB_SKIP }, async () => {
   const link = `SECTEST${Date.now() % 1e6}`.slice(0, 12);
   const salt = "ab12cd";
   await db.query("DELETE FROM report_link_codes WHERE link_code = $1", [link]);
@@ -30,7 +33,7 @@ test("60 parallel wrong guesses get at most 5 looks at the code, then the link i
   }
 });
 
-test("a lock that ran out starts a fresh count", async () => {
+test("a lock that ran out starts a fresh count", { skip: DB_SKIP }, async () => {
   const link = `SECTST2${Date.now() % 1e5}`.slice(0, 12);
   await db.query("DELETE FROM report_link_codes WHERE link_code = $1", [link]);
   await db.query("INSERT INTO report_link_codes (link_code, organization_id, code_hash, salt) VALUES ($1, 63, $2, 'zz')", [link, R.hashCode("123456", "zz")]);

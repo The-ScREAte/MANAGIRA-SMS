@@ -15,6 +15,9 @@ for (const m of ["../utils/guardianMessaging", "../controllers/guardianMessaging
 const controller = require("../controllers/guardianMessagingController");
 const db = require("../config/db");
 
+const LOCAL_DB = /127\.0\.0\.1:55432|localhost:55432/.test(process.env.DB_CONNECTION_STRING || "");
+const DB_SKIP = LOCAL_DB ? false : "needs the local test database (:55432)";
+
 const root = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 
@@ -90,7 +93,7 @@ async function cleanup() {
   await db.query("DELETE FROM delivery_audit_history WHERE organization_id = 63 AND event_name = 'mailroom_send' AND metadata::text LIKE '%MRTEXT-%'");
 }
 
-test("a text to a class: bad and missing numbers are skipped, a shared number once, a failure can be sent again", async () => {
+test("a text to a class: bad and missing numbers are skipped, a shared number once, a failure can be sent again", { skip: DB_SKIP }, async () => {
   await cleanup();
   const keys = await fixtures();
   try {

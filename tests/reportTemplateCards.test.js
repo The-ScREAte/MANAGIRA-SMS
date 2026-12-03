@@ -27,6 +27,9 @@ delete require.cache[require.resolve("../utils/reportPdf")];
 const { ensureReportPdfLinks, layoutTitleFor, recordLayout } = require("../utils/reportPdf");
 const messaging = require("../controllers/guardianMessagingController");
 
+const LOCAL_DB = /127\.0\.0\.1:55432|localhost:55432/.test(process.env.DB_CONNECTION_STRING || "");
+const DB_SKIP = LOCAL_DB ? false : "needs the local test database (:55432)";
+
 function fakeDb(templateTitle) {
   const calls = [];
   return {
@@ -78,7 +81,7 @@ test("recording the layout never fails a post when the column isn't there yet", 
   await recordLayout(db, { organizationId: 63, classId: 1, termId: 1, studentIds: [1], layoutTitle: "x" });
 });
 
-test("a text carries Managira's short link to the template PDF, never the storage address", async () => {
+test("a text carries Managira's short link to the template PDF, never the storage address", { skip: DB_SKIP }, async () => {
   const { Pool } = require("pg");
   const pool = new Pool({ connectionString: process.env.DB_CONNECTION_STRING || "postgres://postgres@127.0.0.1:55432/postgres", max: 2 });
   const { createShortLink, resolveShortLink } = require("../utils/shortLink");

@@ -2732,7 +2732,7 @@
     #actionsBar .actions-menu-toggle { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: none; width: 38px; height: 38px; padding: 0; align-items: center; justify-content: center; }
     #actionsBar .actions-menu-toggle svg { display: block; margin: auto; }
     /* On a wide screen the actions sit right in the bar as icon buttons; the Actions menu is for small screens. */
-    @media (min-width: 769px) {
+    @media screen {
         #actionsBar .desktop-actions-trigger { display: none !important; }
         #actionsBar .desktop-actions-popup { display: block; }
         #actionsBar .desktop-actions-menu { position: static !important; display: flex !important; flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 6px; min-width: 0; max-width: none; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; opacity: 1; visibility: visible; transform: none; }
@@ -2744,22 +2744,21 @@
         #actionsBar .desktop-actions-menu .qa-hint, #actionsBar .desktop-actions-menu .qa-text { display: none; }
     }
     @media (max-width: 768px) {
-        #actionsBar { padding: 8px; }
-        #actionsBar .actions-menu-toggle { display: inline-flex; }
-        #actionsBar .search-box { flex: 1 1 auto; max-width: none; min-width: 0; }
-        #actionsBar .actions-mobile-controls { margin-right: 0; width: 100%; display: grid !important; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-        #actionsBar .actions-mobile-controls .search-box { grid-column: 2 / 4 !important; grid-row: 1 !important; }
-        #actionsBar .actions-mobile-controls .actions-menu-toggle { grid-column: 1; grid-row: 1; }
-        #actionsBar .actions-mobile-controls .select-all-checkbox { grid-column: 1 / 3 !important; grid-row: 2 !important; justify-content: flex-start; }
-        #actionsBar .actions-mobile-controls .qa-count { grid-column: 3; grid-row: 2; }
+        /* Same icon buttons as on a wide screen, in one row (no hamburger, no words). */
+        #actionsBar { padding: 8px; display: flex !important; flex-direction: row !important; flex-wrap: wrap; justify-content: flex-start !important; align-items: center; gap: 8px; }
+        #actionsBar .actions-menu-toggle { display: none !important; }
+        #actionsBar.collapsed .actions-left, #actionsBar.collapsed .actions-right { display: flex !important; }
+        #actionsBar .actions-left, #actionsBar .actions-right { margin: 0 !important; justify-content: flex-start; }
+        #actionsBar .actions-mobile-controls { margin-right: 0; width: 100%; display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+        #actionsBar .actions-mobile-controls .search-box { grid-column: 1 / 3 !important; grid-row: 1 !important; max-width: none; min-width: 0; }
+        #actionsBar .actions-mobile-controls .select-all-checkbox { grid-column: 1 !important; grid-row: 2 !important; justify-content: flex-start; }
+        #actionsBar .actions-mobile-controls .qa-count { grid-column: 2; grid-row: 2; }
         #actionsBar .search-box input { height: 40px; font-size: 16px; padding-left: 36px; }
-        #actionsBar .actions-left { display: block; width: 100%; }
-        #actionsBar .desktop-actions-popup { width: 100%; }
-        #actionsBar .desktop-actions-trigger { display: none; }
-        #actionsBar .desktop-actions-menu { position: static; display: flex; width: 100%; max-width: none; min-width: 0; padding: 4px; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: none; background: #fff; }
-        #actionsBar .qa-item { min-height: 44px; }
-        #actionsBar .actions-right { width: 100%; display: block; }
-        #actionsBar .actions-right .btn { width: 100%; }
+        #actionsBar .actions-left { width: auto; flex: 0 0 auto; }
+        #actionsBar .desktop-actions-popup { width: auto; }
+        #actionsBar .desktop-actions-menu .qa-item { width: 44px; height: 44px; min-height: 44px; }
+        #actionsBar .actions-right { width: auto; flex: 1 1 120px; min-width: 0; }
+        #actionsBar .actions-right .btn { width: 100%; height: 44px; min-height: 44px; justify-content: center; }
     }
 
     /* The overall line says how it was worked out; a total can print with what it's out of. */
