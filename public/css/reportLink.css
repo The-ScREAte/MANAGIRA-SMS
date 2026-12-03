@@ -1,0 +1,19 @@
+/* The page a family sees when they open a report card link (views/public/reportLink.ejs).
+   Phone first, nothing else to load. */
+.rl-body { margin: 0; min-height: 100vh; background: #f3f5f7; color: #111827; font: 16px/1.5 Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; align-items: flex-start; justify-content: center; padding: 24px 16px; box-sizing: border-box; }
+.rl-card { width: 100%; max-width: 420px; background: #fff; border: 1px solid rgba(15, 23, 42, .08); border-radius: 14px; padding: 24px 20px; box-sizing: border-box; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); margin-top: 8vh; }
+.rl-school { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.rl-logo { width: 48px; height: 48px; object-fit: contain; border-radius: 10px; flex: none; }
+.rl-school-name { font-size: 15px; font-weight: 600; color: #374151; overflow-wrap: anywhere; }
+.rl-title { margin: 0 0 8px; font-size: 22px; line-height: 1.25; font-weight: 700; }
+.rl-text { margin: 0 0 18px; color: #4b5563; font-size: 15px; }
+.rl-label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px; }
+.rl-input { display: block; width: 100%; box-sizing: border-box; height: 56px; padding: 0 14px; font-size: 28px; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #111827; }
+.rl-input:focus { outline: 2px solid #01535b; outline-offset: 1px; border-color: #01535b; }
+.rl-input.is-bad { border-color: #b91c1c; }
+.rl-error { min-height: 22px; margin: 8px 0 12px; font-size: 14px; color: #b91c1c; }
+.rl-button { display: block; width: 100%; height: 48px; border: 0; border-radius: 10px; background: #01535b; color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.rl-button:hover { background: #013f45; }
+.rl-button:focus-visible { outline: 2px solid #01535b; outline-offset: 2px; }
+.rl-hint { margin: 16px 0 0; font-size: 13px; color: #6b7280; text-align: center; }
+@media (min-width: 600px) { .rl-card { padding: 32px 28px; } }

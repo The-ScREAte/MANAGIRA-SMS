@@ -38,6 +38,8 @@ function driverMayOpen(req, res) {
     const url = req.originalUrl || '';
     if (/^\/common\/page-finder\.json/.test(url)) return true;
     if (/^\/common\/(calendar|ui-preferences)/.test(url)) return true;
+    // Management opens for every member of staff, with Birthdays inside it.
+    if (/^\/common\/(management|birthdays)(\?|\/|$)/.test(url)) return true;
     return DRIVER_PAGES.some(({ permission, pages }) => held.includes(permission) && pages.test(url));
 }
 

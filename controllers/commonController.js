@@ -18701,6 +18701,7 @@ NUMBERING:
   birthdaysPageGet: async (req, res, db) => {
     try {
       const organizationId = req.session.organizationId;
+      const isEmbedded = isEmbeddedRequest(req, "birthdays");
       const userRole = req.session.userRole || req.session.accountType || '';
       const normalizedRole = normalizeRoleKey(userRole);
       const userId = req.session.user?.user_id || req.session.userId || null;
@@ -18781,6 +18782,10 @@ NUMBERING:
         title: 'Birthdays 🎂',
         birthdayStudents: birthdaysPageItems,
         isTeacherScope: !isElevated,
+        isEmbedded,
+        hideGlobalHeader: isEmbedded,
+        hideGlobalFooter: isEmbedded,
+        hideGlobalChatbot: isEmbedded,
         viewerCelebrationKey: `${organizationId}:${userId || 'guest'}`,
         messages: req.flash(),
       });
@@ -20779,10 +20784,6 @@ NUMBERING:
   management: async (req, res, db) => {
     try {
       await ensureGoogleIntegrationSchema(db);
-      const orgSwitchRestriction = await getOrgSwitchFeatureRestriction(db, req).catch(() => ({ isRestricted: false }));
-      const canViewPaygiraOrgSwitch = !orgSwitchRestriction.isRestricted
-        || orgSwitchRestriction.flags.canViewBilling
-        || orgSwitchRestriction.flags.canViewPaygira;
       const roleStr = String(
         req.session.userRole || req.session.user?.account_type || req.session.accountType || ''
       ).trim().toLowerCase();
@@ -20869,7 +20870,6 @@ NUMBERING:
         miraIntegration,
         canManageAllClassAssessmentExams,
         canAccessAssessmentQuestions,
-        canViewPaygiraOrgSwitch,
         // Service accounts have their own permission (routes/apiAccessRoute.js checks it too).
         canManageApiAccess: menuAccess.serviceAccounts,
       });

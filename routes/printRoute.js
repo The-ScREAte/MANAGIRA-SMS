@@ -142,28 +142,62 @@ module.exports = (db) => {
     router.post('/saveDisplaySettings', isAuthenticated, canManageReports, express.json(), printController.saveDisplaySettings);
 
    // Email reports
+    // Report history (utils/reportHistory.js): the page, and the JSON it draws from. The older
+    // /emailHistory feed below stays for Mira's read tool.
+    const reportHistory = require('../utils/reportHistory');
+    const historyScope = async (req) => {
+      const set = await require('../utils/classScope').listScope(db, req);
+      return set ? Array.from(set).map(Number) : null;
+    };
     router.get('/emailHistoryPage', isAuthenticated, canOpenReportCards, async (req, res, next) => {
-        const { classId = '', termId = '' } = req.query;
+      try {
         const organizationId = req.session.organizationId;
-        try {
-          // The filters' choices come with the page: this school's classes and its terms, newest first.
-          const [classes, terms] = await Promise.all([
-            db.query('SELECT class_id, class_name FROM classes WHERE organization_id = $1 AND obsolete_at IS NULL ORDER BY class_name', [organizationId]),
-            db.query(`SELECT t.term_id, t.term_name, sy.year_label FROM terms t JOIN school_years sy ON sy.id = t.school_year_id
-                       WHERE t.organization_id = $1 ORDER BY t.start_date DESC NULLS LAST LIMIT 40`, [organizationId]),
-          ]);
-          res.render('print/emailHistory', {
-            organizationId,
-            classId,
-            termId,
-            filterClasses: classes.rows,
-            filterTerms: terms.rows.map((t) => ({ term_id: t.term_id, term_name: t.year_label ? `${t.term_name} (${t.year_label})` : t.term_name })),
-            hideGlobalHeader: true,
-            hideGlobalFooter: true,
-          });
-        } catch (error) {
-          next(error);
-        }
+        const filters = reportHistory.filtersFrom(req.query);
+        const choices = await reportHistory.choices(db, organizationId, await historyScope(req));
+        res.render('print/reportHistory', {
+          organizationId,
+          inDrawer: Boolean(req.query.drawerId),
+          start: { classId: filters.classId || '', termId: filters.termId || '', batch: filters.batch || '' },
+          filterClasses: choices.classes,
+          filterTerms: choices.terms,
+          hideGlobalHeader: true,
+          hideGlobalFooter: true,
+        });
+      } catch (error) {
+        next(error);
+      }
+    });
+    router.get('/reportHistory', isAuthenticated, canOpenReportCards, async (req, res) => {
+      try {
+        res.set('Cache-Control', 'private, no-store');
+        const result = await reportHistory.list(db, req.session.organizationId, reportHistory.filtersFrom(req.query), {
+          page: req.query.page, size: req.query.size, allowedClasses: await historyScope(req),
+        });
+        res.json({ success: true, ...result });
+      } catch (error) {
+        console.error('[reportHistory]', error.message);
+        res.status(500).json({ success: false, message: "The history couldn't be loaded. Try again." });
+      }
+    });
+    router.get('/reportHistory/rows', isAuthenticated, canOpenReportCards, async (req, res) => {
+      try {
+        res.set('Cache-Control', 'private, no-store');
+        const rows = await reportHistory.rowsFor(db, req.session.organizationId, String(req.query.key || ''), { allowedClasses: await historyScope(req) });
+        res.json({ success: true, rows });
+      } catch (error) {
+        console.error('[reportHistory rows]', error.message);
+        res.status(500).json({ success: false, message: "The details couldn't be loaded. Try again." });
+      }
+    });
+    router.get('/reportHistory/pdf', isAuthenticated, canOpenReportCards, async (req, res) => {
+      try {
+        const url = await reportHistory.pdfOf(db, req.session.organizationId, String(req.query.src || ''), req.query.id, { allowedClasses: await historyScope(req) });
+        if (!url) return res.status(404).send("That file isn't available.");
+        return require('../utils/storedFiles').redirectToFile(res, url);
+      } catch (error) {
+        console.error('[reportHistory pdf]', error.message);
+        return res.status(500).send("That file couldn't be opened. Try again.");
+      }
     });
    router.get('/getGuardianEmails', isAuthenticated, canOpenReportCards, printController.getGuardianEmails);
     router.get('/getGuardianWhatsappNumbers', isAuthenticated, canOpenReportCards, printController.getGuardianWhatsappNumbers);

@@ -7103,6 +7103,12 @@ const printController = (db) => ({
           }
 
           if (postedRecords.length) {
+            // Which layout these cards were made from (the class's template, else the standard card).
+            const { layoutTitleFor, recordLayout } = require("../utils/reportPdf");
+            await recordLayout(db, { organizationId, classId, termId, studentIds: postedRecords.map((r) => r.studentId), layoutTitle: await layoutTitleFor(db, organizationId, classId) });
+          }
+
+          if (postedRecords.length) {
             const readyLink = `/print/printStudentReport?classId=${classId}&termId=${termId}`;
             const postedStudentIds = Array.from(new Set(postedRecords.map((item) => Number(item.studentId)).filter((id) => Number.isFinite(id) && id > 0)));
 
@@ -9118,6 +9124,10 @@ const printController = (db) => ({
           WHERE id = ANY($1) AND organization_id = $2`,
         [emailIds, sessionOrganizationId]
       );
+
+      // A teacher retries only their own classes' emails.
+      const teacherClasses = await require('../utils/classScope').listScope(db, req);
+      if (teacherClasses) ownedResult.rows = ownedResult.rows.filter((r) => teacherClasses.has(Number(r.class_id)));
 
       if (ownedResult.rows.length === 0) {
         return res.status(404).json({ success: false, message: 'Email not found' });

@@ -675,12 +675,15 @@
           </a>
         </li>
         <% } %>
-                <li class="nav-item">
-          <a href="/common/birthdays" class="nav-item-link management-link">
-            <span class="menu-icon"><%- navIcon('birthdays') %></span>
-            Birthdays
+        <%# Finance (PayGira): only for people who hold it (workspaceAccess().paygira.inMenu); a hub-restricted Managira worker needs the Finance flag too. Birthdays lives in Management. %>
+        <% if (req.session && menuAccess.paygira && menuAccess.paygira.inMenu && locals.canViewPaygiraOrgSwitch !== false) { %>
+        <li class="nav-item">
+          <a href="/account/settings/finance" class="nav-item-link management-link" data-no-spa>
+            <span class="menu-icon"><%- navIcon('paygira') %></span>
+            Finance (PayGira)
           </a>
         </li>
+        <% } %>
         <% if (req.session && menuAccess.admissions.any && Array.isArray(allowedFeatures) && (allowedFeatures.includes('Student and Guadian Profile') || allowedFeatures.includes('Student and Guardian Profile'))) { %>
         <li class="nav-item">
           <a href="/common/admissions" class="nav-item-link management-link">

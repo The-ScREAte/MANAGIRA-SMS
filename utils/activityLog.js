@@ -24,6 +24,7 @@ const SENSITIVE_KEYS = new Set([
   "cookie",
   "connect.sid",
   "_csrf",
+  "accessCode", // a report card link's code (utils/reportLinkCodes.js): never in the log
 ]);
 const VALUELESS_KEYS = new Set(["submit", "confirm", "redirect", "returnTo", "organizationId"]);
 
@@ -500,6 +501,77 @@ function humanizeDateDisplayFormat(value) {
  * override/augment description, record label, and changed fields for high-value
  * operations: attendance, payments, messaging, transcript/report exports.
  */
+// Paths whose request is a report card or transcript being posted, printed, sent, resent or retried.
+const REPORT_DELIVERY_PATH = /^\/(print\/(postreportcards|emailreports|smsreports|whatsappreports|retryemail|logdeliveryevent)|account\/messaging\/(broadcast|resend))(\/|\?|$)/i;
+const CHANNEL_WORDS = { email: "email", sms: "text message", text: "text message", whatsapp: "WhatsApp" };
+
+async function describeReportDelivery(database, req, payload, body) {
+  const path = String(payload.pagePath || "").split("?")[0].toLowerCase();
+  if (!REPORT_DELIVERY_PATH.test(path)) return null;
+  const method = String(req.method || "").toUpperCase();
+  if (method !== "POST") return null;
+  const result = req._activityResult && typeof req._activityResult === "object" ? req._activityResult : {};
+  const ids = (Array.isArray(body.studentIds) ? body.studentIds : body.studentId ? [body.studentId] : []).filter((v) => v !== null && v !== "");
+  const isTranscript = /transcript/i.test(String(body.eventName || body.eventDomain || ""));
+  const what = isTranscript ? "transcripts" : "report cards";
+
+  let action;
+  let how = "";
+  if (path.includes("postreportcards")) { action = "Posted"; }
+  else if (path.includes("emailreports")) { action = "Sent"; how = "email"; }
+  else if (path.includes("smsreports")) { action = "Sent"; how = "text message"; }
+  else if (path.includes("whatsappreports")) { action = "Sent"; how = "WhatsApp"; }
+  else if (path.includes("retryemail")) { action = "Retried"; how = "email"; }
+  else if (path.includes("messaging/resend")) {
+    if (String(body.context || "report").toLowerCase() !== "report" && body.context) return null;
+    action = "Resent"; how = CHANNEL_WORDS[String(body.channel || "").toLowerCase()] || "";
+  } else if (path.includes("messaging/broadcast")) {
+    if (String(body.context || "").toLowerCase() !== "report") return null; // another kind of message
+    action = "Sent";
+    const channels = (Array.isArray(body.channels) ? body.channels : body.channels ? [body.channels] : body.channel ? [body.channel] : [])
+      .map((c) => CHANNEL_WORDS[String(c).toLowerCase()]).filter(Boolean);
+    how = channels.join(" and ");
+    if (result.posted === true) action = "Posted and sent";
+  } else if (path.includes("logdeliveryevent")) {
+    const event = String(body.eventName || "").toLowerCase();
+    if (event !== "report_printed" && event !== "transcript_printed") return null; // not a print: keep the generic line
+    action = "Printed";
+  } else { return null; }
+
+  const classId = Number(body.classId || body.class_id) || null;
+  const termId = Number(body.termId || body.term_id) || null;
+  const [className, termName] = await Promise.all([
+    classId ? resolveIdToLabel(database, "classes", "class_id", "class_name", classId, payload.organizationId) : null,
+    termId ? resolveIdToLabel(database, "terms", "term_id", "term_name", termId, payload.organizationId) : null,
+  ]);
+  const batch = String(result.batchId || body.batchId || "").slice(0, 100);
+  const link = `/print/emailHistoryPage?${[classId ? `classId=${classId}` : "", termId ? `termId=${termId}` : "", batch ? `batch=${encodeURIComponent(batch)}` : ""].filter(Boolean).join("&")}`;
+
+  const parts = [];
+  const count = ids.length || Number(result.trackedCount) || 0;
+  parts.push(count ? `${count} ${count === 1 ? "student" : "students"}` : "the whole class");
+  if (className) parts.push(className);
+  if (termName) parts.push(termName);
+  const sent = Number(result.sentCount);
+  const failed = Number(result.failedCount);
+  if (Number.isFinite(failed) && failed > 0) parts.push(`${Number.isFinite(sent) ? `${sent} sent, ` : ""}${failed} failed`);
+  else if (result.success === false && !Number.isFinite(sent)) parts.push("did not finish");
+
+  payload.moduleName = "Report Cards";
+  payload.actionType = action === "Posted and sent" ? "Posted" : action;
+  payload.recordType = "Report history";
+  payload.recordId = batch || null;
+  payload.recordLabel = [className, termName].filter(Boolean).join(" · ").slice(0, 255) || null;
+  payload.description = `${action} ${what}${how ? ` by ${how}` : ""} — ${parts.join(" · ")}.`;
+  payload.changedFields = [
+    ...(ids.length ? [{ field: "Students", value: String(ids.length) }] : []),
+    ...(className ? [{ field: "Class", value: className }] : []),
+    ...(termName ? [{ field: "Term", value: termName }] : []),
+    { field: "Report history", value: link },
+  ];
+  return payload;
+}
+
 async function enrichPayloadForRoute(database, req, payload) {
   const organizationId = payload.organizationId;
   const path = String(payload.pagePath || "").toLowerCase();
@@ -659,6 +731,12 @@ async function enrichPayloadForRoute(database, req, payload) {
     }
   }
 
+  // ---- Report cards and transcripts: one clear line per print, post, send, resend or retry ----------------
+  // The sends keep their own per-student results (Reports > Term reports > History); this line says who did
+  // what, to how many students, by which channel and how it ended, and links to that history by batch.
+  const reportLine = await describeReportDelivery(database, req, payload, body);
+  if (reportLine) return reportLine;
+
   // ---- Transcript / Report Card / Merit Sheet prints ------------------------
   if (/transcript|printstudentreport|meritsheet|emailreports/.test(path)) {
     const studentId = body.studentId || body.student_id || (req.params && (req.params.studentId || req.params.student_id));
@@ -679,10 +757,15 @@ async function enrichPayloadForRoute(database, req, payload) {
       if (name) extras.push({ field: "Term", value: `${name} (#${termId})` });
     }
 
+    // Opening the report card page is a view; a print or send is logged from its own request above.
+    if (String(req.method || "").toUpperCase() === "GET" && path.includes("printstudentreport")) {
+      payload.actionType = "Viewed";
+      payload.description = String(payload.description || "").replace(/^Printed/, "Opened");
+    }
     if (extras.length > 0) {
       payload.changedFields = [...extras, ...payload.changedFields].slice(0, 8);
       const kind = path.includes("transcript") ? "transcript" : path.includes("meritsheet") ? "merit sheet" : "report card";
-      payload.description = `${payload.actionType} ${kind} — ${extras.map((e) => `${e.field}: ${e.value}`).join(" · ")}.`;
+      payload.description = `${payload.actionType === "Viewed" ? "Opened" : payload.actionType} ${kind} — ${extras.map((e) => `${e.field}: ${e.value}`).join(" · ")}.`;
     }
   }
 
@@ -863,6 +946,20 @@ function createOrganizationActivityLogMiddleware(database = db) {
       };
     }
 
+    // A report send answers 200 even when families weren't reached: its counts go on the log line.
+    if (method === "POST" && REPORT_DELIVERY_PATH.test(path.split("?")[0])) {
+      const json = res.json;
+      res.json = function trackedJson(payload) {
+        if (payload && typeof payload === "object") {
+          req._activityResult = {
+            success: payload.success, sentCount: payload.sentCount, failedCount: payload.failedCount,
+            batchId: payload.batchId, trackedCount: payload.trackedCount, posted: payload.posted,
+          };
+        }
+        return json.apply(this, arguments);
+      };
+    }
+
     res.on("finish", () => {
       if (res.statusCode < 200 || res.statusCode >= 400) {
         if (debug) console.log(`[ActivityLog] skipped write status=${res.statusCode} ${method} ${path}`);
@@ -925,6 +1022,7 @@ async function purgeOldActivityLogs(database = db, retentionDays = 1095) {
 
 module.exports = {
   createOrganizationActivityLogMiddleware,
+  describeReportDelivery,
   ensureOrganizationActivityLogSchema,
   getLatestIntegrationActivity,
   logOrganizationActivity,

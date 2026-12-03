@@ -120,9 +120,9 @@ async function sendArrivalNotification(database, { organizationId, organizationN
       texted.add(`sms:${contact.phone}`);
       try {
         const sms = require("./smsIntegration");
-        await sms.sendSms(await sms.getTenantSmsCredentials(database, organizationId), `${organizationName ? `${organizationName}: ` : ""}${message}`.slice(0, 300), [contact.phone]);
+        await sms.sendSms(await sms.getTenantSmsCredentials(database, organizationId), require("./guardianMessaging").clipForSms(`${organizationName ? `${organizationName}: ` : ""}${message}`), [contact.phone]);
       } catch (error) {
-        console.warn("[TransportArrival] text not sent:", error.message);
+        console.warn(`[TransportArrival] text not sent (school ${organizationId}):`, error.message);
       }
     }
   }

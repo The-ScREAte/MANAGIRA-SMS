@@ -17,7 +17,7 @@ const PAGES = [
   { label: "Dashboard", group: "Home", url: "/common/orgDashboard", words: "dashboard overview start classes", show: (a, on, ctx) => !ctx.driver },
   { label: "Dashboard", group: "Home", url: "/driver/dashboard", words: "home bus trip driver today", show: (a, on, ctx) => Boolean(ctx.driver) },
   { label: "Calendar", group: "Home", url: "/common/calendar", words: "events schedule dates", show: () => true },
-  { label: "Birthdays", group: "Home", url: "/common/birthdays", words: "students staff today this week", show: (a, on, ctx) => !ctx.driver },
+  { label: "Birthdays", group: "Home", url: management("birthdays", "/common/birthdays", "Birthdays"), words: "students staff today this week", show: (a) => a.management.birthdays },
   { label: "Mailroom", group: "Home", url: "/common/mailroom", words: "message parents families email text sms whatsapp send inbox", show: (a, on, ctx) => ctx.can("mailroom") },
 
   // Admissions

@@ -4,7 +4,8 @@ const { workspaceAccess } = require("../utils/workspaceAccess");
 const { effectivePermissionsForRole, rolePresetPermissions, resolvePermissionSelection, permissionOptionsFor, HIGH_RISK_PERMISSIONS, PERMISSIONS_SAVED_KEY } = require("../middleware/permissionMiddleware");
 const { REPORTS, normalizeColumns, normalizeCriteria } = require("../utils/reportBuilder");
 
-const on = (items) => Object.entries(items).filter(([key, value]) => key !== "any" && value).map(([key]) => key);
+// Birthdays is in everyone's Management (its own test below), so lists of "what else" leave it out.
+const on = (items) => Object.entries(items).filter(([key, value]) => key !== "any" && key !== "birthdays" && value).map(([key]) => key);
 
 test("one permission shows its menu with only that item", () => {
   const employees = workspaceAccess({ permissions: ["manage_employees"], role: "Teacher" });
@@ -13,16 +14,37 @@ test("one permission shows its menu with only that item", () => {
   assert.equal(employees.admissions.any, false);
 
   const reports = workspaceAccess({ permissions: ["manage_reports", "reports_builder"], role: "Teacher" });
-  assert.equal(reports.management.any, false);
+  assert.deepEqual(on(reports.management), []);
   assert.deepEqual(on(reports.reports), ["builder"]);
 
   const transcripts = workspaceAccess({ permissions: ["generate_transcripts"], features: ["Official School Transcript"], role: "Teacher" });
   assert.deepEqual(on(transcripts.reports), ["transcripts"]);
 });
 
-test("a teacher with no permissions gets no workspace menus", () => {
+test("a teacher with no permissions gets Management with only Birthdays, and no other workspace menu", () => {
   const none = workspaceAccess({ permissions: [], role: "Teacher" });
-  assert.equal(none.management.any || none.reports.any || none.admissions.any, false);
+  assert.equal(none.reports.any || none.admissions.any, false);
+  assert.equal(none.management.any, true);
+  assert.deepEqual(Object.entries(none.management).filter(([key, value]) => key !== "any" && value).map(([key]) => key), ["birthdays"]);
+});
+
+test("Birthdays is in Management for every role, and Finance (PayGira) is not a Management item", () => {
+  ["Manager", "Supervisor", "Teacher", "Driver", "Organization", "Admin"].forEach((role) => {
+    const access = workspaceAccess({ permissions: [], features: [], role });
+    assert.equal(access.management.birthdays, true, role);
+    assert.equal(access.management.any, true, role);
+    assert.equal("paygira" in access.management, false, "Finance is in the hamburger, not Management");
+    assert.equal(access.paygira.inMenu, false, role + " without permission");
+  });
+});
+
+test("Finance (PayGira) is in the main menu only with Main PayGira, Show in main menu and the plan", () => {
+  const features = ["PayGira"];
+  const menu = (permissions, plan = features) => workspaceAccess({ permissions, features: plan, role: "Manager" }).paygira.inMenu;
+  assert.equal(menu(["paygira_workspace", "paygira_show_in_management", "paygira_bills"]), true);
+  assert.equal(menu(["paygira_workspace", "paygira_bills"]), false, "not shown in the menu");
+  assert.equal(menu(["paygira_show_in_management"]), false, "no Main PayGira");
+  assert.equal(menu(["paygira_workspace", "paygira_show_in_management"], []), false, "not in the plan");
 });
 
 test("saved permissions win over role defaults, which only cover people never saved", () => {
@@ -97,15 +119,16 @@ test("saving PayGira needs a follow-up, and Main PayGira needs a page", () => {
   assert.deepEqual(resolvePermissionSelection(["paygira_settings", "mailroom"]).permissions, ["mailroom"]);
 });
 
-test("Management shows PayGira only with its own follow-up; inside, only the pages given", () => {
+test("the main menu shows Finance (PayGira) only with its own follow-up; inside, only the pages given", () => {
   const features = ["PayGira"];
   const classroom = workspaceAccess({ permissions: ["manage_paygira", "paygira_classroom"], features, role: "Teacher" });
-  assert.equal(classroom.management.any, false);
+  assert.deepEqual(on(classroom.management), []);
   assert.equal(classroom.paygira.any, false);
   const hidden = workspaceAccess({ permissions: ["manage_paygira", "paygira_workspace", "paygira_bills"], features, role: "Teacher" });
-  assert.equal(hidden.management.paygira, false);
+  assert.equal(hidden.paygira.inMenu, false);
   const shown = workspaceAccess({ permissions: ["manage_paygira", "paygira_workspace", "paygira_show_in_management", "paygira_bills"], features, role: "Teacher" });
-  assert.deepEqual(on(shown.management), ["paygira"]);
+  assert.equal(shown.paygira.inMenu, true);
+  assert.deepEqual(on(shown.management), []);
   assert.deepEqual(["overview", "bills", "students", "subscriptions", "payments", "arrears", "payouts", "settings"].filter((page) => shown.paygira[page]), ["bills"]);
   assert.equal(shown.paygira.canDeleteBills, false);
 });
@@ -156,7 +179,7 @@ test("plan features decide the menus, whatever permissions someone holds", () =>
   assert.equal(none.management.docs, false);
   const all = workspaceAccess({ permissions, features: ["Student and Guardian Profile", "Assessment Tracking", "Terminal Report", "Official School Transcript", "Organization Analytics & Insights", "School Website", "PayGira"], role: "Teacher" });
   assert.deepEqual(on(all.reports), ["stats", "terminal", "transcripts", "settings", "builder"]);
-  assert.ok(all.management.guardians && all.management.assessments && all.management.website && all.management.paygira);
+  assert.ok(all.management.guardians && all.management.assessments && all.management.website && all.paygira.inMenu);
 });
 
 test("Management › Class settings needs Every Class and the class_settings feature", () => {

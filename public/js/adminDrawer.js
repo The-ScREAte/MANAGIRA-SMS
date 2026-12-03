@@ -28,7 +28,8 @@
 
   function create(options) {
     const id = options.id;
-    const width = Math.max(options.width || 0, 1040); // one standard panel width
+    // One standard panel width, unless a panel asks for its own (exactWidth: a list that needs less room).
+    const width = options.exactWidth ? Math.max(options.width || 0, 360) : Math.max(options.width || 0, 1040);
     let iframeLoaded = false;
     let dirty = false;
 
@@ -37,6 +38,8 @@
     overlay.id = "mgrDrawerOverlay-" + id;
     overlay.style.setProperty("--mgr-drawer-width", width + "px");
     overlay.setAttribute("aria-hidden", "true");
+    if (options.exactWidth) overlay.classList.add("is-narrow");
+    let returnFocus = null;
 
     overlay.innerHTML =
       '<div class="mgr-drawer">' +
@@ -99,15 +102,19 @@
         const rect = header ? header.getBoundingClientRect() : null;
         overlay.style.top = rect && rect.height ? Math.max(0, Math.round(rect.bottom)) + "px" : "0px";
       }
+      returnFocus = document.activeElement;
       overlay.classList.add("is-open");
       overlay.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
+      try { closeBtn.focus(); } catch (err) { /* hidden */ }
     }
 
     function close() {
       overlay.classList.remove("is-open");
       overlay.setAttribute("aria-hidden", "true");
       document.body.style.overflow = "";
+      if (returnFocus && returnFocus.focus) { try { returnFocus.focus(); } catch (err) { /* gone */ } }
+      returnFocus = null;
       if (dirty) {
         dirty = false;
         window.location.reload();
@@ -115,12 +122,16 @@
     }
 
     closeBtn.addEventListener("click", close);
+    // A panel that only lists things (the report history) also closes on a click outside it.
+    if (options.closeOnOutside) overlay.addEventListener("mousedown", function (event) { if (event.target === overlay) close(); });
     // The panel closes with its X (or Escape), never by clicking outside it.
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && overlay.classList.contains("is-open")) close();
     });
     window.addEventListener("message", function (event) {
       if (event.origin !== window.location.origin) return;
+      // A list panel's own Escape key (its focus is inside the frame) closes it too.
+      if (event.data && event.data.managiraDrawerEscape && event.data.drawerId === id && overlay.classList.contains("is-open")) close();
       if (event.data && event.data.managiraDrawerSaved && event.data.drawerId === id) {
         dirty = true;
       }

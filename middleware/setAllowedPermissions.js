@@ -81,6 +81,11 @@ const setAllowedPermissions = async (req, res, next) => {
       return next();
     }
     res.locals.schoolServices = await schoolServices.services(db, organizationId);
+    // A Managira worker who opened this school sees Finance (PayGira) in the menu only with their own Finance flag.
+    if (req.session?.superAdminOrgSwitch) {
+      const restriction = await require('../utils/orgSwitchAccess').getOrgSwitchFeatureRestriction(db, req).catch(() => ({ isRestricted: false }));
+      res.locals.canViewPaygiraOrgSwitch = !restriction.isRestricted || Boolean(restriction.flags.canViewBilling || restriction.flags.canViewPaygira);
+    }
     // Known before the page is drawn, so Forms is in the menu from the very first page after a
     // restart (one small check per process, then remembered; it never throws).
     await require('../utils/customForms').ready(db);

@@ -31,6 +31,15 @@ function toInternationalPhone(value, defaultCountry) {
     const digits = raw.replace(/\D+/g, "");
     if (digits.length >= 10) parsed = parse(`+${digits}`);
   }
+  // A local leading 0 kept after the country code ("+233 055 123 4567", "2330551234567"):
+  // drop it ("+233551234567"). People paste numbers this way all the time.
+  if (!parsed) {
+    const digits = raw.replace(/\D+/g, "");
+    let loose = null;
+    try { loose = parsePhoneNumberFromString(`+${digits}`); } catch (_) { /* not a number */ }
+    const cc = loose && loose.countryCallingCode;
+    if (cc && digits.startsWith(`${cc}0`)) parsed = parse(`+${cc}${digits.slice(String(cc).length + 1)}`);
+  }
   return parsed ? parsed.number : null;
 }
 

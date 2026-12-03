@@ -1,5 +1,6 @@
 // Which workspace menus (Management Tools, Reports, Admissions) and items a
-// person gets. Each item mirrors the guard on the page it opens, so a menu
+// person gets. Management always holds Birthdays, so every signed-in member of staff has it; Finance
+// (PayGira) is its own entry in the hamburger menu (`paygira.inMenu`), not a Management item. Each item mirrors the guard on the page it opens, so a menu
 // never offers a page that would send them away, and a menu with no items for
 // this person stays out of the hamburger.
 // PayGira's menu: six places, two of them holding a second page as a tab (repeating bills sit
@@ -59,6 +60,9 @@ function workspaceAccess({ permissions, features, role, featureOn } = {}) {
   const fullMenuRole = FULL_MENU_ROLES.has(String(role || "").trim().toLowerCase());
 
   const management = {
+    // Birthdays: every signed-in member of staff (students in their own classes, every class for those
+    // who run the school, and staff), so Management Tools is open to all of them (the page keeps its own scope).
+    birthdays: true,
     schoolYears: can("manage_records", "manage_school_year_terms"),
     classes: can("manage_classes_subjects"),
     assessments: can("manage_assessments") && hasAssessments,
@@ -73,7 +77,6 @@ function workspaceAccess({ permissions, features, role, featureOn } = {}) {
     activities: can("publish_events_announcements"),
     website: can("settings_website") && hasFeature("School Website", "SchoolWebsite", "Public Website", "PublicWebsite"),
     docs: (fullMenuRole || can("manage_records")) && hasFeature("Create Files", "Files & Sheets", "Docs/Sheets"),
-    paygira: can("paygira_workspace") && can("paygira_show_in_management") && hasFeature("PayGira", "Pay Gira", "PayGira & Payments", "PayGira and Payments"),
     integrations: can("settings_integrations"),
     serviceAccounts: can("settings_service_accounts"),
     emailIssues: fullMenuRole,
@@ -146,6 +149,9 @@ function workspaceAccess({ permissions, features, role, featureOn } = {}) {
     paygira: {
       ...paygira,
       any: anyOf(paygira),
+      // Finance (PayGira) in the hamburger menu (it used to be a Management item): Main PayGira and
+      // "Show in main menu", with PayGira in the plan. Whoever may open a page still needs its permission.
+      inMenu: can("paygira_workspace") && can("paygira_show_in_management") && hasFeature("PayGira", "Pay Gira", "PayGira & Payments", "PayGira and Payments"),
       // The simpler Finance: its four pages, each shown when any of what it holds is allowed.
       simple: released("finance_simple"),
       menu: released("finance_simple")

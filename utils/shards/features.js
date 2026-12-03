@@ -5,6 +5,7 @@ const registry = require("./registry");
 
 // Add a new feature here with access "selected", then wrap it: isOn("key", { organizationId }).
 const FEATURES = {
+  report_link_codes: { label: "Protect report card links: when a report card is sent by text, WhatsApp or email, the sender can ask for a short code (made for them or typed, 4 to 6 digits) before the link opens, and choose whether the code goes in the message. Families still need no sign-in; only a hash of the code is kept, 5 wrong tries wait 15 minutes, and an expired link says so on a clean page", access: "selected" },
   subject_takers_prompt: { label: "Who takes a new subject: adding a subject to a class that already has pupils this term asks first (everyone in the class, only some pupils, or nobody yet) and saves the subject and its takers together", access: "selected" },
   migration_codes: { label: "Authenticator codes for the data migration, the Migration queue and restricted old-system records (off: managers open them without a code)", access: "off" },
   class_settings: { label: "Class settings: a Class settings page in each classroom and in Management (lunch on or off; what is shared with parents and with students: attendance, lunch, report cards, bus), a summary of the school attendance calendar linking to Settings, and the Class Settings permission", access: "everyone" },

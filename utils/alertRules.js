@@ -379,9 +379,10 @@ async function deliver(db, organizationId, person, rule, event, school) {
     try {
       const { getTenantSmsCredentials, sendSms } = require("./smsIntegration");
       const tenant = await getTenantSmsCredentials(db, organizationId);
-      await sendSms(tenant, `${school.name}: ${event.title}${event.body ? ` ${event.body}` : ""}`.slice(0, 300), [person.phone]);
+      const { clipForSms } = require("./guardianMessaging");
+      await sendSms(tenant, clipForSms(`${school.name}: ${event.title}${event.body ? ` ${event.body}` : ""}`), [person.phone]);
     } catch (error) {
-      console.warn("[Alerts] text not sent:", error.message);
+      console.warn(`[Alerts] text not sent (school ${organizationId}):`, error.message);
     }
   }
   return true;

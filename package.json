@@ -118,7 +118,7 @@
     "png-to-ico": "^3.0.1"
   },
   "engines": {
-    "node": "24.x"
+    "node": ">=20.19.0"
   },
   "allowScripts": {
     "puppeteer": true,

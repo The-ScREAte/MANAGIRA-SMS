@@ -1269,9 +1269,20 @@ app.get("/public-image", async (req, res) => {
 
 // Short-link redirects (see utils/shortLink.js) — keeps SMS message bodies
 // from having long S3 URLs inlined, which would burn extra SMS segments.
+// A report card link can ask for a code first (feature report_link_codes, utils/reportLinkCodes.js);
+// where that is off for the link's school, nothing below changes.
+app.post("/r/:code", express.urlencoded({ extended: false, limit: "2kb" }), async (req, res) => {
+  try {
+    if (await require("./utils/reportLinkCodes").submit(req, res, db) === false) return res.sendStatus(404);
+  } catch (error) {
+    if (!res.headersSent) res.status(500).send("Unable to open this link right now.");
+  }
+});
 app.get("/r/:code", async (req, res) => {
   try {
     const { resolveShortLink } = require("./utils/shortLink");
+    const storedFilesForLinks = require("./utils/storedFiles");
+    if (await require("./utils/reportLinkCodes").open(req, res, db, { resolveShortLink, signedUrl: storedFilesForLinks.signedUrl }) !== false) return undefined;
     const target = await resolveShortLink(db, req.params.code);
     res.set("Cache-Control", "private, no-store");
     if (!target) return res.status(404).send("This link has expired or doesn't exist. Sign in to Managira to see your school's documents.");

@@ -353,11 +353,33 @@
         return;
       }
 
-      if (window.sessionStorage) {
-        sessionStorage.setItem(storageKey, '1');
+      const confettiSrc = <%- JSON.stringify(assetUrl('/js/confetti.js')) %>;
+      // Fire it across the whole window, not just this pane, and only once the page is really on
+      // screen (Management warms its panels in hidden frames: a burst then is never seen).
+      function fire() {
+        if (window.sessionStorage) sessionStorage.setItem(storageKey, '1');
+        try {
+          const top = window.top;
+          if (top && top !== window) {
+            if (top.ManagiraConfetti) { top.ManagiraConfetti.celebrate(); return; }
+            const tag = top.document.createElement('script');
+            tag.src = confettiSrc;
+            tag.onload = () => { if (top.ManagiraConfetti) top.ManagiraConfetti.celebrate(); };
+            top.document.head.appendChild(tag);
+            return;
+          }
+        } catch (_) { /* another origin: celebrate inside this pane */ }
+        if (window.ManagiraConfetti) window.ManagiraConfetti.celebrate();
       }
-      // The shared confetti (public/js/confetti.js), as every celebration has it.
-      if (window.ManagiraConfetti) window.ManagiraConfetti.celebrate();
+      const stage = document.querySelector('.birthdays-page');
+      if ('IntersectionObserver' in window && stage) {
+        const watcher = new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting) && window.innerWidth > 0) { watcher.disconnect(); fire(); }
+        });
+        watcher.observe(stage);
+      } else {
+        fire();
+      }
     })();
   </script>
 </body>

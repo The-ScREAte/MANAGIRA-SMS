@@ -2695,6 +2695,73 @@
         .rt-template .rt-remark:hover .remark-arrow { opacity: .9; }
         @media print { .rt-template .rt-remark .remark-arrow { display: none !important; } }
     
+
+    /* Toolbar and Actions menu: the app's own look (Inter, the school's colour). The report card paper is not touched. */
+    #actionsBar { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: none; padding: 8px 12px; gap: 8px 12px; }
+    #actionsBar * { font-family: inherit; }
+    #actionsBar .actions-mobile-controls { margin-right: auto; display: flex; align-items: center; gap: 10px; }
+    #actionsBar .search-box { flex: 0 1 280px; min-width: 200px; max-width: 280px; margin: 0; }
+    #actionsBar .search-box input { height: 38px; padding: 0 12px 0 36px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; color: #0f172a; background: #fff; box-shadow: none; }
+    #actionsBar .search-box input:focus { border-color: var(--org-primary-color, #01535b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--org-primary-color, #01535b) 18%, transparent); }
+    #actionsBar .search-box::before { content: ''; width: 16px; height: 16px; left: 12px; font-size: 0; background: #64748b; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat; }
+    #actionsBar .select-all-checkbox { margin: 0; min-height: 38px; padding: 0 4px; background: transparent; border-radius: 8px; gap: 8px; }
+    #actionsBar .select-all-checkbox input { accent-color: var(--org-primary-color, #01535b); width: 17px; height: 17px; }
+    #actionsBar .select-all-checkbox label { color: #0f172a; font-size: 14px; font-weight: 500; }
+    #actionsBar .qa-count { color: #64748b; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    #actionsBar .actions-left, #actionsBar .actions-right { gap: 8px; flex: 0 0 auto; }
+    #actionsBar .desktop-actions-trigger { margin: 0; height: 38px; min-height: 38px; padding: 0 12px 0 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font-size: 14px; font-weight: 600; box-shadow: none; transform: none; gap: 6px; }
+    #actionsBar .desktop-actions-trigger:hover, #actionsBar .desktop-actions-popup.open .desktop-actions-trigger { background: #f1f5f9; transform: none; box-shadow: none; }
+    #actionsBar .desktop-actions-trigger:focus-visible, #actionsBar .qa-item:focus-visible, #actionsBar .actions-menu-toggle:focus-visible { outline: 2px solid var(--org-primary-color, #01535b); outline-offset: 2px; }
+    #actionsBar .desktop-actions-trigger .qa-ico { transition: transform .15s ease; }
+    #actionsBar .desktop-actions-popup.open .desktop-actions-trigger .qa-ico { transform: rotate(180deg); }
+    #actionsBar .desktop-actions-menu { left: auto; right: 0; min-width: 290px; max-width: min(92vw, 320px); padding: 6px; gap: 2px; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, .14); }
+    #actionsBar .qa-item { display: flex !important; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin: 0; padding: 0 10px; border: 0; border-radius: 8px; background: transparent !important; color: #0f172a !important; font-size: 14px; font-weight: 500; line-height: 1.2; text-align: left; text-decoration: none; box-shadow: none !important; cursor: pointer; }
+    #actionsBar .qa-item:hover { background: #f1f5f9 !important; transform: none; }
+    #actionsBar .qa-item .qa-ico { flex: none; color: #475569; }
+    #actionsBar .qa-text { flex: 1 1 auto; min-width: 0; }
+    #actionsBar .qa-text { white-space: nowrap; }
+    #actionsBar .qa-hint { flex: none; white-space: nowrap; color: #94a3b8; font-size: 12px; }
+    #actionsBar .qa-item[aria-disabled="true"] { color: #94a3b8 !important; cursor: not-allowed; }
+    #actionsBar .qa-item[aria-disabled="true"]:hover { background: transparent !important; }
+    #actionsBar .qa-item[aria-disabled="true"] .qa-ico { color: #94a3b8; }
+    .qa-toast { position: fixed; z-index: 13050; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 10px; background: #0f172a; color: #fff; font: 600 14px Inter, system-ui, sans-serif; box-shadow: 0 10px 28px rgba(15,23,42,.25); }
+    #actionsBar .qa-item .download-btn-spinner { display: none; }
+    #actionsBar .qa-item.is-downloading .download-btn-spinner { display: inline-block; }
+    #actionsBar .qa-item.is-downloading .qa-ico { display: none; }
+    #actionsBar .actions-right .btn { height: 38px; min-height: 38px; margin: 0; padding: 0 16px; border: 1px solid var(--org-primary-color, #01535b); border-radius: 10px; background: var(--org-primary-color, #01535b) !important; color: #fff !important; font-size: 14px; font-weight: 600; box-shadow: none; display: inline-flex; align-items: center; justify-content: center; }
+    #actionsBar .actions-menu-toggle { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: none; width: 38px; height: 38px; padding: 0; align-items: center; justify-content: center; }
+    #actionsBar .actions-menu-toggle svg { display: block; margin: auto; }
+    /* On a wide screen the actions sit right in the bar as icon buttons; the Actions menu is for small screens. */
+    @media (min-width: 769px) {
+        #actionsBar .desktop-actions-trigger { display: none !important; }
+        #actionsBar .desktop-actions-popup { display: block; }
+        #actionsBar .desktop-actions-menu { position: static !important; display: flex !important; flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 6px; min-width: 0; max-width: none; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; opacity: 1; visibility: visible; transform: none; }
+        #actionsBar .desktop-actions-menu .qa-item { justify-content: center; width: 42px; height: 42px; min-height: 42px; padding: 0; gap: 0; border: 1px solid #94a3b8; border-radius: 11px; background: #fff !important; }
+        #actionsBar .desktop-actions-menu .qa-item:hover { background: #f1f5f9 !important; border-color: #475569; }
+        #actionsBar .desktop-actions-menu .qa-item .qa-ico { width: 22px; height: 22px; color: #0f172a; }
+        #actionsBar .desktop-actions-menu .qa-item[aria-disabled="true"] { background: #fff !important; border-color: #94a3b8; cursor: pointer; }
+        #actionsBar .desktop-actions-menu .qa-item[aria-disabled="true"] .qa-ico { color: #475569 !important; }
+        #actionsBar .desktop-actions-menu .qa-hint, #actionsBar .desktop-actions-menu .qa-text { display: none; }
+    }
+    @media (max-width: 768px) {
+        #actionsBar { padding: 8px; }
+        #actionsBar .actions-menu-toggle { display: inline-flex; }
+        #actionsBar .search-box { flex: 1 1 auto; max-width: none; min-width: 0; }
+        #actionsBar .actions-mobile-controls { margin-right: 0; width: 100%; display: grid !important; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+        #actionsBar .actions-mobile-controls .search-box { grid-column: 2 / 4 !important; grid-row: 1 !important; }
+        #actionsBar .actions-mobile-controls .actions-menu-toggle { grid-column: 1; grid-row: 1; }
+        #actionsBar .actions-mobile-controls .select-all-checkbox { grid-column: 1 / 3 !important; grid-row: 2 !important; justify-content: flex-start; }
+        #actionsBar .actions-mobile-controls .qa-count { grid-column: 3; grid-row: 2; }
+        #actionsBar .search-box input { height: 40px; font-size: 16px; padding-left: 36px; }
+        #actionsBar .actions-left { display: block; width: 100%; }
+        #actionsBar .desktop-actions-popup { width: 100%; }
+        #actionsBar .desktop-actions-trigger { display: none; }
+        #actionsBar .desktop-actions-menu { position: static; display: flex; width: 100%; max-width: none; min-width: 0; padding: 4px; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: none; background: #fff; }
+        #actionsBar .qa-item { min-height: 44px; }
+        #actionsBar .actions-right { width: 100%; display: block; }
+        #actionsBar .actions-right .btn { width: 100%; }
+    }
+
     /* The overall line says how it was worked out; a total can print with what it's out of. */
     .rc-overall-how { font-weight: 500; color: #475569; font-size: 0.92em; }
     .rc-outof { color: #64748b; font-weight: 500; }
@@ -2703,31 +2770,30 @@
     <br>
         <div class="actions-no-print collapsed" id="actionsBar">
                 <div class="actions-mobile-controls">
-                <button class="actions-menu-toggle" id="actionsMenuToggle" aria-expanded="false" aria-controls="actionsBar" data-onclick="print-printStudentReport.1">☰</button>
+                <button class="actions-menu-toggle" id="actionsMenuToggle" aria-expanded="false" aria-controls="actionsBar" data-onclick="print-printStudentReport.1" aria-label="Show actions"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
                     <div class="search-box">
                         <input type="text" id="studentSearch" name="student-report-search" placeholder="Search student..." value="" readonly autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true">
                     </div>
                     <div class="select-all-checkbox">
                         <input type="checkbox" id="selectAllStudents" data-onchange="print-printStudentReport.2">
-                        <label for="selectAllStudents">Select All</label>
+                        <label for="selectAllStudents">Select all</label>
                     </div>
+                    <span class="qa-count" aria-live="polite"><span id="selectedCount">0</span> selected</span>
                 </div>
                 <div class="actions-left">
                     <div class="desktop-actions-popup" id="desktopActionsPopup">
-                        <button type="button" class="desktop-actions-trigger" id="desktopActionsTrigger" aria-expanded="false" aria-controls="desktopActionsMenu">
-                            <span class="desktop-actions-trigger-icon" aria-hidden="true">☰</span>
-                            Quick Actions
+                        <button type="button" class="desktop-actions-trigger" id="desktopActionsTrigger" aria-haspopup="menu" aria-expanded="false" aria-controls="desktopActionsMenu">
+                            Actions <svg class="qa-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                         </button>
-                        <div class="desktop-actions-menu" id="desktopActionsMenu" role="menu">
-                            <a href="#" class="btn btn-primary" data-onclick="print-printStudentReport.3">Print Selected</a>
-                            <a href="#" class="btn btn-primary" id="downloadReportsLink" data-onclick="print-printStudentReport.4">
-                                <span class="download-btn-spinner" aria-hidden="true"></span>
-                                <span class="download-btn-label">Download PDF</span>
+                        <div class="desktop-actions-menu" id="desktopActionsMenu" role="menu" aria-label="Report card actions">
+                            <a href="#" class="qa-item" role="menuitem" data-needs-selection data-onclick="print-printStudentReport.3"><svg class="qa-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="9" rx="2"/><path d="M7 14h10v7H7z"/></svg><span class="qa-text">Print selected</span><span class="qa-hint"></span></a>
+                            <a href="#" class="qa-item" role="menuitem" data-needs-selection id="downloadReportsLink" data-onclick="print-printStudentReport.4">
+                                <span class="download-btn-spinner" aria-hidden="true"></span><svg class="qa-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg><span class="qa-text download-btn-label">Download PDF</span><span class="qa-hint"></span>
                             </a>
-                            <a href="#" class="btn btn-primary email-btn" data-onclick="print-printStudentReport.5"><span class="icon">📤</span>Send Report</a>
-                            <a href="/print/emailHistoryPage?classId=<%= classId %>&termId=<%= termId %>" class="btn btn-primary history-btn" data-no-spa>📜 History</a>
+                            <a href="#" class="qa-item" role="menuitem" data-needs-selection data-onclick="print-printStudentReport.5"><svg class="qa-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 10 14"/><path d="M21 4 14 21l-4-7-7-4z"/></svg><span class="qa-text">Send report</span><span class="qa-hint"></span></a>
+                            <a href="/print/emailHistoryPage?classId=<%= classId %>&termId=<%= termId %>" class="qa-item" role="menuitem" data-no-spa data-report-history><svg class="qa-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span class="qa-text">History</span></a>
                             <% if (activatePromotion) { %>
-                            <a href="/promotion/apply" class="btn btn-primary" data-no-spa>Schedule Promotion</a>
+                            <a href="/promotion/apply" class="qa-item" role="menuitem" data-no-spa><svg class="qa-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17 10 11l4 4 6-7"/><path d="M15 8h5v5"/></svg><span class="qa-text">Schedule promotion</span></a>
                             <% } %>
                         </div>
                     </div>
@@ -3628,6 +3694,32 @@
             if (selectedCountEl) {
                 selectedCountEl.textContent = selectedCount;
             }
+            syncActionItems(selectedCount);
+        }
+
+        // Icons carry their words as tooltips; a click on one that needs students says nothing is selected.
+        document.querySelectorAll('#desktopActionsMenu .qa-item').forEach((item) => {
+            const label = (item.querySelector('.qa-text') || {}).textContent;
+            if (label) { item.setAttribute('title', label.trim()); item.setAttribute('aria-label', label.trim()); }
+        });
+        let nothingToastTimer = null;
+        function showNothingSelected() {
+            let toast = document.getElementById('qaToast');
+            if (!toast) { toast = document.createElement('div'); toast.id = 'qaToast'; toast.className = 'qa-toast'; toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite'); document.body.appendChild(toast); }
+            toast.textContent = 'Nothing selected. Tick a student first.';
+            clearTimeout(nothingToastTimer);
+            nothingToastTimer = setTimeout(() => { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 2600);
+        }
+
+        // Print, Download and Send need a student ticked: say so in the menu instead of an alert.
+        function syncActionItems(count) {
+            if (count === undefined) count = document.querySelectorAll('.student-checkbox:checked').length;
+            document.querySelectorAll('#desktopActionsMenu [data-needs-selection]').forEach((item) => {
+                const none = count === 0;
+                item.setAttribute('aria-disabled', none ? 'true' : 'false');
+                const hint = item.querySelector('.qa-hint');
+                if (hint) hint.textContent = none ? 'Select students' : '';
+            });
         }
 
         function updateReportSelection(checkbox) {
@@ -4398,12 +4490,14 @@ function updateClass(studentId) {
     }
 
     // Responsive actions bar toggle (hamburger)
+    const MENU_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    const X_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
     function toggleActionsMenu() {
         const bar = document.getElementById('actionsBar');
         const btn = document.getElementById('actionsMenuToggle');
         const isCollapsed = bar.classList.toggle('collapsed');
         btn.setAttribute('aria-expanded', (!isCollapsed).toString());
-        btn.textContent = isCollapsed ? '☰' : '✕';
+        btn.innerHTML = isCollapsed ? MENU_SVG : X_SVG;
     }
 
     function closeDesktopActionsPopup() {
@@ -4421,6 +4515,7 @@ function updateClass(studentId) {
         const opening = !popup.classList.contains('open');
         popup.classList.toggle('open', opening);
         trigger.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (opening && typeof syncActionItems === 'function') syncActionItems();
     }
 
     // Ensure correct initial state on load/resizes for mobile
@@ -4434,7 +4529,7 @@ function updateClass(studentId) {
         }
         // keep label consistent after toggle above
         const isCollapsed = bar.classList.contains('collapsed');
-        btn.textContent = isCollapsed ? '☰' : '✕';
+        btn.innerHTML = isCollapsed ? MENU_SVG : X_SVG;
         btn.setAttribute('aria-expanded', (!isCollapsed).toString());
     }
 
@@ -4461,10 +4556,29 @@ function updateClass(studentId) {
                 });
 
                 document.addEventListener('keydown', function (event) {
-                    if (event.key === 'Escape') {
+                    if (event.key === 'Escape' && desktopActionsPopup.classList.contains('open')) {
                         closeDesktopActionsPopup();
+                        desktopActionsTrigger.focus();
+                    }
+                    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && desktopActionsPopup.contains(document.activeElement)) {
+                        const items = Array.from(desktopActionsPopup.querySelectorAll('.qa-item'));
+                        if (!items.length || !desktopActionsPopup.classList.contains('open')) return;
+                        event.preventDefault();
+                        const at = items.indexOf(document.activeElement);
+                        items[(at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
                     }
                 });
+                // An item that needs students ticked does nothing until some are (hint shown in the menu).
+                desktopActionsPopup.addEventListener('click', function (event) {
+                    const item = event.target.closest('.qa-item');
+                    if (!item) return;
+                    if (item.getAttribute('aria-disabled') === 'true') { event.preventDefault(); event.stopImmediatePropagation(); showNothingSelected(); return; }
+                    if (window.innerWidth > 768) closeDesktopActionsPopup();
+                }, true);
+                desktopActionsTrigger.addEventListener('click', function () {
+                    if (desktopActionsPopup.classList.contains('open')) setTimeout(function () { const f = desktopActionsPopup.querySelector('.qa-item'); if (f) f.focus(); }, 0);
+                });
+                syncActionItems();
             }
 
             if (isBillingManualMode) {
@@ -4901,12 +5015,26 @@ function updateClass(studentId) {
               <div class="rp-check"><label><input type="checkbox" id="srPostToggle" checked /> <span id="srPostLabel">Parent + student portal</span></label></div>
               <div>
                 <span class="rp-label">Notify via</span>
-                <div id="srChannelRow" class="rp-grid"></div>
+                <div id="srChannelRow" class="rp-channels"></div>
+                <p id="srReach" class="rp-reach" hidden></p>
               </div>
               <div>
                 <label class="rp-label" for="srMessage">Message</label>
                 <textarea id="srMessage" rows="5" class="rp-textarea"></textarea>
                 <small id="srCounter" style="display:none;margin:4px 0 0;color:var(--rp-muted);font-size:11.5px;"></small>
+              </div>
+              <div id="srProtect" style="display:none;">
+                <span class="rp-label">Protect the link</span>
+                <div class="rp-check"><label><input type="checkbox" id="srProtectOn" /> Protect with a code</label></div>
+                <div id="srProtectOptions" style="display:none;margin-top:8px;">
+                  <div class="rp-grid">
+                    <div class="rp-check"><label><input type="radio" name="srCodeMode" value="auto" checked /> Make a code for me</label></div>
+                    <div class="rp-check"><label><input type="radio" name="srCodeMode" value="own" /> I will type one</label></div>
+                  </div>
+                  <input type="text" id="srOwnCode" class="rp-input" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="4 to 6 digits" aria-label="Your code" style="display:none;margin-top:8px;" />
+                  <div class="rp-check" style="margin-top:8px;"><label><input type="checkbox" id="srIncludeCode" /> Include the code in the message</label></div>
+                  <small id="srProtectNote" class="rp-sub" style="display:block;margin-top:6px;"></small>
+                </div>
               </div>
               <div>
                 <label class="rp-label" for="srPassword">Password</label>
@@ -4927,6 +5055,7 @@ function updateClass(studentId) {
         overlay.querySelector('#srSend').addEventListener('click', submitSendReport);
         overlay.querySelector('#srMessage').addEventListener('input', updateSendReportCounter);
         overlay.addEventListener('change', (e) => {
+            if (e.target.id === 'srProtectOn' || e.target.id === 'srIncludeCode' || e.target.name === 'srCodeMode') updateProtectOptions();
             if (e.target.name === 'srChannel') {
                 updateSendReportCounter();
                 updateSendReportAvailability();
@@ -4939,6 +5068,65 @@ function updateClass(studentId) {
             openSendReportDrawer(link.dataset.type);
         });
         return overlay;
+    }
+
+    let srChannelInfo = null;
+    const SR_CHANNELS = [
+        { key: 'email', label: 'Email', editType: 'email', noun: 'an email address', by: 'email' },
+        { key: 'whatsapp', label: 'WhatsApp', editType: 'phone', noun: 'a WhatsApp number', by: 'WhatsApp' },
+        { key: 'sms', label: 'Text message', editType: 'phone', noun: 'a mobile number', by: 'text' },
+    ];
+
+    // Guardians a way of sending will reach: the server's count, or (once contacts were edited) what the list now holds.
+    function srReachCount(type) {
+        const info = srChannelInfo;
+        const loaded = type === 'email' ? srEmailContactsLoaded : srPhoneContactsLoaded;
+        if (!loaded) return Number((type === 'email' ? info.reach.email : info.reach.phone) || 0);
+        const seen = new Set();
+        Array.from(document.querySelectorAll(`.sr-${type}-student-row .sr-contact-row`)).forEach((row) => {
+            if (!row.querySelector('.sr-include-checkbox')?.checked) return;
+            const value = (row.querySelector('.sr-value-input')?.value || '').replace(/\s+/g, '').trim();
+            const name = row.parentElement?.querySelector('.sr-contact-name-input')?.value || '';
+            if (!value || !name.trim()) return;
+            if (type === 'email' ? isValidEmailClient(value) : isValidPhoneClient(value)) seen.add(type === 'email' ? value.toLowerCase() : value.replace(/\D/g, ''));
+        });
+        return seen.size;
+    }
+
+    function updateSendReportChannels() {
+        const modal = document.getElementById('sendReportModal');
+        if (!modal || !srChannelInfo) return;
+        const total = Number(srChannelInfo.reach.guardians || 0);
+        const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+        const summary = [];
+        SR_CHANNELS.forEach((c) => {
+            const card = modal.querySelector(`.rp-chan[data-channel="${c.key}"]`);
+            if (!card) return;
+            const box = card.querySelector('input');
+            const note = card.querySelector('[data-count]');
+            const n = srReachCount(c.editType);
+            const ready = srChannelInfo.ready[c.key];
+            let reason = '';
+            if (!ready) {
+                reason = c.key === 'email' ? 'Email isn\u2019t available right now.' : `${c.key === 'sms' ? 'Text messages aren\u2019t' : 'WhatsApp isn\u2019t'} set up for your school.`;
+                note.textContent = reason + (srChannelInfo.reach.canSetUp ? ' Set up in Management Tools \u203a Integrations.' : ' Ask your school\u2019s manager to set it up.');
+            } else if (!n) {
+                reason = 'none';
+                note.textContent = c.key === 'email' ? 'No email address on file.' : (srChannelInfo.reach.unusablePhones ? 'The number on file can\u2019t receive messages.' : 'No phone number on file.');
+            } else {
+                note.innerHTML = `<strong>${n} of ${plural(total, 'guardian', 'guardians')}</strong> ${n === 1 ? 'has' : 'have'} ${c.noun}.`;
+            }
+            box.disabled = !!reason;
+            if (reason) box.checked = false;
+            card.classList.toggle('is-off', !!reason);
+            card.classList.toggle('is-on', box.checked);
+            if (box.checked) summary.push(`${plural(n, 'guardian', 'guardians')} by ${c.by}`);
+        });
+        const reach = modal.querySelector('#srReach');
+        if (summary.length) {
+            reach.hidden = false;
+            reach.textContent = `Will reach ${summary.join(' and ')}.`;
+        } else { reach.hidden = true; }
     }
 
     let srEmailContactsLoaded = false;
@@ -5542,13 +5730,20 @@ function updateClass(studentId) {
 
     function closeSendReportModal() {
         const modal = document.getElementById('sendReportModal');
-        if (modal) modal.style.display = 'none';
+        if (modal) {
+            modal.style.display = 'none';
+            // A protected send's code is gone with the window.
+            modal.querySelectorAll('#srCodeDone, #srCodeFoot').forEach((el) => el.remove());
+            modal.querySelector('.rp-body').style.removeProperty('display');
+            modal.querySelector('.rp-foot').style.removeProperty('display');
+        }
     }
 
     function updateSendReportAvailability() {
         const modal = document.getElementById('sendReportModal');
         if (!modal) return;
         const sendBtn = modal.querySelector('#srSend');
+        updateSendReportChannels();
         const selectedChannels = Array.from(modal.querySelectorAll('input[name="srChannel"]:checked'))
             .map((input) => input.value);
         const recipientCounts = JSON.parse(sendBtn.dataset.recipientCounts || '{}');
@@ -5578,6 +5773,28 @@ function updateClass(studentId) {
         sendBtn.style.cursor = sendBtn.disabled ? 'not-allowed' : 'pointer';
     }
 
+    // What a protected send adds to the end of the message (the text is made on the server).
+    function protectExtraText() {
+        const modal = document.getElementById('sendReportModal');
+        if (!modal || !modal.querySelector('#srProtectOn') || !modal.querySelector('#srProtectOn').checked) return '';
+        if (modal.querySelector('#srMessage').value.includes('{{accessCode}}')) return '';
+        return modal.querySelector('#srIncludeCode').checked ? ' Code: 000000' : ' A code is needed to open it.';
+    }
+
+    function updateProtectOptions() {
+        const modal = document.getElementById('sendReportModal');
+        if (!modal) return;
+        const on = modal.querySelector('#srProtectOn').checked;
+        modal.querySelector('#srProtectOptions').style.display = on ? '' : 'none';
+        const own = modal.querySelector('input[name="srCodeMode"]:checked').value === 'own';
+        modal.querySelector('#srOwnCode').style.display = on && own ? '' : 'none';
+        const include = modal.querySelector('#srIncludeCode').checked;
+        modal.querySelector('#srProtectNote').textContent = include
+            ? 'The code goes in the message, next to the link.'
+            : 'The code is not sent. After sending you will see it once, to share with families another way.';
+        updateSendReportCounter();
+    }
+
     function updateSendReportCounter() {
         const modal = document.getElementById('sendReportModal');
         const counterEl = modal.querySelector('#srCounter');
@@ -5588,7 +5805,7 @@ function updateClass(studentId) {
             counterEl.style.display = 'none';
             return;
         }
-        const info = countSmsSegmentsClient(text);
+        const info = countSmsSegmentsClient(text + protectExtraText());
         const segmentLabel = info.segments <= 1 ? '1 SMS segment' : `${info.segments} SMS segments`;
         counterEl.style.display = 'block';
         counterEl.textContent = `${info.length} characters - ${segmentLabel} (${info.encoding})`;
@@ -5616,7 +5833,16 @@ function updateClass(studentId) {
         modal.querySelector('#srMessage').value = '';
         modal.querySelector('#srPassword').value = '';
         modal.querySelector('#srStatus').textContent = '';
+        modal.querySelector('#srStatus').style.color = '';
+        modal.querySelector('#srProtect').style.display = 'none';
+        modal.querySelector('#srProtectOn').checked = false;
+        modal.querySelector('#srOwnCode').value = '';
+        modal.querySelectorAll('#srCodeDone, #srCodeFoot').forEach((el) => el.remove());
+        modal.querySelector('.rp-body').style.removeProperty('display');
+        modal.querySelector('.rp-foot').style.removeProperty('display');
         modal.querySelector('#srChannelRow').innerHTML = '';
+        srChannelInfo = null;
+        modal.querySelector('#srReach').hidden = true;
         modal.querySelector('#srCounter').style.display = 'none';
         modal.querySelector('#srSend').dataset.recipientCount = '0';
         modal.querySelector('#srSend').dataset.recipientCounts = '{}';
@@ -5653,8 +5879,18 @@ function updateClass(studentId) {
         }
 
         modal.querySelector('#srScope').style.color = '';
-        modal.querySelector('#srScope').textContent = data.recipientDescription || '';
+        modal.querySelector('#srScope').dataset.who = data.recipientDescription || '';
+        modal.querySelector('#srScope').textContent = (data.recipientDescription || '') + (data.layout ? ' \u00b7 Layout: ' + data.layout : '');
         modal.querySelector('#srMessage').value = data.defaultMessage || '';
+
+        // Protect the link with a code (feature report_link_codes): offered only where the school has it.
+        if (data.linkCodes && data.linkCodes.available) {
+            modal.querySelector('#srProtect').style.display = '';
+            modal.querySelector('#srProtectOn').checked = Boolean(data.linkCodes.protect);
+            modal.querySelector('#srIncludeCode').checked = Boolean(data.linkCodes.includeCode);
+            modal.querySelector('input[name="srCodeMode"][value="auto"]').checked = true;
+            updateProtectOptions();
+        }
 
         const postToggle = modal.querySelector('#srPostToggle');
         const postLabel = modal.querySelector('#srPostLabel');
@@ -5669,31 +5905,16 @@ function updateClass(studentId) {
         }
 
         const channelRow = modal.querySelector('#srChannelRow');
-        const channelDefs = [
-            { key: 'email', label: 'Email', editType: 'email' },
-            { key: 'whatsapp', label: 'WhatsApp', editType: 'phone' },
-            { key: 'sms', label: data.channels?.sms?.providerLabel ? `SMS (${data.channels.sms.providerLabel})` : 'SMS', editType: 'phone' },
-        ];
-        const available = channelDefs.filter((c) => data.channels?.[c.key]?.ready);
-
-        if (!available.length) {
-            channelRow.innerHTML = '<span style="color:#b91c1c;font-size:12.5px;">No channel active</span>';
-        } else {
-            // SMS and WhatsApp share the same phone numbers, so only the
-            // first row of that type gets an "Edit" link — a second one
-            // pointed at the same drawer was redundant (and confusing).
-            const seenEditTypes = new Set();
-            channelRow.innerHTML = available
-                .map((c) => {
-                    const showEdit = !seenEditTypes.has(c.editType);
-                    seenEditTypes.add(c.editType);
-                    return `<div class="rp-check">
-                    <label><input type="checkbox" name="srChannel" value="${c.key}" /> ${c.label}</label>
-                    ${showEdit ? `<a href="#" class="sr-edit-contacts-link rp-link" data-type="${c.editType}">Contacts</a>` : ''}
-                  </div>`;
-                })
-                .join('');
-        }
+        srChannelInfo = {
+            reach: data.reach || { guardians: data.recipientCount || 0, email: (data.recipientCounts || {}).email || 0, phone: (data.recipientCounts || {}).phone || 0, unusablePhones: 0, canSetUp: false },
+            ready: { email: !!(data.channels && data.channels.email && data.channels.email.ready), whatsapp: !!(data.channels && data.channels.whatsapp && data.channels.whatsapp.ready), sms: !!(data.channels && data.channels.sms && data.channels.sms.ready) },
+        };
+        // Email, WhatsApp and Text message are drawn the same way: the name, who it will reach and Edit contacts.
+        channelRow.innerHTML = SR_CHANNELS.map((c) => `<div class="rp-chan" data-channel="${c.key}">
+            <label><input type="checkbox" name="srChannel" value="${c.key}" /> <span>${c.label}</span></label>
+            <p class="rp-chan-count" data-count></p>
+            <a href="#" class="sr-edit-contacts-link rp-chan-link" data-type="${c.editType}">Edit contacts</a>
+          </div>`).join('');
 
         modal.querySelector('#srSend').dataset.recipientCount = String(data.recipientCount || 0);
         modal.querySelector('#srSend').dataset.recipientCounts = JSON.stringify(data.recipientCounts || {});
@@ -5709,7 +5930,13 @@ function updateClass(studentId) {
         const password = modal.querySelector('#srPassword').value;
         const channels = Array.from(modal.querySelectorAll('input[name="srChannel"]:checked')).map((el) => el.value);
         const post = modal.querySelector('#srPostToggle').checked;
+        const protectShown = modal.querySelector('#srProtect').style.display !== 'none';
+        const protect = protectShown && modal.querySelector('#srProtectOn').checked;
+        const codeMode = modal.querySelector('input[name="srCodeMode"]:checked').value;
+        const ownCode = modal.querySelector('#srOwnCode').value.replace(/\D/g, '');
+        const includeCode = modal.querySelector('#srIncludeCode').checked;
 
+        if (protect && codeMode === 'own' && (ownCode.length < 4 || ownCode.length > 6)) { statusEl.textContent = 'Type a code of 4 to 6 digits.'; statusEl.style.color = '#b91c1c'; return; }
         if (!channels.length) { statusEl.textContent = 'Pick a channel.'; statusEl.style.color = '#b91c1c'; updateSendReportAvailability(); return; }
         if (sendBtn.disabled) { statusEl.textContent = 'Add a contact.'; statusEl.style.color = '#b91c1c'; return; }
         if (channels.length && !message) { statusEl.textContent = 'Add a message.'; statusEl.style.color = '#b91c1c'; return; }
@@ -5740,10 +5967,11 @@ function updateClass(studentId) {
         }
 
         const editedNote = (emailOverrides || phoneOverrides) ? ' using your edited contact list' : '';
-        const scopeText = modal.querySelector('#srScope').textContent || 'the selected recipients';
+        const scopeText = modal.querySelector('#srScope').dataset.who || modal.querySelector('#srScope').textContent || 'the selected recipients';
         const actionParts = [];
         if (channels.length) actionParts.push(`send via ${channels.join(', ')}`);
         if (post) actionParts.push('post to the portal');
+        if (protect) actionParts.push('protect the links with a code');
         const confirmMsg = `Confirm: ${actionParts.join(' and ')} to ${scopeText}${editedNote}?`;
         if (!await window.appConfirm(confirmMsg)) return;
 
@@ -5757,7 +5985,7 @@ function updateClass(studentId) {
             const res = await fetch('/account/messaging/broadcast', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ ...sendReportContext, channels, password, message, post, emailOverrides, phoneOverrides }),
+                body: JSON.stringify({ ...sendReportContext, channels, password, message, post, emailOverrides, phoneOverrides, ...(protectShown ? { protect, codeMode, accessCode: codeMode === 'own' ? ownCode : '', includeCode } : {}) }),
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.success) {
@@ -5767,6 +5995,11 @@ function updateClass(studentId) {
             }
             statusEl.textContent = data.message || 'Done.';
             statusEl.style.color = '#166534';
+            if (data.protection && data.protection.code) {
+                // The code is shown once and kept nowhere: the sender shares it (or it went in the message).
+                showSendReportCode(modal, data.message, data.protection);
+                return;
+            }
             setTimeout(closeSendReportModal, 2400);
         } catch (error) {
             statusEl.textContent = 'Network error — please try again.';
@@ -5775,6 +6008,42 @@ function updateClass(studentId) {
             sendBtn.disabled = false;
             sendBtn.textContent = previousLabel || 'Send';
         }
+    }
+
+    function showSendReportCode(modal, summary, protection) {
+        modal.querySelector('.rp-body').style.setProperty('display', 'none', 'important');
+        modal.querySelector('.rp-foot').style.setProperty('display', 'none', 'important');
+        const box = document.createElement('div');
+        box.id = 'srCodeDone';
+        box.className = 'rp-body';
+        const lines = [
+            { tag: 'p', cls: 'rp-sub', text: summary || 'Sent.' },
+            { tag: 'span', cls: 'rp-label', text: 'Code for these report cards' },
+            { tag: 'div', cls: '', id: 'srCodeValue', text: protection.code },
+            { tag: 'p', cls: 'rp-sub', text: protection.includedInMessage
+                ? 'This code was included in the message. It is shown only now: Managira does not keep it.'
+                : 'The code was not sent. Share it with families another way. It is shown only now: Managira does not keep it.' },
+        ];
+        lines.forEach((line) => {
+            const el = document.createElement(line.tag);
+            if (line.cls) el.className = line.cls;
+            if (line.id) { el.id = line.id; el.style.cssText = 'font-size:32px;font-weight:700;letter-spacing:.25em;font-variant-numeric:tabular-nums;'; }
+            el.textContent = line.text;
+            box.appendChild(el);
+        });
+        const foot = document.createElement('div');
+        foot.className = 'rp-foot';
+        foot.id = 'srCodeFoot';
+        const copy = document.createElement('button');
+        copy.type = 'button'; copy.className = 'rp-btn'; copy.textContent = 'Copy code';
+        copy.addEventListener('click', () => { try { navigator.clipboard.writeText(protection.code); copy.textContent = 'Copied'; } catch (_) {} });
+        const done = document.createElement('button');
+        done.type = 'button'; done.className = 'rp-btn rp-btn--primary'; done.textContent = 'Done';
+        done.addEventListener('click', () => { box.remove(); foot.remove(); closeSendReportModal(); });
+        foot.appendChild(done); foot.appendChild(copy);
+        const panel = modal.querySelector('.rp-panel');
+        panel.appendChild(box); panel.appendChild(foot);
+        // The sender may close with X: the box goes with it (the next open starts clean).
     }
 
     // ===== WHATSAPP MODAL (legacy, unused now that Send Report replaces it) =====
@@ -6096,6 +6365,7 @@ function updateClass(studentId) {
         <script src="<%= assetUrl('/js/embedPopupLift.js') %>" defer></script>
         <script src="<%= assetUrl('/js/reportPanelLift.js') %>" defer></script>
         <script src="<%= assetUrl('/js/guardianBroadcast.js') %>"></script>
+        <script src="<%= assetUrl('/js/reportHistoryDrawer.js') %>" defer></script>
 
     <!-- Email Modal -->
     <div id="emailModal" class="email-modal-overlay">
@@ -6121,7 +6391,7 @@ function updateClass(studentId) {
 
                 <div class="email-footer">
                     <div class="email-footer-left">
-                        <a href="/print/emailHistoryPage?classId=<%= classId %>&termId=<%= termId %>" class="email-history-btn">
+                        <a href="/print/emailHistoryPage?classId=<%= classId %>&termId=<%= termId %>" class="email-history-btn" data-report-history>
                             📜 History
                         </a>
                         <span id="emailStatus" style="font-size:13px;"></span>

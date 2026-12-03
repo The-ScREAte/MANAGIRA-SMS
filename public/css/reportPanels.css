@@ -45,3 +45,20 @@ html[data-appearance="dark"] .rp-overlay, html[data-appearance="dark"] .rp-drawe
 .paygira-edit-modal .paygira-selector-title { color: var(--ap-muted, #475569) !important; font-size: 11.5px !important; letter-spacing: .05em; text-transform: uppercase; }
 html[data-appearance="dark"] .paygira-edit-modal .paygira-edit-grid input, html[data-appearance="dark"] .paygira-edit-modal .paygira-edit-grid select, html[data-appearance="dark"] .paygira-edit-modal { border-color: color-mix(in srgb, var(--ap-line, #5a6470) 65%, #fff) !important; }
 html[data-appearance="dark"] .paygira-edit-modal .paygira-selector-box { border-color: color-mix(in srgb, var(--ap-line, #5a6470) 65%, #fff) !important; }
+
+/* Send report: one card per way of sending, all drawn the same (name, who it reaches, Edit contacts) */
+.rp-overlay, .rp-drawer { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.rp-channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rp-chan { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border: 1.5px solid var(--rp-edge); border-radius: 9px; background: var(--rp-bg); color: var(--rp-text); }
+.rp-chan.is-on { border-color: var(--rp-accent); background: color-mix(in srgb, var(--rp-accent) 7%, var(--rp-bg)); }
+.rp-chan.is-off { background: color-mix(in srgb, var(--rp-edge) 12%, var(--rp-bg)); }
+.rp-chan label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.rp-chan.is-off label { cursor: not-allowed; color: var(--rp-muted); }
+.rp-chan input { width: 16px; height: 16px; margin: 0; accent-color: var(--rp-accent); }
+.rp-chan-count { margin: 0; color: var(--rp-muted); font-size: 12.5px; line-height: 1.35; }
+.rp-chan-count strong { color: var(--rp-text); font-weight: 700; }
+.rp-chan-link { margin-top: auto; align-self: flex-start; color: var(--rp-accent); font-size: 12.5px; font-weight: 700; text-decoration: none; }
+.rp-chan-link:hover { text-decoration: underline; }
+.rp-reach { margin: 0; padding: 9px 12px; border-radius: 9px; background: color-mix(in srgb, var(--rp-accent) 8%, var(--rp-bg)); color: var(--rp-text); font-size: 13px; font-weight: 600; }
+.rp-reach[hidden] { display: none; }
+@media (max-width: 640px) { .rp-channels { grid-template-columns: minmax(0, 1fr); } }

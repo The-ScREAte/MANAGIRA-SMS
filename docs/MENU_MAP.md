@@ -35,11 +35,11 @@ How to read it
 
 | Item | Icon | What it does | Shown when |
 |---|---|---|---|
-| Management Tools | management (layout-grid) | Opens the Management hub. | The person has at least one Management item (`workspaceAccess().management.any`). |
+| Management Tools | management (layout-grid) | Opens the Management hub. | Every signed-in member of staff, drivers included (Birthdays is in it for everyone; `workspaceAccess().management.any` is always true). |
 | School website | website (globe) | Opens the public school site in a new tab. | Plan feature School website. |
 | Mailroom | mailroom (mails) | Opens the message centre (text, WhatsApp, email). | Permission `mailroom`. |
 | Calendar | calendar (calendar-days) | Opens the school calendar. | Signed in to a school, not parent or student. |
-| Birthdays | birthdays (cake) | Lists today's and this week's birthdays. | Always for staff. |
+| Finance (PayGira) | paygira (wallet) | Opens the PayGira hub (section 1.7). | `paygira_workspace`, `paygira_show_in_management` (shown as "Show in main menu"), plan feature PayGira, and not hidden by a hub (`workspaceAccess().paygira.inMenu`). |
 | Admissions | addStudent (user-round-plus) | Opens the Admissions hub. | Any Admissions item, plus plan feature Student and Guardian Profile. |
 | Reports | reports (file-chart-column) | Opens the Reports hub. | Any Reports item, plus a report plan feature (Terminal Report, Progressive Student Report, Class Base Merit Sheet or Official School Transcript). |
 | Sandbox (switch) | sandbox (flask) | Turns the data-migration sandbox on or off, after a question. | Managers, once Managira has opened the sandbox for the school. |
@@ -51,7 +51,7 @@ How to read it
 Other versions of this menu
 - School on hold: only Settings and Logout.
 - Hub account (a hub's own login): Dashboard (dashboard), Settings (settings), Logout (logout).
-- Observed for the manager in org 63: Management Tools, School website, Mailroom, Calendar, Birthdays, Admissions, Reports, Settings, Logout (9 items; the Sandbox switch was not offered).
+- Observed for the manager in org 63: Management Tools, School website, Mailroom, Calendar, Finance (PayGira), Admissions, Reports, Settings, Logout (9 items; the Sandbox switch was not offered).
 - At 390px wide the same items appear, with the greeting as the first row. There is no bottom tab bar anywhere in the app.
 
 ## 1.3 Dashboard (Dashboard, `/common/orgDashboard`)
@@ -117,7 +117,7 @@ Sidebar controls: Arrange this menu (up-down arrows glyph, per person; "Reset" r
 | Data migration | enrollment (user-check) | Ask to move data in from another system. | Managers when offered, or while the sandbox is on. |
 | Custom editor | forms (clipboard-list) | Build the school's own forms and records. | `custom_forms`. |
 | Docs & sheets | docs (folder-open) | Documents and spreadsheets. | Manager or supervisor roles, or `manage_records`, plus plan feature Create Files. |
-| PayGira | paygira (wallet) | Opens the PayGira hub (section 1.7). | `paygira_workspace`, `paygira_show_in_management`, plan feature PayGira, and not hidden by a hub. |
+| Birthdays | birthdays (cake) | Lists today's and this week's birthdays, in the right pane. | Every signed-in member of staff (teachers and drivers see Management with just Birthdays, plus anything they hold). Students in the person's own classes, every class for those who run the school, and staff. |
 | Integrations | integrations (puzzle) | Connect outside services. | `settings_integrations`. |
 | Service accounts | serviceAccounts (bot) | API keys for other software. | `settings_service_accounts`. |
 | Email issues | emailIssues (mail-warning) | Emails that bounced, with a red count. | Organization, admin, mini admin, supervisor, manager roles. |
@@ -241,7 +241,7 @@ Observed: manager sees 14 entries (Gradebook lists 8 subjects plus Review); teac
 
 | Group | Pages offered | Gate |
 |---|---|---|
-| Home | Home (Dashboard for drivers), Calendar, Birthdays, Mailroom | Mailroom needs `mailroom`. |
+| Home | Home (Dashboard for drivers), Calendar, Mailroom (Birthdays is in Management) | Mailroom needs `mailroom`. |
 | People | All students, Add a student, Online applications, Graduates & alumni, Admission settings, Users / employees, Parents & guardians | The same rules as the menus. |
 | School | School years & terms, Classes & subjects, Class & notif. settings, Enrollment, Promotion, Events announcements & activities, School website, Transportation, Weekly briefing, Email issues | Same rules; Weekly briefing is managers with feature `weekly_briefing`. |
 | Teaching | Assessments, Assessment questions, Custom editor, Docs & sheets | Same rules. |
@@ -253,7 +253,7 @@ Observed: manager sees 14 entries (Gradebook lists 8 subjects plus Review); teac
 
 ## Counts for section 1
 - Top bar: 14 items (incl. 4 help-menu items and 2 bell actions).
-- Main menu: 11 entries (Management Tools, School website, Mailroom, Calendar, Birthdays, Admissions, Reports, Sandbox switch, Open data migration, Settings, Logout) plus the phone greeting.
+- Main menu: 11 entries (Management Tools, School website, Mailroom, Calendar, Finance (PayGira), Admissions, Reports, Sandbox switch, Open data migration, Settings, Logout) plus the phone greeting.
 - Dashboard: 18 quick actions plus Customize, 9 dashboard cards and tiles.
 - Management hub: 23 possible items (20 observed for the manager).
 - Admissions: 7. Reports: 7. PayGira: 6 places, 8 pages.
@@ -278,7 +278,8 @@ Defaults from `ROLE_DEFAULT_PERMISSIONS`
 | Management Tools (management) | Shown (3 items) | Shown (8 items) | Needs any Management item. |
 | School website (website) | Shown | Shown | Plan feature. |
 | Mailroom (mailroom) | Not shown | Not shown | Needs `mailroom`, which neither role has by default. |
-| Calendar (calendar), Birthdays (birthdays) | Shown | Shown | Always. |
+| Calendar (calendar) | Shown | Shown | Always. |
+| Management Tools (management) holding Birthdays (birthdays) | Shown | Shown | Always; a driver's menu says Management. |
 | Admissions (addStudent) | Shown | Shown | Has students permission. |
 | Reports (reports) | Shown | Shown | Has report permissions in org 63. |
 | Sandbox switch | Never | Never | Managers only. |

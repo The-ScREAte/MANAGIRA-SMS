@@ -5,9 +5,10 @@
 // so every page agrees), verifies the sender's password, then sends.
 const db = require("../config/db");
 const bcrypt = require("../utils/passwordHashing");
-const { getMessagingChannelStatus, sendGuardianMessages } = require("../utils/guardianMessaging");
+const { getMessagingChannelStatus, sendGuardianMessages, textTooLongMessage, summarizeSend } = require("../utils/guardianMessaging");
+const { toInternationalPhone } = require("../utils/phoneNumber");
 const { createShortLink } = require("../utils/shortLink");
-const { ensureReportPdfLink } = require("../utils/reportPdf");
+const { ensureReportPdfLink, ensureReportPdfLinks, layoutTitleFor } = require("../utils/reportPdf");
 const { recordMessageSent, getSentRecipientSet, recordDeliveryAuditRow, updateDeliveryAuditRowStatus } = require("../utils/messageDeliveryLog");
 const { MAILROOM_ALL_ACCESS_KEY, isManagerLikeRole, getUserPermissions } = require("../middleware/permissionMiddleware");
 const { ensureStudentContactMethodsSchema } = require("../utils/studentContactMethods");
@@ -236,6 +237,29 @@ function buildOverrideRecipients(overrides, studentMetaById, fieldName) {
     });
   });
   return list;
+}
+
+// How many guardians each way of sending reaches (same rules as a send: usable numbers, shared ones once).
+async function reachFor(dbClient, req, orgId, recipients) {
+  const country = (await dbClient.query("SELECT organization_country FROM organizations WHERE organization_id = $1", [orgId]).catch(() => ({ rows: [] }))).rows[0]?.organization_country;
+  const emails = new Set();
+  const phones = new Set();
+  let badPhones = 0;
+  recipients.forEach((r) => {
+    const email = safeString(r.email).toLowerCase();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) emails.add(email);
+    const phone = safeString(r.phone);
+    if (phone) {
+      const intl = toInternationalPhone(phone, country);
+      if (intl) phones.add(intl); else badPhones += 1;
+    }
+  });
+  let canSetUp = false;
+  try {
+    const { PERMISSIONS, userHasPermission, sessionActor } = require("../middleware/permissionMiddleware");
+    canSetUp = Boolean(await userHasPermission(dbClient, sessionActor(req), PERMISSIONS.SETTINGS_INTEGRATIONS));
+  } catch (_) { /* leaves the hint off */ }
+  return { guardians: recipients.length, email: emails.size, phone: phones.size, unusablePhones: badPhones, canSetUp };
 }
 
 function baseUrlFromRequest(req) {
@@ -523,12 +547,26 @@ async function resolveContext(dbClient, req, body, { generatePdf = true } = {}) 
     // not while the modal is just previewing recipients).
     const pdfFailedStudentIds = [];
     const pdfUrlByStudentId = new Map();
+    const pdfFailureReasons = {};
+    // Several students without a PDF yet: made together from one page load, one at a time, and a
+    // student whose card can't be made is reported by name instead of stopping the others.
+    if (generatePdf) {
+      const missing = [...new Set([...recipients.filter((r) => r.studentId && !r.pdfUrl).map((r) => r.studentId), ...numericStudentIds.filter((id) => !recipients.some((r) => r.studentId === id && r.pdfUrl))])];
+      if (missing.length > 1) {
+        const batch = await ensureReportPdfLinks(dbClient, req, {
+          classId, termId,
+          students: missing.map((id) => ({ studentId: id, studentName: (studentMetaById[String(id)] || {}).studentName })),
+        });
+        batch.urls.forEach((url, id) => pdfUrlByStudentId.set(id, url));
+        batch.failed.forEach((reason, id) => { pdfFailureReasons[id] = reason; });
+      }
+    }
     const shortLinkByPdfUrl = new Map();
     for (const recipient of recipients) {
       const studentIdKey = recipient.studentId || null;
 
       let pdfUrl = recipient.pdfUrl || (studentIdKey ? pdfUrlByStudentId.get(studentIdKey) : "");
-      if (!pdfUrl && studentIdKey && generatePdf) {
+      if (!pdfUrl && studentIdKey && generatePdf && !pdfFailureReasons[studentIdKey]) {
         // eslint-disable-next-line no-await-in-loop
         pdfUrl = await ensureReportPdfLink(dbClient, req, {
           studentId: studentIdKey,
@@ -560,7 +598,7 @@ async function resolveContext(dbClient, req, body, { generatePdf = true } = {}) 
         if (shortLinkByStudentId[String(sid)]) continue;
         const meta = studentMetaById[String(sid)] || {};
         // eslint-disable-next-line no-await-in-loop
-        let pdfUrl = pdfUrlByStudentId.get(sid) || (await ensureReportPdfLink(dbClient, req, { studentId: sid, classId, termId, studentName: meta.studentName }));
+        let pdfUrl = pdfUrlByStudentId.get(sid) || (pdfFailureReasons[sid] ? "" : await ensureReportPdfLink(dbClient, req, { studentId: sid, classId, termId, studentName: meta.studentName }));
         if (!pdfUrl) {
           if (!pdfFailedStudentIds.includes(sid)) pdfFailedStudentIds.push(sid);
           continue;
@@ -576,7 +614,10 @@ async function resolveContext(dbClient, req, body, { generatePdf = true } = {}) 
 
     // Fallback wording only fires if PDF generation genuinely failed for
     // every recipient (e.g. no session cookie available) — not a normal case.
-    const anyLinked = recipients.some((r) => r.shortLink) || posted;
+    // While the dialog is only previewing (generatePdf false) nothing is linked yet for a card that
+    // hasn't been posted: the link is made when Send posts it, so the suggested text must carry it.
+    // (Without this, a first send went out saying "available on your parent portal" with no link.)
+    const anyLinked = recipients.some((r) => r.shortLink) || posted || !generatePdf;
     const defaultMessage = anyLinked
       ? `Hi {{guardianTitleLastName}}, {{schoolName}}: {{studentName}}'s {{className}} report card ({{term}}) is ready. View: {{shortLink}}`
       : `Hi {{guardianTitleLastName}}, {{schoolName}}: {{studentName}}'s {{className}} report card ({{term}}) is ready. This is also available on your parent portal.`;
@@ -594,6 +635,8 @@ async function resolveContext(dbClient, req, body, { generatePdf = true } = {}) 
       posted,
       postedAt,
       pdfFailedStudentIds,
+      pdfFailureReasons,
+      layout: await layoutTitleFor(dbClient, organizationId, classId),
       studentMetaById,
     };
   }
@@ -720,6 +763,7 @@ async function getActorName(orgId, actorUserId) {
 }
 
 module.exports = {
+  __reachFor: reachFor,
   getGuardiansForStudent,
   getGuardiansForClass,
   getAllGuardianContacts,
@@ -827,6 +871,11 @@ module.exports = {
       if (!message) return res.status(400).json({ success: false, message: "Message is required." });
       if (!recipients.length) return res.status(400).json({ success: false, message: "Select at least one recipient." });
 
+      if (channel === "sms") {
+        const tooLong = textTooLongMessage(message);
+        if (tooLong) return res.status(400).json({ success: false, message: tooLong });
+      }
+
       const confirmation = await confirmMailroomSender(req, password);
       if (!confirmation.ok) {
         return res.status(401).json({ success: false, needsPassword: Boolean(confirmation.needsPassword), message: confirmation.message });
@@ -834,7 +883,7 @@ module.exports = {
 
       const channelStatus = await getMessagingChannelStatus(db, orgId);
       if (!channelStatus[channel]?.ready) {
-        return res.status(400).json({ success: false, message: `${channel === "sms" ? "Text (SMS)" : "WhatsApp"} isn't set up for this school yet.` });
+        return res.status(400).json({ success: false, message: `${channel === "sms" ? "Text messages are" : "WhatsApp is"} not set up for this school yet. A manager can turn them on in Management Tools > Integrations.` });
       }
 
       // Never trust a client-submitted phone/email directly — validate every
@@ -881,6 +930,14 @@ module.exports = {
         });
       }
 
+      // Numbers that can't receive a text are recorded as failed in History with the reason; say how
+      // many up front so staff aren't surprised.
+      let unusableNumbers = 0;
+      if (channel !== "email") {
+        const country = (await db.query("SELECT organization_country FROM organizations WHERE organization_id = $1", [orgId])).rows[0]?.organization_country;
+        unusableNumbers = normalizedRecipients.filter((r) => !toInternationalPhone(r.phone, country)).length;
+      }
+
       // Provider round trips are the slow part, so each recipient gets a
       // "pending" history row and the response goes back immediately; the
       // page polls history for the flip to sent/failed.
@@ -913,7 +970,8 @@ module.exports = {
           channel,
           status: "pending",
         })),
-        message: `Sending to ${normalizedRecipients.length} recipient${normalizedRecipients.length === 1 ? "" : "s"}...${skippedNote}`,
+        unusableNumbers,
+        message: `Sending to ${normalizedRecipients.length} recipient${normalizedRecipients.length === 1 ? "" : "s"}...${unusableNumbers ? ` ${unusableNumbers} ${unusableNumbers === 1 ? "has a number that can't" : "have numbers that can't"} receive texts.` : ""}${skippedNote}`,
       });
     } catch (error) {
       if (!res.headersSent) {
@@ -939,12 +997,17 @@ module.exports = {
 
       const row = (
         await db.query(
-          `SELECT id, event_domain, recipient_emails, metadata FROM delivery_audit_history
+          `SELECT id, event_domain, recipient_emails, metadata, status FROM delivery_audit_history
            WHERE id = $1 AND organization_id = $2 AND event_name = 'mailroom_send' LIMIT 1`,
           [id, orgId]
         )
       ).rows[0];
       if (!row) return res.status(404).json({ success: false, message: "Message not found." });
+      // Only a message that failed can be sent again: a second tap on a message that is sending or
+      // was delivered would text the parent twice.
+      if (safeString(row.status).toLowerCase() !== "failed") {
+        return res.status(409).json({ success: false, message: safeString(row.status).toLowerCase() === "pending" ? "This message is still sending." : "This message was already sent." });
+      }
 
       const channel = safeString(row.event_domain);
       const recipientValue = Array.isArray(row.recipient_emails) ? safeString(row.recipient_emails[0]) : "";
@@ -1044,7 +1107,7 @@ module.exports = {
     if (!orgId) return res.status(401).json({ success: false, message: "Not authenticated." });
     try {
       const channelStatus = await getMessagingChannelStatus(db, orgId);
-      const { recipients, recipientDescription, defaultMessage, posted, postedAt } = await resolveContext(
+      const { recipients, recipientDescription, defaultMessage, posted, postedAt, schoolName, layout } = await resolveContext(
         db,
         req,
         req.body || {},
@@ -1057,10 +1120,20 @@ module.exports = {
           email: recipients.filter((recipient) => safeString(recipient.email)).length,
           phone: recipients.filter((recipient) => safeString(recipient.phone)).length,
         },
+        noPhoneCount: recipients.filter((recipient) => !safeString(recipient.phone)).length,
+        // Who each way of sending would really reach, counted the way a send counts: numbers usable
+        // after normalising, a shared number or address once. Shown on the Send report dialog.
+        reach: await reachFor(db, req, orgId, recipients),
+        // Protect report card links with a code (feature report_link_codes): what the dialog offers.
+        ...(safeString(req.body?.context).toLowerCase() === "report" && require("../utils/reportLinkCodes").featureOn(orgId)
+          ? { linkCodes: { available: true, ...(await require("../utils/reportLinkCodes").settingsFor(db, orgId)) } }
+          : {}),
         recipientDescription,
         defaultMessage,
+        schoolName: schoolName || "",
         posted: Boolean(posted),
         postedAt: postedAt || null,
+        ...(layout !== undefined ? { layout: layout || "Standard report card" } : {}),
         channels: {
           sms: channelStatus.sms,
           whatsapp: channelStatus.whatsapp,
@@ -1097,6 +1170,10 @@ module.exports = {
       if (channels.length && !message) {
         return res.status(400).json({ success: false, message: "Message is required." });
       }
+      if (channels.includes("sms")) {
+        const tooLong = textTooLongMessage(message);
+        if (tooLong) return res.status(400).json({ success: false, message: tooLong });
+      }
 
       const actorUserId = Number(req.session.userId || req.session.user?.user_id) || null;
       const actorNameRow = actorUserId
@@ -1118,18 +1195,46 @@ module.exports = {
 
       // generatePdf: true here is the "post" step — for a report, this is
       // where any not-yet-posted student's PDF actually gets generated.
-      const { recipients, schoolName, posted, pdfFailedStudentIds, studentMetaById } = await resolveContext(
+      const resolved = await resolveContext(
         db,
         req,
         req.body || {},
         { generatePdf: context === "report" ? shouldPost : true }
       );
+      const { schoolName, posted, pdfFailedStudentIds, studentMetaById } = resolved;
+      let recipients = resolved.recipients;
 
-      if (context === "report" && shouldPost && Array.isArray(pdfFailedStudentIds) && pdfFailedStudentIds.length) {
-        return res.status(500).json({
-          success: false,
-          message: `Could not post the report card for ${pdfFailedStudentIds.length} student(s). Nothing was sent — refresh and try again.`,
-        });
+      // One student's card failing never stops the rest: that student is left out and named in the answer.
+      let leftOutNote = "";
+      const failedPdfIds = new Set((pdfFailedStudentIds || []).map(Number));
+      if (context === "report" && shouldPost && failedPdfIds.size) {
+        const requested = new Set((Array.isArray(req.body?.studentIds) ? req.body.studentIds : String(req.body?.studentIds || "").split(",")).map(Number).filter(Boolean));
+        const names = [...failedPdfIds].map((id) => (studentMetaById[String(id)] || {}).studentName || `Student ${id}`);
+        if (requested.size && [...requested].every((id) => failedPdfIds.has(id))) {
+          return res.status(500).json({
+            success: false,
+            message: `Could not make the report card for ${names.join(", ")}. Nothing was sent. Try again in a moment.`,
+            failedStudents: names,
+          });
+        }
+        recipients = recipients.filter((r) => !failedPdfIds.has(Number(r.studentId)));
+        leftOutNote = ` Left out because their report card could not be made: ${names.join(", ")}.`;
+      }
+      const dropFailed = (list) => (failedPdfIds.size ? list.filter((r) => !failedPdfIds.has(Number(r.studentId))) : list);
+
+      // A protected report card link (feature report_link_codes): each link is replaced by a copy that
+      // asks for a code; the code itself is kept nowhere and goes only where the sender chose.
+      let protection = null;
+      if (context === "report" && channels.length) {
+        try {
+          protection = await require("../utils/reportLinkCodes").prepareSend(db, { organizationId: orgId, body: req.body || {}, recipients, studentMetaById, message, createdBy: actorUserId });
+        } catch (protectError) {
+          return res.status(400).json({ success: false, message: protectError?.message || "Could not protect the links. Nothing was sent." });
+        }
+        if (protection && channels.includes("sms")) {
+          const tooLongWithCode = typeof textTooLongMessage === "function" ? textTooLongMessage(protection.messageFor("sms")) : "";
+          if (tooLongWithCode) return res.status(400).json({ success: false, message: tooLongWithCode });
+        }
       }
 
       // No channels selected = post-only (report context) / preview-only
@@ -1162,6 +1267,7 @@ module.exports = {
       const termId = context === "report" ? Number(req.body?.termId || 0) : null;
 
       const allResults = [];
+      let noPhoneCount = 0; // parents with no number for a text, counted once per channel
       for (const channel of channels) {
         let channelRecipients = recipients;
         let usingOverride = false;
@@ -1173,11 +1279,14 @@ module.exports = {
           usingOverride = true;
         }
 
+        channelRecipients = dropFailed(channelRecipients);
         // Blank contacts never get this far (DB queries + override
         // collection both already drop empty values) — this is just a
         // defensive final filter before anything is dialed/emailed.
         const contactField = channel === "email" ? "email" : "phone";
+        const withoutContact = channelRecipients.filter((r) => !safeString(r[contactField])).length;
         channelRecipients = channelRecipients.filter((r) => safeString(r[contactField]));
+        if (channel !== "email") noPhoneCount += withoutContact;
 
         // For the DEFAULT (non-override) path only — a school that opened
         // the edit drawer and explicitly re-checked an "Already sent" row
@@ -1202,7 +1311,7 @@ module.exports = {
 
         if (!channelRecipients.length) {
           if (!skippedAlreadySent) {
-            allResults.push({ success: false, error: `No ${channel === "email" ? "email addresses" : "phone numbers"} found for ${channel}.` });
+            allResults.push({ success: false, error: channel === "email" ? "None of the parents have an email address on file." : "None of the parents have a phone number on file." });
           }
           continue;
         }
@@ -1211,7 +1320,7 @@ module.exports = {
         const results = await sendGuardianMessages(db, orgId, {
           channel,
           recipients: channelRecipients,
-          messageTemplate: message,
+          messageTemplate: protection ? protection.messageFor(channel) : message,
           schoolName,
           // A report card is its own kind of email: families who turned those off aren't sent it.
           ...(context === "report" ? { emailCategory: "report_card_email" } : {}),
@@ -1249,7 +1358,7 @@ module.exports = {
               recipient: contact,
               status: "sent",
               batchId,
-              metadata: { source: "sendReportModal" },
+              metadata: { source: "sendReportModal", layout: resolved.layout || "Standard report card", ...(protection ? { protected: true } : {}) },
             }).catch(() => {});
           }
         }
@@ -1260,19 +1369,20 @@ module.exports = {
       const sentCount = allResults.filter((r) => r.success).length;
       const skippedCount = allResults.filter((r) => r.skipped).length;
       const failedCount = allResults.length - sentCount - skippedCount;
-      const postedPrefix = context === "report" && shouldPost ? "Posted · " : "";
-      const skippedSuffix = skippedCount ? ` · ${skippedCount} already sent (skipped)` : "";
+      const postedPrefix = context === "report" && shouldPost ? "Posted. " : "";
 
       return res.json({
-        success: failedCount === 0,
+        success: failedCount === 0 && !leftOutNote,
         posted: context === "report" ? shouldPost : undefined,
+        ...(leftOutNote ? { partial: true } : {}),
         sentCount,
         failedCount,
         skippedCount,
+        // Shown to the sender once (never stored): the code of a protected send.
+        ...(protection ? { protection: { code: protection.code, includedInMessage: protection.includeCode, links: protection.linkCount } } : {}),
         results: allResults,
-        message: failedCount
-          ? `${postedPrefix}Sent to ${sentCount} guardian(s), ${failedCount} failed${skippedSuffix}.`
-          : `${postedPrefix}Sent to ${sentCount} guardian(s) (0 failed)${skippedSuffix}.`,
+        noPhoneCount,
+        message: `${postedPrefix}${summarizeSend(allResults, { noun: channels.length === 1 && channels[0] === "email" ? "family" : "parent" })}${noPhoneCount ? ` ${noPhoneCount} ${noPhoneCount === 1 ? "has" : "have"} no phone number.` : ""}${leftOutNote}`,
       });
     } catch (error) {
       return res.status(400).json({ success: false, message: error?.message || "Unable to send." });

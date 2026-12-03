@@ -11,13 +11,15 @@ const { studentHome } = require("../utils/studentHome");
 const hub = (base, panel, label) => (req) => `${base}?panel=${panel}&page=${encodeURIComponent(req.originalUrl)}&label=${encodeURIComponent(label)}`;
 const management = (panel, label) => hub("/common/management", panel, label);
 const roleOf = (req) => String(req.session?.userRole || req.session?.accountType || "").trim().toLowerCase();
-// Teachers work on assessments, documents and the like from their class; Management isn't theirs.
-const notTeacher = (fn) => (req, db, ...rest) => (["teacher", "driver"].includes(roleOf(req)) ? null : fn(req, db, ...rest));
+// Management opens for every member of staff (Birthdays is theirs), but only with what they hold: a teacher
+// works on assessments, documents and the like from their class, so those pages go there. A driver
+// holds only driving permissions, and the pages those open go through Management's panels.
+const notTeacher = (fn) => (req, db, ...rest) => (roleOf(req) === "teacher" ? null : fn(req, db, ...rest));
 const admissions = (panel, label) => hub("/common/admissions", panel, label);
 const reports = (panel, label) => hub("/common/reports", panel, label);
-// A teacher has no Management: the same pages open in their class's workspace instead.
+// A teacher's pages open in their class's workspace instead of Management.
 const staffOrTeacher = (fn, tab) => (req, db) => {
-  if (!["teacher", "driver"].includes(roleOf(req))) return fn(req, db);
+  if (roleOf(req) !== "teacher") return fn(req, db);
   const classId = classOf(req.query.classId);
   return classId ? `/common/classDashboard/${classId}${tab ? `/${tab}` : ""}` : null;
 };
@@ -29,6 +31,8 @@ const briefingHome = () => `/common/management?panel=class-settings&page=${encod
 const RULES = {
   // Integrations lives in Management (routes/accountRoute.js).
   "/account/integrations": management("integrations", "Integrations"),
+  // Birthdays is a Management panel, open to every member of staff (teachers and drivers too).
+  "/common/birthdays": management("birthdays", "Birthdays"),
   "/common/editStudent": async (req, db) => {
     const home = await studentHome(db, req, Number(req.query.studentId), { termId: req.query.termId || null, classId: req.query.classId || null });
     if (home && home.startsWith("/common/classDashboard/")) return `${home}${home.includes("?") ? "&" : "?"}edit=1`;
@@ -47,6 +51,7 @@ const RULES = {
   "/common/transcripts": hub("/common/reports", "transcripts", "Transcripts"),
   // A report card opened by a link (a student's page, an email) shows inside Reports, with its menu.
   "/print/printStudentReport": hub("/common/reports", "term-management", "Report card"),
+  "/print/emailHistoryPage": hub("/common/reports", "term-management", "Terminal reports"),
   // A parent's page opens at that parent in Management › Parents & guardians (the list's own record).
 
   // Every page the three hubs and Settings list in their menus opens inside its hub (the same panels

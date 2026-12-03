@@ -1,6 +1,6 @@
 "use strict";
 
-// PayGira & payments: Finance (PayGira) in Management has four places (Families, Bills, Payments, Settings),
+// PayGira & payments: Finance (PayGira), in the ☰ menu, has four places (Families, Bills, Payments, Settings),
 // plus automatic payments, split bills, yearly agreements and collecting fees in a class.
 // Pictures from an earlier design were taken out; new ones are captured from the local test copy.
 const WHO_MAIN = "Managers, and staff given <strong>PayGira</strong> › <strong>Main PayGira</strong>.";
@@ -22,7 +22,7 @@ module.exports = [
       {
         title: "Where it is in the menu",
         steps: [
-          ["Go to <strong>Management</strong> and select <strong>Finance (PayGira)</strong> in the menu on the left."],
+          ["Open the <strong>☰</strong> menu and select <strong>Finance (PayGira)</strong>. It shows only for people who have been given PayGira."],
           "It has four places, shown as tabs: <strong>Family accounts</strong>, <strong>Bills</strong>, <strong>Payments</strong> and <strong>Settings</strong>.",
         ],
         table: [
@@ -139,7 +139,7 @@ module.exports = [
       {
         title: "Read the page",
         steps: [
-          ["Go to <strong>Management › Finance (PayGira) › Family accounts</strong>."],
+          ["Go to <strong>☰ › Finance (PayGira) › Family accounts</strong>."],
           "The totals at the top show as <strong>***</strong> until you select the eye beside the title.",
           "The term picker beside <strong>+ New bill</strong> shows this term and the two before it.",
         ],
@@ -189,7 +189,7 @@ module.exports = [
       {
         title: "The Bills list",
         steps: [
-          ["Go to <strong>Management › Finance (PayGira) › Bills</strong>."],
+          ["Go to <strong>☰ › Finance (PayGira) › Bills</strong>."],
           "One list holds every bill. Filter it by <strong>Once</strong>, <strong>Repeating</strong>, <strong>Installments</strong> or <strong>Yearly agreements</strong>.",
         ],
       },
@@ -324,7 +324,7 @@ module.exports = [
       {
         title: "Payments",
         steps: [
-          ["Go to <strong>Management › Finance (PayGira) › Payments</strong>."],
+          ["Go to <strong>☰ › Finance (PayGira) › Payments</strong>."],
           "Each row is a payment with its student, bill, method and date. Select <strong>Receipt</strong> to open its receipt.",
           "Select <strong>Record a payment</strong> for cash, checks and bank transfers taken at school. Choose the student and bill, the amount and how it was paid, and add a reference such as a check number. When a parent says they sent a bank transfer, you get a notice: check your bank, then record it here and name the parent who paid.",
           "<strong>Delete</strong> removes a payment entered by mistake.",

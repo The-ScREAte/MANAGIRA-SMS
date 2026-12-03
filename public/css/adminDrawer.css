@@ -102,6 +102,8 @@
   flex-shrink: 0;
 }
 @keyframes mgrDrawerSpin { to { transform: rotate(360deg); } }
+/* A panel with its own width (exactWidth): the list panels need less room than a form. */
+.mgr-drawer-overlay.is-narrow .mgr-drawer { max-width: min(var(--mgr-drawer-width, 840px), 100vw); }
 @media (max-width: 500px) {
   .mgr-drawer-overlay { padding: 0; }
   .mgr-drawer { border-radius: 0; }

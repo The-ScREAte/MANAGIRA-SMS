@@ -11,7 +11,7 @@
   const HISTORY_PAGE = 20;
 
   const CHANNEL_META = {
-    sms: { label: 'Text (SMS)', field: 'phone', missing: 'no phone number' },
+    sms: { label: 'Text message', field: 'phone', missing: 'no phone number' },
     whatsapp: { label: 'WhatsApp', field: 'phone', missing: 'no phone number' },
     email: { label: 'Email', field: 'email', missing: 'no email address' },
   };
@@ -232,19 +232,19 @@
     updateSmsCounter();
   }
 
-  // Same segment maths as the server (utils/guardianMessaging countSmsSegments):
-  // plain text fits 160 characters per message, 153 per part after that.
+  // Same wording and maths as every other text screen (textMessageTools.js, utils/guardianMessaging).
   function updateSmsCounter() {
     const counter = $('mrSmsCounter');
     const show = state.channels.has('sms');
     counter.classList.toggle('mr-visible', show);
     if (!show) return;
-    const text = $('mrMessage').value.trim();
-    const gsm = /^[\x00-\x7F]*$/.test(text);
-    const single = gsm ? 160 : 70;
-    const part = gsm ? 153 : 67;
-    const parts = !text.length ? 0 : text.length <= single ? 1 : Math.ceil(text.length / part);
-    counter.textContent = `${text.length} characters · ${parts} text message${parts === 1 ? '' : 's'} per recipient`;
+    const raw = $('mrMessage').value;
+    if (!window.ManagiraText) { counter.textContent = `${raw.trim().length} characters`; return; }
+    const d = window.ManagiraText.describe(raw);
+    counter.style.color = d.tooLong ? '#b91c1c' : '';
+    counter.textContent = d.tooLong
+      ? `${d.text}. That is too long for a text. Keep it to ${window.ManagiraText.MAX_SEGMENTS * 153} characters.`
+      : d.changed ? `${d.text}. Accents, emoji and fancy quotes are simplified in text messages.` : d.text;
   }
 
   // Only channels this org actually has switched on ever appear — SMS/
@@ -381,9 +381,9 @@
     if (!smsOn && !waOn) {
       textEl.textContent = "Text and WhatsApp aren't set up for this school yet — only Email can be used to reach guardians.";
     } else if (!smsOn) {
-      textEl.textContent = "Text (SMS) isn't set up for this school yet — WhatsApp and Email are available.";
+      textEl.textContent = "Text messages aren't set up for this school yet. WhatsApp and Email are available.";
     } else {
-      textEl.textContent = "WhatsApp isn't set up for this school yet — Text (SMS) and Email are available.";
+      textEl.textContent = "WhatsApp isn't set up for this school yet. Text messages and Email are available.";
     }
   }
 
@@ -502,8 +502,26 @@
       if (!stillPending || attempts >= 90) {
         clearInterval(historyState.pollTimer);
         historyState.pollTimer = null;
+        if (!stillPending && historyState.lastBatch) reportBatchOutcome();
       }
     }, 2000);
+  }
+
+  // When a send has settled: one plain sentence, e.g. "Sent to 42 people. 3 couldn't be sent: ..."
+  function reportBatchOutcome() {
+    const ids = historyState.lastBatch;
+    historyState.lastBatch = null;
+    const rows = historyState.rows.filter((r) => ids.has(String(r.id)));
+    if (!rows.length) return;
+    // History shows the newest page only; for a bigger send say so rather than count part of it.
+    if (rows.length < ids.size) { showStatus('Finished sending. See History for each person.', true); return; }
+    const sent = rows.filter((r) => r.status === 'sent').length;
+    const failed = rows.filter((r) => r.status === 'failed');
+    const reasons = {};
+    failed.forEach((r) => { const why = (r.metadata && r.metadata.error) || 'Send failed.'; reasons[why] = (reasons[why] || 0) + 1; });
+    const why = Object.keys(reasons).sort((a, b) => reasons[b] - reasons[a])[0];
+    const plural = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
+    showStatus(`Sent to ${plural(sent)}.${failed.length ? ` ${failed.length} couldn't be sent${why ? `: ${why}` : '.'} See History to try again.` : ''}`, !failed.length);
   }
 
   // Timers can be throttled in a background tab — catch up when it's back.
@@ -600,12 +618,23 @@
       return;
     }
 
+    if (state.channels.has('sms') && window.ManagiraText && window.ManagiraText.describe(message).tooLong) {
+      showStatus(`This text is too long. Shorten it to ${window.ManagiraText.MAX_SEGMENTS * 153} characters or fewer.`, false);
+      return;
+    }
+
     const emailSubject = $('mrSubject').value.trim();
-    const summary = perChannel.map((entry) => `${CHANNEL_META[entry.channel].label}: ${entry.recipients.length}`).join(' · ');
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const summary = perChannel.map((entry) => {
+      const missing = contacts.length - entry.recipients.length;
+      const noun = CHANNEL_META[entry.channel].field === 'phone' ? 'phone number' : 'email address';
+      return `${CHANNEL_META[entry.channel].label}: ${plural(entry.recipients.length, 'person', 'people')}${missing ? ` (${plural(missing, 'contact has', 'contacts have')} no ${noun} and will be skipped)` : ''}`;
+    }).join('. ');
+    const smsPreview = state.channels.has('sms') && window.ManagiraText ? window.ManagiraText.describe(message) : null;
     openConfirm({
       title: 'Send message',
-      summary: `To ${contacts.length} contact${contacts.length === 1 ? '' : 's'} — ${summary}${emailSubject && state.channels.has('email') ? ` · Subject: ${emailSubject}` : ''}`,
-      preview: message,
+      summary: `${summary}.${smsPreview ? ` ${smsPreview.text} each.` : ''}${emailSubject && state.channels.has('email') ? ` Subject: ${emailSubject}.` : ''}`,
+      preview: smsPreview && !state.channels.has('whatsapp') && !state.channels.has('email') ? smsPreview.clean : message,
       confirmLabel: 'Send',
       onConfirm: (password) => submitSend({ perChannel, message, emailSubject, password }),
     });
@@ -648,6 +677,7 @@
       if (failure && !total) {
         showStatus(failure.message || 'Unable to send.', false);
       } else {
+        historyState.lastBatch = new Set(results.flatMap((r) => (Array.isArray(r.rows) ? r.rows.map((row) => String(row.id)) : [])));
         showStatus(`Sending to ${total} recipient${total === 1 ? '' : 's'}...${skipped ? ` ${skipped} outside your mailroom access were skipped.` : ''}${failure ? ` Some channels failed: ${failure.message}` : ''}`, !failure);
         $('mrMessage').value = '';
         $('mrSubject').value = '';

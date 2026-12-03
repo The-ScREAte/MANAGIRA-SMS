@@ -176,7 +176,7 @@ const PERMISSION_OPTIONS = [
   { key: PERMISSIONS.MANAGE_PAYGIRA, label: "PayGira", group: "Finance", description: "Fees and payments. Choose where they can work below", childrenRequired: "Choose Classroom PayGira, Main PayGira or both" },
   { key: PERMISSIONS.PAYGIRA_CLASSROOM, label: "Classroom PayGira", parent: PERMISSIONS.MANAGE_PAYGIRA, description: "Only in the class dashboard: collect fees for bills given to them and sign off" },
   { key: PERMISSIONS.PAYGIRA_WORKSPACE, label: "Main PayGira", parent: PERMISSIONS.MANAGE_PAYGIRA, description: "School-wide billing: bills, the student ledger, payments, payouts and settings. Pick each one below", childrenRequired: "Choose at least one PayGira page" },
-  { key: PERMISSIONS.PAYGIRA_SHOW_IN_MANAGEMENT, label: "Show in Management Tools", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "Lists PayGira in their Management Tools menu", notAPage: true },
+  { key: PERMISSIONS.PAYGIRA_SHOW_IN_MANAGEMENT, label: "Show in main menu", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "Lists Finance (PayGira) in their main menu", notAPage: true },
   { key: PERMISSIONS.PAYGIRA_OVERVIEW, label: "Overview", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "What was billed, paid and is still owed" },
   { key: PERMISSIONS.PAYGIRA_BILLS, label: "Bills", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "Create, send and edit bills, and send reminders" },
   { key: PERMISSIONS.PAYGIRA_DELETE_BILLS, label: "Cancel & Delete Bills", parent: PERMISSIONS.PAYGIRA_WORKSPACE, highRisk: true, notAPage: true, description: "Remove bills and everything assigned under them. Needs Bills" },

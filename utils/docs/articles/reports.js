@@ -87,10 +87,10 @@ module.exports = [
       {
         title: "Send report cards",
         steps: [
-          ["Open the class's report cards (" + link("report-card", "Generate report cards") + "), check the students, and open <strong>Quick Actions</strong>. Choose <strong>Send Report</strong>."],
+          ["Open the class's report cards (" + link("report-card", "Generate report cards") + "), check the students, and open <strong>Actions</strong>. Choose <strong>Send report</strong>. (Print, Download PDF and Send report stay gray until a student is checked.)"],
           ["The window <strong>Send report</strong> opens and counts the guardians of the students you checked.", "reports-send.webp", "Send report, on the right."],
           ["Leave <strong>Parent + student portal</strong> checked to post the cards, so families open them in their portal. Uncheck it if you only want to send a message."],
-          ["Under <strong>Notify via</strong> choose at least one way: <strong>Email</strong>, <strong>WhatsApp</strong> or <strong>SMS</strong>. WhatsApp and SMS are offered where your school has them set up."],
+          ["Under <strong>Notify via</strong> choose at least one way: <strong>Email</strong>, <strong>WhatsApp</strong> or <strong>Text message</strong>. Each box says how many of the guardians it will reach, for example <em>2 of 3 guardians have a mobile number</em>, and a line under the boxes adds it up. A way your school has not set up, or that nobody has a contact for, is gray and says why."],
           ["Read the <strong>Message</strong> and change it if you like. The words in double braces, such as the student's name and class, are filled in for each family."],
           ["Type your password under <strong>Password</strong>, then select <strong>Send</strong>. Confirm the question that follows."],
         ],
@@ -99,22 +99,47 @@ module.exports = [
       {
         title: "Check or change who gets it",
         steps: [
-          ["Check <strong>Email</strong>, then select <strong>Contacts</strong> beside it. A list of the students and their parents' addresses opens.", "reports-send-email.webp", "Contacts, beside Email."],
+          ["Select <strong>Edit contacts</strong> in the <strong>Email</strong> box. A list of the students and their parents' addresses opens.", "reports-send-email.webp", "Contacts, beside Email."],
           ["Edit an address, add one with the + button, or uncheck a person to skip them. A parent already sent this card shows <strong>Already sent</strong> and is unchecked. Select <strong>Done</strong>.", "reports-send-contacts.webp", "Email contacts for the students you checked."],
         ],
-        tip: "WhatsApp and SMS have a <strong>Contacts</strong> list too. A text longer than one segment shows its length under the message.",
+        tip: "WhatsApp and Text message have an <strong>Edit contacts</strong> list too. A text longer than one segment shows its length under the message.",
+      },
+      {
+        title: "Cards made from a custom layout",
+        steps: [
+          ["If the class uses a custom layout (<strong>Report settings</strong>, then <strong>Report templates</strong>), the cards are made from it. Posting, downloading and sending work exactly as for the standard card: each student's card is saved as a PDF, the text or email carries the same short link, and a code can protect it."],
+          ["The <strong>Send report</strong> window names the layout in use under its title. When many students are sent at once, one student whose card cannot be made is named in the answer and left out; everyone else is still sent."],
+        ],
+        tip: "Changed the layout or a score after posting? Post again before sending so families get the new card.",
+      },
+      {
+        title: "Open without signing in, and protect the link with a code",
+        steps: [
+          ["Families open the report card from the link in the text, WhatsApp message or email. They do not sign in, and they do not need the parent portal. The link is short, so it fits in one text, and it works for 90 days."],
+          ["To ask for a code first, switch on <strong>Protect with a code</strong> under <strong>Protect the link</strong> in the <strong>Send report</strong> window. Choose <strong>Make a code for me</strong>, or <strong>I will type one</strong> (4 to 6 digits)."],
+          ["Choose whether the code goes in the message. With <strong>Include the code in the message</strong> checked, the message ends with the code. With it unchecked, the code is not sent: when you select <strong>Send</strong>, the window shows the code once, and you tell families another way, such as a note home."],
+          ["A family who selects the link sees your school's name and a box for the code, then the report card opens in their phone's browser."],
+        ],
+        list: [
+          "The window remembers your last choice for your school.",
+          "Five wrong tries on a link make it wait 15 minutes. A right code keeps the report card open in that browser for 30 minutes.",
+          "Managira keeps no copy of the code, so write it down before you close the window. To use a new code, send again.",
+          "A link that is more than 90 days old shows <strong>This link has expired</strong>. Send the report card again to give the family a new one.",
+        ],
+        note: "Protecting a link changes only the links in this send. A message you sent earlier keeps working as it did.",
       },
       {
         title: "See what was sent",
         steps: [
           ["From the report cards, choose <strong>Quick Actions</strong> then <strong>History</strong>.", "reports-history.webp", "History for 6th Grade, Fall Semester."],
-          ["The tiles on top count <strong>Total Jobs</strong>, <strong>Sent</strong>, <strong>Pending</strong>, <strong>Failed</strong> and <strong>Report PDF Ready</strong>."],
-          ["Open <strong>Filters</strong> to narrow by class, term, student, status, report or transcript, dates, batch or a word, then select <strong>Refresh</strong>. <strong>Clear Filters</strong> starts again."],
+          ["The line on top counts what was <strong>sent</strong>, what <strong>needs attention</strong> and what is <strong>in progress</strong>."],
+          ["Search for a student or parent, or choose a class, term, status or dates. <strong>More filters</strong> adds the type (report cards or transcripts), how it went out and a batch ID. Your choices are remembered on this device."],
         ],
         list: [
-          "A batch of messages is one row. <strong>View</strong> shows each recipient's result.",
-          "<strong>Open PDF</strong> opens the report card that was sent. <strong>PDF pending</strong> means it is still being made.",
-          "<strong>Resend</strong> sends a batch again.",
+          "History opens as a panel over the report cards. A batch is one row, such as 18 students sent by text. <strong>Details</strong> opens each student's result and who it went to.",
+          "A failed message shows why. <strong>Retry</strong> tries again; for a text or WhatsApp message it asks for your password first.",
+          "<strong>Open PDF</strong> opens the report card that was sent. Printing a report card appears as <strong>Printed</strong>, not as a problem.",
+          "The school's activity log also has one line for each print, post and send, with who did it and how many students.",
           "A teacher sees the history of their own classes only.",
         ],
       },
@@ -122,6 +147,8 @@ module.exports = [
     faq: [
       ["Families didn't get the email.", "Open History and check the status. Check the address under Contacts, and ask the parent to look in spam."],
       ["Send is gray.", "Check at least one way under Notify via, and make sure a family has an address or number for it."],
+      ["A parent says the code does not work.", "Check the digits with them, and check they opened the newest message. After five wrong tries the link waits 15 minutes. If the code is lost, send the report card again with a new code."],
+      ["Do parents need the parent portal to see the report card?", "No. The link opens the report card in the browser, with or without a code."],
       ["Can I send a message without posting?", "Yes. Uncheck Parent + student portal, choose how to notify, and send."],
     ],
     related: ["report-card", "report-settings", "class-settings", "parent-grades-and-report-cards"],

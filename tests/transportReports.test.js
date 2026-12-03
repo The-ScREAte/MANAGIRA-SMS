@@ -78,7 +78,7 @@ test("Lead Driver opens Management with only Transportation, and each power is s
   assert.equal(access.transport.riderList, false);
   assert.equal(access.transport.reports, false);
   const plain = workspaceAccess({ permissions: [], features: [], role: "Driver" });
-  assert.equal(plain.management.any, false, "an ordinary driver sees no Management");
+  assert.deepEqual(Object.entries(plain.management).filter(([key, value]) => key !== "any" && value).map(([key]) => key), ["birthdays"], "an ordinary driver's Management holds only Birthdays");
 });
 
 test("driver permissions disappear when the school has no transportation", () => {

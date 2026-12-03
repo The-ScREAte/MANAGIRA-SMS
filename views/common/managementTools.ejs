@@ -646,14 +646,13 @@
           </a>
         </li>
         <% } %>
-        <% if (hasPaygiraFeature && menuAccess.paygira && (typeof canViewPaygiraOrgSwitch === 'undefined' || canViewPaygiraOrgSwitch)) { %>
+        <%# Birthdays: everyone signed in to the school sees it (the page keeps what each person may see). Finance is in the main menu. %>
         <li>
-          <a class="nav-link" href="/account/settings/finance" data-no-spa>
-            <span class="nav-link-icon"><%- navIcon('paygira') %></span>
-            <span>Finance (PayGira)</span>
+          <a class="nav-link" href="/common/birthdays" data-no-spa data-section="birthdays" data-embed-url="/common/birthdays" data-embed-label="Birthdays">
+            <span class="nav-link-icon"><%- navIcon('birthdays') %></span>
+            <span>Birthdays</span>
           </a>
         </li>
-        <% } %>
         <% if (menuAccess.integrations) { %>
         <li>
           <a class="nav-link" href="/account/integrations" data-no-spa data-section="integrations" data-embed-url="/account/integrations" data-embed-label="Integrations">
@@ -838,6 +837,14 @@
         <div class="embed-panel-body"><div class="embed-placeholder"><p>Loading Data migration…</p></div></div>
       </section>
       <% } %>
+      <section class="management-section" id="birthdays">
+        <div class="embed-panel-body">
+          <div class="embed-placeholder">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/></svg>
+            <p>Loading Birthdays…</p>
+          </div>
+        </div>
+      </section>
       <% if (menuAccess.customForms) { %>
       <section class="management-section" id="custom-forms">
         <div class="embed-panel-body">

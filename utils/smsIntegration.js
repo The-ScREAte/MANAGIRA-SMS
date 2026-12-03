@@ -381,6 +381,49 @@ function normalizeRecipients(recipients) {
   return list.map((value) => safeString(value)).filter(Boolean);
 }
 
+// Provider answers in words a person at a school can act on. `fatal` means every other text in
+// the same batch would fail the same way (no balance, bad key, refused sender), so a batch stops
+// there instead of repeating the failure for each parent.
+const PROVIDER_NAMES = { arkesel: "Arkesel", africastalking: "Africa's Talking", twilio: "Twilio" };
+function friendlySmsError(provider, raw) {
+  const name = PROVIDER_NAMES[provider] || "The text provider";
+  const text = safeString(raw);
+  const key = text.replace(/[^a-z]/gi, "").toLowerCase();
+  const has = (...words) => words.some((word) => key.includes(word));
+  const make = (message, code, fatal = false) => ({ message, code, fatal });
+  if (has("insufficientbalance", "insufficientfund", "lowbalance", "nobalance", "notenoughcredit", "insufficientcredit")) {
+    return make(`The ${name} account is out of credit. Top it up with ${name}, then send again.`, "no_balance", true);
+  }
+  if (has("invalidsenderid", "sendernotallowed", "senderidnotfound", "senderidnotregistered", "invalidsender", "senderidrejected")) {
+    return make(`${name} doesn't accept this Sender ID. Check it in Management Tools > Integrations, or leave it blank.`, "bad_sender", true);
+  }
+  if (has("invalidapikey", "authenticationfailed", "unauthorized", "invalidcredentials", "invalidtoken", "authenticate", "forbidden")) {
+    return make(`${name} didn't accept the saved keys. Save them again in Management Tools > Integrations.`, "bad_credentials", true);
+  }
+  if (has("invalidphonenumber", "invalidrecipient", "invalidnumber", "unsupportednumbertype", "notnetworksubscriber", "notavalidphone")) {
+    return make("This phone number can't receive text messages. Check the number.", "bad_number");
+  }
+  if (has("userinblacklist", "blacklist", "optedout", "donotdisturb")) {
+    return make("This number has opted out of text messages.", "opted_out");
+  }
+  if (has("riskhold")) return make(`${name} is holding messages to this number for review.`, "held");
+  if (has("timeout", "timedout", "exceeded", "networkerror", "econnaborted", "enotfound", "econnreset")) {
+    return make(`Couldn't reach ${name}. Try again in a moment.`, "unreachable");
+  }
+  if (has("ratelimit", "toomanyrequests")) return make(`${name} is busy. Try again in a minute.`, "busy");
+  return make(text ? `${name} couldn't send this text: ${text}` : `${name} couldn't send this text.`, "provider_error");
+}
+
+// An Error carrying friendlySmsError's answer (message for people, code and fatal for code).
+function providerError(provider, raw) {
+  const { message, code, fatal } = friendlySmsError(provider, raw);
+  const error = new Error(message);
+  error.code = code;
+  error.fatal = fatal;
+  error.providerDetail = safeString(raw).slice(0, 300);
+  return error;
+}
+
 async function sendViaArkesel(tenant, message, recipients, callbackUrl) {
   if (!tenant.apiKey) throw new Error("Arkesel API key is missing.");
 
@@ -407,12 +450,12 @@ async function sendViaArkesel(tenant, message, recipients, callbackUrl) {
     });
   } catch (error) {
     const apiMessage = safeString(error?.response?.data?.message || error?.message);
-    throw new Error(`Arkesel error: ${apiMessage || "Unable to reach Arkesel."}`);
+    throw providerError("arkesel", apiMessage || "timeout");
   }
 
   const data = response.data || {};
   if (response.status !== 200 || safeString(data.status).toLowerCase() !== "success") {
-    throw new Error(`Arkesel error: ${safeString(data.message) || "Send did not succeed."}`);
+    throw providerError("arkesel", safeString(data.message) || "Send did not succeed.");
   }
 
   return {
@@ -452,18 +495,20 @@ async function sendViaAfricasTalking(tenant, message, recipients, callbackUrl) {
     const apiMessage = safeString(
       error?.response?.data?.SMSMessageData?.Message || error?.response?.data?.message || error?.message
     );
-    throw new Error(`Africa's Talking error: ${apiMessage || "Unable to reach Africa's Talking."}`);
+    throw providerError("africastalking", apiMessage || "timeout");
   }
 
   const recipientResults = response.data?.SMSMessageData?.Recipients || [];
-  const anySucceeded = recipientResults.some((entry) => safeString(entry?.status) === "Success");
+  const accepted = (entry) => ["success", "sent", "queued", "buffered"].includes(safeString(entry?.status).toLowerCase())
+    || [100, 101, 102].includes(Number(entry?.statusCode));
+  const anySucceeded = recipientResults.some(accepted);
 
   if (!anySucceeded) {
     const failureMessage =
       safeString(recipientResults[0]?.status) ||
       safeString(response.data?.SMSMessageData?.Message) ||
       "Send did not succeed.";
-    throw new Error(`Africa's Talking error: ${failureMessage}`);
+    throw providerError("africastalking", failureMessage);
   }
 
   return {
@@ -507,7 +552,12 @@ async function sendViaTwilio(tenant, message, recipients) {
       results.push({ to, sid: response.data?.sid, status });
     } catch (error) {
       const apiMessage = safeString(error?.response?.data?.message || error?.message);
-      throw new Error(`Twilio error: ${apiMessage || `Unable to send to ${to}.`}`);
+      const twilioCode = Number(error?.response?.data?.code);
+      if ([20003, 20404].includes(twilioCode) || [401, 403].includes(error?.response?.status)) throw providerError("twilio", "unauthorized");
+      if (twilioCode === 21608 || twilioCode === 21606) throw providerError("twilio", "invalid sender id");
+      if (twilioCode === 21211 || twilioCode === 21614) throw providerError("twilio", "invalid phone number");
+      if (twilioCode === 21610) throw providerError("twilio", "opted out");
+      throw providerError("twilio", apiMessage || `Unable to send to ${to}.`);
     }
   }
 
@@ -689,6 +739,7 @@ module.exports = {
   getTenantSmsCredentials,
   getProviderCredentials,
   verifySmsConnection,
+  friendlySmsError,
   sendSms,
   recordDeliveryStatus,
 };

@@ -77,9 +77,9 @@ test("portal back links use data-back (href stays as the no-script address)", ()
 });
 
 test("data-no-spa in portal and staff views is only on allowed kinds of links", () => {
-  // allowed: logout/login, files and downloads, new tab, print/PDF, external, hub panels loaded in a frame (data-embed-url),
+  // allowed: the hamburger's Finance (PayGira) hub (a hub opened as a whole page), logout/login, files and downloads, new tab, print/PDF, external, hub panels loaded in a frame (data-embed-url),
   // the test-taking and trip screens, forms that post, the school-switch chips
-  const OK = /(logout|login|target="_blank"|target="_top"|download|\.pdf|\/print\/|data-embed-url|testing-room|\/trip|data-sbx|method="POST"|<form|exit-org|exit-hub|\/file\/|stripe|mailto:|data-card-template|data-ws-compose|data-ap-skip|data-qa-key|data-od-|\/common\/management\?panel|\/migration|id="ex"|data-notif-id|class="ex-|publicDashboard|Open it directly|window\.open|data-section)/;
+  const OK = /(logout|login|target="_blank"|target="_top"|download|\.pdf|\/print\/|data-embed-url|testing-room|\/trip|data-sbx|method="POST"|<form|exit-org|exit-hub|\/file\/|stripe|mailto:|data-card-template|data-ws-compose|data-ap-skip|data-qa-key|data-od-|\/common\/management\?panel|\/account\/settings\/finance"|\/migration|id="ex"|data-notif-id|class="ex-|publicDashboard|Open it directly|window\.open|data-section)/;
   const bad = [];
   for (const dir of ["views/guardian", "views/student", "views/driver", "views/partials"]) {
     for (const f of walk(dir).filter((x) => !/adminHeader|apiUsageBanner/.test(x))) { // admin screens are not one of the four logins

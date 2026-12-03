@@ -1,0 +1,43 @@
+<%# A family opening a report card link (utils/reportLinkCodes.js): no sign-in. Modes: code, locked, expired.
+    locals: mode, school, logo, linkCode, error, triesLeft, minutes %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title><%= mode === 'expired' ? 'Link expired' : 'Report card' %> - <%= school %></title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="any">
+  <link rel="stylesheet" href="/css/reportLink.css">
+</head>
+<body class="rl-body">
+  <main class="rl-card" id="main">
+    <div class="rl-school">
+      <% if (logo) { %><img class="rl-logo" src="<%= logo %>" alt="" width="48" height="48"><% } %>
+      <span class="rl-school-name"><%= school %></span>
+    </div>
+
+    <% if (mode === 'code') { %>
+      <h1 class="rl-title">Enter your code</h1>
+      <p class="rl-text">This report card is protected. Enter the code the school gave you to open it.</p>
+      <form method="post" action="/r/<%= linkCode %>" autocomplete="off">
+        <label class="rl-label" for="code">Code</label>
+        <input class="rl-input<%= locals.error ? ' is-bad' : '' %>" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required autofocus aria-describedby="rl-msg">
+        <p class="rl-error" id="rl-msg" role="alert"><% if (locals.error) { %><%= locals.error %><% if (typeof locals.triesLeft === 'number') { %> <%= locals.triesLeft %> <%= locals.triesLeft === 1 ? 'try' : 'tries' %> left.<% } %><% } %></p>
+        <button class="rl-button" type="submit">Open report card</button>
+      </form>
+      <p class="rl-hint">Don't have the code? Ask the school office.</p>
+    <% } else if (mode === 'locked') { %>
+      <h1 class="rl-title">Please wait a little</h1>
+      <p class="rl-text">There have been too many tries. You can try again in about <%= locals.minutes || 15 %> minutes. If you don't have the code, ask the school office.</p>
+    <% } else { %>
+      <h1 class="rl-title">This link has expired</h1>
+      <p class="rl-text">Report card links work for a limited time. Ask the school office to send you a new one, or sign in to the parent portal if you have an account.</p>
+    <% } %>
+  </main>
+  <script nonce="<%= locals.cspNonce || '' %>">
+    // A logo that can't load leaves no broken-image box.
+    (function () { var img = document.querySelector('.rl-logo'); if (img) img.addEventListener('error', function () { img.remove(); }); })();
+  </script>
+</body>
+</html>

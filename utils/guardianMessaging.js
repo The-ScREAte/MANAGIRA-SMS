@@ -32,10 +32,12 @@ function renderMessageTemplate(template, vars = {}) {
 function sanitizeForSms(text) {
   return safeString(text)
     .replace(/[—–]/g, "-")        // em dash, en dash
-    .replace(/[‘’ʼ]/g, "'")  // curly single quotes
+    .replace(/[‘’ʼ`´]/g, "'") // curly single quotes, backtick
     .replace(/[“”]/g, '"')        // curly double quotes
     .replace(/…/g, "...")              // ellipsis
     .replace(/[→←↔]/g, "->") // arrows
+    // Accented letters keep their letter ("José" -> "Jose") instead of vanishing.
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\x00-\x7F]/g, "")           // anything else non-ASCII (emoji, etc.)
     .replace(/[ \t]+/g, " ")
     .trim();
@@ -78,10 +80,54 @@ function countSmsSegments(text) {
   const isGsm7 = /^[\x00-\x7F]*$/.test(value);
   const singleLimit = isGsm7 ? 160 : 70;
   const partLimit = isGsm7 ? 153 : 67;
-  const length = value.length;
+  // [ ] { } \ ^ ~ | and the euro sign take two places in a text message.
+  const length = isGsm7 ? value.length + (value.match(/[\[\]{}\\^~|]/g) || []).length : value.length;
   if (length === 0) return { length: 0, segments: 0, encoding: isGsm7 ? "GSM-7" : "UCS-2", limit: singleLimit };
   const segments = length <= singleLimit ? 1 : Math.ceil(length / partLimit);
   return { length, segments, encoding: isGsm7 ? "GSM-7" : "UCS-2", limit: singleLimit };
+}
+
+// A one-off text (alert, bus notice) made safe to send: simple characters, and cut at a word
+// before `max` characters rather than in the middle of one.
+function clipForSms(text, max = 300) {
+  const clean = sanitizeForSms(text);
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 3);
+  const at = cut.lastIndexOf(" ");
+  return `${(at > max * 0.6 ? cut.slice(0, at) : cut).trim()}...`;
+}
+
+// The longest text Managira sends: 4 messages' worth (612 characters). Longer ones are refused
+// before anything is sent, so no parent gets half a message and no school is billed for six parts.
+const MAX_SMS_SEGMENTS = 4;
+const MAX_SMS_CHARS = MAX_SMS_SEGMENTS * 153;
+// A sentence for staff, or "" when the text is fine to send: used by every screen that sends a text.
+function textTooLongMessage(text) {
+  const info = countSmsSegments(sanitizeForSms(text));
+  return info.segments > MAX_SMS_SEGMENTS
+    ? `This text is too long (${info.length} characters, about ${info.segments} text messages). Keep it under ${MAX_SMS_CHARS} characters.`
+    : "";
+}
+
+// "Sent to 42 parents. 3 have no phone number." / "... 2 couldn't be sent." One sentence for
+// every text screen. `results` are sendGuardianMessages' entries.
+function summarizeSend(results, { noun = "parent", channelLabel = "" } = {}) {
+  const list = Array.isArray(results) ? results : [];
+  const sent = list.filter((r) => r && r.success && !r.skipped).length;
+  const noPhone = list.filter((r) => r && r.code === "no_phone").length;
+  const badNumber = list.filter((r) => r && r.code === "bad_number").length;
+  const skipped = list.filter((r) => r && (r.skipped || r.code === "opted_out")).length;
+  const other = list.filter((r) => r && !r.success && !r.skipped && !["no_phone", "bad_number", "opted_out"].includes(r.code)).length;
+  const plural = (n, word) => `${n} ${n === 1 ? word : `${word.replace(/y$/, "ie")}s`}`;
+  const parts = [`Sent to ${plural(sent, noun)}${channelLabel ? ` by ${channelLabel}` : ""}.`];
+  if (noPhone) parts.push(`${noPhone} ${noPhone === 1 ? "has" : "have"} no phone number.`);
+  if (badNumber) parts.push(`${badNumber} ${badNumber === 1 ? "has a number that can't" : "have numbers that can't"} receive texts.`);
+  if (skipped) parts.push(`${skipped} skipped (already sent or opted out).`);
+  if (other) {
+    const reason = (list.find((r) => r && !r.success && !r.skipped && !["no_phone", "bad_number", "opted_out"].includes(r.code)) || {}).error;
+    parts.push(`${other} couldn't be sent${reason ? `: ${reason}` : "."}`);
+  }
+  return parts.join(" ");
 }
 
 // What a page should show/hide its Send buttons based on — call once per
@@ -99,9 +145,14 @@ async function getMessagingChannelStatus(dbClient, organizationId) {
   const activeProvider = smsStatus?.activeProvider || "";
   const activeProviderInfo = activeProvider ? smsStatus.providers[activeProvider] : null;
 
+  // A provider counts only when it is switched on, saved and its keys can still be read: otherwise
+  // the screens would offer a text that fails on the first send.
+  const smsReady = Boolean(activeProvider && activeProviderInfo?.configured && activeProviderInfo?.activated !== false
+    && activeProviderInfo?.credentialsReadable !== false);
   return {
     sms: {
-      ready: Boolean(activeProvider && activeProviderInfo?.configured),
+      ready: smsReady,
+      needsSenderId: Boolean(smsReady && activeProvider !== "twilio" && !activeProviderInfo?.senderId),
       provider: activeProvider || null,
       providerLabel: activeProvider
         ? { arkesel: "Arkesel", africastalking: "Africa's Talking", twilio: "Twilio" }[activeProvider] || activeProvider
@@ -160,23 +211,41 @@ async function sendGuardianMessages(dbClient, organizationId, options) {
 
   if (normalizedChannel === "sms") {
     const tenant = await getTenantSmsCredentials(dbClient, organizationId);
+    const tooLong = textTooLongMessage(messageTemplate);
+    if (tooLong) throw new Error(tooLong);
+    // The same number gets the same text once: two parents sharing a phone, or a double click.
+    const sentKeys = new Set();
+    let stopped = null; // a provider answer that would repeat for everyone (no credit, bad keys)
     for (const recipient of list) {
       const phone = safeString(recipient.phone);
+      const guardianName = recipient.guardianName || "";
       const message = sanitizeForSms(renderMessageTemplate(messageTemplate, { ...recipient, schoolName }));
       if (!phone) {
-        push({ phone: "", guardianName: recipient.guardianName || "", success: false, error: "Missing phone number." });
+        push({ phone: "", guardianName, success: false, code: "no_phone", error: "No phone number on file." });
         continue;
       }
-      if (!toInternationalPhone(phone, tenant.countryCode)) {
-        push({ phone, guardianName: recipient.guardianName || "", success: false, error: INVALID_PHONE_MESSAGE });
+      const international = toInternationalPhone(phone, tenant.countryCode);
+      if (!international) {
+        push({ phone, guardianName, success: false, code: "bad_number", error: INVALID_PHONE_MESSAGE });
+        continue;
+      }
+      if (stopped) {
+        push({ phone, guardianName, success: false, code: stopped.code, error: `Not sent. ${stopped.message}` });
+        continue;
+      }
+      const key = `${international}|${message}`;
+      if (sentKeys.has(key)) {
+        push({ phone, guardianName, success: true, duplicate: true });
         continue;
       }
       try {
         // eslint-disable-next-line no-await-in-loop
         await sendSms(tenant, message, [phone]);
-        push({ phone, guardianName: recipient.guardianName || "", success: true });
+        sentKeys.add(key);
+        push({ phone, guardianName, success: true });
       } catch (error) {
-        push({ phone, guardianName: recipient.guardianName || "", success: false, error: error?.message || "Send failed." });
+        if (error && error.fatal) stopped = { code: error.code, message: error.message };
+        push({ phone, guardianName, success: false, code: error?.code || "failed", error: error?.message || "Send failed." });
       }
     }
     return results;
@@ -235,19 +304,19 @@ async function sendGuardianMessages(dbClient, organizationId, options) {
   // WhatsApp
   const credentials = await getWhatsappMessagingCredentials(dbClient, organizationId);
   if (!credentials.configured || !credentials.phoneNumberId || !credentials.accessToken) {
-    throw new Error("WhatsApp is not connected for this school yet.");
+    throw new Error("WhatsApp is not connected for this school yet. A manager can connect it in Management Tools > Integrations.");
   }
 
   for (const recipient of list) {
     const rawPhone = safeString(recipient.phone);
     const message = renderMessageTemplate(messageTemplate, { ...recipient, schoolName });
     if (!rawPhone) {
-      push({ phone: "", guardianName: recipient.guardianName || "", success: false, error: "Missing phone number." });
+      push({ phone: "", guardianName: recipient.guardianName || "", success: false, code: "no_phone", error: "No phone number on file." });
       continue;
     }
     const international = toInternationalPhone(rawPhone, credentials.countryCode);
     if (!international) {
-      push({ phone: rawPhone, guardianName: recipient.guardianName || "", success: false, error: INVALID_PHONE_MESSAGE });
+      push({ phone: rawPhone, guardianName: recipient.guardianName || "", success: false, code: "bad_number", error: INVALID_PHONE_MESSAGE });
       continue;
     }
     const phone = international.slice(1);
@@ -277,6 +346,11 @@ module.exports = {
   renderMessageTemplate,
   sanitizeForSms,
   countSmsSegments,
+  MAX_SMS_CHARS,
+  MAX_SMS_SEGMENTS,
+  textTooLongMessage,
+  clipForSms,
+  summarizeSend,
   isValidEmailAddress,
   getMessagingChannelStatus,
   sendGuardianMessages,

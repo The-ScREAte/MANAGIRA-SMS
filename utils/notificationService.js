@@ -443,7 +443,7 @@ async function getDynamicBirthdayItems(db, context) {
         type: 'birthday_student',
         title: `Birthday today: ${studentName}`,
         body: `${student.class_name || 'Class student'} · ${chooseBirthdayMessage('student', `${student.student_id}:${recipientId || 0}`)}`,
-        link: '/common/birthdays',
+        link: '/common/management?panel=birthdays&page=%2Fcommon%2Fbirthdays&label=Birthdays',
         created_at: nowIso,
         is_read: marks.read.has(itemId),
       });

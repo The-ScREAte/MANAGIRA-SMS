@@ -26,7 +26,7 @@ module.exports = [
           ["<strong>Header</strong>", "Search, Mira, help, notifications and the menu, on every page.", link("the-app-header", "The app header")],
           ["<strong>Search anything</strong>", "Finds students, parents, staff, classes and subjects. <strong>Search deeper</strong> reads more of your records.", link("search-anything-and-search-deeper", "Search anything and Search deeper")],
           ["<strong>Home</strong>", "Your classes, the school year, today's numbers, events, tasks and recent activity.", link("staff-home-dashboard", "Home: the staff dashboard")],
-          ["<strong>☰ menu</strong>", "Opens the workspaces (Management Tools, Admissions, Reports), Mailroom, Calendar, Birthdays, Settings and Log out.", link("the-app-header", "The app header")],
+          ["<strong>☰ menu</strong>", "Opens the workspaces (Management Tools, Admissions, Reports), Mailroom, Calendar, Finance (PayGira), Settings and Log out. Birthdays is in Management Tools.", link("the-app-header", "The app header")],
           ["<strong>Ctrl+K</strong>", "A list of every page you can open. Type a few letters and press <strong>Enter</strong>.", link("find-a-page-with-ctrl-k", "Find a page with Ctrl+K")],
           ["<strong>Setup steps</strong>", "A small tab on the left edge that lists what is left to set up.", link("staff-home-dashboard", "Home: the staff dashboard")],
         ],
@@ -36,7 +36,7 @@ module.exports = [
         text: "Management Tools, Admissions and Reports open as workspaces: a list of pages on the left and the page on the right, so you can move between pages without losing your place. PayGira and the classroom work the same way.",
         table: [
           ["Workspace", "What's in it"],
-          ["<strong>Management Tools</strong>", "School years and terms, classes and subjects, assessments, enrollment, staff, parents, transportation, events and activities, the school website, PayGira, integrations and service accounts."],
+          ["<strong>Management Tools</strong>", "School years and terms, classes and subjects, assessments, enrollment, staff, parents, transportation, events and activities, the school website, Birthdays, integrations and service accounts. Everyone who signs in has Management with Birthdays in it; the rest shows only what you have been given."],
           ["<strong>Admissions</strong>", "All students, adding students, online applications, former students, and Admission settings."],
           ["<strong>Reports</strong>", "Statistics, report cards, transcripts, Report settings and Report Builder."],
           ["<strong>Settings</strong>", "Your profile and appearance, your school's details, billing and plan, security, sign-in rules, access tokens and notifications."],
@@ -80,7 +80,7 @@ module.exports = [
         caption: "Home for the school's own account. A manager's looks the same.",
         text: "The school's own account (the one that registered the school) and every Manager can open everything the school's plan includes, and give permissions to others.",
         list: [
-          "<strong>Sees:</strong> every class on <strong>Home</strong>, and the menu: <strong>Management Tools</strong>, <strong>School website</strong>, <strong>Mailroom</strong>, <strong>Calendar</strong>, <strong>Birthdays</strong>, <strong>Admissions</strong>, <strong>Reports</strong> and <strong>Settings</strong>.",
+          "<strong>Sees:</strong> every class on <strong>Home</strong>, and the menu: <strong>Management Tools</strong>, <strong>School website</strong>, <strong>Mailroom</strong>, <strong>Calendar</strong>, <strong>Finance (PayGira)</strong>, <strong>Admissions</strong>, <strong>Reports</strong> and <strong>Settings</strong>.",
           "<strong>Can:</strong> run the school's setup, staff, parents, students, billing, sign-in rules and single sign-on. Only managers change other managers.",
           "<strong>Learn more:</strong> " + link("staff-home-dashboard", "Home") + ", " + link("create-and-manage-employee-accounts-and-permissions", "Staff accounts and permissions") + ", " + link("tenant-configuration", "Tenant configuration") + ".",
         ],
@@ -194,11 +194,11 @@ module.exports = [
         images: [["account-menu-teacher-zoom.webp", "A teacher's menu."]],
         text: "The menu lists only what you can open, so yours may be shorter. A manager sees:",
         list: [
-          "<strong>Management Tools</strong>, <strong>Admissions</strong> and <strong>Reports</strong>: the workspaces. See " + link("navigate-managira", "Find your way around") + ".",
+          "<strong>Management Tools</strong>, <strong>Admissions</strong> and <strong>Reports</strong>: the workspaces. Management Tools holds Birthdays for everyone, and the rest only for people who have been given it. See " + link("navigate-managira", "Find your way around") + ".",
           "<strong>School website</strong>: your public website, in a new tab.",
           "<strong>Mailroom</strong>: messages to families (with the Mailroom permission). See " + link("mailroom-send-sms-whatsapp-and-email-to-guardians", "Mailroom") + ".",
+          "<strong>Finance (PayGira)</strong>: billing and payments, for people who have been given PayGira. See " + link("set-up-paygira-bills-collections-and-guardian-payments", "PayGira") + ".",
           "<strong>Calendar</strong>: your calendar and tasks. See " + link("staff-calendar-and-tasks", "Calendar and tasks") + ".",
-          "<strong>Birthdays</strong>: who has a birthday this week. See " + link("birthdays-page", "Birthdays") + ".",
           "<strong>Settings</strong>: your profile and your school's settings. See " + link("profile-and-appearance", "Your profile and appearance") + ".",
           "<strong>Logout</strong>.",
         ],
@@ -371,7 +371,7 @@ module.exports = [
       {
         title: "Open the page",
         steps: [
-          ["Open the <strong>☰</strong> menu and select <strong>Birthdays</strong>."],
+          ["Open the <strong>☰</strong> menu, select <strong>Management Tools</strong>, then <strong>Birthdays</strong>. Everyone who signs in has it."],
           ["Read the list. A banner shows how many birthdays there are this week.", "account-birthdays.webp", "Birthdays this week, soonest first."],
         ],
       },

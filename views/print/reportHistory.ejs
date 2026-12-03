@@ -1,0 +1,104 @@
+<%# Report history (Reports > Term reports > History). The rows come from /print/reportHistory (utils/reportHistory.js), 20 at a time; this page itself reads nothing. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>">
+<link rel="stylesheet" href="<%= assetUrl('/css/reportHistory.css') %>">
+<div class="rh<%= locals.inDrawer ? ' rh--drawer' : '' %>" id="rh" data-org="<%= organizationId %>">
+  <header class="rh-head">
+    <div>
+      <h1>Report history</h1>
+      <p>Report cards and transcripts that were posted, printed or sent to families.</p>
+    </div>
+    <button type="button" class="rh-btn" id="rhRefresh" aria-label="Refresh">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      <span>Refresh</span>
+    </button>
+  </header>
+
+  <div class="rh-strip" id="rhStrip" aria-live="polite">
+    <span class="rh-skel rh-skel--strip" aria-hidden="true"></span>
+  </div>
+
+  <form class="rh-filters" id="rhFilters" role="search">
+    <input type="search" id="rhQ" placeholder="Search a student, parent or batch" aria-label="Search" autocomplete="off">
+    <select id="rhClass" aria-label="Class">
+      <option value="">All classes</option>
+      <% filterClasses.forEach(function (c) { %><option value="<%= c.class_id %>"><%= c.class_name %></option><% }); %>
+    </select>
+    <select id="rhTerm" aria-label="Term">
+      <option value="">All terms</option>
+      <% filterTerms.forEach(function (t) { %><option value="<%= t.term_id %>"><%= t.term_name %></option><% }); %>
+    </select>
+    <select id="rhStatus" aria-label="Status">
+      <option value="">Any status</option>
+      <option value="sent">Sent</option>
+      <option value="failed">Needs attention</option>
+      <option value="progress">In progress</option>
+      <option value="posted">Posted</option>
+      <option value="printed">Printed</option>
+    </select>
+    <span class="rh-dates">
+      <input type="date" id="rhFrom" aria-label="From date">
+      <span aria-hidden="true">to</span>
+      <input type="date" id="rhTo" aria-label="To date">
+    </span>
+    <button type="button" class="rh-link" id="rhMore" aria-expanded="false" aria-controls="rhMoreBox">More filters</button>
+    <button type="button" class="rh-link" id="rhClear" hidden>Clear</button>
+    <div class="rh-more" id="rhMoreBox" hidden>
+      <select id="rhKind" aria-label="Type">
+        <option value="">Report cards and transcripts</option>
+        <option value="report">Report cards</option>
+        <option value="transcript">Transcripts</option>
+      </select>
+      <select id="rhChannel" aria-label="How it went out">
+        <option value="">Any way</option>
+        <option value="email">Email</option>
+        <option value="sms">Text message</option>
+        <option value="whatsapp">WhatsApp</option>
+        <option value="posted">Posted</option>
+        <option value="printed">Printed</option>
+      </select>
+      <input type="text" id="rhBatch" placeholder="Batch ID (exact)" aria-label="Batch ID" autocomplete="off">
+    </div>
+  </form>
+
+  <div class="rh-card">
+    <div class="rh-grid rh-grid--head" role="presentation">
+      <span>Student</span><span>Sent as</span><span>By and when</span><span>Status</span><span class="rh-end"></span>
+    </div>
+    <div id="rhRows" role="list" aria-busy="true"></div>
+    <div id="rhEmpty" class="rh-empty" hidden></div>
+  </div>
+  <div id="rhPager"></div>
+</div>
+
+<%# The details panel: opens from the right inside this page (the hub has no app header over it). %>
+<div class="rh-scrim" id="rhScrim" hidden>
+  <aside class="rh-panel dlg" role="dialog" aria-modal="true" aria-labelledby="rhPanelTitle">
+    <div class="dlg-head">
+      <div class="rh-panel__titles"><h2 id="rhPanelTitle" class="dlg-title"></h2><p id="rhPanelSub"></p></div>
+      <button type="button" class="dlg-close" id="rhPanelClose" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dlg-body" id="rhPanelBody"></div>
+    <div class="dlg-foot" id="rhPanelFoot" hidden></div>
+  </aside>
+</div>
+
+<div class="dlg-overlay" id="rhResend" hidden>
+  <div class="dlg dlg--sm" role="dialog" aria-modal="true" aria-labelledby="rhResendTitle">
+    <div class="dlg-head"><h2 id="rhResendTitle" class="dlg-title">Send it again</h2>
+      <button type="button" class="dlg-close" id="rhResendX" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <p class="rh-note" id="rhResendText"></p>
+      <label class="rh-field">Your password<input type="password" id="rhResendPw" autocomplete="current-password"></label>
+      <p class="rh-error" id="rhResendErr" role="alert" hidden></p>
+    </div>
+    <div class="dlg-foot"><button type="button" class="rh-btn" id="rhResendCancel">Cancel</button><button type="button" class="rh-btn is-primary" id="rhResendGo">Send again</button></div>
+  </div>
+</div>
+
+<div class="rh-toast" id="rhToast" role="status" aria-live="polite" hidden></div>
+
+<script type="application/json" id="rhConfig" nonce="<%= locals.cspNonce || '' %>"><%- JSON.stringify({ start: start }) %></script>
+<script src="<%= assetUrl('/js/listPager.js') %>"></script>
+<script src="<%= assetUrl('/js/reportHistory.js') %>"></script>
