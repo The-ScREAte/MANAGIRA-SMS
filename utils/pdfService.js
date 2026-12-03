@@ -67,7 +67,8 @@ async function getBrowser() {
     browserPromise = null;
   }
 
-  browserPromise = require("puppeteer").launch({ headless: true, args: BROWSER_ARGS });
+  // puppeteer is an ES module: import() loads it on every Node version (require() needs Node 20.19+).
+  browserPromise = import("puppeteer").then((mod) => (mod.default || mod).launch({ headless: true, args: BROWSER_ARGS }));
   try {
     const browser = await browserPromise;
     browser.on("disconnected", () => {
