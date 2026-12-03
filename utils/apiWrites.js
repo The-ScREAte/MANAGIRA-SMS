@@ -158,6 +158,7 @@ async function createStudent(access, body) {
       }
     }
     await client.query("COMMIT");
+    require("./guardianDirectory").forget(access.organizationId);
     log(access, { action: "Created", recordType: "Student", recordId: studentId, label: `${firstName} ${lastName}`, description: `Added student ${firstName} ${lastName} to ${cls.class_name} through the API.` });
     const out = (await db.query(STUDENT_OUT, [studentId, organizationId])).rows[0];
     return { data: out, enrolled_in_current_term: enrolled, ...(enrolled ? {} : { note: "The student was added to the class, but the school has no current term set up, so they are not enrolled in a term yet." }) };
@@ -193,6 +194,7 @@ async function updateStudent(access, studentId, body) {
   if (has(body, "class_id")) throw bad("To move a student to another class, use Transfer in Managira: it carries their scores across.");
   if (!sets.length) throw bad("Send at least one field to change: first_name, last_name, gender, date_of_birth, email or student_number.");
   await db.query(`UPDATE students SET ${sets.join(", ")}, api_changed_at = NOW() WHERE student_id = $1 AND organization_id = $2`, params);
+  require("./guardianDirectory").forget(access.organizationId);
   log(access, { action: "Updated", recordType: "Student", recordId: studentId, label: `${found.first_name} ${found.last_name}`, description: `Updated student ${found.first_name} ${found.last_name} through the API (${Object.keys(body).filter((k) => k !== "class_id").join(", ")}).` });
   return { data: (await db.query(STUDENT_OUT, [studentId, organizationId])).rows[0] };
 }
@@ -254,6 +256,7 @@ async function createGuardian(access, body) {
       [guardianId, students, rel]
     );
     await client.query("COMMIT");
+    require("./guardianDirectory").forget(access.organizationId);
     log(access, { action: "Created", recordType: "Guardian", recordId: guardianId, label: [firstName, lastName].filter(Boolean).join(" "), description: `Added parent ${[firstName, lastName].filter(Boolean).join(" ")} for ${students.length} student(s) through the API.` });
     return { data: (await db.query(GUARDIAN_OUT, [guardianId, organizationId])).rows[0] };
   } catch (error) {
@@ -298,6 +301,7 @@ async function updateGuardian(access, guardianId, body) {
     }
     if (!sets.length && !add.length) throw bad("Send at least one field to change: first_name, last_name, email, phone or add_student_ids.");
     await client.query("COMMIT");
+    require("./guardianDirectory").forget(access.organizationId);
     log(access, { action: "Updated", recordType: "Guardian", recordId: guardianId, label: [found.first_name, found.last_name].filter(Boolean).join(" "), description: `Updated parent ${[found.first_name, found.last_name].filter(Boolean).join(" ")} through the API.` });
     return { data: (await db.query(GUARDIAN_OUT, [guardianId, organizationId])).rows[0] };
   } catch (error) {

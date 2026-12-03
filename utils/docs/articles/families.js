@@ -17,9 +17,9 @@ module.exports = [
         title: "Find a parent",
         steps: [
           ["Go to <strong>Management</strong> and select <strong>Parents &amp; guardians</strong>."],
-          ["The list shows each parent's <strong>Name</strong>, <strong>Email</strong>, <strong>Phone</strong>, number of <strong>Children</strong>, <strong>Portal</strong> status and <strong>Last sign-in</strong>. Select a column heading to sort. Use the page bar under the list for more rows.", "guardians-list.webp", "Every parent in the school."],
-          ["Select <strong>Filters</strong>."],
-          ["Find by <strong>Name</strong> or <strong>Email or phone</strong>, or narrow by <strong>Portal</strong> (<em>Active</em>, <em>Setup pending</em> or <em>No login</em>), <strong>Child's class</strong>, <strong>Children</strong> (has children linked, or none), <strong>Last sign-in</strong> dates, or <strong>Never signed in</strong>. <strong>Clear</strong> resets them."],
+          ["The list shows each parent with their email or phone, a <strong>Children</strong> button, <strong>Portal</strong> status and <strong>Last sign-in</strong>. Select the <strong>Children</strong> button to see their children under the row, and select a child to open their page. Use the page bar under the list for more rows.", "guardians-list.webp", "Every parent in the school."],
+          ["Type in <strong>Search</strong> to find a parent by name, email, phone number or their child's name. On a phone, select <strong>Filters</strong> first."],
+          ["Narrow the list by <strong>Portal</strong> (<em>Active</em>, <em>Setup pending</em> or <em>No login</em>) or <strong>Child's class</strong>. <strong>More filters</strong> adds <strong>Children</strong> (has children linked, or none), <strong>Last sign-in</strong> dates and <strong>Never signed in</strong>. <strong>Clear</strong> resets them."],
         ],
         table: [
           ["Portal status", "Means"],
@@ -31,8 +31,8 @@ module.exports = [
       {
         title: "Open a parent",
         steps: [
-          ["Select a parent's row. A panel opens with their <strong>Contact</strong> details, their <strong>Children</strong> (class and relationship) and their <strong>Parent portal</strong> status: sign-in email and phone, and last sign-in.", "guardians-panel.webp", "A parent's panel."],
-          ["The buttons at the bottom are <strong>Send setup</strong> (or <strong>Send reset</strong> once they're active), <strong>Photo &amp; children</strong> and <strong>Edit</strong>."],
+          ["Select a parent's row, or <strong>⋯</strong> then <strong>View details</strong>. A panel opens with their <strong>Contact</strong> details, their <strong>Children</strong> (class and relationship) and their <strong>Parent portal</strong> status: sign-in email and phone, and last sign-in.", "guardians-panel.webp", "A parent's panel."],
+          ["The buttons at the bottom are <strong>Send setup</strong> (or <strong>Send reset</strong> once they're active), <strong>Photo &amp; children</strong> and <strong>Edit</strong>. The <strong>⋯</strong> menu on a row has <strong>Edit</strong> and <strong>Photo &amp; children</strong> too."],
         ],
       },
       {

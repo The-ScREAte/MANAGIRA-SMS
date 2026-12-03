@@ -331,6 +331,20 @@ module.exports = (db) => {
   );
   
   // Guardian management routes
+  // A parent change makes the list's short-lived copy stale: drop it once the answer is out.
+  router.use((req, res, next) => {
+    if (req.method === "POST" && req.session && req.session.organizationId && /guardian|contacts\/card|student|enroll|class|promot|graduat|archive|import|migration/i.test(req.path)) {
+      const org = req.session.organizationId;
+      res.on("finish", () => require("../utils/guardianDirectory").forget(org));
+    }
+    next();
+  });
+  router.get("/guardians/list.json", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MANAGE_GUARDIANS), (req, res) =>
+    commonController.guardiansListJson(req, res, db)
+  );
+  router.get("/guardians/person.json", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MANAGE_GUARDIANS), (req, res) =>
+    commonController.guardianPersonJson(req, res, db)
+  );
   router.get("/guardians", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MANAGE_GUARDIANS), (req, res) =>
     commonController.guardiansListGet(req, res, db)
   );

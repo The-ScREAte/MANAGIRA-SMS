@@ -22407,136 +22407,62 @@ NUMBERING:
   
 
   // Guardian Management Functions
+  // Parents & guardians: the page carries the first page of the list and the filter choices; searching, paging and a
+  // parent's details come from the two data endpoints below (utils/guardianDirectory.js). Nothing reads a whole school.
   guardiansListGet: async (req, res, db) => {
     try {
       const organizationId = req.session.organizationId;
       const isEmbedded = isEmbeddedRequest(req, "guardians");
-
-      // Every parent profile, plus older-style parent records that have no
-      // profile yet (same child and name, or same email, counts as the same person).
-      const guardiansResult = await db.query(
-        `
-        WITH profiles AS (
-          SELECT gp.guardian_id,
-                 TRIM(gp.first_name) AS first_name,
-                 TRIM(COALESCE(gp.last_name, '')) AS last_name,
-                 COALESCE(NULLIF(TRIM(COALESCE(ga.login_email, '')), ''), NULLIF(TRIM(COALESCE(gp.email, '')), '')) AS email,
-                 COALESCE(NULLIF(TRIM(COALESCE(ga.login_phone, '')), ''), NULLIF(TRIM(COALESCE(gp.phone, '')), '')) AS phone,
-                 NULLIF(TRIM(COALESCE(gp.address, '')), '') AS address,
-                 NULLIF(TRIM(COALESCE(gp.hometown, '')), '') AS hometown,
-                 NULLIF(TRIM(COALESCE(gp.image_url, '')), '') AS image_url,
-                 (SELECT COUNT(DISTINCT gs.student_id)::int FROM guardian_students gs WHERE gs.guardian_id = gp.guardian_id) AS student_count,
-                 (ga.guardian_id IS NOT NULL) AS has_portal_access,
-                 'profile'::text AS source,
-                 gp.guardian_id AS profile_id
-            FROM guardian_profiles gp
-            LEFT JOIN guardian_accounts ga ON ga.guardian_id = gp.guardian_id AND ga.organization_id = gp.organization_id
-           WHERE gp.organization_id = $1
-        ),
-        legacy_only AS (
-          SELECT MAX(g.guardian_id) AS guardian_id,
-                 MIN(TRIM(g.first_name)) AS first_name,
-                 MIN(TRIM(COALESCE(g.last_name, ''))) AS last_name,
-                 MAX(NULLIF(TRIM(COALESCE(g.email, '')), '')) AS email,
-                 MAX(NULLIF(TRIM(COALESCE(g.phone, '')), '')) AS phone,
-                 MAX(NULLIF(TRIM(COALESCE(g.address, '')), '')) AS address,
-                 MAX(NULLIF(TRIM(COALESCE(g.hometown, '')), '')) AS hometown,
-                 MAX(NULLIF(TRIM(COALESCE(g.image_url, '')), '')) AS image_url,
-                 COUNT(DISTINCT g.student_id)::int AS student_count,
-                 FALSE AS has_portal_access,
-                 'legacy'::text AS source,
-                 NULL::int AS profile_id
-            FROM guardians g
-           WHERE g.organization_id = $1
-             AND NOT EXISTS (
-               SELECT 1 FROM guardian_students gs
-                 JOIN guardian_profiles gp ON gp.guardian_id = gs.guardian_id AND gp.organization_id = $1
-                WHERE gs.student_id = g.student_id
-                  AND LOWER(REGEXP_REPLACE(TRIM(gp.first_name), '\\s+', ' ', 'g')) = LOWER(REGEXP_REPLACE(TRIM(g.first_name), '\\s+', ' ', 'g'))
-                  AND LOWER(REGEXP_REPLACE(TRIM(COALESCE(gp.last_name, '')), '\\s+', ' ', 'g')) = LOWER(REGEXP_REPLACE(TRIM(COALESCE(g.last_name, '')), '\\s+', ' ', 'g')))
-             AND NOT EXISTS (
-               SELECT 1 FROM guardian_profiles gp
-                WHERE gp.organization_id = $1 AND NULLIF(TRIM(COALESCE(g.email, '')), '') IS NOT NULL
-                  AND LOWER(TRIM(gp.email)) = LOWER(TRIM(g.email)))
-           GROUP BY LOWER(TRIM(g.first_name)), LOWER(TRIM(COALESCE(g.last_name, ''))), COALESCE(NULLIF(TRIM(COALESCE(g.phone, '')), ''), '__NO_PHONE__')
-        )
-        SELECT * FROM profiles
-        UNION ALL
-        SELECT * FROM legacy_only
-        ORDER BY first_name ASC, last_name ASC, guardian_id DESC
-        `,
-        [organizationId]
-      );
-
-      // For the side panel and filters: each parent's children, login and last sign-in.
-      const guardians = guardiansResult.rows;
-      const profileIds = [...new Set(guardians.map((g) => Number(g.profile_id)).filter(Boolean))];
-      const legacyIds = guardians.filter((g) => !g.profile_id).map((g) => Number(g.guardian_id));
-      const [childRows, legacyChildRows, accountRows, loginRows] = await Promise.all([
-        profileIds.length ? db.query(
-          `SELECT gs.guardian_id, gs.relationship, s.student_id, s.first_name, s.last_name, c.class_name, COALESCE(s.graduated, FALSE) AS archived
-             FROM guardian_students gs JOIN students s ON s.student_id = gs.student_id AND s.organization_id = $2
-             LEFT JOIN classes c ON c.class_id = s.class_id
-            WHERE gs.guardian_id = ANY($1::int[])
-            ORDER BY s.first_name, s.last_name`, [profileIds, organizationId]).then((r) => r.rows) : [],
-        legacyIds.length ? db.query(
-          `SELECT g.guardian_id, NULL AS relationship, s.student_id, s.first_name, s.last_name, c.class_name, COALESCE(s.graduated, FALSE) AS archived
-             FROM guardians g JOIN students s ON s.student_id = g.student_id AND s.organization_id = $2
-             LEFT JOIN classes c ON c.class_id = s.class_id
-            WHERE g.guardian_id = ANY($1::int[])`, [legacyIds, organizationId]).then((r) => r.rows) : [],
-        profileIds.length ? db.query(
-          `SELECT guardian_id, login_email, login_phone, must_reset_password, created_at
-             FROM guardian_accounts WHERE organization_id = $2 AND guardian_id = ANY($1::int[])`, [profileIds, organizationId]).then((r) => r.rows) : [],
-        profileIds.length ? db.query(
-          `SELECT user_id, MAX(created_at) AS last_login FROM organization_activity_logs
-            WHERE organization_id = $2 AND action_type = 'Login' AND user_role = 'Guardian' AND user_id = ANY($1::int[])
-            GROUP BY user_id`, [profileIds, organizationId]).then((r) => r.rows).catch(() => []) : [],
+      const directory = require("../utils/guardianDirectory");
+      const view = { nameFormat: req.session?.nameDisplayFormat, imageUrl: res.locals.publicImageUrl };
+      const savedSize = Number.parseInt(req.query.limit, 10);
+      const [first, facets] = await Promise.all([
+        directory.list(db, organizationId, { limit: savedSize > 0 ? savedSize : 20, offset: 0 }),
+        directory.facets(db, organizationId),
       ]);
-      const childrenByProfile = new Map();
-      childRows.forEach((row) => {
-        if (!childrenByProfile.has(row.guardian_id)) childrenByProfile.set(row.guardian_id, []);
-        childrenByProfile.get(row.guardian_id).push(row);
-      });
-      const childrenByLegacy = new Map();
-      legacyChildRows.forEach((row) => {
-        if (!childrenByLegacy.has(row.guardian_id)) childrenByLegacy.set(row.guardian_id, []);
-        childrenByLegacy.get(row.guardian_id).push(row);
-      });
-      const accountByProfile = new Map(accountRows.map((row) => [row.guardian_id, row]));
-      const lastLoginByProfile = new Map(loginRows.map((row) => [Number(row.user_id), row.last_login]));
-      guardians.forEach((guardian) => {
-        const pid = Number(guardian.profile_id) || null;
-        const account = pid ? accountByProfile.get(pid) : null;
-        const children = (pid ? childrenByProfile.get(pid) : childrenByLegacy.get(Number(guardian.guardian_id))) || [];
-        guardian.children = children.map((child) => ({
-          id: child.student_id,
-          name: [child.first_name, child.last_name].filter(Boolean).join(" "),
-          className: child.class_name || "",
-          relationship: child.relationship || "",
-          archived: child.archived,
-        }));
-        guardian.login_email = account?.login_email || null;
-        guardian.login_phone = account?.login_phone || null;
-        guardian.last_login = pid ? lastLoginByProfile.get(pid) || null : null;
-        guardian.portal_status = !account
-          ? "No login"
-          : account.must_reset_password && !guardian.last_login ? "Setup pending" : "Active";
-        guardian.login_added = account?.created_at || null;
-      });
-
       return res.render("common/guardians", {
         title: "Parents & guardians",
         isEmbedded,
         hideGlobalHeader: isEmbedded,
         hideGlobalFooter: isEmbedded,
         hideGlobalChatbot: isEmbedded,
-        guardians,
-        messages: req.flash(),
+        firstPage: { total: first.total, pool: facets.pool, offset: 0, limit: first.limit, rows: first.rows.map((r) => directory.rowOf(r, view)) },
+        facets,
+        placeholder: res.locals.publicImageUrl("/images/profilePlaceholder.png"),
+        messages: { success: req.flash("success"), error: req.flash("error") },
         req,
       });
     } catch (error) {
-            req.flash('error', 'Error loading guardians');
+      req.flash('error', 'Error loading guardians');
       return res.redirect('/common/orgDashboard');
+    }
+  },
+
+  // GET /common/guardians/list.json?q=&status=&classId=&kids=&after=&before=&never=&sort=&limit=&offset=
+  guardiansListJson: async (req, res, db) => {
+    try {
+      const directory = require("../utils/guardianDirectory");
+      const view = { nameFormat: req.session?.nameDisplayFormat, imageUrl: res.locals.publicImageUrl };
+      const [data, facets] = await Promise.all([directory.list(db, req.session.organizationId, req.query), directory.facets(db, req.session.organizationId)]);
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, total: data.total, pool: facets.pool, offset: data.offset, limit: data.limit, rows: data.rows.map((r) => directory.rowOf(r, view)) });
+    } catch (error) {
+      res.status(503).json({ success: false, message: "Couldn't load parents. Try again in a moment." });
+    }
+  },
+
+  // GET /common/guardians/person.json?key=profile:12: a parent's details and all their children, when their panel opens.
+  guardianPersonJson: async (req, res, db) => {
+    try {
+      const m = /^(profile|legacy):(\d{1,9})$/.exec(String(req.query.key || ""));
+      res.set("Cache-Control", "no-store");
+      if (!m) return res.status(404).json({ success: false, message: "Not found." });
+      const directory = require("../utils/guardianDirectory");
+      const person = await directory.detail(db, req.session.organizationId, m[1], m[2], { nameFormat: req.session?.nameDisplayFormat, imageUrl: res.locals.publicImageUrl });
+      if (!person) return res.status(404).json({ success: false, message: "Not found." });
+      res.json({ success: true, person });
+    } catch (error) {
+      res.status(500).json({ success: false, message: "Couldn't load this parent." });
     }
   },
 
