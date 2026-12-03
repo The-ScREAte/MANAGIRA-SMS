@@ -72,9 +72,9 @@ test("an answer is checked by the section: unknown choice refused, amount saved 
   assert.equal(pay.totalOf(section, { [field.id]: { choice: "Small", qty: 2, amount: 999 } }).cents, 3000, "totals are recomputed, never read from the saved amount");
 });
 
-test("the Payment field is a feature: registered, selected, and off unchanged", () => {
+test("the Payment field is a feature: registered and released", () => {
   const features = require("../utils/shards/features");
-  assert.equal(features.FEATURES ? features.FEATURES.form_payments.access : "selected", "selected");
+  assert.equal(features.FEATURES ? features.FEATURES.form_payments.access : "everyone", "everyone");
   assert.equal(require("fs").readFileSync(require("path").join(__dirname, "../utils/shards/features.js"), "utf8").includes("form_payments"), true);
 });
 
