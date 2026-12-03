@@ -1280,6 +1280,7 @@ module.exports = (db) => {
   router.get("/mailroom", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MAILROOM), (req, res) =>
     commonController.mailroomHub(req, res, db)
   );
+  router.get("/mailroom/message/:id", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MAILROOM), require("../controllers/guardianMessagingController").mailroomMessagePage);
 
   // Activity Logs (full list page, linked from the Reports Hub)
   // The activity log now lives in the Report Builder as a report type.

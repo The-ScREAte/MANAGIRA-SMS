@@ -585,6 +585,12 @@ router.post(
   requirePermission(PERMISSIONS.MAILROOM),
   guardianMessagingController.mailroomSend
 );
+router.post(
+  "/messaging/mailroomReach",
+  isAuthenticated,
+  requirePermission(PERMISSIONS.MAILROOM),
+  guardianMessagingController.mailroomReach
+);
 router.get(
   "/messaging/mailroomHistory",
   isAuthenticated,

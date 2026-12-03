@@ -36,9 +36,9 @@ module.exports = [
       {
         title: "Write and send",
         steps: [
-          ["Select <strong>Compose</strong>, then type your message."],
-          ["Check how to send it: <strong>Email</strong>, <strong>Text message</strong> or <strong>WhatsApp</strong>. You can check more than one. For a text, a line under the message says how long it is, such as <em>108 characters, about 1 text message</em>. Texts can be up to 612 characters.", "mail-compose.webp", "Three people chosen, a message written, and the ways to send it."],
-          "For email, add a subject. Select <strong>Send</strong>.",
+          ["Under <strong>Send by</strong>, check <strong>Email</strong>, <strong>Text message</strong> or <strong>WhatsApp</strong>, then type your message. A line under the box counts the people who will receive it, such as <em>12 guardians will receive this text message. 2 have no phone number and will be skipped.</em>"],
+          ["You can check more than one way to send it. For a text, a line under the message says how long it is, such as <em>108 characters, about 1 text message</em>. Texts can be up to 612 characters.", "mail-compose.webp", "Three people chosen, a message written, and the ways to send it."],
+          "For email, add a subject. Select <strong>Preview</strong> to read the message as a parent will, or <strong>Send</strong>.",
           "A <strong>Send message</strong> window shows how many people will receive it, how many contacts have no phone number or email and will be skipped, and a preview. Type <strong>Your password</strong> and select <strong>Send</strong>, so a message to families is never sent by mistake. When it finishes, a line says who it reached, for example <em>Sent to 42 people. 3 couldn't be sent</em>, and <strong>History</strong> shows why.",
         ],
         example: "<em>Hello, early dismissal at 12:30 PM on Wednesday, December 2, for parent-teacher conference preparation. Buses will run at the early time.</em> Sent by email to the families of one grade.",
@@ -47,8 +47,9 @@ module.exports = [
       {
         title: "History",
         steps: [
-          ["Under the message, <strong>History</strong> lists what was sent: the channel, the person, the address, whether it was sent, who sent it, and when. Use <strong>All</strong>, <strong>Text</strong>, <strong>WhatsApp</strong> or <strong>Email</strong> to filter."],
-          "A long message shows <strong>Read more</strong>. A family with no phone number or email for the channel is listed as not sent, so you can reach them another way.",
+          ["<strong>History</strong> lists what was sent, 20 a page: the channel, the person, the start of the message, whether it was sent, and when. Filter by <strong>All</strong>, <strong>Text</strong>, <strong>WhatsApp</strong> or <strong>Email</strong>, or by status."],
+          "Select a message to open it on the right: the full text and every person who got it, with the reason for any that failed.",
+          "If some did not send, <strong>Send again</strong> tries them again after you confirm with your password. Choose it once for all the failed messages of one send; anyone who already got the message is never sent it twice.",
         ],
         note: "Emails that bounce are listed in <strong>Management › Email issues</strong>. See " + link("email-issues", "Fix emails that didn't arrive") + ".",
       },

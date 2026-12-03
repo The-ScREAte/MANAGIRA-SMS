@@ -544,6 +544,33 @@ const gradeBand = (alias, percentage) => `LEFT JOIN LATERAL (
 // classExpression: reports with one can be scoped to a teacher's classes;
 // reports without one are only offered to school-wide roles.
 
+// ---- Report card history ------------------------------------------------------
+// The same events the Reports › Terminal reports › History panel lists (utils/reportHistory.js is the one
+// place that reads email_history, delivery_audit_history and posted_report_cards), one row per student per
+// event. Nothing here ever reads a link, short code, access code or token: only whether a link was protected.
+const reportHistory = require("./reportHistory");
+const HISTORY_EVENTS = `SELECT e.*, $1::int AS organization_id FROM (${reportHistory.eventsSql([], 0, reportHistory.filtersFrom({}), null, { extra: true })}) e`;
+// A failure reason is the provider's own text: web addresses and numbers are taken out, emails are masked.
+const scrubText = (expression) => `NULLIF(LEFT(
+  REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(${expression}, '(https?://|www\\.)\\S+', '[link removed]', 'gi'),
+    '(^|\\s)/[a-z]/[A-Za-z0-9_-]{6,}', '\\1[link removed]', 'g'),
+    '([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+)', '\\1***@\\2', 'g'),
+    '\\+?[0-9][0-9 ().-]{6,}[0-9]', '[number removed]', 'g'), 300), '')`;
+const HISTORY_CHANNEL = `CASE h.channel WHEN 'email' THEN 'Email' WHEN 'sms' THEN 'Text' WHEN 'whatsapp' THEN 'WhatsApp'
+  WHEN 'posted' THEN 'Portal' WHEN 'printed' THEN 'Printed' ELSE INITCAP(h.channel) END`;
+const HISTORY_STATUS = `CASE h.status WHEN 'sent' THEN 'Sent' WHEN 'failed' THEN 'Failed' WHEN 'progress' THEN 'Pending'
+  WHEN 'posted' THEN 'Posted' WHEN 'printed' THEN 'Printed' ELSE INITCAP(h.status) END`;
+const HISTORY_EVENT = `CASE WHEN h.channel = 'posted' THEN 'Posted' WHEN h.channel = 'printed' THEN 'Printed'
+  WHEN h.resent THEN 'Resent' ELSE 'Sent' END`;
+const HISTORY_FAILURE = scrubText("CASE WHEN h.status = 'failed' THEN h.note END");
+const HISTORY_PHONE = "NULLIF(REGEXP_REPLACE(COALESCE(h.phone, ''), '[^0-9]', '', 'g'), '')";
+const HISTORY_RECIPIENT_FULL = "COALESCE(NULLIF(ARRAY_TO_STRING(h.recipients, '; '), ''), h.phone)";
+const HISTORY_RECIPIENT_MASKED = `COALESCE(
+  NULLIF(REGEXP_REPLACE(ARRAY_TO_STRING(h.recipients, '; '), '([^@;[:space:]])[^@;[:space:]]*@', '\\1***@', 'g'), ''),
+  CASE WHEN ${HISTORY_PHONE} IS NULL THEN NULL ELSE '••••' || RIGHT(${HISTORY_PHONE}, 4) END)`;
+const historyChoice = (key, label, options) => choiceCriterion(key, label, options.map(([value, text, sql]) => ({ value, label: text, sql })));
+const countOf = (condition) => `(CASE WHEN ${condition} THEN 1 ELSE 0 END)`;
+
 const REPORTS = {
   // Students
   students: {
@@ -1455,6 +1482,134 @@ const REPORTS = {
       textCriterion("reason", "Reason", fieldsMatch(["f.reason"])),
       selectCriterion("user_type", "Belongs to", "f.user_type", distinctOptions("email_delivery_failures", "user_type")),
       dateCriterion("Last failed between", "f.last_failed_at"),
+    ],
+  },
+
+  report_history: {
+    title: "Report card history",
+    variant: "Every event",
+    permission: "reports_terminal",
+    releaseFeature: "report_history_rb",
+    withSubjectClasses: true,
+    organizationExpression: "h.organization_id",
+    classExpression: "h.class_id",
+    stableOrderExpressions: ["h.src", "h.id"],
+    from: `FROM (${HISTORY_EVENTS}) h
+      LEFT JOIN students s ON s.student_id = h.student_id AND s.organization_id = $1
+      LEFT JOIN classes c ON c.class_id = h.class_id AND c.organization_id = $1
+      LEFT JOIN terms t ON t.term_id = h.term_id AND t.organization_id = $1
+      LEFT JOIN users u ON u.user_id = h.actor_id AND u.organization_id = $1`,
+    defaultColumns: ["student_name", "student_id", "class_name", "what", "event", "channel", "status", "failure", "recipient", "done_by", "at"],
+    defaultSort: { key: "at", dir: "desc" },
+    columns: {
+      student_name: { label: "Student", expression: "COALESCE(NULLIF(h.student_name, ''), NULLIF(" + STUDENT_NAME + ", ''))" },
+      student_id: { label: "Student ID", expression: "COALESCE(NULLIF(TRIM(s.custom_student_id), ''), h.student_id::text)" },
+      class_name: { label: "Class", expression: "c.class_name" },
+      term_name: { label: "Term", expression: "t.term_name" },
+      what: { label: "What", expression: "CASE h.kind WHEN 'transcript' THEN 'Transcript' ELSE 'Report card' END" },
+      event: { label: "Event", expression: HISTORY_EVENT },
+      channel: { label: "Channel", expression: HISTORY_CHANNEL },
+      status: { label: "Status", expression: HISTORY_STATUS },
+      failure: { label: "Failure reason", expression: HISTORY_FAILURE },
+      recipient: { label: "Recipient", expression: HISTORY_RECIPIENT_MASKED },
+      recipient_full: { label: "Recipient (full)", expression: HISTORY_RECIPIENT_FULL, permission: "mailroom" },
+      link_protected: { label: "Protected link", expression: "CASE WHEN h.protected THEN 'Yes' ELSE 'No' END" },
+      layout: { label: "Layout used", expression: "h.layout" },
+      batch: { label: "Batch id", expression: "h.batch" },
+      done_by: { label: "Done by", expression: "COALESCE(NULLIF(TRIM(h.actor_name), ''), NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''))" },
+      at: { label: "Date and time", expression: "h.at", type: "datetime" },
+      history_link: {
+        label: "Open history",
+        expression: `CASE WHEN h.batch IS NULL AND h.class_id IS NULL THEN NULL ELSE '/print/emailHistoryPage?'
+          || COALESCE(CASE WHEN h.batch ~ '^[A-Za-z0-9_.:-]{1,120}$' THEN 'batch=' || h.batch END, 'classId=' || h.class_id || '&termId=' || h.term_id) END`,
+        type: "link",
+        requires: "links",
+      },
+      n_sent: { label: "Sent (count)", expression: countOf("h.status = 'sent'"), type: "number", group: "Counts" },
+      n_failed: { label: "Failed (count)", expression: countOf("h.status = 'failed'"), type: "number", group: "Counts" },
+      n_pending: { label: "Pending (count)", expression: countOf("h.status = 'progress'"), type: "number", group: "Counts" },
+      n_posted: { label: "Posted (count)", expression: countOf("h.status = 'posted'"), type: "number", group: "Counts" },
+      n_printed: { label: "Printed (count)", expression: countOf("h.status = 'printed'"), type: "number", group: "Counts" },
+    },
+    criteria: [
+      classCriterion("h.class_id"),
+      termCriterion("h.term_id"),
+      nameCriterion("student", "Student name", fieldsMatch(["h.student_name"])),
+      textCriterion("student_id", "Student ID", fieldsMatch(["s.custom_student_id", "h.student_id"])),
+      historyChoice("what", "What", [["report", "Report card", "h.kind = 'report'"], ["transcript", "Transcript", "h.kind = 'transcript'"]]),
+      historyChoice("event", "Event", [
+        ["printed", "Printed", "h.channel = 'printed'"], ["posted", "Posted", "h.channel = 'posted'"],
+        ["sent", "Sent", "h.channel NOT IN ('posted', 'printed') AND NOT h.resent"], ["resent", "Resent", "h.resent AND h.channel NOT IN ('posted', 'printed')"]]),
+      historyChoice("channel", "Channel", [
+        ["email", "Email", "h.channel = 'email'"], ["sms", "Text", "h.channel = 'sms'"], ["whatsapp", "WhatsApp", "h.channel = 'whatsapp'"],
+        ["posted", "Portal", "h.channel = 'posted'"], ["printed", "Printed", "h.channel = 'printed'"]]),
+      historyChoice("status", "Status", [
+        ["sent", "Sent", "h.status = 'sent'"], ["failed", "Failed", "h.status = 'failed'"], ["progress", "Pending", "h.status = 'progress'"],
+        ["posted", "Posted", "h.status = 'posted'"], ["printed", "Printed", "h.status = 'printed'"]]),
+      dateCriterion("Date between", "h.at"),
+      nameCriterion("done_by", "Done by", fieldsMatch(["h.actor_name", "CONCAT_WS(' ', u.first_name, u.last_name)"])),
+      // Exact, like the History panel's Batch ID box (several can be listed).
+      { key: "batch", label: "Batch id (exact)", type: "text", where: (bind, value) => {
+        const ids = splitTerms(value);
+        return ids.length ? `h.batch = ANY(${bind(ids)}::text[])` : null;
+      } },
+      textCriterion("failure", "Failure reason", fieldsMatch([HISTORY_FAILURE])),
+    ],
+  },
+  report_history_summary: {
+    title: "Report card history",
+    variant: "Delivery summary",
+    permission: "reports_terminal",
+    releaseFeature: "report_history_rb",
+    withSubjectClasses: true,
+    organizationExpression: "g.organization_id",
+    classExpression: "g.class_id",
+    stableOrderExpressions: ["g.class_id", "g.term_id"],
+    // One row per class and term: every enrolled student counted once for the furthest their report card got.
+    from: `FROM (
+      SELECT x.organization_id, x.class_id, x.term_id,
+             COUNT(*)::int AS students,
+             COUNT(*) FILTER (WHERE x.posted)::int AS posted,
+             COUNT(*) FILTER (WHERE x.sent)::int AS sent,
+             COUNT(*) FILTER (WHERE x.failed)::int AS failed,
+             COUNT(*) FILTER (WHERE x.pending)::int AS pending,
+             COUNT(*) FILTER (WHERE NOT (x.posted OR x.sent OR x.failed OR x.pending))::int AS not_yet
+        FROM (
+          SELECT $1::int AS organization_id, es.class_id, e.term_id, es.student_id,
+                 COALESCE(BOOL_OR(h.status = 'posted'), FALSE) AS posted,
+                 COALESCE(BOOL_OR(h.status = 'sent'), FALSE) AS sent,
+                 COALESCE(BOOL_OR(h.status = 'failed'), FALSE) AS failed,
+                 COALESCE(BOOL_OR(h.status = 'progress'), FALSE) AS pending
+            FROM enrolled_students es
+            JOIN enrollments e ON e.enrollment_id = es.enrollment_id AND e.organization_id = $1
+            LEFT JOIN (${HISTORY_EVENTS}) h ON h.student_id = es.student_id AND h.class_id = es.class_id AND h.term_id = e.term_id AND h.kind = 'report'
+           GROUP BY es.class_id, e.term_id, es.student_id
+        ) x GROUP BY x.organization_id, x.class_id, x.term_id
+    ) g
+      LEFT JOIN classes c ON c.class_id = g.class_id AND c.organization_id = $1
+      LEFT JOIN terms t ON t.term_id = g.term_id AND t.organization_id = $1`,
+    defaultColumns: ["class_name", "term_name", "students", "posted", "sent", "failed", "pending", "not_yet"],
+    defaultSort: { key: "class_name", dir: "asc" },
+    columns: {
+      class_name: { label: "Class", expression: "c.class_name" },
+      term_name: { label: "Term", expression: "t.term_name" },
+      students: { label: "Students", expression: "g.students", type: "number" },
+      posted: { label: "Posted", expression: "g.posted", type: "number" },
+      sent: { label: "Sent", expression: "g.sent", type: "number" },
+      failed: { label: "Failed", expression: "g.failed", type: "number" },
+      pending: { label: "Pending", expression: "g.pending", type: "number" },
+      not_yet: { label: "Not yet sent", expression: "g.not_yet", type: "number" },
+      class_link: { label: "Class page", expression: "CASE WHEN g.class_id IS NULL THEN NULL ELSE '/common/classDashboard/' || g.class_id END", type: "link", requires: "links" },
+      history_link: {
+        label: "Open history",
+        expression: "CASE WHEN g.class_id IS NULL THEN NULL ELSE '/print/emailHistoryPage?classId=' || g.class_id || '&termId=' || g.term_id END",
+        type: "link",
+        requires: "links",
+      },
+    },
+    criteria: [
+      classCriterion("g.class_id"),
+      termCriterion("g.term_id"),
     ],
   },
 
@@ -2570,6 +2725,7 @@ const RECORD_LINKS = {
   class_lunch: [["class", "x.class_id"]],
   parents: [["parent", "gp.guardian_id"]],
   parent_messages: [["student", "s.student_id"]],
+  report_history: [["student", "s.student_id"]],
   staff: [["staff", "u.user_id"]],
   custom_answers: [["student", "s.student_id"]],
   fee_balances: [["student", "s.student_id"]],
@@ -2607,6 +2763,7 @@ const FAMILIES = [
   { key: "parents", group: "Parents & messages", title: "Parents & guardians", description: "Contacts, children and parent portal access", views: ["parents"] },
   { key: "parent_messages", group: "Parents & messages", title: "Parent messages", description: "Messages from parents and how they were handled", views: ["parent_messages"] },
   { key: "messages", group: "Parents & messages", title: "Messages sent", description: "Emails, texts and report cards, and undelivered emails", also: { email_log: ", and the emails Managira sent for the school" }, views: ["message_delivery", "email_log", "failed_emails"] },
+  { key: "report_cards", group: "Parents & messages", title: "Report card history", description: "Every report card and transcript printed, posted or sent, and how each ended, student by student", also: { report_history_summary: ", and a count per class" }, views: ["report_history", "report_history_summary"] },
   { key: "staff", group: "School", title: "Staff", description: "Staff contacts, roles, classes and tasks", also: { classes: ", plus class and subject lists" }, views: ["staff", "staff_tasks", "classes", "subjects_list"] },
   { key: "fees", group: "School", title: "Fees & payments", description: "Balances owed and payments received", also: { bills: ", and each bill's totals" }, views: ["fee_balances", "payments", "bills"] },
   { key: "school_updates", group: "School", title: "Announcements & events", description: "Posts to staff and parents, and calendar events", views: ["announcements", "events"] },
@@ -2740,14 +2897,14 @@ function normalizeCriteria(report, criteria = {}, granted = null) {
     // reports stored a single value).
     if (["class", "term", "select"].includes(definition.type)) {
       const list = [...new Set((Array.isArray(raw) ? raw : [raw])
-        .map((item) => String(item ?? "").trim().slice(0, 100)).filter(Boolean))].slice(0, 200);
+        .map((item) => String(item ?? "").replace(/\u0000/g, "").trim().slice(0, 100)).filter(Boolean))].slice(0, 200);
       const picked = definition.type === "select"
         ? list
         : list.filter((item) => /^\d+$/.test(item)).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0);
       if (picked.length) values[definition.key] = picked;
       continue;
     }
-    const text = String(raw ?? "").trim().slice(0, definition.type === "text" ? 500 : 100);
+    const text = String(raw ?? "").replace(/\u0000/g, "").trim().slice(0, definition.type === "text" ? 500 : 100);
     if (!text) continue;
     if (definition.type === "scale") {
       const scale = scaleValue(text);

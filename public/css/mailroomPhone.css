@@ -35,7 +35,7 @@
   #mailroomRoot .mr-channel-check { font-size: 13px; min-height: 32px; }
   #mailroomRoot .mr-channel-check input { width: 18px; height: 18px; }
   #mailroomRoot .mr-channel-hint { font-size: 11.5px; padding: 7px 10px; }
-  #mailroomRoot .mr-compose-meta { position: sticky; bottom: 0; z-index: 4; margin: 8px -10px -5px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--mr-panel); border-top: 1px solid var(--mr-line); border-radius: 0 0 12px 12px; gap: 10px; flex-wrap: nowrap; }
+  #mailroomRoot .mr-compose-meta { position: sticky; bottom: 0; z-index: 4; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--mr-panel); border-top: 1px solid var(--mr-line); border-radius: 0 0 12px 12px; gap: 10px; flex-wrap: nowrap; }
   #mailroomRoot .mr-recipient-count { flex: 1 1 auto; min-width: 0; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #mailroomRoot .mr-send-btn { order: 2; flex: none; height: 36px; padding: 0 20px; border-radius: 10px; font-size: 13px; }
 
@@ -53,36 +53,27 @@
   #mailroomRoot .mr-directory-head-top { min-height: 36px; padding-right: 48px; }
   #mailroomRoot .mr-empty { padding: 14px 10px; font-size: 12px; }
 
-  /* History: no outer card; filters in one scrollable row; one compact grid per message. */
-  #mailroomRoot .mr-history { padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; gap: 8px; }
-  #mailroomRoot .mr-history-header { flex-wrap: nowrap; gap: 8px; }
-  #mailroomRoot .mr-history-title { font-size: 11.5px; flex: none; }
-  #mailroomRoot .mr-history-filters { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; justify-content: flex-end; }
+  /* History: filters in one scrollable row; each message is a compact two-line row. */
+  #mailroomRoot .mr-card-head { padding: 10px 12px; gap: 10px; }
+  #mailroomRoot .mr-card-icon { width: 32px; height: 32px; }
+  #mailroomRoot .mr-card-titles p { display: none; }
+  #mailroomRoot .mr-compose-summary { display: none; }
+  #mailroomRoot .mr-compose-fields { padding: 12px 12px 4px; }
+  #mailroomRoot .mr-history { margin-top: 0; }
+  #mailroomRoot .mr-history .mr-history-header { padding: 10px 12px; flex-wrap: nowrap; gap: 8px; }
+  #mailroomRoot .mr-history-filters { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   #mailroomRoot .mr-history-filters::-webkit-scrollbar { display: none; }
   #mailroomRoot .mr-filter-chip { height: 32px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
-  #mailroomRoot .mr-history-rows { gap: 6px; }
-  #mailroomRoot .mr-history { margin-top: 0; }
-  #mailroomRoot .mr-message-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--mr-panel); }
-  #mailroomRoot .mr-message-main { display: contents; }
-  #mailroomRoot .mr-message-main > .mr-badge-channel { grid-row: 1; grid-column: 1; }
-  #mailroomRoot .mr-message-recipient { grid-row: 1; grid-column: 2; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #mailroomRoot .mr-message-main > .mr-badge:not(.mr-badge-channel) { grid-row: 1; grid-column: 3; justify-self: end; }
-  #mailroomRoot .mr-message-main > .mr-badge-channel { justify-self: start; }
-  #mailroomRoot .mr-message-card:has(.mr-message-subject) .mr-message-text-wrap { display: none; }
-  #mailroomRoot .mr-resend-btn { grid-row: 4; grid-column: 3; justify-self: end; min-height: 24px; }
-  #mailroomRoot .mr-badge { padding: 1px 7px; font-size: 10px; line-height: 1.5; }
-  #mailroomRoot .mr-message-subject { grid-row: 2; grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; color: var(--mr-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #mailroomRoot .mr-message-text-wrap { grid-row: 3; grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; }
-  #mailroomRoot .mr-message-text { flex: 1 1 auto; min-width: 0; display: block; font-size: 12px; color: var(--mr-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; }
-  #mailroomRoot .mr-message-text.mr-expanded { white-space: pre-wrap; overflow: visible; text-overflow: clip; }
-  #mailroomRoot .mr-readmore { flex: none; margin: 0; font-size: 11.5px; padding: 6px 0; }
-  #mailroomRoot .mr-message-error { grid-row: 4; grid-column: 1 / -1; font-size: 11.5px; }
-  #mailroomRoot .mr-message-contact, #mailroomRoot .mr-message-actor, #mailroomRoot .mr-message-when { display: none; }
-  #mailroomRoot .mr-message-meta-phone { display: flex; gap: 8px; grid-row: 5; grid-column: 1 / -1; min-width: 0; font-size: 11.5px; color: var(--mr-muted); white-space: nowrap; }
-  #mailroomRoot .mr-mm-contact { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  #mailroomRoot .mr-mm-actor { flex: none; }
-  #mailroomRoot .mr-mm-when { flex: none; margin-left: auto; }
-  #mailroomRoot .mr-more-btn { min-height: 36px; margin: 4px 0 8px; width: 100%; }
+  #mailroomRoot .mr-status-filter { min-width: 0; width: 104px; flex: none; font-size: 14px; height: 32px; }
+  #mailroomRoot .mr-history-rows { padding: 0 12px; }
+  #mailroomRoot .mr-message-card { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; padding: 10px 4px; }
+  #mailroomRoot .mr-message-card > .mr-badge-channel { grid-row: 1; grid-column: 2; justify-self: end; }
+  #mailroomRoot .mr-hr-who { grid-row: 1 / span 2; grid-column: 1; }
+  #mailroomRoot .mr-message-card > .mr-badge:not(.mr-badge-channel) { grid-row: 2; grid-column: 2; justify-self: end; }
+  #mailroomRoot .mr-hr-when { grid-row: 3; grid-column: 1 / -1; text-align: left; font-size: 11.5px; }
+  #mailroomRoot #mrHistoryPager { padding: 4px 12px 12px; }
+  #mailroomRoot .mr-failed-strip { font-size: 12.5px; }
+  #mailroomRoot .mr-meta-actions .mr-quiet { height: 36px; padding: 0 14px; font-size: 13px; }
 
   /* Inbox: list then conversation, compact. */
   #mailroomRoot .mr-inbox { gap: 10px; }
@@ -109,7 +100,7 @@
   /* Dialogs (confirm, contact card): fit the phone. */
   .mr-modal-backdrop { padding: 10px; }
   .mr-modal { padding: 14px; }
-  .mr-modal input[type="password"] { font-size: 16px; }
+  .mr-modal input[type="password"], #mrConfirmBackdrop input { font-size: 16px; }
   .mr-modal-actions { position: sticky; bottom: -14px; padding: 8px 0 env(safe-area-inset-bottom, 0px); background: #fff; }
   .mr-modal-actions button { min-height: 40px; }
 

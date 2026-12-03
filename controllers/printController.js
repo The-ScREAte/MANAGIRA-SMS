@@ -9121,8 +9121,8 @@ const printController = (db) => ({
       const ownedResult = await db.query(
         `SELECT id, batch_id, organization_id, class_id, term_id
            FROM email_history
-          WHERE id = ANY($1) AND organization_id = $2`,
-        [emailIds, sessionOrganizationId]
+          WHERE id = ANY($1::int[]) AND organization_id = $2 AND LOWER(status) = 'failed'`,
+        [emailIds.slice(0, 500).map(Number).filter((n) => Number.isInteger(n) && n > 0), sessionOrganizationId]
       );
 
       // A teacher retries only their own classes' emails.

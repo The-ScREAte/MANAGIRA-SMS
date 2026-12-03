@@ -71,6 +71,16 @@
     Object.keys(extra || {}).forEach(function (k) { p.set(k, extra[k]); });
     return p;
   }
+  // "Trace in Report Builder": the same class, term and batch, in the report that lists every event.
+  function traceLink() {
+    var a = $('rhTrace');
+    if (!a) return;
+    var p = new URLSearchParams({ type: 'report_history' });
+    if (els.cls.value) p.set('class', els.cls.value);
+    if (els.term.value) p.set('term', els.term.value);
+    if (/^[A-Za-z0-9_.:-]{1,120}$/.test(els.batch.value.trim())) p.set('batch', els.batch.value.trim());
+    a.href = '/common/report-builder?' + p.toString();
+  }
   function anyFilter() {
     return !!(els.q.value.trim() || els.status.value || els.from.value || els.to.value || els.kind.value || els.channel.value || els.batch.value.trim());
   }
@@ -334,7 +344,7 @@
     els.cls.value = ''; els.term.value = '';
     remember(); go();
   }
-  function go() { load({ page: 1 }); if (pager) pager.show(pager.state.total, 1); clearBtn(); }
+  function go() { traceLink(); load({ page: 1 }); if (pager) pager.show(pager.state.total, 1); clearBtn(); }
 
   pager = window.ManagiraPager ? window.ManagiraPager.create({ mount: $('rhPager'), key: 'report-history', defaultSize: 20, total: 0,
     onChange: function (s) { load({ page: s.page }); } }) : null;

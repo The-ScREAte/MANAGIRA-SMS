@@ -160,6 +160,9 @@ module.exports = (db) => {
           start: { classId: filters.classId || '', termId: filters.termId || '', batch: filters.batch || '' },
           filterClasses: choices.classes,
           filterTerms: choices.terms,
+          // "Trace in Report Builder": only where Report card history is released and the person holds Report Builder.
+          traceInBuilder: require('../utils/shards/features').isOn('report_history_rb', { organizationId })
+            && await require('../middleware/permissionMiddleware').userHasPermission(db, require('../middleware/permissionMiddleware').sessionActor(req), PERMISSIONS.REPORTS_BUILDER).catch(() => false),
           hideGlobalHeader: true,
           hideGlobalFooter: true,
         });

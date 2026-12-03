@@ -17,6 +17,8 @@ const REPORT_EVENTS = [
   "report_posted", "report_notify_sent", "report_whatsapp_sent", "report_sms_sent", "report_printed",
   "transcript_printed", "transcript_email_sent", "transcript_email_failed",
 ];
+// The event names are fixed words of this file, so they sit in the SQL itself (no value to bind).
+const EVENT_LIST = `ARRAY[${REPORT_EVENTS.map((name) => `'${name}'`).join(", ")}]::text[]`;
 const CHANNELS = ["email", "sms", "whatsapp", "posted", "printed"];
 const KINDS = ["report", "transcript"];
 const STATUSES = ["sent", "failed", "progress", "posted", "printed"];
@@ -56,7 +58,7 @@ function filtersFrom(query = {}) {
 
 // The three sources as one list of events, already narrowed to this school, the teacher's classes and the
 // filters that can be applied before grouping. `p` collects the statement's values.
-function eventsSql(p, organizationId, filters, allowedClasses) {
+function eventsSql(p, organizationId, filters, allowedClasses, { extra = false } = {}) {
   const add = (value) => { p.push(value); return `$${p.length}`; };
   const org = add(organizationId);
   const common = (alias, cols) => {
@@ -75,7 +77,8 @@ function eventsSql(p, organizationId, filters, allowedClasses) {
            CASE LOWER(eh.status) WHEN 'sent' THEN 'sent' WHEN 'failed' THEN 'failed' ELSE 'progress' END AS status,
            eh.class_id, eh.term_id, eh.student_id, eh.student_name, eh.user_id AS actor_id, NULL::text AS actor_name,
            eh.created_at AS at, COALESCE(eh.recipient_emails, ARRAY[]::text[]) AS recipients,
-           CASE WHEN LOWER(eh.status) = 'failed' THEN eh.error_message END AS note, false AS has_pdf, false AS protected
+           CASE WHEN LOWER(eh.status) = 'failed' THEN eh.error_message END AS note, false AS has_pdf, false AS protected${extra ? `,
+           'report_notify_sent'::text AS event_name, NULL::text AS layout, NULL::text AS phone, (eh.batch_id LIKE 'resend\\_%') AS resent` : ""}
       FROM email_history eh
      WHERE eh.organization_id = ${org}${common("eh", { cls: "class_id", term: "term_id", student: "student_id", at: "created_at" })}${filters.batch ? ` AND eh.batch_id = ${add(filters.batch)}` : ""}`;
 
@@ -94,16 +97,19 @@ function eventsSql(p, organizationId, filters, allowedClasses) {
            d.class_id, d.term_id, d.student_id, d.student_name, d.actor_user_id AS actor_id, NULLIF(TRIM(d.actor_name), '') AS actor_name,
            d.created_at AS at, COALESCE(d.recipient_emails, ARRAY[]::text[]) AS recipients,
            CASE WHEN LOWER(COALESCE(d.status, '')) = 'failed' THEN COALESCE(NULLIF(d.metadata->>'failureReason', ''), NULLIF(d.notes, '')) END AS note,
-           d.pdf_url IS NOT NULL AS has_pdf, COALESCE((d.metadata->>'protected') = 'true', false) AS protected
+           d.pdf_url IS NOT NULL AS has_pdf, COALESCE((d.metadata->>'protected') = 'true', false) AS protected${extra ? `,
+           d.event_name::text AS event_name, LEFT(NULLIF(d.metadata->>'layout', ''), 80) AS layout,
+           NULLIF(d.metadata->>'recipientPhone', '') AS phone,
+           (COALESCE(d.metadata->>'source', '') = 'historyResend' OR COALESCE(d.batch_id, '') LIKE 'resend\\_%') AS resent` : ""}
       FROM delivery_audit_history d
-     WHERE d.organization_id = ${org} AND d.event_name = ANY(${add(REPORT_EVENTS)}::text[])${common("d", { cls: "class_id", term: "term_id", student: "student_id", at: "created_at" })}${filters.batch ? ` AND d.batch_id = ${add(filters.batch)}` : ""}`;
+     WHERE d.organization_id = ${org} AND d.event_name = ANY(${EVENT_LIST})${common("d", { cls: "class_id", term: "term_id", student: "student_id", at: "created_at" })}${filters.batch ? ` AND d.batch_id = ${add(filters.batch)}` : ""}`;
 
   // A post made before audit lines existed (or whose audit line was pruned) still shows, once.
   const prc = filters.kind === "transcript" || filters.batch ? "" : `
     SELECT 'prc'::text, prc.posted_report_card_id::bigint, NULL::text, 'report'::text, 'posted'::text, 'posted'::text,
            prc.class_id, prc.term_id, prc.student_id,
            COALESCE(NULLIF(TRIM(CONCAT(s.first_name, ' ', s.last_name)), ''), 'Student ' || prc.student_id),
-           prc.posted_by, NULL::text, prc.posted_at, ARRAY[]::text[], NULL::text, prc.pdf_url IS NOT NULL, false
+           prc.posted_by, NULL::text, prc.posted_at, ARRAY[]::text[], NULL::text, prc.pdf_url IS NOT NULL, false${extra ? ", 'report_posted'::text, NULL::text, NULL::text, false" : ""}
       FROM posted_report_cards prc
       LEFT JOIN students s ON s.student_id = prc.student_id AND s.organization_id = prc.organization_id
      WHERE prc.organization_id = ${org}${common("prc", { cls: "class_id", term: "term_id", student: "student_id", at: "posted_at" })}
@@ -319,4 +325,4 @@ async function pdfOf(db, organizationId, src, id, { allowedClasses = null } = {}
   return row.pdf_url;
 }
 
-module.exports = { filtersFrom, list, rowsFor, choices, pdfOf, friendlyFailure, REPORT_EVENTS, MAX_PAGE };
+module.exports = { eventsSql, filtersFrom, list, rowsFor, choices, pdfOf, friendlyFailure, REPORT_EVENTS, MAX_PAGE };

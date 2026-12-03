@@ -189,12 +189,16 @@ async function prepareSend(db, { organizationId, body, recipients, studentMetaBy
 // One call per try. The try is counted first (one statement), then compared: a burst of parallel
 // guesses can't get more than MAX_WRONG_TRIES looks at the code.
 async function tryCode(db, linkCode, input) {
+  // The try is counted AND the lock is set in this one statement: a burst of parallel guesses can't
+  // slip in between the 5th try and the lock. A lock that has run out starts the count again.
   const reserved = await db.query(
     `UPDATE report_link_codes
-        SET failed_attempts = failed_attempts + 1
+        SET failed_attempts = CASE WHEN locked_until IS NOT NULL THEN 1 ELSE failed_attempts + 1 END,
+            locked_until = CASE WHEN (CASE WHEN locked_until IS NOT NULL THEN 1 ELSE failed_attempts + 1 END) >= $2
+                                THEN NOW() + make_interval(mins => $3) ELSE NULL END
       WHERE link_code = $1 AND (locked_until IS NULL OR locked_until <= NOW())
       RETURNING failed_attempts, salt, code_hash`,
-    [linkCode]
+    [linkCode, MAX_WRONG_TRIES, LOCK_MINUTES]
   );
   const row = reserved.rows[0];
   if (!row) {
@@ -206,13 +210,7 @@ async function tryCode(db, linkCode, input) {
     return { ok: true };
   }
   const used = Number(row.failed_attempts);
-  if (used >= MAX_WRONG_TRIES) {
-    await db.query(
-      "UPDATE report_link_codes SET failed_attempts = 0, locked_until = NOW() + make_interval(mins => $2) WHERE link_code = $1",
-      [linkCode, LOCK_MINUTES]
-    );
-    return { ok: false, locked: true, minutes: LOCK_MINUTES };
-  }
+  if (used >= MAX_WRONG_TRIES) return { ok: false, locked: true, minutes: LOCK_MINUTES };
   return { ok: false, triesLeft: MAX_WRONG_TRIES - used };
 }
 
@@ -293,6 +291,28 @@ async function schoolOf(db, organizationId) {
   return { name: safeString(rows[0] && rows[0].organization_name) || "Your school", logo: safeString(rows[0] && rows[0].logo) };
 }
 
+// What a family's phone calls the saved file: "Report card - Pablo Mensah - Fall Semester.pdf".
+// Plain letters only (no path, no student id, no header-breaking characters); "" when the link isn't
+// a posted report card, which leaves the file's own name.
+async function downloadNameFor(db, target) {
+  try {
+    const { rows } = await db.query(
+      `SELECT s.first_name, s.last_name, t.term_name
+         FROM posted_report_cards p
+         JOIN students s ON s.student_id = p.student_id AND s.organization_id = p.organization_id
+         LEFT JOIN terms t ON t.term_id = p.term_id AND t.organization_id = p.organization_id
+        WHERE p.pdf_url = $1 LIMIT 1`,
+      [target]
+    );
+    if (!rows[0]) return "";
+    const plain = (v) => safeString(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ._-]+/g, " ").replace(/\s+/g, " ").trim();
+    const parts = ["Report card", plain(`${rows[0].first_name || ""} ${rows[0].last_name || ""}`), plain(rows[0].term_name)].filter(Boolean);
+    return `${parts.join(" - ").slice(0, 120)}.pdf`;
+  } catch (_) {
+    return "";
+  }
+}
+
 function showPage(res, status, view) {
   res.set("Cache-Control", "private, no-store");
   res.set("Referrer-Policy", "no-referrer");
@@ -310,7 +330,7 @@ async function open(req, res, db, { resolveShortLink, signedUrl }) {
   const school = await schoolOf(db, row.organization_id);
   const base = { school: school.name, logo: school.logo ? res.locals.publicImageUrl(school.logo, { public: true, width: 128 }) : "", linkCode };
   const target = await resolveShortLink(db, linkCode);
-  const link = target ? await signedUrl(target, { seconds: 600 }) : "";
+  const link = target ? await signedUrl(target, { seconds: 600, downloadName: await downloadNameFor(db, target) || null }) : "";
   if (!link) return showPage(res, 410, { ...base, mode: "expired" });
 
   if (row.protected && !isUnlocked(req, linkCode)) {
@@ -367,4 +387,5 @@ module.exports = {
   isUnlocked,
   open,
   submit,
+  downloadNameFor,
 };

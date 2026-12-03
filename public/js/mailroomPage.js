@@ -6,6 +6,11 @@
     orgChannels: { sms: false, whatsapp: false, email: false },
     contactLimit: 30,
     verifiedUntil: 0,
+    canSetUp: false,
+    schoolName: '',
+    reach: null,
+    reachTimer: null,
+    reachSeq: 0,
   };
   const CONTACT_PAGE = 20;
   const HISTORY_PAGE = 20;
@@ -50,7 +55,7 @@
     if (!filtered.length) {
       list.innerHTML = state.contacts.length
         ? '<div class="mr-empty">No contacts match.</div>'
-        : '<div class="mr-empty"><strong style="display:block;margin-bottom:4px;color:var(--mr-text);font-size:14px">No contacts yet</strong>Parents and guardians show here once added to a student.</div>';
+        : '<div class="mr-empty"><strong class="mr-empty-title">No contacts yet</strong>Parents and guardians show here once they are added to a student.</div>';
       updateSelectAllLabel(filtered);
       return;
     }
@@ -180,11 +185,13 @@
     $('mrRecipientCount').textContent = `${n} recipient${n === 1 ? '' : 's'} selected`;
     $('mrComposeSummary').textContent = `${n} recipient${n === 1 ? '' : 's'}`;
     $('mrSendBtn').disabled = n === 0 || state.channels.size === 0;
+    $('mrPreviewBtn').disabled = n === 0 || state.channels.size === 0;
     $('mrClearSelection').hidden = n === 0;
     updateChannelReachability();
     updateChannelsVisibility();
     updateSelectAllLabel(filteredContacts());
     updateDirectoryToggleCount();
+    scheduleReach();
   }
 
   // On mobile the contact list is collapsed behind a toggle — show how many
@@ -225,10 +232,8 @@
   // The channel checkboxes only matter once there's a message and/or a
   // recipient to send it to — keep them out of the way until then.
   function updateChannelsVisibility() {
-    const hasMessage = Boolean($('mrMessage').value.trim());
-    const hasRecipients = state.selected.size > 0;
-    $('mrChannels').classList.toggle('mr-visible', hasMessage || hasRecipients);
     $('mrSubject').classList.toggle('mr-visible', state.channels.has('email'));
+    $('mrPreviewBtn').disabled = state.selected.size === 0 || state.channels.size === 0;
     updateSmsCounter();
   }
 
@@ -255,7 +260,7 @@
     const available = Object.keys(CHANNEL_META).filter((c) => state.orgChannels[c]);
 
     if (!available.length) {
-      container.innerHTML = '<div class="mr-channel-empty">No messaging channel is active for this school yet. Turn on SMS, WhatsApp, or Email in Settings.</div>';
+      container.innerHTML = '<div class="mr-channel-empty">No way to send messages is set up for this school yet.</div>';
       return;
     }
 
@@ -309,11 +314,11 @@
           state.channels.delete(channel);
         }
         label.classList.add('mr-channel-disabled');
-        note.textContent = `(selected recipient${contacts.length === 1 ? ' has' : 's have'} ${meta.missing})`;
+        note.textContent = `(${contacts.length === 1 ? 'the person you selected has' : 'none of the people you selected have'} ${meta.missing})`;
       } else {
         checkbox.disabled = false;
         label.classList.remove('mr-channel-disabled');
-        note.textContent = reachable < contacts.length ? `(${reachable}/${contacts.length} reachable)` : '';
+        note.textContent = reachable < contacts.length ? `(${reachable} of ${contacts.length} can be reached)` : '';
         anyUsable = true;
       }
     });
@@ -321,19 +326,87 @@
     const hint = $('mrChannelHint');
     if (contacts.length && Object.keys(CHANNEL_META).some((c) => state.orgChannels[c]) && !anyUsable) {
       hint.style.display = 'block';
-      hint.textContent = 'None of the selected recipients have a phone number or email on file for any active channel — add contact info for them first.';
+      hint.textContent = 'None of the people you selected have a phone number or email address on file. Add their details first.';
     } else {
       hint.style.display = 'none';
     }
   }
 
-  function showStatus(message, ok) {
+  // One result line under the Send button. `actions` are small buttons: [{ label, run }].
+  function showStatus(message, ok, actions) {
     const el = $('mrStatus');
     el.style.display = 'block';
-    el.style.background = ok ? '#f0fdf4' : '#fef2f2';
-    el.style.color = ok ? '#166534' : '#b91c1c';
-    el.style.border = ok ? '1px solid #bbf7d0' : '1px solid #fecaca';
+    el.classList.toggle('is-bad', !ok);
     el.textContent = message;
+    if (actions && actions.length) {
+      const row = document.createElement('div');
+      row.className = 'mr-status-actions';
+      actions.forEach((action) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mr-quiet';
+        button.textContent = action.label;
+        button.addEventListener('click', action.run);
+        row.appendChild(button);
+      });
+      el.appendChild(row);
+    }
+  }
+
+  // ---- Who will receive it (counted by the server the way a send counts) ----
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  // One list of sentences per chosen channel, the same wording as the Send report window.
+  function reachLines(reach, channel) {
+    const lines = [];
+    if (channel === 'email') {
+      lines.push(`<strong>${plural(reach.email, 'guardian', 'guardians')}</strong> will receive this email.`);
+      if (reach.noEmail) lines.push(`${plural(reach.noEmail, 'guardian has', 'guardians have')} no email address and will be skipped.`);
+      if (reach.sharedEmails) lines.push(`${plural(reach.sharedEmails, 'contact shares', 'contacts share')} an address with someone else, so it goes there once.`);
+    } else {
+      const what = channel === 'sms' ? 'text message' : 'WhatsApp message';
+      lines.push(`<strong>${plural(reach.phone, 'guardian', 'guardians')}</strong> will receive this ${what}.`);
+      if (reach.noPhone) lines.push(`${plural(reach.noPhone, 'guardian has', 'guardians have')} no phone number and will be skipped.`);
+      if (reach.unusablePhones) lines.push(`${plural(reach.unusablePhones, 'guardian has a number that can\'t', 'guardians have numbers that can\'t')} receive messages and will be skipped.`);
+      if (reach.sharedPhones) lines.push(`${plural(reach.sharedPhones, 'contact shares', 'contacts share')} a number with someone else, so it goes there once.`);
+    }
+    return lines;
+  }
+
+  async function fetchReach() {
+    const recipients = Array.from(state.selected.values()).map((c) => ({ keys: c.keys, guardianId: c.guardianId, source: c.source }));
+    const res = await fetch('/account/messaging/mailroomReach', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ recipients }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'Could not count who will receive this.');
+    state.schoolName = data.schoolName || state.schoolName;
+    return data;
+  }
+
+  function scheduleReach() {
+    clearTimeout(state.reachTimer);
+    const box = $('mrReach');
+    const channels = Array.from(state.channels);
+    if (!state.selected.size || !channels.length) { box.hidden = true; state.reach = null; return; }
+    const seq = ++state.reachSeq;
+    state.reachTimer = setTimeout(async () => {
+      try {
+        const data = await fetchReach();
+        if (seq !== state.reachSeq) return;
+        state.reach = data;
+        box.innerHTML = channels.map((channel) => {
+          const lines = reachLines(data.reach, channel);
+          return `<div>${lines.join(' ')}</div>`;
+        }).join('');
+        box.hidden = false;
+      } catch (_) {
+        if (seq === state.reachSeq) box.hidden = true;
+      }
+    }, 450);
   }
 
   async function loadChannelStatus() {
@@ -341,6 +414,7 @@
       const res = await fetch('/account/messaging/status');
       const data = await res.json();
       if (data.success) {
+        state.canSetUp = Boolean(data.canSetUp);
         state.orgChannels = {
           sms: Boolean(data.sms?.ready),
           whatsapp: Boolean(data.whatsapp?.ready),
@@ -378,20 +452,23 @@
       return;
     }
     banner.style.display = 'flex';
+    const who = state.canSetUp ? '' : " Ask your school's manager to set them up.";
     if (!smsOn && !waOn) {
-      textEl.textContent = "Text and WhatsApp aren't set up for this school yet — only Email can be used to reach guardians.";
+      textEl.textContent = `Text messages and WhatsApp aren't set up for this school yet. Email is available.${who}`;
     } else if (!smsOn) {
-      textEl.textContent = "Text messages aren't set up for this school yet. WhatsApp and Email are available.";
+      textEl.textContent = `Text messages aren't set up for this school yet. WhatsApp and Email are available.${who}`;
     } else {
-      textEl.textContent = "WhatsApp isn't set up for this school yet. Text messages and Email are available.";
+      textEl.textContent = `WhatsApp isn't set up for this school yet. Text messages and Email are available.${who}`;
     }
+    // The link is only for someone who can open Integrations.
+    $('mrSetupLink').hidden = !state.canSetUp;
   }
 
   async function loadContacts() {
     try {
       const res = await fetch('/account/messaging/mailroomDirectory');
       const data = await res.json();
-      if (!data.success) { $('mrContactList').innerHTML = '<div class="mr-empty">Contacts did not load. Refresh the page.</div>'; return; }
+      if (!data.success) { $('mrContactList').innerHTML = '<div class="mr-empty">Contacts could not be loaded. Refresh the page to try again.</div>'; return; }
       state.contacts = data.contacts || [];
       populateClassFilter();
       // Opened from a student's page ("Message parent"): that student's families are selected and shown.
@@ -404,79 +481,83 @@
       }
       renderContacts();
     } catch (_) {
-      $('mrContactList').innerHTML = '<div class="mr-empty">Contacts did not load. Refresh the page.</div>';
+      $('mrContactList').innerHTML = '<div class="mr-empty">Contacts could not be loaded. Refresh the page to try again.</div>';
     }
   }
 
-  // ---- History (paged, newest first) ----
-  const READMORE_THRESHOLD = 140;
+  // ---- History (paged 20 at a time like every long list, newest first) ----
   const STATUS_BADGE_CLASS = { sent: 'mr-badge-sent', failed: 'mr-badge-failed', pending: 'mr-badge-pending' };
+  const STATUS_LABEL = { sent: 'Sent', failed: 'Failed', pending: 'Sending' };
   const CHANNEL_LABEL = { sms: 'Text', whatsapp: 'WhatsApp', email: 'Email' };
-  const historyState = { rows: [], filter: 'all', hasMore: false, pollTimer: null };
+  const historyState = { rows: [], filter: 'all', status: '', total: 0, pollTimer: null, failedCounts: {}, pager: null };
 
   function renderHistoryRow(row) {
     const contact = Array.isArray(row.recipient_emails) && row.recipient_emails.length ? row.recipient_emails[0] : '-';
     const metadata = row.metadata || {};
     const name = metadata.guardianName && metadata.guardianName !== 'Guardian' ? metadata.guardianName : '';
     const status = String(row.status || '').toLowerCase();
-    const statusClass = STATUS_BADGE_CLASS[status] || 'mr-badge-failed';
-    const messageText = metadata.message || '';
-    const errorText = metadata.error || '';
-    const isLong = messageText.length > READMORE_THRESHOLD;
-    return `<div class="mr-message-card">
-      <div class="mr-message-main">
-        <span class="mr-badge mr-badge-channel">${escapeHtml(CHANNEL_LABEL[String(row.event_domain || '').toLowerCase()] || row.event_domain || '-')}</span>
-        <span class="mr-message-recipient">${escapeHtml(name || contact)}</span>
-        ${name ? `<span class="mr-message-contact">${escapeHtml(contact)}</span>` : ''}
-        <span class="mr-badge ${statusClass}">${escapeHtml(row.status || '-')}</span>
-        <span class="mr-message-actor">by ${escapeHtml(row.actor_name || '-')}</span>
-        ${status === 'failed' ? `<button type="button" class="mr-resend-btn" data-action="resend" data-id="${row.id}">Resend</button>` : ''}
-      </div>
-      ${metadata.emailSubject ? `<div class="mr-message-subject">Subject: ${escapeHtml(metadata.emailSubject)}</div>` : ''}
-      ${messageText ? `<div class="mr-message-text-wrap">
-        <div class="mr-message-text">${escapeHtml(messageText)}</div>
-        ${isLong ? `<span class="mr-readmore" data-action="toggle-message">Read more</span>` : ''}
-      </div>` : ''}
-      ${status === 'failed' && errorText ? `<div class="mr-message-error">${escapeHtml(errorText)}</div>` : ''}
-      <span class="mr-message-when">${escapeHtml(fmtDate(row.updated_at || row.created_at))}</span>
-      <div class="mr-message-meta-phone">${name ? `<span class="mr-mm-contact">${escapeHtml(contact)}</span>` : ''}<span class="mr-mm-actor">by ${escapeHtml(row.actor_name || '-')}</span><span class="mr-mm-when">${escapeHtml(fmtDate(row.updated_at || row.created_at))}</span></div>
-    </div>`;
+    const text = metadata.emailSubject ? `${metadata.emailSubject}: ${metadata.message || ''}` : (metadata.message || '');
+    return `<button type="button" class="mr-message-card" data-action="open" data-id="${escapeHtml(row.id)}">
+      <span class="mr-badge mr-badge-channel">${escapeHtml(CHANNEL_LABEL[String(row.event_domain || '').toLowerCase()] || row.event_domain || '-')}</span>
+      <span class="mr-hr-who">
+        <span class="mr-hr-name">${escapeHtml(name || contact)}${name ? ` <span class="mr-message-contact">${escapeHtml(contact)}</span>` : ''}</span>
+        <span class="mr-hr-text">${escapeHtml(text)}</span>
+      </span>
+      <span class="mr-badge ${STATUS_BADGE_CLASS[status] || 'mr-badge-failed'}">${escapeHtml(STATUS_LABEL[status] || row.status || '-')}</span>
+      <span class="mr-hr-when">${escapeHtml(fmtDate(row.updated_at || row.created_at))}</span>
+    </button>`;
+  }
+
+  // One strip per earlier send with several failures: send all of those again in one go.
+  function failedStrips() {
+    const seen = new Set();
+    const strips = [];
+    historyState.rows.forEach((row) => {
+      const batch = row.batch_id;
+      const n = Number((historyState.failedCounts || {})[batch]) || 0;
+      if (!batch || seen.has(batch) || n < 2) return;
+      seen.add(batch);
+      const channel = CHANNEL_LABEL[String(row.event_domain || '').toLowerCase()] || 'message';
+      strips.push(`<div class="mr-failed-strip"><span><strong>${n}</strong> ${escapeHtml(channel.toLowerCase())} messages from ${escapeHtml(fmtDate(row.created_at))} didn't send.</span><button type="button" class="mr-quiet" data-action="resend-batch" data-batch="${escapeHtml(batch)}" data-count="${n}">Send ${n} again</button></div>`);
+    });
+    return strips.join('');
   }
 
   function renderHistory() {
     const wrap = $('mrHistoryRows');
     if (!historyState.rows.length) {
-      wrap.innerHTML = `<div class="mr-empty">${historyState.filter === 'all' ? 'No messages sent yet.' : 'No messages on this channel yet.'}</div>`;
+      const filtered = historyState.filter !== 'all' || historyState.status;
+      wrap.innerHTML = `<div class="mr-empty"><strong class="mr-empty-title">${filtered ? 'No messages match' : 'Nothing sent yet'}</strong>${filtered ? 'Try another channel or status.' : 'Messages you send to families will be listed here, newest first.'}</div>`;
     } else {
-      wrap.innerHTML = historyState.rows.map(renderHistoryRow).join('');
+      wrap.innerHTML = failedStrips() + historyState.rows.map(renderHistoryRow).join('');
     }
-    $('mrHistoryMore').hidden = !historyState.hasMore;
   }
 
-  // reset = reload from the newest; otherwise append the next page.
-  // Returns true if any loaded row is still pending.
-  async function loadHistory({ reset = true } = {}) {
+  // Loads the page the pager is on. Returns true if any loaded row is still pending.
+  async function loadHistory() {
     const wrap = $('mrHistoryRows');
-    if (reset && !wrap.querySelector('.mr-message-card')) {
-      wrap.innerHTML = '<div class="mr-empty">Loading history...</div>';
-    }
-    const offset = reset ? 0 : historyState.rows.length;
-    const limit = reset ? Math.max(HISTORY_PAGE, historyState.rows.length) : HISTORY_PAGE;
-    const params = new URLSearchParams({ limit: String(Math.min(limit, 100)), offset: String(offset) });
+    if (!wrap.querySelector('.mr-message-card')) wrap.innerHTML = '<div class="mr-empty">Loading history...</div>';
+    const pager = historyState.pager;
+    const size = pager ? pager.state.size : HISTORY_PAGE;
+    const page = pager ? pager.state.page : 1;
+    const params = new URLSearchParams({ limit: String(size), offset: String((page - 1) * size) });
     if (historyState.filter !== 'all') params.set('channel', historyState.filter);
+    if (historyState.status) params.set('status', historyState.status);
     try {
       const res = await fetch(`/account/messaging/mailroomHistory?${params}`);
       const data = await res.json();
       if (!data.success || !Array.isArray(data.history)) {
-        wrap.innerHTML = '<div class="mr-empty">Error loading history.</div>';
+        wrap.innerHTML = '<div class="mr-empty">History could not be loaded. Refresh the page to try again.</div>';
         return false;
       }
-      historyState.rows = reset ? data.history : historyState.rows.concat(data.history);
-      historyState.hasMore = Boolean(data.hasMore);
+      historyState.rows = data.history;
+      historyState.total = Number(data.total) || data.history.length;
+      historyState.failedCounts = data.failedCounts || {};
       renderHistory();
+      if (pager) pager.show(historyState.total, page);
       return historyState.rows.some((row) => String(row.status || '').toLowerCase() === 'pending');
     } catch (_) {
-      wrap.innerHTML = '<div class="mr-empty">Error loading history.</div>';
+      wrap.innerHTML = '<div class="mr-empty">History could not be loaded. Refresh the page to try again.</div>';
       return false;
     }
   }
@@ -486,8 +567,46 @@
     document.querySelectorAll('#mrHistoryFilters .mr-filter-chip').forEach((el) => {
       el.classList.toggle('mr-filter-active', el.dataset.channel === channel);
     });
+    if (historyState.pager) historyState.pager.state.page = 1;
     historyState.rows = [];
     loadHistory();
+  }
+
+  // The pager is the app's own (public/js/listPager.js): 20 a time, the choice remembered.
+  if (window.ManagiraPager) {
+    historyState.pager = window.ManagiraPager.create({ mount: $('mrHistoryPager'), key: 'mailroom-history', total: 0, defaultSize: HISTORY_PAGE, label: 'History pages', onChange: () => loadHistory() });
+  }
+  $('mrStatusFilter').addEventListener('change', () => {
+    historyState.status = $('mrStatusFilter').value;
+    if (historyState.pager) historyState.pager.state.page = 1;
+    loadHistory();
+  });
+
+  // Each message opens in the right-hand panel under the header: its text and who got it.
+  let detailDrawer = null;
+  function openDetail(id) {
+    if (!window.ManagiraDrawer) return;
+    if (!detailDrawer) {
+      detailDrawer = window.ManagiraDrawer.create({
+        id: 'mailroomMessage',
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg>',
+        title: 'Message',
+        subtitle: 'Who received it',
+        width: 560,
+        exactWidth: true,
+        belowHeader: true,
+        closeOnOutside: true,
+      });
+      // The panel asks for a resend; the confirm step and password are this page's.
+      window.addEventListener('message', (event) => {
+        if (event.origin !== window.location.origin || !event.data || event.data.drawerId !== 'mailroomMessage' || !event.data.mailroomResend) return;
+        const ask = event.data.mailroomResend;
+        detailDrawer.close();
+        if (ask.batchId) resendBatches([String(ask.batchId)], Number(ask.count) || 0);
+        else if (ask.id) resendMessage(String(ask.id));
+      });
+    }
+    detailDrawer.open(`/common/mailroom/message/${encodeURIComponent(id)}?embed=workspace`, { forceReload: true });
   }
 
   // Refreshes history every couple of seconds until nothing is pending (or
@@ -514,14 +633,20 @@
     const rows = historyState.rows.filter((r) => ids.has(String(r.id)));
     if (!rows.length) return;
     // History shows the newest page only; for a bigger send say so rather than count part of it.
-    if (rows.length < ids.size) { showStatus('Finished sending. See History for each person.', true); return; }
+    if (rows.length < ids.size) { showStatus('Finished sending. History lists each person.', true); return; }
     const sent = rows.filter((r) => r.status === 'sent').length;
     const failed = rows.filter((r) => r.status === 'failed');
     const reasons = {};
     failed.forEach((r) => { const why = (r.metadata && r.metadata.error) || 'Send failed.'; reasons[why] = (reasons[why] || 0) + 1; });
     const why = Object.keys(reasons).sort((a, b) => reasons[b] - reasons[a])[0];
-    const plural = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
-    showStatus(`Sent to ${plural(sent)}.${failed.length ? ` ${failed.length} couldn't be sent${why ? `: ${why}` : '.'} See History to try again.` : ''}`, !failed.length);
+    const sharedNote = historyState.lastShared ? ` ${plural(historyState.lastShared, 'contact shares', 'contacts share')} a number or address with someone else and got it once.` : '';
+    historyState.lastShared = 0;
+    const batches = [...new Set(failed.map((r) => r.batch_id).filter(Boolean))];
+    showStatus(
+      `Sent to ${plural(sent, 'person', 'people')}.${failed.length ? ` ${failed.length} couldn't be sent${why ? `: ${why}` : '.'}` : ''}${sharedNote}`,
+      !failed.length,
+      failed.length ? [{ label: failed.length === 1 ? 'Send it again' : `Send ${failed.length} again`, run: () => resendBatches(batches, failed.length) }] : null
+    );
   }
 
   // Timers can be throttled in a background tab — catch up when it's back.
@@ -529,45 +654,61 @@
     if (document.visibilityState === 'visible' && historyState.pollTimer) loadHistory();
   });
 
-  // ---- Confirm dialog (summary + password when needed) ----
+  // ---- Confirm dialog (who gets it, what they get, password when needed) ----
   // The password is never stored in the browser. After a correct password
   // the server remembers it for a short while, so the field is only shown
   // when it's actually needed.
-  const confirmDialog = { onConfirm: null };
+  const confirmDialog = { onConfirm: null, busy: false };
 
-  function openConfirm({ title, summary, preview, confirmLabel, onConfirm }) {
+  // The message as a parent reads it: {{schoolName}} filled in, other names shown in [brackets].
+  function fillPreview(text) {
+    const names = { guardianName: '[parent name]', guardianTitleLastName: '[parent name]', studentName: '[student name]', schoolName: state.schoolName || 'your school' };
+    return String(text).replace(/\{\{\s*(\w+)\s*\}\}/g, (m, key) => (names[key] != null ? names[key] : ''));
+  }
+
+  function openConfirm({ title, facts, preview, previewLabel, confirmLabel, onConfirm, noPassword }) {
     $('mrConfirmTitle').textContent = title;
-    $('mrConfirmSummary').textContent = summary;
+    $('mrConfirmFacts').innerHTML = (facts || []).map((f) => `<li>${f}</li>`).join('');
     $('mrConfirmPreview').textContent = preview || '';
     $('mrConfirmPreview').style.display = preview ? 'block' : 'none';
+    $('mrConfirmPreviewLabel').style.display = preview ? 'block' : 'none';
+    $('mrConfirmPreviewLabel').textContent = previewLabel || 'What they will receive';
     $('mrConfirmOk').textContent = confirmLabel;
     $('mrConfirmOk').disabled = false;
     $('mrConfirmError').textContent = '';
     $('mrConfirmPassword').value = '';
-    $('mrConfirmPasswordWrap').style.display = Date.now() < state.verifiedUntil ? 'none' : 'block';
+    $('mrConfirmPasswordWrap').style.display = noPassword || Date.now() < state.verifiedUntil ? 'none' : 'block';
+    $('mrConfirmCancel').style.display = noPassword ? 'none' : '';
     confirmDialog.onConfirm = onConfirm;
-    $('mrConfirmBackdrop').classList.add('mr-open');
+    confirmDialog.busy = false;
+    $('mrConfirmBackdrop').hidden = false;
     if ($('mrConfirmPasswordWrap').style.display !== 'none') $('mrConfirmPassword').focus();
     else $('mrConfirmOk').focus();
   }
 
+  function confirmIsOpen() { return !$('mrConfirmBackdrop').hidden; }
+
   function closeConfirm() {
-    $('mrConfirmBackdrop').classList.remove('mr-open');
+    $('mrConfirmBackdrop').hidden = true;
     $('mrConfirmPassword').value = '';
     confirmDialog.onConfirm = null;
+    confirmDialog.busy = false;
   }
 
   async function runConfirm() {
-    if (!confirmDialog.onConfirm) return;
+    // A second tap (or Enter) while the first is still being answered does nothing.
+    if (!confirmDialog.onConfirm || confirmDialog.busy) return;
     const passwordShown = $('mrConfirmPasswordWrap').style.display !== 'none';
     const password = passwordShown ? $('mrConfirmPassword').value : '';
     if (passwordShown && !password) {
       $('mrConfirmError').textContent = 'Enter your password to confirm.';
       return;
     }
+    confirmDialog.busy = true;
     $('mrConfirmOk').disabled = true;
     $('mrConfirmError').textContent = '';
     const outcome = await confirmDialog.onConfirm(password);
+    confirmDialog.busy = false;
     if (outcome && outcome.needsPassword) {
       // The remembered confirmation expired or the password was wrong.
       state.verifiedUntil = 0;
@@ -588,17 +729,20 @@
   }
 
   $('mrConfirmOk').addEventListener('click', runConfirm);
-  $('mrConfirmCancel').addEventListener('click', closeConfirm);
-  $('mrConfirmBackdrop').addEventListener('click', (e) => { if (e.target === $('mrConfirmBackdrop')) closeConfirm(); });
+  $('mrConfirmCancel').addEventListener('click', () => { if (!confirmDialog.busy) closeConfirm(); });
+  $('mrConfirmClose').addEventListener('click', () => { if (!confirmDialog.busy) closeConfirm(); });
+  $('mrConfirmBackdrop').addEventListener('mousedown', (e) => { if (e.target === $('mrConfirmBackdrop') && !confirmDialog.busy) closeConfirm(); });
   $('mrConfirmPassword').addEventListener('keydown', (e) => { if (e.key === 'Enter') runConfirm(); });
 
   // ---- Send / resend ----
-  function sendMessage() {
+  let preparing = false;
+  async function sendMessage() {
+    if (preparing || sending) return;
     const message = $('mrMessage').value.trim();
     const channels = Array.from(state.channels);
     if (!message) { showStatus('Type a message first.', false); return; }
     if (!state.selected.size) { showStatus('Select at least one recipient.', false); return; }
-    if (!channels.length) { showStatus('Choose at least one channel.', false); return; }
+    if (!channels.length) { showStatus('Choose at least one way to send it.', false); return; }
 
     const contacts = Array.from(state.selected.values());
     const perChannel = channels.map((channel) => {
@@ -614,33 +758,85 @@
     }).filter((entry) => entry.recipients.length);
 
     if (!perChannel.length) {
-      showStatus('None of the selected recipients have the contact info the chosen channel(s) need.', false);
+      showStatus('None of the people you selected have the phone number or email address this needs.', false);
       return;
     }
 
-    if (state.channels.has('sms') && window.ManagiraText && window.ManagiraText.describe(message).tooLong) {
+    const smsInfo = state.channels.has('sms') && window.ManagiraText ? window.ManagiraText.describe(fillPreview(message)) : null;
+    if (smsInfo && smsInfo.tooLong) {
       showStatus(`This text is too long. Shorten it to ${window.ManagiraText.MAX_SEGMENTS * 153} characters or fewer.`, false);
       return;
     }
 
+    preparing = true;
+    const sendBtn = $('mrSendBtn');
+    sendBtn.disabled = true;
+    const previousLabel = sendBtn.textContent;
+    sendBtn.textContent = 'Checking...';
+    let counted;
+    try {
+      counted = await fetchReach();
+    } catch (error) {
+      showStatus(error.message || 'Could not count who will receive this.', false);
+      return;
+    } finally {
+      preparing = false;
+      sendBtn.textContent = previousLabel;
+      sendBtn.disabled = state.selected.size === 0 || state.channels.size === 0;
+    }
+
+    const reach = counted.reach;
+    // Nobody to send to: say why instead of opening a window that sends nothing.
+    const usable = perChannel.filter((entry) => (entry.channel === 'email' ? reach.email : reach.phone) > 0);
+    if (!usable.length) {
+      const needs = perChannel.every((entry) => entry.channel === 'email') ? 'a valid email address' : 'a phone number that can receive messages';
+      showStatus(`Nobody you selected has ${needs}, so nothing would be sent.`, false);
+      return;
+    }
     const emailSubject = $('mrSubject').value.trim();
-    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-    const summary = perChannel.map((entry) => {
-      const missing = contacts.length - entry.recipients.length;
-      const noun = CHANNEL_META[entry.channel].field === 'phone' ? 'phone number' : 'email address';
-      return `${CHANNEL_META[entry.channel].label}: ${plural(entry.recipients.length, 'person', 'people')}${missing ? ` (${plural(missing, 'contact has', 'contacts have')} no ${noun} and will be skipped)` : ''}`;
-    }).join('. ');
-    const smsPreview = state.channels.has('sms') && window.ManagiraText ? window.ManagiraText.describe(message) : null;
+    const facts = [];
+    perChannel.forEach((entry) => reachLines(reach, entry.channel).forEach((line) => facts.push(line)));
+    if (counted.outOfScope) facts.push(`${plural(counted.outOfScope, 'person is', 'people are')} outside your mailroom access and will be skipped.`);
+    if (smsInfo) facts.push(`${smsInfo.text} each.`);
+    if (emailSubject && state.channels.has('email')) facts.push(`Email subject: ${escapeHtml(emailSubject)}.`);
+    if ((message.match(/\{\{\s*\w+\s*\}\}/g) || []).some((m) => !/schoolName/.test(m))) facts.push('Names in [brackets] are filled in for each guardian.');
     openConfirm({
       title: 'Send message',
-      summary: `${summary}.${smsPreview ? ` ${smsPreview.text} each.` : ''}${emailSubject && state.channels.has('email') ? ` Subject: ${emailSubject}.` : ''}`,
-      preview: smsPreview && !state.channels.has('whatsapp') && !state.channels.has('email') ? smsPreview.clean : message,
+      facts,
+      preview: smsInfo && !state.channels.has('whatsapp') && !state.channels.has('email') ? smsInfo.clean : fillPreview(message),
       confirmLabel: 'Send',
       onConfirm: (password) => submitSend({ perChannel, message, emailSubject, password }),
     });
   }
 
+  // What the message looks like, before anything is sent. Sends nothing and asks for no password.
+  function previewMessage() {
+    const message = $('mrMessage').value.trim();
+    if (!message) { showStatus('Type a message first.', false); return; }
+    const channels = Array.from(state.channels);
+    const school = state.schoolName || 'your school';
+    const facts = [];
+    if (channels.includes('sms') && window.ManagiraText) facts.push(`Text message: ${window.ManagiraText.describe(fillPreview(message)).text}.`);
+    if (channels.includes('whatsapp')) facts.push('WhatsApp message, sent as you typed it.');
+    if (channels.includes('email')) facts.push(`Email from ${escapeHtml(school)} via Managira${$('mrSubject').value.trim() ? `, subject: ${escapeHtml($('mrSubject').value.trim())}` : ''}.`);
+    if (state.reach && state.reach.reach) channels.forEach((c) => reachLines(state.reach.reach, c).forEach((l) => facts.push(l)));
+    const smsOnly = channels.length === 1 && channels[0] === 'sms' && window.ManagiraText;
+    openConfirm({
+      title: 'Preview',
+      facts,
+      preview: smsOnly ? window.ManagiraText.describe(fillPreview(message)).clean : fillPreview(message),
+      previewLabel: 'What they will receive',
+      confirmLabel: 'Close',
+      noPassword: true,
+      onConfirm: async () => null,
+    });
+  }
+  $('mrPreviewBtn').addEventListener('click', previewMessage);
+
+  let sending = false;
   async function submitSend({ perChannel, message, emailSubject, password }) {
+    if (sending) return null;
+    sending = true;
     const sendBtn = $('mrSendBtn');
     sendBtn.disabled = true;
     const previousLabel = sendBtn.textContent;
@@ -675,10 +871,11 @@
       const total = results.reduce((sum, r) => sum + (Array.isArray(r.rows) ? r.rows.length : 0), 0);
       const skipped = results.reduce((sum, r) => sum + (Number(r.skippedOutOfScope) || 0), 0);
       if (failure && !total) {
-        showStatus(failure.message || 'Unable to send.', false);
+        showStatus(failure.message || 'Nothing was sent.', false);
       } else {
         historyState.lastBatch = new Set(results.flatMap((r) => (Array.isArray(r.rows) ? r.rows.map((row) => String(row.id)) : [])));
-        showStatus(`Sending to ${total} recipient${total === 1 ? '' : 's'}...${skipped ? ` ${skipped} outside your mailroom access were skipped.` : ''}${failure ? ` Some channels failed: ${failure.message}` : ''}`, !failure);
+        historyState.lastShared = results.reduce((sum, r) => sum + (Number(r.sharedContacts) || 0), 0);
+        showStatus(`Sending to ${plural(total, 'person', 'people')}...${skipped ? ` ${plural(skipped, 'person', 'people')} outside your mailroom access ${skipped === 1 ? 'was' : 'were'} skipped.` : ''}${failure ? ` Some could not be sent: ${failure.message}` : ''}`, !failure);
         $('mrMessage').value = '';
         $('mrSubject').value = '';
         updateChannelsVisibility();
@@ -687,38 +884,83 @@
       }
       return null;
     } catch (_) {
-      showStatus('Network error — nothing was confirmed as sent. Check History before trying again.', false);
+      showStatus('The connection was lost, so we can\'t say whether this was sent. Check History before trying again.', false);
       return null;
     } finally {
+      sending = false;
       sendBtn.textContent = previousLabel;
       sendBtn.disabled = state.selected.size === 0 || state.channels.size === 0;
     }
+  }
+
+  // Sends failed messages again: one row, or every failed row of one or more sends.
+  async function postResend(body, password) {
+    const res = await fetch('/account/messaging/mailroomResend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(Object.assign({}, body, { password })),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
+  }
+
+  function afterResend(password) {
+    if (password) rememberVerification(15);
+    showStatus('Sending again...', true);
+    loadHistory();
+    pollHistoryUntilSettled();
   }
 
   function resendMessage(id) {
     const row = historyState.rows.find((r) => String(r.id) === String(id));
     const contact = row && Array.isArray(row.recipient_emails) ? row.recipient_emails[0] : '';
     openConfirm({
-      title: 'Resend message',
-      summary: contact ? `Resend to ${contact}` : 'Resend this message',
+      title: 'Send again',
+      facts: [contact ? `This message will be sent again to <strong>${escapeHtml(contact)}</strong>.` : 'This message will be sent again.'],
       preview: row?.metadata?.message || '',
-      confirmLabel: 'Resend',
+      previewLabel: 'Message',
+      confirmLabel: 'Send again',
       onConfirm: async (password) => {
         try {
-          const res = await fetch('/account/messaging/mailroomResend', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ id, password }),
-          });
-          const data = await res.json().catch(() => ({}));
+          const { res, data } = await postResend({ id: Number(id) }, password);
           if (res.status === 401) return { needsPassword: true, message: data.message };
-          if (!data.success) { showStatus(data.message || 'Unable to resend.', false); return null; }
-          if (password) rememberVerification(15);
-          showStatus('Resending...', true);
-          loadHistory();
-          pollHistoryUntilSettled();
+          if (!data.success) { showStatus(data.message || 'Could not send it again.', false); return null; }
+          afterResend(password);
         } catch (_) {
-          showStatus('Network error — resend failed.', false);
+          showStatus('The connection was lost. Nothing was confirmed as sent, so check History before trying again.', false);
+        }
+        return null;
+      },
+    });
+  }
+
+  function resendBatches(batchIds, count) {
+    const ids = (batchIds || []).filter(Boolean);
+    if (!ids.length) return;
+    const first = historyState.rows.find((r) => ids.includes(r.batch_id) && String(r.status).toLowerCase() === 'failed');
+    openConfirm({
+      title: 'Send again',
+      facts: [`<strong>${plural(count, 'message', 'messages')}</strong> that didn't send will be tried again. Messages that already went out are not sent twice.`],
+      preview: first?.metadata?.message || '',
+      previewLabel: 'Message',
+      confirmLabel: `Send ${count} again`,
+      onConfirm: async (password) => {
+        try {
+          let pw = password;
+          let started = 0;
+          let problem = '';
+          for (const batchId of ids) {
+            // eslint-disable-next-line no-await-in-loop
+            const { res, data } = await postResend({ batchId }, pw);
+            if (res.status === 401) return { needsPassword: true, message: data.message };
+            pw = '';
+            if (data.success) started += Number(data.count) || 0; else problem = data.message || problem;
+          }
+          if (!started) { showStatus(problem || 'Nothing needed sending again.', false); return null; }
+          afterResend(password);
+          if (problem) showStatus(`Sending ${plural(started, 'message', 'messages')} again. ${problem}`, false);
+        } catch (_) {
+          showStatus('The connection was lost. Nothing was confirmed as sent, so check History before trying again.', false);
         }
         return null;
       },
@@ -728,15 +970,18 @@
   $('mrHistoryRows').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
-    if (btn.dataset.action === 'resend') {
+    if (btn.dataset.action === 'open') {
+      openDetail(btn.dataset.id);
+    } else if (btn.dataset.action === 'resend') {
       resendMessage(btn.dataset.id);
+    } else if (btn.dataset.action === 'resend-batch') {
+      resendBatches([btn.dataset.batch], Number(btn.dataset.count) || 0);
     } else if (btn.dataset.action === 'toggle-message') {
       const textEl = btn.closest('.mr-message-text-wrap').querySelector('.mr-message-text');
       const expanded = textEl.classList.toggle('mr-expanded');
       btn.textContent = expanded ? 'Show less' : 'Read more';
     }
   });
-  $('mrHistoryMore').addEventListener('click', () => loadHistory({ reset: false }));
   $('mrHistoryFilters').addEventListener('click', (e) => {
     const chip = e.target.closest('.mr-filter-chip');
     if (chip) setHistoryFilter(chip.dataset.channel);
@@ -744,20 +989,17 @@
 
   $('mrSearch').addEventListener('input', () => { state.contactLimit = CONTACT_PAGE; renderContacts(); });
   $('mrClassFilter').addEventListener('change', () => { state.contactLimit = CONTACT_PAGE; renderContacts(); });
-  $('mrMessage').addEventListener('input', updateChannelsVisibility);
+  // An old result line goes away as soon as the person changes what they are about to send.
+  const clearStatus = () => { $('mrStatus').style.display = 'none'; };
+  $('mrMessage').addEventListener('input', () => { clearStatus(); updateChannelsVisibility(); });
+  $('mrChannels').addEventListener('change', clearStatus);
+  $('mrContactList').addEventListener('change', clearStatus);
   $('mrDirectoryControlsToggle').addEventListener('click', () => {
     const expanded = $('mrDirectoryControlsToggle').getAttribute('aria-expanded') !== 'true';
     $('mrDirectoryControlsToggle').setAttribute('aria-expanded', String(expanded));
     $('mrDirectoryControls').hidden = !expanded;
     $('mrDirectoryControlsToggle').querySelector('span').textContent = expanded ? 'Hide filters' : 'Search & filters';
     if (expanded) $('mrSearch').focus();
-  });
-  $('mrComposeToggle').addEventListener('click', () => {
-    const expanded = $('mrComposeToggle').getAttribute('aria-expanded') !== 'true';
-    $('mrComposeToggle').setAttribute('aria-expanded', String(expanded));
-    $('mrComposeFields').hidden = !expanded;
-    $('mrComposeToggle').querySelector('span').textContent = expanded ? 'Close' : 'Compose';
-    if (expanded) $('mrMessage').focus();
   });
   $('mrSelectAll').addEventListener('click', () => {
     const filtered = filteredContacts();
@@ -795,7 +1037,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if ($('mrCard').classList.contains('mr-open')) closeContactCard();
-    else if ($('mrConfirmBackdrop').classList.contains('mr-open')) closeConfirm();
+    else if (confirmIsOpen()) { if (!confirmDialog.busy) closeConfirm(); }
     else closeContactsDrawer();
   });
 

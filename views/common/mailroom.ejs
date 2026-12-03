@@ -5,7 +5,8 @@
 %>
 <style>
   #mailroomRoot {
-    --mr-primary: <%= primary %>;
+    --mr-primary: var(--org-primary-color, <%= primary %>);
+    --mr-primary-soft: color-mix(in srgb, var(--mr-primary) 10%, #fff);
     --mr-bg: #f4f7f9;
     --mr-panel: #ffffff;
     --mr-line: #e5edf2;
@@ -13,7 +14,7 @@
     --mr-muted: #64748b;
     --mr-radius: 14px;
     --mr-shadow: 0 10px 26px rgba(16, 35, 56, 0.07);
-    font-family: 'Manrope', 'Segoe UI', sans-serif;
+    font-family: inherit;
     color: var(--mr-text);
     background: transparent;
     min-height: 100%;
@@ -138,7 +139,8 @@
   .mr-pill { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--mr-line); color: #334a5f; background: #f8fafc; }
   .mr-pill.mr-pill-missing { color: #b8c2cc; border-style: dashed; }
   .mr-contact-classes { color: var(--mr-primary); font-weight: 700; }
-  .mr-empty { padding: 24px; text-align: center; color: var(--mr-muted); font-size: 13px; }
+  .mr-empty { padding: 24px; text-align: center; color: var(--mr-muted); font-size: 13px; line-height: 1.5; }
+  .mr-empty-title { display: block; margin-bottom: 4px; color: var(--mr-text); font-size: 14px; font-weight: 600; }
   .mr-more-btn { display: block; width: calc(100% - 8px); margin: 6px 4px 8px; padding: 8px 10px; border: 1px dashed var(--mr-line); border-radius: 9px; background: #f8fafc; color: var(--mr-primary); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
   .mr-more-btn:hover { border-style: solid;}
 
@@ -153,25 +155,43 @@
     .mr-directory { position: static; height: auto; max-height: calc(100vh - 140px); min-height: 420px; }
     .mr-right { height: auto; overflow: visible; padding-right: 0; }
   }
-  .mr-channels { display: none; gap: 16px; margin-bottom: 8px; flex-wrap: wrap; }
+  .mr-channels { display: none; gap: 8px; margin: 10px 0 0; flex-wrap: wrap; }
   .mr-channels.mr-visible { display: flex; }
-  .mr-channel-check { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--mr-text); }
+  .mr-channel-check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--mr-text); padding: 6px 12px; border: 1px solid var(--mr-line); border-radius: 999px; background: #fff; }
+  .mr-channel-check:has(input:checked) { border-color: var(--mr-primary); background: var(--mr-primary-soft); }
   .mr-channel-check input { width: 15px; height: 15px; accent-color: var(--mr-primary); cursor: pointer; }
   .mr-channel-check.mr-channel-disabled { cursor: not-allowed; opacity: 0.45; }
   .mr-channel-check.mr-channel-disabled input { cursor: not-allowed; }
   .mr-channel-note { font-size: 11px; color: var(--mr-muted); font-weight: 500; }
   .mr-channel-empty { font-size: 12.5px; color: var(--mr-muted); }
-  .mr-channel-hint { display: none; margin-bottom: 10px; padding: 8px 11px; border-radius: 8px; background: #fff7d6; border: 1px solid #f0df94; color: #664400; font-size: 12.5px; line-height: 1.4; }
-  .mr-compose-textarea { width: 100%; min-height: 96px; resize: vertical; border: 1px solid var(--mr-line); border-radius: 9px; padding: 10px 12px; font: inherit; font-size: 13.5px; }
-  .mr-subject { display: none; width: 100%; margin: 0 0 8px; border: 1px solid var(--mr-line); border-radius: 9px; padding: 8px 12px; font: inherit; font-size: 13.5px; }
+  .mr-channel-hint { display: none; margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid var(--mr-line); color: var(--mr-muted); font-size: 12.5px; line-height: 1.4; }
+  .mr-compose-textarea { width: 100%; min-height: 110px; resize: vertical; border: 1px solid var(--mr-line); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; background: #fff; color: var(--mr-text); }
+  .mr-compose-textarea:focus, .mr-subject:focus { outline: none; border-color: var(--mr-primary); box-shadow: 0 0 0 3px var(--mr-primary-soft); }
+  .mr-subject { display: none; width: 100%; margin: 0 0 8px; border: 1px solid var(--mr-line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; background: #fff; color: var(--mr-text); }
   .mr-subject.mr-visible { display: block; }
   .mr-sms-counter { display: none; margin: 6px 0 0; font-size: 11.5px; color: var(--mr-muted); }
   .mr-sms-counter.mr-visible { display: block; }
-  .mr-compose-meta { display: flex; align-items: center; justify-content: flex-start; margin-top: 10px; gap: 14px; flex-wrap: wrap; }
+  .mr-compose-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; gap: 14px; flex-wrap: wrap; }
   .mr-recipient-count { font-size: 12.5px; color: var(--mr-muted); font-weight: 600; }
-  .mr-send-btn { width: auto; align-self: flex-start; background: linear-gradient(130deg, var(--mr-primary), #0e4650); color: #fff; border: none; border-radius: 7px; padding: 6px 14px; font-weight: 700; font-size: 13px; cursor: pointer; order: -1; }
+  .mr-send-btn { width: auto; flex: none; height: 36px; padding: 0 20px; background: var(--mr-primary); color: #fff; border: 0; border-radius: 10px; font: inherit; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  .mr-send-btn:hover:not(:disabled) { filter: brightness(1.08); }
   .mr-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .mr-status { margin-top: 10px; font-size: 12.5px; display: none; padding: 9px 11px; border-radius: 8px; }
+  .mr-status { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; border: 1px solid var(--mr-line); background: var(--mr-primary-soft); color: var(--mr-text); }
+  .mr-status.is-bad { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .mr-status-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .mr-quiet { width: auto; margin: 0; height: 32px; padding: 0 12px; border: 1px solid var(--mr-line); border-radius: 9px; background: #fff; color: var(--mr-text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .mr-quiet:hover { background: #f1f5f9; }
+  .mr-quiet:disabled { opacity: .55; cursor: not-allowed; }
+  .mr-reach { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--mr-line); border-radius: 10px; background: #f8fafc; font-size: 12.5px; color: var(--mr-muted); line-height: 1.5; }
+  .mr-reach[hidden] { display: none; }
+  .mr-reach strong { color: var(--mr-text); }
+  .mr-reach div + div { margin-top: 2px; }
+  .mr-failed-strip { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; color: #991b1b; font-size: 13px; }
+  .mr-message-note { flex-basis: 100%; font-size: 12px; color: var(--mr-muted); }
+  .mr-facts { margin: 0 0 14px; padding: 0; list-style: none; font-size: 14px; }
+  .mr-facts li { padding: 8px 0; border-top: 1px solid var(--mr-line); }
+  .mr-facts li:first-child { border-top: 0; padding-top: 0; }
+  .mr-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 
   .mr-history { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
   .mr-history-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -189,7 +209,8 @@
   .mr-badge-failed { background: #ffe0e7; color: #a11434; }
   .mr-badge-pending { background: #fef3c7; color: #92400e; }
   .mr-badge-channel { background: #e5f3f4; color: var(--mr-primary); }
-  .mr-resend-btn { width: auto; margin: 0; flex: 0 0 auto; font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--mr-primary); background: none; border: 1px solid var(--mr-primary); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+  .mr-resend-btn { width: auto; margin: 0 0 0 auto; flex: 0 0 auto; height: 28px; font: inherit; font-size: 12px; font-weight: 600; color: var(--mr-text); background: #fff; border: 1px solid var(--mr-line); border-radius: 9px; padding: 0 11px; cursor: pointer; }
+  .mr-resend-btn:hover { background: #f1f5f9; }
   
   .mr-message-error { flex-basis: 100%; font-size: 12px; color: #a11434; }
   .mr-message-text-wrap { flex-basis: 100%; min-width: 0; }
@@ -208,10 +229,15 @@
   .mr-modal { width: 100%; max-width: 440px; max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 14px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); padding: 18px 20px; font-family: inherit; color: var(--mr-text); }
   .mr-modal h3 { margin: 0 0 6px; font-size: 16px; font-weight: 800; }
   .mr-modal-summary { margin: 0 0 10px; font-size: 13px; color: var(--mr-muted); }
-  .mr-modal-preview { margin: 0 0 12px; padding: 10px 12px; border-radius: 9px; background: #f8fafc; border: 1px solid var(--mr-line); font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 160px; overflow-y: auto; }
+  .mr-modal-preview { margin: 0 0 14px; padding: 10px 12px; border-radius: 9px; background: #f8fafc; border: 1px solid var(--mr-line); font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 160px; overflow-y: auto; }
   .mr-modal label { display: block; margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--mr-muted); }
   .mr-modal input[type="password"] { width: 100%; margin: 0 0 6px; border: 1px solid var(--mr-line); border-radius: 9px; padding: 9px 11px; font: inherit; font-size: 13.5px; }
-  .mr-modal-error { min-height: 18px; margin: 0 0 8px; font-size: 12.5px; color: #b91c1c; }
+  .mr-modal-error { min-height: 18px; margin: 8px 0 0; font-size: 12.5px; color: #b91c1c; }
+  html body #mrConfirmBackdrop .dlg-foot > button:not(.mr-primary) { background: #fff; color: #334155; border: 1px solid #d5dbe3; box-shadow: none; }
+  html body #mrConfirmBackdrop .dlg-foot > button:not(.mr-primary):hover { background: #f1f5f9; }
+  html body #mrConfirmBackdrop .dlg-foot > button.mr-primary { background: var(--mr-primary); border-color: var(--mr-primary); color: #fff; }
+  html body #mrConfirmBackdrop .dlg-foot > button.mr-primary:disabled { opacity: .55; cursor: progress; }
+  #mrConfirmBackdrop .mr-modal-preview { background: #f8fafc; }
   .mr-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .mr-modal-actions button { width: auto; margin: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
   .mr-modal-cancel { border: 1px solid var(--mr-line); background: #fff; color: var(--mr-text); }
@@ -231,31 +257,10 @@
     #mrCard .mr-modal { height: 94vh; border-radius: 16px; }
   }
   }
-  .mr-setup-banner {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    background: #fff7d6;
-    border: 1px solid #f0df94;
-    color: #664400;
-    border-radius: 10px;
-    padding: 11px 14px;
-    margin-bottom: 14px;
-    font-size: 13px;
-  }
-  .mr-setup-banner a {
-    background: #664400;
-    color: #fff7d6;
-    text-decoration: none;
-    font-weight: 700;
-    font-size: 12.5px;
-    padding: 6px 12px;
-    border-radius: 7px;
-    white-space: nowrap;
-  }
-  .mr-setup-banner a:hover { opacity: 0.9; }
+  .mr-setup-banner { display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--mr-primary-soft); border: 1px solid color-mix(in srgb, var(--mr-primary) 22%, #fff); color: var(--mr-text); border-radius: 12px; padding: 11px 14px; margin-bottom: 14px; font-size: 13px; line-height: 1.45; }
+  .mr-setup-banner a { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--mr-primary); border-radius: 9px; background: #fff; color: var(--mr-primary); text-decoration: none; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+  .mr-setup-banner a:hover { background: var(--mr-primary-soft); }
+  .mr-setup-banner a[hidden] { display: none; }
 
   /* Mobile: contacts opens as a right-side slide-in drawer over a backdrop
      — the same overlay pattern used across the app's hub pages (e.g. the
@@ -334,7 +339,37 @@
     .mr-message-card { flex-direction: column; align-items: flex-start; gap: 6px; }
     .mr-message-main { gap: 8px; }
   }
+
+  /* Cards: icon tile, title, one line (the same head as the Settings cards) */
+  .mr-card-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--mr-line); }
+  .mr-card-icon { flex: none; width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 10px; background: var(--mr-primary-soft); color: var(--mr-primary); }
+  .mr-card-titles { min-width: 0; flex: 1; }
+  .mr-card-titles h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--mr-text); }
+  .mr-card-titles p { margin: 1px 0 0; font-size: 12.5px; color: var(--mr-muted); }
+  .mr-compose { position: static; padding: 0; }
+  .mr-compose-fields { padding: 14px 16px 4px; }
+  .mr-compose-meta { position: sticky; bottom: 0; z-index: 4; margin: 0; padding: 12px 16px; border-top: 1px solid var(--mr-line); background: var(--mr-panel); border-radius: 0 0 var(--mr-radius) var(--mr-radius); }
+  .mr-meta-actions { display: inline-flex; gap: 8px; align-items: center; }
+  .mr-meta-actions .mr-quiet { height: 36px; padding: 0 16px; border-radius: 10px; font-size: 13.5px; }
+  .mr-channels { margin: 6px 0 0; }
+  .mr-history { padding: 0; gap: 0; }
+  .mr-history .mr-history-header { padding: 12px 16px; }
+  .mr-status-filter { flex: none; width: auto; min-width: 130px; height: 32px; padding: 0 10px; }
+  .mr-history-rows { gap: 0; padding: 0 16px; }
+  .mr-history-rows > .mr-failed-strip { margin: 0 0 10px; }
+  .mr-message-card { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 78px minmax(0, 1fr) 84px 130px; align-items: center; gap: 12px; width: 100%; padding: 11px 6px; border-top: 1px solid var(--mr-line); cursor: pointer; }
+  .mr-message-card:first-child { border-top: 0; }
+  .mr-message-card:hover { background: #f8fafc; }
+  .mr-message-card:focus-visible { outline: 2px solid var(--mr-primary); outline-offset: -2px; }
+  .mr-hr-who { min-width: 0; display: grid; gap: 2px; }
+  .mr-hr-name { font-size: 13.5px; font-weight: 600; color: var(--mr-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mr-hr-text { font-size: 12.5px; color: var(--mr-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mr-hr-when { font-size: 12px; color: var(--mr-muted); text-align: right; }
+  .mr-badge { text-transform: none; font-size: 11.5px; font-weight: 600; justify-content: center; }
+  #mrHistoryPager { padding: 4px 16px 12px; }
+  .mr-quiet.is-wide { height: 36px; }
 </style>
+<link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>">
 <link rel="stylesheet" href="<%= assetUrl('/css/mailroomPhone.css') %>">
 
 <div id="mailroomRoot" data-can-see-contacts="<%= typeof canSeeContacts !== 'undefined' && canSeeContacts ? '1' : '0' %>">
@@ -367,8 +402,8 @@
   </div>
 
   <div class="mr-setup-banner mr-send-only" id="mrSetupBanner">
-    <span id="mrSetupBannerText">Text and WhatsApp aren't set up for this school yet — only Email can be used to reach guardians.</span>
-    <a href="/common/management?panel=integrations&page=%2Faccount%2Fintegrations&label=Integrations" data-no-spa>Activate in Integrations</a>
+    <span id="mrSetupBannerText">Text and WhatsApp aren't set up for this school yet. Email is available.</span>
+    <a href="/common/management?panel=integrations&page=%2Faccount%2Fintegrations&label=Integrations" data-no-spa id="mrSetupLink" hidden>Set up in Integrations</a>
   </div>
 
   <div class="mr-drawer-backdrop" id="mrDrawerBackdrop" data-below-header="mr-drawer-open"></div>
@@ -417,59 +452,83 @@
 
     <section class="mr-right">
       <div class="mr-panel mr-compose">
-        <div class="mr-compose-head">
-          <h2 class="mr-compose-heading">Message</h2>
-          <span class="mr-compose-summary" id="mrComposeSummary">0 recipients</span>
-          <button type="button" class="mr-collapse-toggle" id="mrComposeToggle" aria-expanded="false" aria-controls="mrComposeFields">
-            <span>Compose</span>
-            <svg class="mr-collapse-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-          </button>
-        </div>
-        <div class="mr-compose-fields" id="mrComposeFields" hidden>
-          <input type="text" id="mrSubject" class="mr-subject" maxlength="150" placeholder="Email subject (optional)" aria-label="Email subject">
-          <textarea id="mrMessage" class="mr-compose-textarea" placeholder="Type your message..." aria-label="Message"></textarea>
-          <div class="mr-sms-counter" id="mrSmsCounter"></div>
-          <div class="mr-channels" id="mrChannels"></div>
-          <div class="mr-channel-hint" id="mrChannelHint"></div>
-          <div class="mr-compose-meta">
-            <span class="mr-recipient-count" id="mrRecipientCount">0 recipients selected</span>
-            <button type="button" class="mr-send-btn" id="mrSendBtn" disabled>Send</button>
+        <div class="mr-card-head">
+          <span class="mr-card-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg></span>
+          <div class="mr-card-titles">
+            <h2>New message</h2>
+            <p>Choose who it goes to on the left, then write your message.</p>
           </div>
-          <div class="mr-status" id="mrStatus"></div>
+          <span class="mr-compose-summary" id="mrComposeSummary">0 recipients</span>
+        </div>
+        <div class="mr-compose-fields" id="mrComposeFields">
+          <span class="mr-label">Send by</span>
+          <div class="mr-channels mr-visible" id="mrChannels"></div>
+          <div class="mr-channel-hint" id="mrChannelHint"></div>
+          <input type="text" id="mrSubject" class="mr-subject" maxlength="150" placeholder="Email subject (optional)" aria-label="Email subject">
+          <label class="mr-label" for="mrMessage" style="margin-top:14px">Message</label>
+          <textarea id="mrMessage" class="mr-compose-textarea" placeholder="Type your message..."></textarea>
+          <div class="mr-sms-counter" id="mrSmsCounter"></div>
+          <div class="mr-reach" id="mrReach" hidden aria-live="polite"></div>
+          <div class="mr-status" id="mrStatus" role="status"></div>
+        </div>
+        <div class="mr-compose-meta">
+          <span class="mr-recipient-count" id="mrRecipientCount">0 recipients selected</span>
+          <span class="mr-meta-actions">
+            <button type="button" class="mr-quiet" id="mrPreviewBtn" disabled>Preview</button>
+            <button type="button" class="mr-send-btn" id="mrSendBtn" disabled>Send</button>
+          </span>
         </div>
       </div>
 
       <div class="mr-panel mr-history">
+        <div class="mr-card-head">
+          <span class="mr-card-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <div class="mr-card-titles">
+            <h2>History</h2>
+            <p>Messages sent to families, newest first. Select one to see who got it.</p>
+          </div>
+        </div>
         <div class="mr-history-header">
-          <span class="mr-history-title">History</span>
           <div class="mr-history-filters" id="mrHistoryFilters">
             <button type="button" class="mr-filter-chip mr-filter-active" data-channel="all">All</button>
             <button type="button" class="mr-filter-chip" data-channel="sms" id="mrFilterChipSms" style="display:none;">Text</button>
             <button type="button" class="mr-filter-chip" data-channel="whatsapp" id="mrFilterChipWhatsapp" style="display:none;">WhatsApp</button>
             <button type="button" class="mr-filter-chip" data-channel="email">Email</button>
           </div>
+          <select id="mrStatusFilter" class="mr-class-filter mr-status-filter" aria-label="Show messages">
+            <option value="">Any status</option>
+            <option value="sent">Sent</option>
+            <option value="failed">Failed</option>
+            <option value="pending">Sending</option>
+          </select>
         </div>
         <div class="mr-history-rows" id="mrHistoryRows">
           <div class="mr-empty">Loading history...</div>
         </div>
-        <button type="button" class="mr-more-btn" id="mrHistoryMore" hidden>Show more</button>
+        <div id="mrHistoryPager"></div>
       </div>
     </section>
   </div>
 
-  <div class="mr-modal-backdrop" id="mrConfirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="mrConfirmTitle">
-    <div class="mr-modal">
-      <h3 id="mrConfirmTitle">Send message</h3>
-      <p class="mr-modal-summary" id="mrConfirmSummary"></p>
-      <div class="mr-modal-preview" id="mrConfirmPreview"></div>
-      <div id="mrConfirmPasswordWrap">
-        <label for="mrConfirmPassword">Your password</label>
-        <input type="password" id="mrConfirmPassword" autocomplete="current-password">
+  <div class="dlg-overlay" id="mrConfirmBackdrop" data-below-header hidden>
+    <div class="dlg dlg--md" role="dialog" aria-modal="true" aria-labelledby="mrConfirmTitle">
+      <div class="dlg-head">
+        <h3 id="mrConfirmTitle" style="margin:0">Send message</h3>
+        <button type="button" class="dlg-close" id="mrConfirmClose" aria-label="Close">&times;</button>
       </div>
-      <div class="mr-modal-error" id="mrConfirmError" role="alert"></div>
-      <div class="mr-modal-actions">
-        <button type="button" class="mr-modal-cancel" id="mrConfirmCancel">Cancel</button>
-        <button type="button" class="mr-modal-confirm" id="mrConfirmOk">Send</button>
+      <div class="dlg-body">
+        <ul class="mr-facts" id="mrConfirmFacts"></ul>
+        <span class="mr-label" id="mrConfirmPreviewLabel">What they will receive</span>
+        <div class="mr-modal-preview" id="mrConfirmPreview"></div>
+        <div id="mrConfirmPasswordWrap">
+          <label class="mr-label" for="mrConfirmPassword">Your password</label>
+          <input type="password" id="mrConfirmPassword" class="mr-search" autocomplete="current-password" placeholder="Confirms it is you">
+        </div>
+        <p class="mr-modal-error" id="mrConfirmError" role="alert"></p>
+      </div>
+      <div class="dlg-foot">
+        <button type="button" id="mrConfirmCancel">Cancel</button>
+        <button type="button" id="mrConfirmOk" class="mr-primary">Send</button>
       </div>
     </div>
   </div>
@@ -481,6 +540,8 @@
   </div>
 </div>
 
+<script src="<%= assetUrl('/js/listPager.js') %>"></script>
+<%- include('../partials/adminDrawer') %>
 <script src="<%= locals.assetUrl ? assetUrl('/js/textMessageTools.js') : '/js/textMessageTools.js' %>"></script>
 <script src="<%= locals.assetUrl ? assetUrl('/js/mailroomPage.js') : '/js/mailroomPage.js' %>"></script>
 <script src="<%= locals.assetUrl ? assetUrl('/js/mailroomPage2.js') : '/js/mailroomPage2.js' %>"></script>

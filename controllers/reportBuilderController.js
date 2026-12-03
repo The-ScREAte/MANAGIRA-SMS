@@ -366,10 +366,22 @@ function createReportService(db, { hasPermission = userHasPermission } = {}) {
       const extra = await report.extend(db, identity.organizationId).catch(() => ({ columns: {}, criteria: [] }));
       return [key, { ...report, columns: { ...report.columns, ...extra.columns }, criteria: [...report.criteria, ...(extra.criteria || [])] }];
     }));
+    // Report card history follows the History panel's own scope: a teacher also has the classes of the
+    // subjects they teach (utils/classScope.js).
+    let historyClassIds = allowedClassIds;
+    if (allowedClassIds && identity.userId) {
+      const taught = await db.query(
+        `SELECT DISTINCT s.class_id FROM user_subjects us JOIN subjects s ON s.subject_id = us.subject_id
+          WHERE us.user_id = $1 AND s.organization_id = $2 AND s.class_id IS NOT NULL`,
+        [identity.userId, identity.organizationId]
+      ).then((r) => r.rows.map((row) => Number(row.class_id))).catch(() => []);
+      historyClassIds = [...new Set([...allowedClassIds, ...taught])];
+    }
     return {
       identity,
       organizationId: identity.organizationId,
       allowedClassIds,
+      historyClassIds,
       granted,
       // Classes that don't take attendance or lunch: left out of those reports (Class settings).
       offClasses: await loadOffClasses(db, identity.organizationId),
@@ -392,7 +404,7 @@ function createReportService(db, { hasPermission = userHasPermission } = {}) {
       columns: input.columns,
       criteria: input.criteria,
       organizationId: context.organizationId,
-      allowedClassIds: context.allowedClassIds,
+      allowedClassIds: input.report.withSubjectClasses ? context.historyClassIds : context.allowedClassIds,
       ownRowsOf: ownRowsFor(input.report, context.granted, context.identity.userId),
       offClasses: context.offClasses,
       sort,
@@ -536,6 +548,9 @@ function reportBuilderController(db, options = {}) {
           const id = positiveInt(req.query[key]);
           if (id) initialCriteria[key] = id;
         });
+        // Report card history opened from the History panel: one batch, by its id (plain characters only).
+        const batchId = String(req.query.batch || "");
+        if (requestedType === "report_history" && /^[A-Za-z0-9_.:-]{1,120}$/.test(batchId)) initialCriteria.batch = batchId;
         // A report on one custom form (the Custom editor's Report button): the form's own fields
         // are the columns, ready to run.
         let initialColumns = null;

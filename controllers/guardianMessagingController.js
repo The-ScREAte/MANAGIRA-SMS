@@ -200,6 +200,8 @@ async function loadMailroomDirectory(orgId, restrictedClassIds) {
 // never the password itself), so several sends in a row don't each ask
 // again - and the browser never has to store the password.
 const MAILROOM_VERIFY_WINDOW_MS = 15 * 60 * 1000;
+const MAILROOM_MAX_RECIPIENTS = 10000;
+const DUPLICATE_NOTE = "Another contact shares this number, so it got this text once.";
 
 async function confirmMailroomSender(req, password) {
   if (password) {
@@ -215,11 +217,20 @@ async function confirmMailroomSender(req, password) {
 // Send Report modal (studentId -> [values]), instead of the DB-resolved
 // guardian rows — lets a school correct a wrong/missing number or email
 // for one send without editing the guardian's saved record.
+// A student has a few parents and relatives; more than this in one send is abuse, not correction.
+const MAX_CONTACTS_PER_STUDENT = 6;
+// The most one report send reaches on one channel.
+const MAX_REPORT_RECIPIENTS = 1500;
+const reportSendsRunning = new Set();
+
 function buildOverrideRecipients(overrides, studentMetaById, fieldName) {
   const list = [];
   Object.entries(overrides || {}).forEach(([studentId, values]) => {
+    // Only the students of this send (their cards, their class): a made-up or other class's or
+    // school's student number never adds a recipient.
+    if (!Object.prototype.hasOwnProperty.call(studentMetaById || {}, String(studentId))) return;
     const meta = studentMetaById[String(studentId)] || {};
-    (Array.isArray(values) ? values : []).forEach((entry) => {
+    (Array.isArray(values) ? values : []).slice(0, MAX_CONTACTS_PER_STUDENT).forEach((entry) => {
       const raw = entry && typeof entry === "object" ? entry.value : entry;
       const value = safeString(raw);
       if (!value) return;
@@ -245,13 +256,23 @@ async function reachFor(dbClient, req, orgId, recipients) {
   const emails = new Set();
   const phones = new Set();
   let badPhones = 0;
+  let noPhone = 0;
+  let noEmail = 0;
+  let sharedPhones = 0;
+  let sharedEmails = 0;
   recipients.forEach((r) => {
     const email = safeString(r.email).toLowerCase();
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) emails.add(email);
+    if (!email) noEmail += 1;
+    else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (emails.has(email)) sharedEmails += 1; else emails.add(email);
+    }
     const phone = safeString(r.phone);
-    if (phone) {
+    if (!phone) noPhone += 1;
+    else {
       const intl = toInternationalPhone(phone, country);
-      if (intl) phones.add(intl); else badPhones += 1;
+      if (!intl) badPhones += 1;
+      else if (phones.has(intl)) sharedPhones += 1;
+      else phones.add(intl);
     }
   });
   let canSetUp = false;
@@ -259,7 +280,7 @@ async function reachFor(dbClient, req, orgId, recipients) {
     const { PERMISSIONS, userHasPermission, sessionActor } = require("../middleware/permissionMiddleware");
     canSetUp = Boolean(await userHasPermission(dbClient, sessionActor(req), PERMISSIONS.SETTINGS_INTEGRATIONS));
   } catch (_) { /* leaves the hint off */ }
-  return { guardians: recipients.length, email: emails.size, phone: phones.size, unusablePhones: badPhones, canSetUp };
+  return { guardians: recipients.length, email: emails.size, phone: phones.size, unusablePhones: badPhones, noPhone, noEmail, sharedPhones, sharedEmails, canSetUp };
 }
 
 function baseUrlFromRequest(req) {
@@ -268,25 +289,16 @@ function baseUrlFromRequest(req) {
   return `${protocol}://${host}`;
 }
 
+// The signed-in person's OWN password (utils/confirmOwnPassword.js): a member of staff can't confirm
+// with the school's password, and wrong tries wait.
 async function verifyActorPassword(req, password) {
-  const orgId = req.session.organizationId;
-  const userId = req.session.userId || req.session.user?.user_id;
-
-  if (userId) {
-    const userResult = await db.query(
-      "SELECT password FROM users WHERE user_id = $1 AND organization_id = $2",
-      [userId, orgId]
-    );
-    if (userResult.rows[0]?.password && (await bcrypt.compare(password, userResult.rows[0].password))) {
-      return true;
-    }
-  }
-
-  const orgResult = await db.query("SELECT password FROM organizations WHERE organization_id = $1", [orgId]);
-  if (orgResult.rows[0]?.password && (await bcrypt.compare(password, orgResult.rows[0].password))) {
+  try {
+    await require("../utils/confirmOwnPassword").confirmOwnPassword(req, password, { purpose: "send messages to families" });
     return true;
+  } catch (error) {
+    if (error && error.status === 429) throw error;
+    return false;
   }
-  return false;
 }
 
 async function getSchoolName(dbClient, organizationId) {
@@ -695,6 +707,40 @@ async function resolveContext(dbClient, req, body, { generatePdf = true } = {}) 
   throw new Error("Unsupported recipient scope.");
 }
 
+// Turns what the page sent (contact keys) into this school's own contacts the person may message:
+// the phone or email always comes from the database, never from the request, a repeated number or
+// address is kept once, and anyone outside the person's mailroom classes is left out.
+async function scopeMailroomRecipients(req, orgId, recipients, field) {
+  const restrictedClassIds = await getMailroomAllowedClassIds(req);
+  const allowedContacts = await getMailroomContactsMap(orgId, restrictedClassIds);
+  const normalized = [];
+  const seenValues = new Set();
+  let skippedOutOfScope = 0;
+  let duplicates = 0;
+  recipients.forEach((r) => {
+    const keys = Array.isArray(r && r.keys) && r.keys.length
+      ? r.keys.map(safeString)
+      : [`${safeString(r && r.source)}:${safeString(r && r.guardianId)}`];
+    const allowed = keys.map((key) => allowedContacts.get(key)).find((contact) => contact && contact[field]);
+    const value = allowed ? allowed[field] : "";
+    if (!value) {
+      skippedOutOfScope += 1;
+      return;
+    }
+    const dedupeKey = field === "email" ? value.toLowerCase() : value.replace(/\D/g, "");
+    if (seenValues.has(dedupeKey)) { duplicates += 1; return; }
+    seenValues.add(dedupeKey);
+    normalized.push({
+      phone: field === "phone" ? value : "",
+      email: field === "email" ? value : "",
+      guardianName: allowed.contactName || "Guardian",
+      guardianTitleLastName: allowed.contactName || "Guardian",
+      studentName: safeString(r.studentName).slice(0, 120),
+    });
+  });
+  return { normalized, skippedOutOfScope, duplicates, allowedContacts };
+}
+
 // Records one "pending" Mailroom history row per recipient and sends in the
 // background, flipping each row to sent/failed as it resolves. Shared by the
 // Mailroom page and Mira. recipients: [{ phone|email, guardianName,
@@ -731,7 +777,7 @@ async function dispatchMailroomSend({ orgId, actorUserId, actorName, channel, re
       updateDeliveryAuditRowStatus(db, {
         id: rowId,
         status: result.success ? "sent" : "failed",
-        metadata: { guardianName: result.guardianName, message, ...subjectMeta, error: result.error || null },
+        metadata: { guardianName: result.guardianName, message, ...subjectMeta, error: result.error || null, ...(result.duplicate ? { note: DUPLICATE_NOTE } : {}) },
       }).catch(() => {});
     },
   }).catch((error) => {
@@ -764,6 +810,8 @@ async function getActorName(orgId, actorUserId) {
 
 module.exports = {
   __reachFor: reachFor,
+  __buildOverrideRecipients: buildOverrideRecipients,
+  MAX_CONTACTS_PER_STUDENT,
   getGuardiansForStudent,
   getGuardiansForClass,
   getAllGuardianContacts,
@@ -863,13 +911,16 @@ module.exports = {
       const message = safeString(req.body?.message);
       const password = safeString(req.body?.password);
       const emailSubject = safeString(req.body?.emailSubject).slice(0, 150);
-      const recipients = Array.isArray(req.body?.recipients) ? req.body.recipients : [];
+      const recipients = Array.isArray(req.body?.recipients) ? req.body.recipients.filter((r) => r && typeof r === "object") : [];
 
       if (!["sms", "whatsapp", "email"].includes(channel)) {
         return res.status(400).json({ success: false, message: "Invalid channel." });
       }
       if (!message) return res.status(400).json({ success: false, message: "Message is required." });
       if (!recipients.length) return res.status(400).json({ success: false, message: "Select at least one recipient." });
+      if (recipients.length > MAILROOM_MAX_RECIPIENTS) {
+        return res.status(400).json({ success: false, message: `Select at most ${MAILROOM_MAX_RECIPIENTS.toLocaleString("en-US")} recipients at a time.` });
+      }
 
       if (channel === "sms") {
         const tooLong = textTooLongMessage(message);
@@ -886,42 +937,14 @@ module.exports = {
         return res.status(400).json({ success: false, message: `${channel === "sms" ? "Text messages are" : "WhatsApp is"} not set up for this school yet. A manager can turn them on in Management Tools > Integrations.` });
       }
 
-      // Never trust a client-submitted phone/email directly — validate every
-      // recipient against this employee's actual (permission-scoped)
-      // guardian directory and send to the DB's contact value, not
-      // whatever the request body claims. This is what makes the mailroom
-      // class-scope restriction actually enforceable, not just a UI hint.
-      const restrictedClassIds = await getMailroomAllowedClassIds(req);
-      const allowedContacts = await getMailroomContactsMap(orgId, restrictedClassIds);
+      // Never trust a client-submitted phone/email directly: every recipient is checked against
+      // this employee's own (permission-scoped) guardian directory and the DB's contact value is
+      // what gets used. This is what makes the mailroom class-scope restriction enforceable.
       const field = channel === "email" ? "email" : "phone";
-
-      // A contact is identified by its directory keys (one per underlying
-      // guardian record); the same phone/email is only messaged once even if
-      // it was selected through several contacts.
-      const normalizedRecipients = [];
-      const seenValues = new Set();
-      let skippedOutOfScope = 0;
-      recipients.forEach((r) => {
-        const keys = Array.isArray(r.keys) && r.keys.length
-          ? r.keys.map(safeString)
-          : [`${safeString(r.source)}:${safeString(r.guardianId)}`];
-        const allowed = keys.map((key) => allowedContacts.get(key)).find((contact) => contact && contact[field]);
-        const value = allowed ? allowed[field] : "";
-        if (!value) {
-          skippedOutOfScope += 1;
-          return;
-        }
-        const dedupeKey = field === "email" ? value.toLowerCase() : value.replace(/\D/g, "");
-        if (seenValues.has(dedupeKey)) return;
-        seenValues.add(dedupeKey);
-        normalizedRecipients.push({
-          phone: field === "phone" ? value : "",
-          email: field === "email" ? value : "",
-          guardianName: allowed.contactName || "Guardian",
-          guardianTitleLastName: allowed.contactName || "Guardian",
-          studentName: safeString(r.studentName) || "",
-        });
-      });
+      const scoped = await scopeMailroomRecipients(req, orgId, recipients, field);
+      const normalizedRecipients = scoped.normalized;
+      const skippedOutOfScope = scoped.skippedOutOfScope;
+      const sharedContacts = scoped.duplicates;
 
       if (!normalizedRecipients.length) {
         return res.status(400).json({
@@ -962,6 +985,7 @@ module.exports = {
         pending: true,
         batchId,
         skippedOutOfScope,
+        sharedContacts,
         verifiedForMinutes: MAILROOM_VERIFY_WINDOW_MS / 60000,
         rows: pendingRows.map((row, i) => ({
           id: row.id,
@@ -980,74 +1004,176 @@ module.exports = {
     }
   },
 
-  // Retries a single failed row in place (same history entry flips back to
-  // pending, then to sent/failed) rather than creating a duplicate.
+  // Sends failed messages again, in place (each history row flips back to pending, then to
+  // sent/failed) rather than creating duplicates. One call takes a single row (`id`) or every
+  // failed row of one send (`batchId`). A row is claimed in one statement (failed -> pending), so
+  // a double tap or two people pressing it at once can never text a parent twice.
   mailroomResend: async (req, res) => {
     const orgId = req.session.organizationId;
     if (!orgId) return res.status(401).json({ success: false, message: "Not authenticated." });
     try {
       const id = Number(req.body?.id);
+      const batchId = safeString(req.body?.batchId).slice(0, 80);
       const password = safeString(req.body?.password);
-      if (!id) return res.status(400).json({ success: false, message: "Missing message id." });
+      if (!id && !batchId) return res.status(400).json({ success: false, message: "Missing message id." });
 
       const confirmation = await confirmMailroomSender(req, password);
       if (!confirmation.ok) {
         return res.status(401).json({ success: false, needsPassword: Boolean(confirmation.needsPassword), message: confirmation.message });
       }
 
-      const row = (
+      // Someone limited to some classes only sees, and so only resends, what they sent themselves.
+      const restricted = (await getMailroomAllowedClassIds(req)) !== null;
+      const actorUserId = Number(req.session.userId || req.session.user?.user_id) || null;
+      const params = [orgId, restricted ? actorUserId || -1 : null];
+      let which;
+      if (id) { params.push(id); which = "AND id = $3"; } else { params.push(batchId); which = "AND batch_id = $3"; }
+      const found = (
         await db.query(
           `SELECT id, event_domain, recipient_emails, metadata, status FROM delivery_audit_history
-           WHERE id = $1 AND organization_id = $2 AND event_name = 'mailroom_send' LIMIT 1`,
-          [id, orgId]
+           WHERE organization_id = $1 AND event_name = 'mailroom_send'
+             AND ($2::int IS NULL OR actor_user_id = $2) ${which}
+           ORDER BY id LIMIT 2000`,
+          params
         )
-      ).rows[0];
-      if (!row) return res.status(404).json({ success: false, message: "Message not found." });
-      // Only a message that failed can be sent again: a second tap on a message that is sending or
-      // was delivered would text the parent twice.
-      if (safeString(row.status).toLowerCase() !== "failed") {
-        return res.status(409).json({ success: false, message: safeString(row.status).toLowerCase() === "pending" ? "This message is still sending." : "This message was already sent." });
+      ).rows;
+      if (!found.length) return res.status(404).json({ success: false, message: "Message not found." });
+
+      const failed = found.filter((row) => safeString(row.status).toLowerCase() === "failed");
+      if (!failed.length) {
+        const pending = found.some((row) => safeString(row.status).toLowerCase() === "pending");
+        return res.status(409).json({ success: false, message: pending ? "These messages are still sending." : "Nothing here needs sending again." });
       }
 
-      const channel = safeString(row.event_domain);
-      const recipientValue = Array.isArray(row.recipient_emails) ? safeString(row.recipient_emails[0]) : "";
-      const metadata = row.metadata || {};
-      const message = safeString(metadata.message);
-      if (!recipientValue || !message || !["sms", "whatsapp", "email"].includes(channel)) {
-        return res.status(400).json({ success: false, message: "This message can't be resent." });
+      // A channel that was switched off since can't be tried again: say so before changing anything.
+      const channelStatus = await getMessagingChannelStatus(db, orgId);
+      const channels = [...new Set(failed.map((row) => safeString(row.event_domain)))];
+      const off = channels.find((c) => !["sms", "whatsapp", "email"].includes(c) || !channelStatus[c]?.ready);
+      if (off) {
+        return res.status(400).json({ success: false, message: `${off === "sms" ? "Text messages are" : off === "whatsapp" ? "WhatsApp is" : "This channel is"} not set up for this school any more, so these can't be sent again.` });
       }
 
-      await updateDeliveryAuditRowStatus(db, { id, status: "pending", metadata: { ...metadata, error: null } });
-      res.json({ success: true, id, status: "pending" });
+      const claimed = (
+        await db.query(
+          `UPDATE delivery_audit_history SET status = 'pending', updated_at = NOW()
+           WHERE id = ANY($1::int[]) AND organization_id = $2 AND status = 'failed'
+           RETURNING id, event_domain, recipient_emails, metadata`,
+          [failed.map((row) => row.id), orgId]
+        )
+      ).rows;
+      if (!claimed.length) return res.status(409).json({ success: false, message: "These messages are already being sent again." });
+      res.json({ success: true, count: claimed.length, id: id || undefined, status: "pending" });
 
+      // Same message and channel go out together, in the background.
+      const groups = new Map();
+      claimed.forEach((row) => {
+        const meta = row.metadata || {};
+        const channel = safeString(row.event_domain);
+        const value = Array.isArray(row.recipient_emails) ? safeString(row.recipient_emails[0]) : "";
+        const key = JSON.stringify([channel, safeString(meta.message), safeString(meta.emailSubject)]);
+        if (!groups.has(key)) groups.set(key, { channel, message: safeString(meta.message), emailSubject: safeString(meta.emailSubject), rows: [] });
+        groups.get(key).rows.push({ row, meta, value });
+      });
       const schoolName = await getSchoolName(db, orgId);
-      const recipient = {
-        phone: channel === "email" ? "" : recipientValue,
-        email: channel === "email" ? recipientValue : "",
-        guardianName: safeString(metadata.guardianName) || "Guardian",
-        guardianTitleLastName: safeString(metadata.guardianName) || "Guardian",
-        studentName: "",
-      };
-      sendGuardianMessages(db, orgId, { channel, recipients: [recipient], messageTemplate: message, schoolName, emailSubject: safeString(metadata.emailSubject) })
-        .then((results) => {
-          const r = results[0] || { success: false, error: "Send failed." };
-          return updateDeliveryAuditRowStatus(db, {
-            id,
-            status: r.success ? "sent" : "failed",
-            metadata: { ...metadata, error: r.error || null },
-          });
-        })
-        .catch((error) => {
-          updateDeliveryAuditRowStatus(db, {
-            id,
-            status: "failed",
-            metadata: { ...metadata, error: error?.message || "Send failed." },
-          }).catch(() => {});
-        });
+      const failRow = (item, error) => updateDeliveryAuditRowStatus(db, {
+        id: item.row.id, status: "failed", metadata: { ...item.meta, error },
+      }).catch(() => {});
+      for (const group of groups.values()) {
+        const sendable = group.rows.filter((item) => item.value && group.message);
+        group.rows.filter((item) => !item.value || !group.message).forEach((item) => failRow(item, "This message can't be sent again."));
+        if (!sendable.length) continue;
+        // eslint-disable-next-line no-await-in-loop
+        await sendGuardianMessages(db, orgId, {
+          channel: group.channel,
+          recipients: sendable.map((item) => ({
+            phone: group.channel === "email" ? "" : item.value,
+            email: group.channel === "email" ? item.value : "",
+            guardianName: safeString(item.meta.guardianName) || "Guardian",
+            guardianTitleLastName: safeString(item.meta.guardianName) || "Guardian",
+            studentName: "",
+          })),
+          messageTemplate: group.message,
+          schoolName,
+          emailSubject: group.emailSubject,
+          onResult: (result, index) => {
+            const item = sendable[index];
+            if (!item) return;
+            updateDeliveryAuditRowStatus(db, {
+              id: item.row.id,
+              status: result.success ? "sent" : "failed",
+              metadata: { ...item.meta, error: result.error || null, ...(result.duplicate ? { note: DUPLICATE_NOTE } : {}) },
+            }).catch(() => {});
+          },
+        }).catch((error) => sendable.forEach((item) => failRow(item, error?.message || "Send failed.")));
+      }
     } catch (error) {
       if (!res.headersSent) {
         return res.status(500).json({ success: false, message: error?.message || "Unable to resend." });
       }
+    }
+  },
+
+  // How many people a send would reach by each way, counted the way a send counts: only contacts this
+  // person may message, usable numbers, a number or address shared by two contacts once.
+  mailroomReach: async (req, res) => {
+    const orgId = req.session.organizationId;
+    if (!orgId) return res.status(401).json({ success: false, message: "Not authenticated." });
+    try {
+      const recipients = Array.isArray(req.body?.recipients) ? req.body.recipients.filter((r) => r && typeof r === "object").slice(0, MAILROOM_MAX_RECIPIENTS) : [];
+      const restrictedClassIds = await getMailroomAllowedClassIds(req);
+      const allowed = await getMailroomContactsMap(orgId, restrictedClassIds);
+      const list = [];
+      let outOfScope = 0;
+      recipients.forEach((r) => {
+        const keys = Array.isArray(r.keys) && r.keys.length ? r.keys.map(safeString) : [`${safeString(r.source)}:${safeString(r.guardianId)}`];
+        const contacts = keys.map((key) => allowed.get(key)).filter(Boolean);
+        if (!contacts.length) { outOfScope += 1; return; }
+        list.push({ phone: contacts.map((c) => c.phone).find(Boolean) || "", email: contacts.map((c) => c.email).find(Boolean) || "" });
+      });
+      const reach = await reachFor(db, req, orgId, list);
+      const schoolName = await getSchoolName(db, orgId);
+      return res.json({ success: true, reach, outOfScope, schoolName });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: "Unable to count recipients." });
+    }
+  },
+
+  // One message in the right-hand panel: its text and every person of the same send with the result.
+  mailroomMessagePage: async (req, res) => {
+    const orgId = req.session.organizationId;
+    const id = Number(req.params.id);
+    if (!orgId || !Number.isInteger(id) || id <= 0) return res.status(404).send("Message not found.");
+    try {
+      const restricted = (await getMailroomAllowedClassIds(req)) !== null;
+      const actorUserId = Number(req.session.userId || req.session.user?.user_id) || null;
+      const scopeUser = restricted ? actorUserId || -1 : null;
+      const row = (await db.query(
+        `SELECT id, event_domain, recipient_emails, status, batch_id, actor_name, metadata, created_at, updated_at
+         FROM delivery_audit_history
+         WHERE id = $1 AND organization_id = $2 AND event_name = 'mailroom_send' AND ($3::int IS NULL OR actor_user_id = $3)`,
+        [id, orgId, scopeUser]
+      )).rows[0];
+      if (!row) return res.status(404).send("Message not found.");
+      const people = row.batch_id
+        ? (await db.query(
+          `SELECT id, recipient_emails, status, metadata FROM delivery_audit_history
+           WHERE organization_id = $1 AND event_name = 'mailroom_send' AND batch_id = $2 AND ($3::int IS NULL OR actor_user_id = $3)
+           ORDER BY id LIMIT 500`,
+          [orgId, row.batch_id, scopeUser]
+        )).rows
+        : [row];
+      const drawerId = String(req.query.drawerId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40);
+      res.set("Cache-Control", "private, no-store");
+      return res.render("common/mailroomMessage", {
+        title: "Message",
+        hideGlobalHeader: true,
+        hideGlobalFooter: true,
+        row,
+        people,
+        drawerId,
+      });
+    } catch (error) {
+      return res.status(500).send("This message could not be loaded.");
     }
   },
 
@@ -1070,19 +1196,43 @@ module.exports = {
       const channel = safeString(req.query.channel).toLowerCase();
       const channelFilter = ["sms", "whatsapp", "email"].includes(channel) ? channel : null;
 
-      const params = [orgId, isRestricted ? actorUserId : null, channelFilter, limit + 1, offset];
+      const statusRaw = safeString(req.query.status).toLowerCase();
+      const statusFilter = ["sent", "failed", "pending"].includes(statusRaw) ? statusRaw : null;
+      const params = [orgId, isRestricted ? actorUserId : null, channelFilter, limit + 1, offset, statusFilter];
       const result = await db.query(
         `SELECT id, event_domain, recipient_emails, status, batch_id, actor_name, metadata, created_at, updated_at
          FROM delivery_audit_history
          WHERE organization_id = $1 AND event_name = 'mailroom_send'
            AND ($2::int IS NULL OR actor_user_id = $2)
            AND ($3::text IS NULL OR event_domain = $3)
+           AND ($6::text IS NULL OR status = $6)
          ORDER BY COALESCE(updated_at, created_at) DESC, id DESC
          LIMIT $4 OFFSET $5`,
         params
       );
       const rows = result.rows || [];
-      return res.json({ success: true, history: rows.slice(0, limit), hasMore: rows.length > limit, offset, limit });
+      const shown = rows.slice(0, limit);
+      const totalRow = (await db.query(
+        `SELECT COUNT(*)::int AS n FROM delivery_audit_history
+         WHERE organization_id = $1 AND event_name = 'mailroom_send'
+           AND ($2::int IS NULL OR actor_user_id = $2) AND ($3::text IS NULL OR event_domain = $3)
+           AND ($4::text IS NULL OR status = $4)`,
+        [orgId, isRestricted ? actorUserId : null, channelFilter, statusFilter]
+      )).rows[0];
+      // How many of each send in view failed in all (the page shows only part of a big send).
+      const batchIds = [...new Set(shown.map((row) => row.batch_id).filter(Boolean))];
+      const failedCounts = {};
+      if (batchIds.length) {
+        const counted = await db.query(
+          `SELECT batch_id, COUNT(*)::int AS n FROM delivery_audit_history
+           WHERE organization_id = $1 AND event_name = 'mailroom_send' AND status = 'failed'
+             AND batch_id = ANY($2::text[]) AND ($3::int IS NULL OR actor_user_id = $3)
+           GROUP BY batch_id`,
+          [orgId, batchIds, isRestricted ? actorUserId : null]
+        );
+        counted.rows.forEach((row) => { failedCounts[row.batch_id] = row.n; });
+      }
+      return res.json({ success: true, history: shown, hasMore: rows.length > limit, offset, limit, failedCounts, total: totalRow ? totalRow.n : shown.length });
     } catch (error) {
       return res.status(500).json({ success: false, message: "Unable to load history." });
     }
@@ -1093,7 +1243,13 @@ module.exports = {
     if (!orgId) return res.status(401).json({ success: false, message: "Not authenticated." });
     try {
       const status = await getMessagingChannelStatus(db, orgId);
-      return res.json({ success: true, ...status });
+      // The "Set up" link is offered only to someone who can open Integrations.
+      let canSetUp = false;
+      try {
+        const { PERMISSIONS, userHasPermission, sessionActor } = require("../middleware/permissionMiddleware");
+        canSetUp = Boolean(await userHasPermission(db, sessionActor(req), PERMISSIONS.SETTINGS_INTEGRATIONS));
+      } catch (_) { /* leaves the link off */ }
+      return res.json({ success: true, ...status, canSetUp });
     } catch (error) {
       return res.status(500).json({ success: false, message: "Unable to check messaging status." });
     }
@@ -1280,6 +1436,9 @@ module.exports = {
         }
 
         channelRecipients = dropFailed(channelRecipients);
+        if (channelRecipients.length > MAX_REPORT_RECIPIENTS) {
+          return res.status(400).json({ success: false, message: `One send reaches at most ${MAX_REPORT_RECIPIENTS} people. Send the report in smaller groups.` });
+        }
         // Blank contacts never get this far (DB queries + override
         // collection both already drop empty values) — this is just a
         // defensive final filter before anything is dialed/emailed.
@@ -1536,6 +1695,20 @@ module.exports = {
       const passwordOk = await verifyActorPassword(req, password);
       if (!passwordOk) return res.status(401).json({ success: false, message: "Incorrect password." });
 
+      // Resend repeats a message that already went to this address: never a new, typed-in one.
+      const wasSent = await db.query(
+        `SELECT metadata->>'protected' AS protected
+           FROM delivery_audit_history
+          WHERE organization_id = $1 AND event_name = 'report_notify_sent' AND class_id = $2 AND term_id = $3 AND student_id = $4
+            AND event_domain = $5 AND LOWER($6) = ANY(SELECT LOWER(x) FROM unnest(recipient_emails) AS x)
+          ORDER BY created_at DESC LIMIT 5`,
+        [orgId, Number(classId), Number(termId), Number(studentId), normalizedChannel, safeString(recipient)]
+      );
+      if (!wasSent.rows.length) {
+        return res.status(404).json({ success: false, message: "That address isn't one this report card was sent to." });
+      }
+      const wasProtected = wasSent.rows.some((r) => r.protected === "true");
+
       const { schoolName, defaultMessage, studentMetaById } = await resolveContext(
         db,
         req,
@@ -1555,10 +1728,26 @@ module.exports = {
         guardianTitleLastName: "Guardian",
       };
 
+      // A card first sent with a code is resent with a code: the old code isn't kept anywhere, so the
+      // family gets a new link with a new code, shown once to the person pressing Resend.
+      let protection = null;
+      if (wasProtected) {
+        const actor = Number(req.session.userId || req.session.user?.user_id) || null;
+        protection = await require("../utils/reportLinkCodes").prepareSend(db, {
+          organizationId: orgId,
+          body: { protect: true, codeMode: "auto", includeCode: false },
+          recipients: [recipientRow],
+          studentMetaById: {},
+          message: defaultMessage,
+          createdBy: actor,
+        });
+        if (!protection) return res.status(400).json({ success: false, message: "This report card was protected with a code and can't be resent without one right now." });
+      }
+
       const results = await sendGuardianMessages(db, orgId, {
         channel: normalizedChannel,
         recipients: [recipientRow],
-        messageTemplate: defaultMessage,
+        messageTemplate: protection ? protection.messageFor(normalizedChannel) : defaultMessage,
         schoolName,
         emailCategory: "report_card_email",
       });
@@ -1590,16 +1779,36 @@ module.exports = {
           recipient,
           status: "sent",
           batchId: `resend_${Date.now()}`,
-          metadata: { source: "historyResend" },
+          metadata: { source: "historyResend", ...(protection ? { protected: true } : {}) },
         }).catch(() => {});
       }
 
       return res.json({
         success: result.success,
-        message: result.success ? "Resent." : result.error || "Resend failed.",
+        message: result.success ? (protection ? `Resent with a new code: ${protection.code}. Give it to the family; it is shown only now.` : "Resent.") : result.error || "Resend failed.",
+        ...(protection && result.success ? { protection: { code: protection.code } } : {}),
       });
     } catch (error) {
       return res.status(400).json({ success: false, message: error?.message || "Unable to resend." });
     }
   },
+};
+
+// Confirming the same report send twice at once (a double tap, a second tab) would message every
+// parent twice, because each send checks "already sent" before the other has recorded it. One send
+// at a time per school, class and term.
+const sendReports = module.exports.broadcast;
+module.exports.broadcast = async (req, res) => {
+  const body = req.body || {};
+  if (String(body.context || "").toLowerCase() !== "report") return sendReports(req, res);
+  const key = `${Number(req.session && req.session.organizationId) || 0}:${Number(body.classId) || 0}:${Number(body.termId) || 0}`;
+  if (reportSendsRunning.has(key)) {
+    return res.status(409).json({ success: false, message: "This class's report cards are already being sent. Wait for it to finish." });
+  }
+  reportSendsRunning.add(key);
+  try {
+    return await sendReports(req, res);
+  } finally {
+    reportSendsRunning.delete(key);
+  }
 };

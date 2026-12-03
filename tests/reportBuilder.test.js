@@ -57,7 +57,7 @@ test("every report belongs to exactly one list entry", () => {
   const views = FAMILIES.flatMap((family) => family.views);
   assert.deepEqual([...views].sort(), Object.keys(REPORTS).sort());
   assert.equal(new Set(views).size, views.length);
-  assert.ok(FAMILIES.length <= 15, "the list stays short");
+  assert.ok(FAMILIES.length <= 16, "the list stays short");
 });
 
 test("students cover former students and bus riders", () => {
@@ -418,7 +418,7 @@ test("link columns open the record's page in Managira, only for people who may o
     Object.entries(report.columns).filter(([, column]) => column.type === "link").map(([key, column]) => ({ name, key, column })));
   assert.ok(links.length >= 20, "most reports offer a link");
   for (const { name, key, column } of links) {
-    assert.match(column.expression, /^CASE WHEN .+ IS NULL THEN NULL ELSE '\/common\//, `${name}.${key} builds a Managira path`);
+    assert.match(column.expression, /^CASE WHEN .+ IS NULL THEN NULL ELSE '\/(common|print)\//, `${name}.${key} builds a Managira path`);
   }
   assert.equal(REPORTS.students.columns.student_link.permission, "manage_students");
   assert.deepEqual(normalizeColumns(REPORTS.students, ["student_name", "student_link"], new Set(["manage_students", "feature:links"])), ["student_name", "student_link"]);

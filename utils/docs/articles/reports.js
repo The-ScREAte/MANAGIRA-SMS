@@ -141,6 +141,7 @@ module.exports = [
           "<strong>Open PDF</strong> opens the report card that was sent. Printing a report card appears as <strong>Printed</strong>, not as a problem.",
           "The school's activity log also has one line for each print, post and send, with who did it and how many students.",
           "A teacher sees the history of their own classes only.",
+          "<strong>Trace in Report Builder</strong> (top right, for staff with Report Builder) opens the same events as a report you can filter, sort, save and export: " + link("report-builder", "Report builder: build a report") + ". It starts on the class, term and batch you were looking at.",
         ],
       },
     ],
@@ -893,11 +894,14 @@ module.exports = [
         table: [
           ["Group", "Reports"],
           ["Students", "Students (and custom form answers), Admissions &amp; enrollment, Assessments, Merit sheet, Attendance (and lunch)"],
-          ["Parents &amp; messages", "Parents &amp; guardians, Parent messages, Messages sent"],
+          ["Parents &amp; messages", "Parents &amp; guardians, Parent messages, Messages sent, Report card history"],
           ["School", "Staff, Fees &amp; payments, Announcements &amp; events, Activity log"],
           ["Transportation", "Riders &amp; requests, Trips &amp; reports, Buses, drivers &amp; routes"],
         ],
         note: "You see only the reports your permissions allow. A teacher's list has no fees or parent messages, for example.",
+        list: [
+          "<strong>Report card history</strong> (needs Terminal Reports) has one row for each student and each time a report card or transcript was printed, posted, sent by email, text or WhatsApp, or sent again: the class, term, channel, result, why it failed, who did it, when, and whether the link was protected with a code. It never shows the link or the code. Recipients show hidden (j***@school.org, ••••1234); the full address or number needs Mail Room. <strong>Delivery summary</strong> counts, for each class and term, how many students were posted, sent, failed, pending or not yet sent. <strong>Open history</strong> on a row opens the same batch in Reports, Terminal reports, History. A teacher sees only their own classes.",
+        ],
       },
       {
         title: "Steps 1 and 2: choose the report and columns",

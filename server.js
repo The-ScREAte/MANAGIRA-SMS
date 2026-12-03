@@ -1288,7 +1288,7 @@ app.get("/r/:code", async (req, res) => {
     if (!target) return res.status(404).send("This link has expired or doesn't exist. Sign in to Managira to see your school's documents.");
     // A stored file (a report card sent to a parent) opens through a link that works for a few
     // minutes: storage itself is private (utils/storedFiles.js).
-    const link = await require("./utils/storedFiles").signedUrl(target, { seconds: 600 });
+    const link = await require("./utils/storedFiles").signedUrl(target, { seconds: 600, downloadName: await require("./utils/reportLinkCodes").downloadNameFor(db, target) || null });
     if (!link) return res.status(404).send("This link has expired or doesn't exist. Sign in to Managira to see your school's documents.");
     res.set("Referrer-Policy", "no-referrer");
     return res.redirect(302, link);
