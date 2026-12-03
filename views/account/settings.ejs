@@ -6443,10 +6443,38 @@
           }
         }
 
+        // On a phone the open menu hangs from the Menu bar. Its place is read from the bar at the moment it
+        // opens (and again while it is open and the page moves or resizes), so a layout that shifted after
+        // the page loaded can never leave a gap above the list.
+        function placeNavUnderBar() {
+          if (!navPanel || !navHeader) return;
+          if (window.innerWidth > 900) {
+            ["top", "left", "width"].forEach((name) => navPanel.style.removeProperty(name));
+            return;
+          }
+          const box = navHeader.getBoundingClientRect();
+          navPanel.style.setProperty("top", Math.max(0, Math.round(box.bottom)) + "px", "important");
+          navPanel.style.setProperty("left", Math.round(box.left) + "px", "important");
+          navPanel.style.setProperty("width", Math.round(box.width) + "px", "important");
+        }
+        let navPlaceFrame = 0;
+        function placeNavSoon() {
+          if (navPlaceFrame || !navPanel || !navPanel.classList.contains("open")) return;
+          navPlaceFrame = requestAnimationFrame(() => { navPlaceFrame = 0; placeNavUnderBar(); });
+        }
+        if (!window.__settingsNavPlaceBound) {
+          window.__settingsNavPlaceBound = true;
+          window.addEventListener("scroll", placeNavSoon, { passive: true, capture: true });
+          window.addEventListener("resize", placeNavSoon, { passive: true });
+          if (window.visualViewport) window.visualViewport.addEventListener("resize", placeNavSoon, { passive: true });
+        }
+
         function setNavOpen(isOpen) {
           if (!navPanel) return;
+          if (isOpen) placeNavUnderBar();
           navPanel.classList.toggle("open", isOpen);
           if (navHeader) navHeader.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          if (isOpen) requestAnimationFrame(placeNavUnderBar);
         }
 
         function openNav() {

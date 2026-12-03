@@ -18,7 +18,7 @@
         </video>
       <% } else { %>
         <% if (withBlur) { %><img class="sw-slide__backdrop" src="<%= publicImageUrl(s.url, { public: true }) %>" alt="" aria-hidden="true"<%= i === 0 ? '' : ' loading="lazy"' %>><% } %>
-        <img class="sw-slide__img" src="<%= publicImageUrl(s.url, { public: true }) %>" alt="<%= s.caption || site.school.name %>"<%- i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' %>>
+        <img class="sw-slide__img" src="<%= publicImageUrl(s.url, { public: true }) %>" alt="<%= s.caption || site.school.name %>"<%- i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' %> decoding="async">
       <% } %>
       <% if (s.caption && variant !== 'fill') { %><figcaption class="sw-slide__caption"><%= s.caption %></figcaption><% } %>
     </figure>

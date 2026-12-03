@@ -47,7 +47,7 @@ const sendEmploymentApplicantConfirmationEmail = async ({
     sendEmailInBackground(
         {
             to: applicantEmail,
-            subject: `Application received: ${jobTitle}`,
+            subject: `We received your application for ${jobTitle}`,
             html: applicantConfirmationHtml,
         },
         'Employment Applicant Confirmation Email'
@@ -84,7 +84,7 @@ const sendEmploymentInternalAlertEmail = async ({
     sendEmailInBackground(
         {
             to: alertRecipient,
-            subject: oneLine(`New application: ${selectedJob.title}`),
+            subject: oneLine(`New application for ${selectedJob.title}`),
             html: internalAlertHtml,
         },
         'Employment New Application Alert Email'
@@ -593,7 +593,7 @@ const legalController = {
 
             if (emailAllowance(email)) sendEmailInBackground({
                 to: email,
-                subject: `Support ticket #${threadId} received`,
+                subject: `We received your support request (number ${threadId})`,
                 html,
             }, 'Legal Help Confirmation Email');
 
@@ -915,7 +915,7 @@ const legalController = {
 
             if (emailAllowance(email)) sendEmailInBackground({
                 to: email,
-                subject: `Demo request received (#${threadId})`,
+                subject: `We received your demo request (number ${threadId})`,
                 html,
             }, 'Demo Request Confirmation Email');
 
@@ -946,7 +946,7 @@ const legalController = {
 
                 sendEmailInBackground({
                     to: demoAlertRecipient,
-                    subject: oneLine(`Demo request: ${organization || name} (#${threadId})`),
+                    subject: oneLine(`New demo request from ${organization || name} (number ${threadId})`),
                     html: internalDemoAlertHtml,
                 }, 'Demo Request Internal Alert Email');
             }

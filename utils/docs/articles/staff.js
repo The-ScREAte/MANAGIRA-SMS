@@ -20,20 +20,20 @@ module.exports = [
         caption: "Management › Users / Employees: everyone on your staff, with their role and last sign-in.",
         steps: [
           ["Go to <strong>Management › Users / Employees</strong>."],
-          ["Read the columns: <strong>Status</strong>, <strong>Name</strong>, <strong>Email</strong>, <strong>Role</strong>, <strong>Last sign-in</strong>, <strong>Classes</strong> and <strong>Subjects</strong>. Select a column heading to sort by it. When your school uses single sign-on, a <strong>Sign-in</strong> column says how each person signs in."],
+          ["Read the columns: <strong>Name</strong> (with their email), <strong>Role</strong>, <strong>Classes</strong>, <strong>Subjects</strong>, <strong>Status</strong> (with their last sign-in) and, when your school uses single sign-on, <strong>Signs in with</strong>. <strong>Classes</strong> and <strong>Subjects</strong> show a count; select one to see the list under that person. Only one person's list is open at a time, and <strong>Esc</strong> closes it. On a phone each person is a small card with the same Role, Status, Classes and Subjects. The list is in name order. The <strong>⋯</strong> button at the end of a row has <em>View details</em> and <em>Edit user</em>."],
         ],
         list: [
           "<strong>Active</strong> means they have signed in. <strong>Invite sent</strong> means the invitation hasn't been used yet. <strong>On hold</strong> and <strong>Removed</strong> can't sign in.",
           "The list shows 20 people at a time. Use the page bar under it: <strong>Rows per page</strong> (10, 20, 50, 100 or 200), the range, and the arrows.",
-          "Select anyone's row to open their card on the right with their email, role, title, how they sign in, last sign-in and classes.",
+          "Select anyone's row to open their card on the right with their email, role, title, how they sign in, last sign-in, classes with subjects and what they can do. The card loads when you open it, so the list stays quick even for a large school.",
         ],
         note: "Teachers and supervisors don't have this page. They see only their own classes and the staff they share them with, from the header search.",
       },
       {
         title: "Find someone: filters",
         steps: [
-          ["Select <strong>Filters</strong> at the top right of the page."],
-          ["Search by <strong>Name</strong> or <strong>Email</strong>, or narrow the list by <strong>Status</strong> (<em>Current users</em>, <em>Active</em>, <em>Invite sent</em>, <em>On hold</em> or <em>Removed (disabled)</em>), <strong>Role</strong>, <strong>Permission</strong>, and <strong>Last sign-in</strong> dates (or <strong>Never signed in</strong>). A line at the bottom says how many people match.", "staff-filters-zoom.webp", "Filters can be combined. Clear puts everyone back."],
+          ["Use the row of filters above the list (on a phone, select <strong>Filters</strong> next to <strong>Search</strong>). Type in <strong>Search</strong> to find a name or email; the list updates as you type."],
+          ["Narrow the list by <strong>Role</strong>, <strong>Status</strong> (<em>Current users</em>, <em>Active</em>, <em>Invite sent</em>, <em>On hold</em> or <em>Removed</em>), <strong>Class</strong> and, when your school uses single sign-on, <strong>Signs in with</strong>. <strong>More filters</strong> adds <strong>Permission</strong> and <strong>Last sign-in</strong> dates (or <strong>Never signed in</strong>). A line above the list says how many people match.", "staff-filters-zoom.webp", "Filters can be combined. Clear puts everyone back."],
           "Select <strong>Clear</strong> to see everyone again.",
         ],
         tip: "To find who can do something, choose it under <strong>Permission</strong>. For example, pick <strong>Mark Attendance</strong> to see everyone who can take attendance.",

@@ -13,4 +13,4 @@
   const photoUrl = locals.signed ? publicImageUrl(src) : publicImageUrl(src, { public: true });
   const loadAttr = locals.lazy === false ? (locals.priority ? ' fetchpriority="high"' : '') : ' loading="lazy"';
 %>
-<% if (!site.wholePhotos) { %><img class="<%= locals.cls || '' %>" src="<%= photoUrl %>" alt="<%= alt %>"<%- loadAttr %>><% } else { %><span class="sw-photo <%= locals.cls || '' %>" data-sw-photo="<%= locals.fit || 'photo' %>"><img class="sw-photo__blur" src="<%= photoUrl %>" alt="" aria-hidden="true" loading="lazy" decoding="async"><img class="sw-photo__img" src="<%= photoUrl %>" alt="<%= alt %>"<%- loadAttr %> decoding="async"></span><% } %>
+<% if (!site.wholePhotos) { %><img class="<%= locals.cls || '' %>" src="<%= photoUrl %>" alt="<%= alt %>"<%- loadAttr %> decoding="async"><% } else { %><span class="sw-photo <%= locals.cls || '' %>" data-sw-photo="<%= locals.fit || 'photo' %>"><img class="sw-photo__blur" src="<%= photoUrl %>" alt="" aria-hidden="true" loading="lazy" decoding="async"><img class="sw-photo__img" src="<%= photoUrl %>" alt="<%= alt %>"<%- loadAttr %> decoding="async"></span><% } %>

@@ -393,6 +393,7 @@ const transcriptController = (db) => ({
             const schoolName = String(organization.organization_name || '').trim();
             const emailHtml = renderCleanEmail({
                 title: 'Official transcript',
+                security: "This transcript is confidential and meant only for the person it was sent to. We never ask for your password by email.",
                 greeting: 'Hello,',
                 paragraphs: [
                     `${schoolName ? escapeHtml(schoolName) : 'The school'} has sent you the official transcript for <strong>${escapeHtml(studentFullName)}</strong>. It is attached as a PDF.`,

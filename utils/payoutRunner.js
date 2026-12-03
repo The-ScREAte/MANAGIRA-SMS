@@ -69,10 +69,11 @@ async function scheduleAfterFailure(dbClient, payoutRow, org, message) {
     await sendEmailSafely(
       {
         to: org.email,
-        subject: oneLine(`Scheduled payment didn't go through: ${payoutRow.name}`),
+        subject: oneLine(`Your scheduled payment to ${payoutRow.name} didn't go through`),
         html: renderCleanEmail({
           organizationId: payoutRow.organization_id,
           title: "A scheduled payment didn't go through",
+          security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
           greeting: "Hello,",
           paragraphs: [
             `We tried three times to make the scheduled payment “${escapeHtml(payoutRow.name)}” with your saved card, and it didn't go through.`,
@@ -338,6 +339,7 @@ async function sendPayoutReceiptEmail(org, payoutRow, card) {
   const html = renderCleanEmail({
     organizationId: payoutRow.organization_id,
     title: `Payment from ${school}`,
+    security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
     greeting: String(payoutRow.recipient_name || "").trim() ? `Hi ${escapeHtml(String(payoutRow.recipient_name).trim())},` : "Hello,",
     paragraphs: [`${escapeHtml(school)} sent you a payment.`],
     details: [

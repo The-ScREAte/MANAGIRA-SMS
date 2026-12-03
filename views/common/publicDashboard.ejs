@@ -151,8 +151,8 @@
     <% if (shouldLoadPublicGoogleFont) { %>
       <link href="https://fonts.googleapis.com/css2?family=<%= normalizedPublicFont %>:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
     <% } %>
-    <%# Article formatting comes from another site: loaded without holding up the page (it styles text further down). %>
-    <% if (site.articles.length) { %><link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" media="print" data-async-css /><noscript><link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" /></noscript>
+    <%# Article formatting (Quill's ql- classes) comes from another site: loaded only when an article uses it, and without holding up the page. %>
+    <% if (site.articles.some((a) => /\bql-/.test(String(a.html || '')))) { %><link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" media="print" data-async-css /><noscript><link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" /></noscript>
     <script nonce="<%= locals.cspNonce || '' %>">(function(){document.querySelectorAll('link[data-async-css]').forEach(function(l){if(l.sheet)l.media='all';else l.addEventListener('load',function(){l.media='all';});});})();</script><% } %>
     <% if (['classic', 'editorial', 'story'].includes(site.layout)) { %><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;900&display=swap" /><% } %>
     <link rel="stylesheet" href="<%= assetUrl('/css/school-website.css') %>" />

@@ -8,6 +8,7 @@
 const PUBLIC_BASE = (process.env.BASE_URL_PRODUCTION || process.env.BASE_URL || "https://managira.com").replace(/\/+$/, "");
 const LOGO_URL = `${PUBLIC_BASE}/images/managira-logo-sm.png`;
 const HELP_URL = `${PUBLIC_BASE}/legal/user-documentation`;
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || "support@managira.com";
 const UNSUBSCRIBE_SLOT = "<!--managira:unsubscribe-->";
 
 const COLORS = {
@@ -100,7 +101,7 @@ function buttonHtml(cta, showLink) {
   const text = String(cta?.text || "").trim();
   if (!url || !text) return "";
   const fallback = showLink
-    ? `<p class="t-muted" style="margin:0 0 16px;font-size:13px;line-height:1.5;color:${COLORS.muted};">If the button doesn't work, copy this link into your browser:<br><a href="${url}" style="color:${COLORS.brand};word-break:break-all;">${escapeHtml(url)}</a></p>`
+    ? `<p class="t-muted" style="margin:0 0 16px;font-size:13px;line-height:1.5;color:${COLORS.muted};">This button opens the address below. You can also copy it into your browser:<br><a href="${url}" style="color:${COLORS.brand};word-break:break-all;">${escapeHtml(url)}</a></p>`
     : "";
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;">
       <tr><td align="center" bgcolor="${COLORS.brand}" style="border-radius:8px;background:${COLORS.brand};">
@@ -113,14 +114,14 @@ function brandHtml({ schoolName, schoolLogoUrl }) {
   const name = String(schoolName || "").trim();
   if (name) {
     const logo = /^https:\/\//i.test(String(schoolLogoUrl || ""))
-      ? `<td valign="middle" style="padding-right:10px;"><img src="${safeUrl(schoolLogoUrl)}" alt="" width="32" height="32" style="display:block;width:32px;height:32px;border:0;border-radius:6px;object-fit:contain;"></td>`
+      ? `<td valign="middle" style="padding-right:10px;"><img src="${safeUrl(schoolLogoUrl)}" alt="${escapeHtml(name)} logo" width="32" height="32" style="display:block;width:32px;height:32px;border:0;border-radius:6px;object-fit:contain;"></td>`
       : "";
     return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${logo}
       <td valign="middle" class="t-strong" style="font-family:${FONT};font-size:16px;font-weight:700;line-height:1.3;color:${COLORS.heading};">${escapeHtml(name)}</td>
     </tr></table>`;
   }
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td valign="middle" style="padding-right:10px;"><img src="${LOGO_URL}" alt="" width="28" height="28" style="display:block;width:28px;height:28px;border:0;"></td>
+      <td valign="middle" style="padding-right:10px;"><img src="${LOGO_URL}" alt="Managira" width="28" height="28" style="display:block;width:28px;height:28px;border:0;"></td>
       <td valign="middle" class="t-strong" style="font-family:${FONT};font-size:17px;font-weight:700;letter-spacing:-0.01em;line-height:1.3;color:${COLORS.heading};">Managira</td>
     </tr></table>`;
 }
@@ -138,7 +139,8 @@ function footerHtml({ schoolName, schoolWebsiteUrl, schoolWebsiteHost, reason, y
     const label = String(schoolWebsiteHost || "").trim() || websiteUrl.replace(/^https?:\/\//i, "").replace(/\/$/, "");
     lines.push(`<a href="${websiteUrl}" target="_blank" rel="noopener" style="color:${COLORS.muted};text-decoration:underline;">${escapeHtml(label)}</a>`);
   }
-  if (reason) lines.push(escapeHtml(reason));
+  lines.push(escapeHtml(reason || (name ? `You received this email because you have an account at ${name} on Managira.` : "You received this email because you have an account with Managira.")));
+  lines.push(`Questions? Write to <a href="mailto:${SUPPORT_EMAIL}" style="color:${COLORS.muted};text-decoration:underline;">${SUPPORT_EMAIL}</a>. Managira staff never ask for your password or card number by email.`);
   const text = lines
     .map((line) => `<p class="t-muted" style="margin:0 0 6px;font-size:12px;line-height:1.6;color:${COLORS.muted};">${line}</p>`)
     .join("");
@@ -161,8 +163,9 @@ function renderModernEmail({
   paragraphs = [],
   details = [],
   cta = null,
-  showLink = false,
+  showLink = true,
   note = "",
+  security = "",
   signoff = "",
   preheader = "",
   schoolName = "",
@@ -199,6 +202,7 @@ function renderModernEmail({
     detailsHtml(details),
     buttonHtml(button, showLink),
     note ? `<p class="t-muted" style="margin:0 0 12px;font-size:13px;line-height:1.6;color:${COLORS.muted};">${note}</p>` : "",
+    security ? `<p class="t-muted bg-soft" style="margin:0 0 12px;padding:12px 14px;font-size:13px;line-height:1.6;color:${COLORS.muted};background:${COLORS.soft};border:1px solid ${COLORS.softBorder};border-radius:8px;">${security}</p>` : "",
     signoff ? `<p class="t-body" style="margin:20px 0 0;font-size:15px;line-height:1.6;color:${COLORS.body};">${escapeHtml(signoff).replace(/\n/g, "<br>")}</p>` : "",
   ].join("");
 

@@ -95,7 +95,7 @@ async function askToSign(organizationId, agreementId, familyIds) {
     for (const r of list) {
       await sendEmailSafely({
         to: r.email,
-        subject: `Please review and sign: ${a.title}`,
+        subject: `Please review and sign ${a.title}`,
         html: renderCleanEmail({
           title: a.title,
           greeting: r.first_name ? `Hi ${escapeHtml(r.first_name)},` : "Hello,",

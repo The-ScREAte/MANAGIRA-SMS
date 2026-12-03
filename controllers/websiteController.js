@@ -147,7 +147,7 @@ module.exports = {
       sendEmailInBackground({
         to: toEmail,
         replyTo: fromEmail || undefined,
-        subject: `Website message from ${name}${subject ? `: ${subject}` : ""}`.slice(0, 150),
+        subject: (subject ? `Website message from ${name} about ${subject}` : `Website message from ${name}`).slice(0, 150),
         html: renderCleanEmail({
           title: "New message from your website",
           // What the visitor typed is shown as text, never as part of the email's markup.

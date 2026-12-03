@@ -272,6 +272,11 @@ async function sendGuardianMessages(dbClient, organizationId, options) {
           showTitle: Boolean(subjectText),
           greeting: emailGreeting(recipient.guardianName, message),
           paragraphs: messageParagraphs(message),
+          security: /\bCode:\s*\S+/.test(message)
+            ? "This message includes the code for its link. Use it only on the page the link opens, and don't share it."
+            : /You will need a code to open it/i.test(message)
+            ? `The link in this message needs a code. ${safeString(schoolName) || "Your school"} will share it with you separately. Never give the code to anyone else.`
+            : "This message is from your school, sent through Managira. We never ask for your password or card number by email.",
           schoolName: safeString(schoolName),
           organizationId,
         });

@@ -468,6 +468,28 @@ module.exports = (db) => {
     router.post("/school-roles/:roleId(\\d+)", isAuthenticated, staffForm, express.json({ limit: "64kb" }), schoolRoleRoutes.update);
     router.post("/school-roles/:roleId(\\d+)/remove", isAuthenticated, staffForm, schoolRoleRoutes.remove);
   }
+  // A staff change makes the list's short-lived copy stale: drop it once the answer is out.
+  router.use(["/createEmployee", "/modifyEmployee", "/deleteEmployee", "/enableEmployee", "/toggleHoldEmployee", "/setMainEmployee", "/school-roles"], (req, res, next) => {
+    if (req.method === "POST" && req.session && req.session.organizationId) {
+      const org = req.session.organizationId;
+      res.on("finish", () => require("../utils/staffDirectory").forget(org));
+    }
+    next();
+  });
+  router.get(
+    "/manageEmployees/list.json",
+    checkFeatureAccess,
+    isAuthenticated,
+    requirePermission(PERMISSIONS.MANAGE_EMPLOYEES),
+    (req, res) => commonController.manageEmployeesList(req, res, db)
+  );
+  router.get(
+    "/manageEmployees/person.json",
+    checkFeatureAccess,
+    isAuthenticated,
+    requirePermission(PERMISSIONS.MANAGE_EMPLOYEES),
+    (req, res) => commonController.manageEmployeePerson(req, res, db)
+  );
   router.get(
     "/manageEmployees",
     checkFeatureAccess,

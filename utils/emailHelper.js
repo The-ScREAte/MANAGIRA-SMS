@@ -493,6 +493,25 @@ function modernLook({ organizationId = null, hubId = null } = {}) {
   }
 }
 
+// Subjects stay plain: no emoji, brackets, "Action required" or exclamation marks, and never
+// all capitals (filters score these as spam). Callers should write good subjects; this is the net.
+function cleanSubject(value) {
+  let subject = String(value == null ? "" : value)
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "")
+    .replace(/[\[\]{}]/g, "")
+    .replace(/^\s*(action required|urgent|important)\s*[:\-–]\s*/i, "")
+    .replace(/!+/g, ".")
+    .replace(/\.\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const letters = subject.replace(/[^A-Za-z]/g, "");
+  if (letters.length > 6 && letters === letters.toUpperCase()) {
+    subject = subject.charAt(0).toUpperCase() + subject.slice(1).toLowerCase();
+  }
+  return subject.slice(0, 200);
+}
+
 function renderCleanEmail(options = {}) {
   return modernLook(options) ? renderModernEmail(options) : renderClassicEmail(options);
 }
@@ -881,6 +900,7 @@ async function sendEmailSafely(mailOptions, context = "Email") {
       if (!text && html) text = htmlToPlainText(html);
       return {
         ...restOptions,
+        ...(restOptions.subject ? { subject: cleanSubject(restOptions.subject) } : {}),
         from,
         ...(replyTo ? { replyTo } : {}),
         to: recipient,
@@ -980,6 +1000,7 @@ module.exports = {
   sendEmailSafely,
   sendEmailInBackground,
   renderCleanEmail,
+  cleanSubject,
   modernLook,
   htmlToPlainText,
   escapeHtml,

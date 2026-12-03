@@ -340,6 +340,7 @@ async function sendUpcomingInvoiceNotification({
 
   const html = renderCleanEmail({
     title: 'Your next invoice',
+    security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
     greeting: hiName(firstName),
     paragraphs: [
       `Your next Managira payment for <strong>${escapeHtml(organizationName || 'your school')}</strong> is coming up. We'll charge your saved card on ${escapeHtml(usDate(chargeDate) || 'the due date')}. You don't need to do anything.`,
@@ -528,6 +529,7 @@ async function sendRenewalFailureNotification({
     : `${retryOn ? `We'll try again on ${escapeHtml(retryOn)}. ` : ''}To avoid any interruption, check or update your card in Billing &amp; Plan.`;
   const html = renderCleanEmail({
     title: "Your payment didn't go through",
+    security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
     greeting: hiName(firstName),
     paragraphs: [
       `We couldn't charge ${price} to your saved card for the Managira plan for <strong>${school}</strong>.${cardMessage ? ` ${escapeHtml(cardMessage)}` : ''}`,

@@ -1378,8 +1378,9 @@ async function recordInvoice(db, hubId, mode, inv) {
     await db.query('UPDATE hub_billing_invoices SET notified_paid = TRUE WHERE stripe_invoice_id = $1', [inv.id]);
     await logHub(db, hubId, 'BILLING_PAID', `Payment of ${money(row.amount_paid, row.currency)} received${row.number ? ` (invoice ${row.number})` : ''}`);
     await emailBilling(db, hubId, (hub) => ({
-      subject: `Payment received: ${money(row.amount_paid, row.currency)} for ${hub.hub_name}`,
+      subject: `We received ${money(row.amount_paid, row.currency)} for ${hub.hub_name}`,
       title: 'Payment received',
+      security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
       paragraphs: [`Thank you. We received your payment for ${esc(hub.hub_name)}.`],
       details: [
         { label: 'Amount', value: esc(money(row.amount_paid, row.currency)) },
@@ -1395,6 +1396,7 @@ async function recordInvoice(db, hubId, mode, inv) {
     await emailBilling(db, hubId, (hub) => ({
       subject: `Payment for ${hub.hub_name} didn't go through`,
       title: 'Your payment didn’t go through',
+      security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
       paragraphs: [
         `We couldn’t charge the card on file for ${esc(hub.hub_name)}’s bill of ${esc(money(row.amount_due, row.currency))}.`,
         `${row.hosted_invoice_url ? 'You can pay the bill with the button below, or add a new card on your hub’s Billing page.' : 'You can add a new card on your hub’s Billing page.'} We’ll also try the card again automatically.`,
@@ -1453,6 +1455,7 @@ async function emailBilling(db, hubId, build, { to, sender } = {}) {
           details: m.details || [],
           cta: m.cta || null,
           note: m.note || '',
+          security: m.security || '',
         }),
       }, 'Hub billing');
     });
@@ -1495,8 +1498,9 @@ async function sendSetupLink(db, hubId, { baseUrl, to, by = 'Managira' } = {}) {
   // The scheduled reminders (by: 'Reminder') come from the reminders address.
   const reminder = by === 'Reminder';
   const sent = await emailBilling(db, hubId, (hub) => ({
-    subject: `${reminder ? 'Reminder: add' : 'Add'} a payment card for ${hub.hub_name}`,
+    subject: `Add a payment card for ${hub.hub_name}`,
     title: 'Add your payment card',
+    security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
     paragraphs: [
       `${esc(hub.hub_name)}’s hub on Managira is ready. Add the card to use for its bills on Stripe’s secure page.`,
       'The card is charged only on the dates in your agreement, and every charge shows on your hub’s Billing page.',
@@ -1539,6 +1543,7 @@ async function requestCharge(db, hubId, fields, { baseUrl, by = 'Managira' } = {
   await emailBilling(db, hubId, (hub) => ({
     subject: `A new charge for ${hub.hub_name} needs approval`,
     title: 'A new charge needs your approval',
+    security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
     paragraphs: [
       `Managira added a charge to ${esc(hub.hub_name)}’s bill. Nothing is charged until someone in your hub approves it.`,
     ],

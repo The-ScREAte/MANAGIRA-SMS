@@ -352,6 +352,17 @@ module.exports = [
         note: "Emails needed for security, billing or an action someone took can't be turned off. Your school can also lock a choice, shown as <strong>Set by your school</strong>. See " + link("notifications-and-alerts", "Choose your notifications and alerts") + ".",
       },
       {
+        title: "How to tell a real Managira email",
+        list: [
+          "The subject says plainly what the email is, such as \"Your Managira sign-in code\" or \"Reset your Managira password\". It never shouts, uses emoji or says \"Action required\".",
+          "It comes from a managira.com address, from \"Managira\" or \"<school> via Managira\", and greets you by first name.",
+          "It has one button, and the full link is written out under it. Every link goes to managira.com or to your school's own site, never to a shortened link.",
+          "Sign-in codes are never to be shared: Managira never asks for a code, a password or a card number by phone, text or email.",
+          "A report card link that needs a code says so, and the school shares the code separately unless it chose to include it.",
+        ],
+        note: "If an email looks wrong, don't click it. Sign in at managira.com directly, or write to support@managira.com.",
+      },
+      {
         title: "When an email doesn't arrive",
         text: "A manager sees bounced addresses in <strong>Management › Email issues</strong>. See " + link("email-issues", "Fix emails that didn't arrive") + ".",
       },

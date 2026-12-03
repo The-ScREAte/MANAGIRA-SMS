@@ -149,6 +149,7 @@ async function sendHoldNotificationEmail(toEmail, orgName, { organizationId = nu
   const html = renderCleanEmail({
     organizationId,
     title: "Your school's account is on hold",
+    security: "We never ask for your card number or password by email. Update billing only after signing in at managira.com.",
     greeting: String(firstName || "").trim() ? `Hi ${escapeHtml(String(firstName).trim())},` : "Hello,",
     paragraphs: hub
       ? [

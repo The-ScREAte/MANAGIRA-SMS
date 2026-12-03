@@ -118,7 +118,7 @@ body[data-page="publicDashboard"] .sw-site { margin-top: 32px; }
 
 .sw-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 20px; }
 .sw-card { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--sw-radius); background: var(--sw-paper); border: 1px solid var(--sw-line); transition: transform .2s, box-shadow .2s; }
-.sw-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(15, 23, 42, .1); }
+.sw-card:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(15, 23, 42, .1); }
 .sw-card__media { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
 .sw-card__media--blank { display: block; aspect-ratio: auto; height: 6px; background: var(--sw-accent); }
 .sw-card__body { padding: 18px 20px 20px; }
@@ -139,7 +139,7 @@ body[data-page="publicDashboard"] .sw-site { margin-top: 32px; }
 .sw-gallery__item { margin: 0; display: grid; gap: 8px; }
 .sw-gallery__open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; border-radius: 12px; }
 .sw-gallery__open img { width: 100%; height: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .4s ease; }
-.sw-gallery__open:hover img { transform: scale(1.04); }
+.sw-gallery__open:hover img { transform: scale(1.03); }
 .sw-gallery__item figcaption { font-size: .9rem; color: var(--sw-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 .sw-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
@@ -407,7 +407,7 @@ body[data-page="publicDashboard"] .sw-site { margin-top: 32px; }
    5. CAMPUS — side navigation with school details
    ========================================================= */
 .sw-site--campus { --sw-max: 1080px; }
-body[data-page="publicDashboard"][data-sw-layout="campus"] .sticky-nav { display: none !important; }
+@media (min-width: 769px) { body[data-page="publicDashboard"][data-sw-layout="campus"] .sticky-nav { display: none !important; } }
 body[data-page="publicDashboard"][data-sw-layout="campus"] .sw-site { margin-top: -16px; }
 .sw-campus { display: grid; grid-template-columns: 290px minmax(0, 1fr); min-height: 100vh; }
 .sw-campus__side { position: sticky; top: 68px; align-self: start; height: calc(100vh - 68px); overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 30px 24px; background: #14181f; color: rgba(255,255,255,.82); border-top: 4px solid var(--sw-accent); }
@@ -644,7 +644,7 @@ body[data-page="publicDashboard"] .alert-success { max-width: 1240px; margin: 12
    tiles, a stats band over a photo, photo tiles for programs, one quote at
    a time, a closing call over a photo, and the rich footer.
    ===================================================================== */
-body[data-sw-layout="academy"] header#top-header .sticky-nav { display: none !important; }
+@media (min-width: 769px) { body[data-sw-layout="academy"] header#top-header .sticky-nav { display: none !important; } }
 body[data-page="publicDashboard"] .sw-site--academy { margin-top: 0; }
 /* The page leaves 84px for a 71px header: the announcement bar sits flush under it. */
 @media (min-width: 769px) { body[data-page="publicDashboard"] .sw-site--academy { margin-top: -13px; } }
@@ -708,7 +708,7 @@ body[data-page="publicDashboard"] .sw-site--academy { margin-top: 0; }
 .sw-site--academy .sw-program { position: relative; overflow: hidden; border: 0; border-radius: var(--sw-radius); min-height: 320px; background: var(--sw-accent-deep); box-shadow: none; }
 .sw-site--academy .sw-program .sw-card__media { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; transition: transform .5s ease; }
 .sw-site--academy .sw-program .sw-card__media--blank { background: linear-gradient(135deg, var(--sw-accent), var(--sw-accent-deep)); }
-.sw-site--academy .sw-program:hover .sw-card__media { transform: scale(1.04); }
+.sw-site--academy .sw-program:hover .sw-card__media { transform: scale(1.03); }
 .sw-site--academy .sw-program .sw-card__body { position: absolute; inset: auto 0 0 0; padding: 60px 20px 20px; background: linear-gradient(transparent, rgba(0,0,0,.78)); }
 .sw-site--academy .sw-program h3 { color: #fff; font-size: 1.2rem; }
 .sw-site--academy .sw-program p { color: rgba(255,255,255,.88); font-size: .92rem; margin-top: 4px; }
@@ -895,3 +895,14 @@ body[data-sw-layout="academy"] header#top-header .header-mobile-left .siteName {
 /* Forms from the Custom editor (feature public_forms): one quiet strip of buttons above the footer. */
 .sw-forms { margin-top: clamp(24px, 4vw, 40px); }
 .sw-forms__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+
+/* Designs with their own menu (Academy and the 3D designs): the site header holds only Sign in, so on
+   wide screens it is a slim bar instead of a tall, mostly empty one; the page and the sticky menu follow it. */
+@media (min-width: 769px) {
+  body[data-sw-layout="academy"], body[data-sw-layout="glide"], body[data-sw-layout="prism"],
+  body[data-sw-layout="panorama"], body[data-sw-layout="orbit"] { --header-height: 40px; --sw-sticky-top: 40px; }
+  body:is([data-sw-layout="academy"], [data-sw-layout="glide"], [data-sw-layout="prism"], [data-sw-layout="panorama"], [data-sw-layout="orbit"]) header#top-header { min-height: 40px; height: 40px; }
+}
+@media (min-width: 769px) {
+  body[data-page="publicDashboard"] .sw-site--academy { margin-top: -19px; }
+}

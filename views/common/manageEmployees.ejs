@@ -1,567 +1,50 @@
 <head>
   <style>
-    :root {
-      --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --primary: var(--org-primary-color, #01535b);
-      --primary-hover: var(--org-primary-hover, #014a51);
-        --primary-hover-fill: color-mix(in srgb, var(--primary) 88%, white);
-      --text-primary: #1e293b;
-      --text-secondary: #64748b;
-      --border: #e2e8f0;
-      --bg-page: #f8fafc;
-      --bg-card: #ffffff;
-      --success: #059669;
-      --error: #dc2626;
-    }
-
-    body.manage-employees-page {
-      font-family: var(--font-family);
-      background: var(--bg-page);
-    }
-
-    .employees-page {
-      max-width: none;
-      margin: 0;
-      width: 100%;
-      box-sizing: border-box;
-      padding: 24px 24px 60px;
-    }
-
-    .page-header-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 16px;
-      margin-bottom: 24px;
-      background: white;
-      padding: 24px;
-      border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-      border: 1px solid var(--border);
-    }
-
-    .page-title {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .add-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      min-height: 30px;
-      padding: 5px 8px;
-      background: #fff;
-      color: var(--primary);
-      border: 2px solid var(--primary);
-      text-decoration: none;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 0.72rem;
-      cursor: pointer;
-      white-space: nowrap;
-      flex: 0 0 auto;
-      width: auto;
-      transition: none;
-    }
-
-    .add-btn:hover {
-      transform: none;
-      box-shadow: none;}
-
-    /* ---- Add Employee drawer (AJAX, same slide-in-from-right pattern
-       used by the Assessment Question Sets "Set Questions" panel) ---- */
-    .emp-modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(10, 20, 30, 0.55);
-      backdrop-filter: blur(3px);
-      display: none;
-      z-index: 10000;
-      animation: empFadeIn 0.2s ease;
-    }
-    .emp-modal-overlay.is-open {
-      display: flex;
-      align-items: stretch;
-      justify-content: flex-end;
-    }
-    .emp-modal {
-      position: relative;
-      width: 100%;
-      max-width: min(1040px, 100vw);
-      height: 100%;
-      min-height: 100%;
-      max-height: 100%;
-      background: linear-gradient(180deg, #f8fbff 0%, #eef4fa 100%);
-      display: flex;
-      flex-direction: column;
-      box-shadow: -8px 0 40px rgba(0, 0, 0, 0.18);
-      animation: empSlideInRight 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-      overflow: hidden;
-    }
-    @keyframes empSlideInRight {
-      from { transform: translateX(100%); opacity: 0; }
-      to   { transform: translateX(0);    opacity: 1; }
-    }
-    @keyframes empFadeIn {
-      from { opacity: 0; }
-      to   { opacity: 1; }
-    }
-    .emp-modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: calc(13px + env(safe-area-inset-top, 0px)) 18px 12px;
-      background: #fff;
-      border-bottom: 1px solid #e2e8f0;
-      flex-shrink: 0;
-      gap: 12px;
-    }
-    .emp-modal-header-left { display: flex; align-items: center; gap: 10px; }
-    .emp-modal-header-icon {
-      width: 34px;
-      height: 34px;
-      background: linear-gradient(135deg, var(--primary) 0%, #0a7a86 100%);
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 15px;
-      flex-shrink: 0;
-    }
-    .emp-modal-header h2 { margin: 0; font-size: 0.95rem; font-weight: 700; color: #0f2d32; }
-    .emp-modal-header p { margin: 0; font-size: 0.72rem; color: #64748b; }
-    .emp-modal-close {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      border: 1px solid #e2e8f0;
-      background: #fff;
-      color: #64748b;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.15s;
-      flex-shrink: 0;
-    }
-    
-    .emp-modal-body { flex: 1; position: relative; overflow: hidden; }
-    .emp-modal-iframe { width: 100%; height: 100%; border: none; display: block; }
-    .emp-modal-loading {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      color: #475569;
-      font-size: 0.85rem;
-    }
-    .emp-modal-spinner {
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(1, 83, 91, 0.25);
-      border-top-color: var(--primary);
-      border-radius: 50%;
-      animation: empSpin 0.7s linear infinite;
-      flex-shrink: 0;
-    }
-    @keyframes empSpin { to { transform: rotate(360deg); } }
-    @media (max-width: 500px) {
-      .emp-modal-overlay { padding: 0; }
-      .emp-modal { border-radius: 0; }
-    }
-
-    /* ---- Modify Employee drawer (AJAX, same slide-in-from-right pattern
-       as the Add Employee drawer above) ---- */
-    .mfe-modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(10, 20, 30, 0.55);
-      backdrop-filter: blur(3px);
-      display: none;
-      z-index: 10000;
-      animation: empFadeIn 0.2s ease;
-    }
-    .mfe-modal-overlay.is-open {
-      display: flex;
-      align-items: stretch;
-      justify-content: flex-end;
-    }
-    .mfe-modal {
-      position: relative;
-      width: 100%;
-      max-width: min(1040px, 100vw);
-      height: 100%;
-      min-height: 100%;
-      max-height: 100%;
-      background: linear-gradient(180deg, #f8fbff 0%, #eef4fa 100%);
-      display: flex;
-      flex-direction: column;
-      box-shadow: -8px 0 40px rgba(0, 0, 0, 0.18);
-      animation: empSlideInRight 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-      overflow: hidden;
-    }
-    .mfe-modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: calc(13px + env(safe-area-inset-top, 0px)) 18px 12px;
-      background: #fff;
-      border-bottom: 1px solid #e2e8f0;
-      flex-shrink: 0;
-      gap: 12px;
-    }
-    .mfe-modal-header-left { display: flex; align-items: center; gap: 10px; }
-    .mfe-modal-header-icon {
-      width: 34px;
-      height: 34px;
-      background: linear-gradient(135deg, var(--primary) 0%, #0a7a86 100%);
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 15px;
-      flex-shrink: 0;
-    }
-    .mfe-modal-header h2 { margin: 0; font-size: 0.95rem; font-weight: 700; color: #0f2d32; }
-    .mfe-modal-header p { margin: 0; font-size: 0.72rem; color: #64748b; }
-    .mfe-modal-close {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      border: 1px solid #e2e8f0;
-      background: #fff;
-      color: #64748b;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.15s;
-      flex-shrink: 0;
-    }
-    
-    .mfe-modal-body { flex: 1; position: relative; overflow: hidden; }
-    .mfe-modal-iframe { width: 100%; height: 100%; border: none; display: block; }
-    .mfe-modal-loading {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      color: #475569;
-      font-size: 0.85rem;
-    }
-    .mfe-modal-spinner {
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(1, 83, 91, 0.25);
-      border-top-color: var(--primary);
-      border-radius: 50%;
-      animation: empSpin 0.7s linear infinite;
-      flex-shrink: 0;
-    }
-    @media (max-width: 500px) {
-      .mfe-modal-overlay { padding: 0; }
-      .mfe-modal { border-radius: 0; }
-    }
-
-    .employees-table {
-      width: 100%;
-      background: var(--bg-card);
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-      padding: 12px;
-    }
-
-    .employees-table table {
-      width: 100%;
-      border-collapse: collapse;
-      background: white;
-      border-radius: 10px;
-      overflow: hidden;
-    }
-
-    .employees-table th,
-    .employees-table td {
-      padding: 16px 20px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .employees-table th {
-      background: #f8fafc;
-      font-weight: 600;
-      font-size: 0.8rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-secondary);
-    }
-
-    .employees-table td {
-      font-size: 0.95rem;
-      color: var(--text-primary);
-    }
-
-    
-
-    .employees-table tr:last-child td {
-      border-bottom: none;
-    }
-
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 0.8rem;
-      font-weight: 500;
-    }
-
-    .status-pending {
-      background: #fef3c7;
-      color: #d97706;
-    }
-
-    .status-active {
-      background: #d1fae5;
-      color: #059669;
-    }
-
-    .hold-badge {
-      background: #fee2e2;
-      color: #dc2626;
-      padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      margin-left: 8px;
-    }
-
-    .collapsible-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      background: #f3f4f6;
-      color: var(--text-primary);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    
-
-    .collapsible-btn .arrow {
-      transition: transform 0.2s;
-    }
-
-    .collapsible-content {
-      background: #f8fafc;
-      border-radius: 8px;
-      padding: 12px 16px;
-      margin-top: 8px;
-      font-size: 0.9rem;
-    }
-
-    .collapsible-content ul {
-      margin: 0;
-      padding-left: 20px;
-    }
-
-    .collapsible-content li {
-      padding: 4px 0;
-    }
-
-    @media (min-width: 901px) {
-      .collapsible-content {
-        margin-top: 0;
-      }
-    }
-
-    .modify-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 8px 16px;
-      background: var(--success);
-      color: white;
-      text-decoration: none;
-      border: none;
-      border-radius: 6px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      font-family: inherit;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .modify-link:hover {
-      transform: translateY(-1px);}
-
-    @media (max-width: 900px) {
-      .collapsible-btn {
-        display: inline-flex;
-      }
-
-      .employees-table table,
-      .employees-table thead,
-      .employees-table tbody,
-      .employees-table th,
-      .employees-table td,
-      .employees-table tr {
-        display: block;
-      }
-
-      .employees-table thead {
-        display: none;
-      }
-
-      .employees-table tr {
-        margin-bottom: 16px;
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 16px;
-        background: white;
-      }
-
-      .employees-table td {
-        padding: 8px 0;
-        border: none;
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-      }
-
-      .employees-table td::before {
-        content: attr(data-label);
-        font-weight: 600;
-        color: var(--text-secondary);
-        font-size: 0.8rem;
-        text-transform: uppercase;
-        min-width: 100px;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .employees-page {
-        padding: 14px 10px 40px;
-      }
-
-      .page-header-bar {
-        padding: 14px;
-        gap: 10px;
-      }
-
-      .page-title {
-        font-size: 1.15rem;
-      }
-
-      .modify-link {
-        padding: 7px 12px;
-        font-size: 0.8rem;
-      }
-    }
+    :root { --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body.manage-employees-page { font-family: var(--font-family); }
   </style>
-<% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
+  <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
 </head>
 <body class="manage-employees-page">
   <%- include('../partials/flash') %>
-  <link rel="stylesheet" href="/css/manage.css" />
-  <link rel="stylesheet" href="/css/peoplePanel.css" />
-  <script src="/js/manage.js" defer></script>
-  <div class="employees-page ws-root ws-employees">
-
+  <link rel="stylesheet" href="<%= assetUrl('/css/manage.css') %>" />
+  <link rel="stylesheet" href="<%= assetUrl('/css/peoplePanel.css') %>" />
+  <link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>" />
+  <link rel="stylesheet" href="<%= assetUrl('/css/staffList.css') %>" />
+  <script src="<%= assetUrl('/js/manage.js') %>" defer></script>
   <%
-    const _permOptions = (Array.isArray(locals.permissionOptions) ? permissionOptions : []).filter((p) => !p.parent && !p.retired);
-    const _mainPermKeys = new Set(_permOptions.map((p) => p.key));
-    const _roles = Array.from(new Set(employees.map((e) => e.role_name || e.account_type).filter(Boolean))).sort();
-    const _name = (e) => (typeof formatDisplayName === 'function' ? formatDisplayName(e) : [e.first_name, e.last_name].filter(Boolean).join(' ').trim());
-    const _isoDay = (v) => (v ? new Date(v).toISOString().slice(0, 10) : '');
-    const _fmtWhen = (v) => (v ? new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never');
-    // How each person signs in, the same as the login page offers them. The column shows only
-    // while the school's single sign-on is on.
     const _sso = locals.ssoProvider || null;
-    const _ssoName = _sso ? _sso.name : '';
-    const _ssoKind = _sso && _sso.protocol ? ` (${_sso.protocol})` : '';
-    const _signIn = (e) => (e.sign_in === 'sso' ? { short: _ssoName, long: `${_ssoName} (single sign-on${_sso && _sso.protocol ? `, ${_sso.protocol}` : ''})`, pill: 'ws-pill--brand' }
-      : e.sign_in === 'both' ? { short: `${_ssoName} or password`, long: `${_ssoName} or their Managira password (main manager)`, pill: 'ws-pill--green' }
-      : { short: 'Managira password', long: 'Managira password', pill: '' });
-    // Only what the side panel shows (never passwords or invite tokens).
-    const _panelData = employees.map((e) => ({
-      id: e.user_id,
-      name: _name(e),
-      first: e.first_name || '',
-      last: e.last_name || '',
-      email: e.email || '',
-      phone: e.phone_number || '',
-      role: e.role_name || e.account_type || '',
-      title: e.org_role_title || '',
-      status: e.status,
-      removed: Boolean(e.is_removed),
-      removedOn: e.removed_on ? new Date(e.removed_on).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
-      removedBy: e.removed_by_name || '',
-      owner: Boolean(e.is_owner),
-      locked: !workspaceAccess().employees.canChangeManagers && (e.account_type === 'Manager' || Boolean(e.is_owner) || String(e.user_id) === String(session.userId || (session.user && session.user.user_id))),
-      photo: e.photo_url ? publicImageUrl(e.photo_url) : '',
-      joined: e.created_at ? new Date(e.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
-      lastLogin: _fmtWhen(e.last_login) + (e.last_login && e.last_login_sso ? ` · with ${_ssoName || 'single sign-on'}` : ''),
-      signIn: _signIn(e).long,
-      lastSso: e.last_sso && !e.last_login_sso ? _fmtWhen(e.last_sso) : '',
-      classes: (e.classes || []).map((c) => ({ name: c.class_name, subjects: (c.subjects || []).map((x) => x.subject_name) })),
-      // What the list's row shows (the table is drawn in the browser, 50 at a time).
-      account: e.account_type || '',
-      roleName: e.role_name || '',
-      when: _fmtWhen(e.last_login),
-      withSso: Boolean(e.last_login && e.last_login_sso),
-      lastDay: _isoDay(e.last_login),
-      perms: (e.permissions || []).filter((k) => _mainPermKeys.has(k)).map((k) => (permissionLabelMap && permissionLabelMap[k]) || k),
-      signKey: e.sign_in || 'password',
-      usedSso: Boolean(e.last_sso),
-      way: _sso ? { short: _signIn(e).short, long: _signIn(e).long, pill: _signIn(e).pill } : null,
-    }));
+    const _access = workspaceAccess().employees;
+    const _noLead = Array.isArray(locals.classesWithoutLead) ? classesWithoutLead : [];
+    const _canLead = _access.canEdit;
+    const _facets = locals.facets || { roles: [], classes: [] };
+    const _cols = _sso ? 7 : 6;
   %>
+  <div class="employees-page ws-root ws-employees">
   <header class="ws-head">
     <div class="ws-head__text">
       <h1 class="ws-head__title">Users / Employees</h1>
       <p class="ws-head__sub">Everyone who signs in for the school. Select someone to see their account.</p>
     </div>
     <div class="ws-head__actions">
-      <button type="button" class="ws-btn" id="uxFilterToggle" aria-label="Filters" title="Filters" aria-expanded="true" aria-controls="uxFilters"><%- navIcon('filter', 18) %><span class="ws-btn__label">Filters</span> <span class="ux-filter-count" id="uxFilterCount" hidden></span></button>
-      <% if (workspaceAccess().employees.canAdd) { %><button type="button" class="ws-btn ws-btn--primary" data-onclick="common-manageEmployees.1"><%- navIcon('plus', 18) %><span class="ws-btn__label">Add user</span></button><% } %>
+      <% if (_access.canAdd) { %><button type="button" class="ws-btn ws-btn--primary" id="slAdd"><%- navIcon('plus', 18) %><span class="ws-btn__label">Add user</span></button><% } %>
     </div>
   </header>
 
-  <%
-    // Classes with nobody in charge. The main teacher is chosen here, with staff, and nowhere else.
-    const _noLead = Array.isArray(locals.classesWithoutLead) ? classesWithoutLead : [];
-    const _canLead = workspaceAccess().employees.canEdit;
-  %>
   <% if (_noLead.length) { %>
   <details class="ux-nolead" id="uxNoLead" data-no-lead-count="<%= _noLead.length %>">
     <summary>
       <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-      <span><b><span data-no-lead-number><%= _noLead.length %></span> <span data-no-lead-word><%= _noLead.length === 1 ? 'class has' : 'classes have' %></span> no main teacher.</b> The main teacher marks attendance and looks after the class.</span>
+      <span><b><span data-no-lead-number><%= _noLead.length %></span> <span data-no-lead-word><%= _noLead.length === 1 ? 'class has' : 'classes have' %></span> no main teacher.</b> <span class="ux-nolead__why">The main teacher marks attendance and looks after the class.</span></span>
       <span class="ux-nolead__open"><%= _canLead ? 'Choose' : 'Show' %></span>
     </summary>
     <ul class="ux-nolead__list">
       <% _noLead.forEach((cls) => { %>
         <li data-no-lead-class="<%= cls.class_id %>">
-          <span class="ux-nolead__name"><%= cls.class_name %></span>
+          <span class="ux-nolead__name"><%= cls.class_name %><span class="sl-nolead">No teacher yet</span></span>
           <% if (!cls.staff.length) { %>
             <span class="ux-nolead__hint">Nobody is assigned to this class yet.</span>
-            <% if (workspaceAccess().employees.canAdd) { %><a class="ux-link" href="/common/createEmployee?classId=<%= cls.class_id %><%= (typeof isEmbedded !== 'undefined' && isEmbedded) ? '&embed=workspace' : '' %>">Add a teacher</a><% } %>
+            <% if (_access.canAdd) { %><a class="ux-link" href="/common/createEmployee?classId=<%= cls.class_id %><%= isEmbedded ? '&embed=workspace' : '' %>">Add a teacher</a><% } %>
           <% } else if (_canLead) { %>
             <select aria-label="Main teacher for <%= cls.class_name %>">
               <option value="">Choose who is in charge</option>
@@ -575,535 +58,78 @@
       <% }) %>
     </ul>
   </details>
-  <style>
-    .ux-nolead { margin: 0 0 12px; border: 1px solid #fcd34d; border-radius: 10px; background: #fffbeb; color: #78350f; font-size: .86rem; }
-    .ux-nolead > summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; list-style: none; }
-    .ux-nolead > summary::-webkit-details-marker { display: none; }
-    .ux-nolead > summary > span:first-of-type { flex: 1 1 auto; min-width: 0; }
-    .ux-nolead__open { flex: 0 0 auto; font-weight: 700; text-decoration: underline; }
-    .ux-nolead[open] .ux-nolead__open { display: none; }
-    .ux-nolead__list { margin: 0; padding: 0 14px 10px; list-style: none; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
-    .ux-nolead__list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid #fde68a; }
-    .ux-nolead__name { flex: 0 0 200px; max-width: 100%; font-weight: 600; color: #451a03; }
-    .ux-nolead__hint { color: #92400e; }
-    .ux-nolead select { flex: 1 1 200px; max-width: 320px; min-height: 34px; margin: 0; padding: 4px 8px; border: 1px solid #e5c877; border-radius: 6px; background: #fff; font-size: .84rem; }
-    .ux-nolead .ws-btn { flex: 0 0 auto; }
-    .ux-nolead__done { color: #166534; font-weight: 600; }
-    .ux-nolead__list li.is-wanted { background: #fef3c7; border-radius: 8px; padding-left: 8px; padding-right: 8px; }
-  </style>
-  <script nonce="<%= locals.cspNonce || '' %>">
-    // Puts the chosen person in charge of a class, then takes the class off the list.
-    (function () {
-      var box = document.getElementById('uxNoLead');
-      if (!box) return;
-      // Opened from the dashboard's warning on a class (?lead=<class id>): open the list on it.
-      var wanted = new URLSearchParams(window.location.search).get('lead');
-      if (wanted && /^\d+$/.test(wanted)) {
-        box.open = true;
-        var row = box.querySelector('[data-no-lead-class="' + wanted + '"]');
-        if (row) {
-          row.classList.add('is-wanted');
-          setTimeout(function () { row.scrollIntoView({ block: 'center' }); var pick = row.querySelector('select'); if (pick) pick.focus(); }, 60);
-        }
-      }
-      box.addEventListener('change', function (event) {
-        if (event.target.tagName !== 'SELECT') return;
-        var button = event.target.closest('li').querySelector('[data-no-lead-save]');
-        if (button) button.disabled = !event.target.value;
-      });
-      box.addEventListener('click', function (event) {
-        var button = event.target.closest('[data-no-lead-save]');
-        if (!button) return;
-        var row = button.closest('li');
-        var select = row.querySelector('select');
-        if (!select.value) return;
-        button.disabled = true;
-        fetch('/common/setMainEmployee', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ class_id: row.getAttribute('data-no-lead-class'), main_employee: select.value })
-        }).then(function (response) { return response.json(); }).then(function (data) {
-          if (!data || !data.success) throw new Error((data && data.message) || 'Could not save.');
-          var name = select.options[select.selectedIndex].textContent;
-          select.remove(); button.remove();
-          var done = document.createElement('span');
-          done.className = 'ux-nolead__done';
-          done.textContent = name + ' is now in charge.';
-          row.appendChild(done);
-          var left = box.querySelectorAll('[data-no-lead-save]').length + box.querySelectorAll('li .ux-nolead__hint').length;
-          var total = Number(box.getAttribute('data-no-lead-count')) - 1;
-          box.setAttribute('data-no-lead-count', String(total));
-          box.querySelector('[data-no-lead-number]').textContent = String(total);
-          box.querySelector('[data-no-lead-word]').textContent = total === 1 ? 'class has' : 'classes have';
-          if (total <= 0 && !left) box.remove();
-        }).catch(function (error) {
-          button.disabled = false;
-          alert(error.message || 'Could not save. Please try again.');
-        });
-      });
-    })();
-  </script>
   <% } %>
 
-  <div class="ux-layout">
-  <aside class="ux-filters" id="uxFilters" aria-label="Filter users">
-    <div class="ux-filters__head">
-      <strong>Filters</strong>
-      <button type="button" class="ux-link" id="uxClear">Clear</button>
+  <form class="sl-bar" role="search" aria-label="Find users" id="slForm">
+    <label class="sl-field sl-field--search"><span>Search</span><input type="search" id="slQ" placeholder="Name or email" autocomplete="off" /></label>
+    <button type="button" class="ws-btn sl-filters-btn" id="slFiltersBtn" aria-expanded="false" aria-controls="slRest">Filters <span class="sl-count" id="slCountF" hidden></span></button>
+    <div class="sl-bar__rest" id="slRest">
+      <label class="sl-field sl-field--pick"><span>Role</span>
+        <select id="slRole"><option value="">Any role</option><% _facets.roles.forEach((r) => { %><option><%= r %></option><% }) %></select>
+      </label>
+      <label class="sl-field sl-field--pick"><span>Status</span>
+        <select id="slStatusSel"><option value="">Current users</option><option>Active</option><option>Invite sent</option><option>On hold</option><option value="Removed">Removed</option></select>
+      </label>
+      <label class="sl-field sl-field--pick"><span>Class</span>
+        <select id="slClass"><option value="">Any class</option><% _facets.classes.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select>
+      </label>
+      <% if (_sso) { %>
+      <label class="sl-field sl-field--pick"><span>Signs in with</span>
+        <select id="slWay"><option value="">Any way</option><option value="sso"><%= _sso.name %></option><option value="password">Managira password</option><option value="used">Has used <%= _sso.name %></option></select>
+      </label>
+      <% } %>
+      <button type="button" class="ws-btn sl-more-btn" id="slMoreBtn" aria-expanded="false" aria-controls="slMore">More filters <span class="sl-count" id="slCount" hidden></span></button>
+      <div class="sl-more" id="slMore">
+        <label class="sl-field sl-field--pick"><span>Permission</span>
+          <select id="slPerm"><option value="">Any permission</option><% (locals.permissionChoices || []).forEach((p) => { %><option value="<%= p.key %>"><%= p.label %></option><% }) %></select>
+        </label>
+        <label class="sl-field sl-field--pick"><span>Signed in on or after</span><input type="date" id="slAfter" /></label>
+        <label class="sl-field sl-field--pick"><span>Signed in on or before</span><input type="date" id="slBefore" /></label>
+        <label class="sl-check"><input type="checkbox" id="slNever" /> Never signed in</label>
+      </div>
+      <button type="button" class="ux-link" id="slClear" hidden>Clear</button>
     </div>
-    <label class="ux-field"><span>Name</span><input type="search" id="uxName" placeholder="Find by name" autocomplete="off" /></label>
-    <label class="ux-field"><span>Email</span><input type="search" id="uxEmail" placeholder="Find by email" autocomplete="off" /></label>
-    <label class="ux-field"><span>Status</span>
-      <select id="uxStatus"><option value="">Current users</option><option>Active</option><option>Invite sent</option><option>On hold</option><option value="Removed">Removed (disabled)</option></select>
-    </label>
-    <label class="ux-field"><span>Role</span>
-      <select id="uxRole"><option value="">Any role</option><% _roles.forEach((r) => { %><option><%= r %></option><% }) %></select>
-    </label>
-    <% if (_sso) { %>
-    <label class="ux-field"><span>Sign-in</span>
-      <select id="uxSignIn">
-        <option value="">Any way</option>
-        <option value="sso"><%= _ssoName %></option>
-        <option value="password">Managira password</option>
-        <option value="used">Has signed in with <%= _ssoName %></option>
-      </select>
-    </label>
-    <% } %>
-    <label class="ux-field"><span>Permission</span>
-      <select id="uxPermission"><option value="">Any permission</option><% _permOptions.forEach((p) => { %><option value="<%= p.label %>"><%= p.label %></option><% }) %></select>
-    </label>
-    <div class="ux-field"><span>Last sign-in</span>
-      <label class="ux-sub">On or after <input type="date" id="uxAfter" /></label>
-      <label class="ux-sub">On or before <input type="date" id="uxBefore" /></label>
-      <label class="ux-check"><input type="checkbox" id="uxNever" /> Never signed in</label>
-    </div>
-    <p class="ux-shown" id="uxShown" aria-live="polite"></p>
-  </aside>
+  </form>
 
-  <div class="employees-table ws-cards-wrap">
-    <table class="ws-cards">
+  <p class="sl-status" id="slStatus" role="status" aria-live="polite"></p>
+  <div class="sl-wrap no-global-sort" id="slWrap" aria-busy="false">
+    <table class="sl-table" id="slTable">
+      <caption class="sl-sr">Users and employees</caption>
       <thead>
         <tr>
-          <th>Status</th>
-          <th>Name</th>
-          <th>Email</th>
-          <th>Role</th>
-          <th>Last sign-in</th>
-          <% if (_sso) { %><th>Sign-in</th><% } %>
-          <th>Classes</th>
-          <th>Subjects</th>
+          <th scope="col">Name</th>
+          <th scope="col">Role</th>
+          <th scope="col">Classes</th>
+          <th scope="col">Subjects</th>
+          <% if (_sso) { %><th scope="col">Signs in with</th><% } %>
+          <th scope="col">Status</th>
+          <th scope="col"><span class="sl-sr">Actions</span></th>
         </tr>
       </thead>
-      <tbody id="employeeTableBody"><tr class="ux-skeleton"><td colspan="8" style="padding:28px 12px;text-align:center;color:#64748b;">Loading…</td></tr></tbody>
+      <tbody id="slBody">
+        <% for (let i = 0; i < 6; i++) { %><tr class="sl-skel"><% for (let c = 0; c < _cols; c++) { %><td><span></span></td><% } %></tr><% } %>
+      </tbody>
     </table>
-    <p class="ux-empty" id="uxEmpty" hidden>No one matches these filters.</p>
-    <div id="uxPager"></div>
+    <div class="sl-empty" id="slEmpty" hidden><strong>No one matches</strong><span>Try a different name or clear the filters.</span></div>
   </div>
-  </div>
+  <div id="slPager"></div>
 
-  <div class="ux-panel-backdrop" id="uxBackdrop" hidden></div>
-  <aside class="ux-panel" id="uxPanel" role="dialog" aria-modal="true" aria-labelledby="uxPanelTitle" aria-hidden="true" data-below-header="is-open">
+  <div class="ux-panel-backdrop" id="slBackdrop" hidden></div>
+  <aside class="ux-panel" id="slPanel" role="dialog" aria-modal="true" aria-labelledby="slPanelTitle" aria-hidden="true" data-below-header="is-open">
     <div class="ux-panel__bar">
-      <strong id="uxPanelTitle">User</strong>
-      <button type="button" class="ux-close" id="uxClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M15 5L5 15M5 5l10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <strong id="slPanelTitle">User</strong>
+      <button type="button" class="ux-close" id="slClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M15 5L5 15M5 5l10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
-    <div class="ux-panel__body" id="uxPanelBody"></div>
-    <div class="ux-panel__edit" id="uxPanelEdit" hidden>
-      <div class="ux-panel__loading" id="uxEditLoading"><span class="emp-modal-spinner" aria-hidden="true"></span> Loading…</div>
-      <iframe id="uxEditFrame" title="Edit user"></iframe>
+    <div class="ux-panel__body" id="slPanelBody"></div>
+    <div class="ux-panel__edit" id="slPanelEdit" hidden>
+      <div class="ux-panel__loading" id="slFrameLoading">Loading…</div>
+      <iframe id="slFrame" title="User form"></iframe>
     </div>
   </aside>
+
+  <script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="slBoot"><%- JSON.stringify({ first: firstPage, access: _access, sso: { on: Boolean(_sso), name: _sso ? _sso.name : '' } }) %></script>
   <script src="<%= assetUrl('/js/belowHeaderPanels.js') %>" defer></script>
-  <link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>" />
   <script src="<%= assetUrl('/js/listPager.js') %>"></script>
-  <script nonce="<%= locals.cspNonce || '' %>">window.UX_SSO = <%- JSON.stringify({ on: Boolean(_sso), name: _ssoName }) %>;</script>
-  <script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="uxUsers"><%- JSON.stringify(_panelData).replace(/</g, '\\u003c') %></script>
-
-  <div class="emp-modal-overlay" id="empModalOverlay" aria-hidden="true" data-below-header="is-open" data-popup-lift>
-    <div class="emp-modal">
-      <div class="emp-modal-header">
-        <div class="emp-modal-header-left">
-          <div class="emp-modal-header-icon">👥</div>
-          <div>
-            <h2 id="empModalTitle">Add employee</h2>
-          </div>
-        </div>
-        <button type="button" class="emp-modal-close" id="empModalClose" title="Close">
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-            <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-      <div class="emp-modal-body">
-        <div class="emp-modal-loading" id="empModalLoading">
-          <span class="emp-modal-spinner" aria-hidden="true"></span>
-          Loading…
-        </div>
-        <iframe class="emp-modal-iframe" id="empModalIframe" title="Add Employee" style="display:none;"></iframe>
-      </div>
-    </div>
-  </div>
-
-  <div class="mfe-modal-overlay" id="mfeModalOverlay" aria-hidden="true" data-below-header="is-open" data-popup-lift>
-    <div class="mfe-modal">
-      <div class="mfe-modal-header">
-        <div class="mfe-modal-header-left">
-          <div class="mfe-modal-header-icon">✏️</div>
-          <div>
-            <h2 id="mfeModalTitle">Edit employee</h2>
-          </div>
-        </div>
-        <button type="button" class="mfe-modal-close" id="mfeModalClose" title="Close">
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-            <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-      <div class="mfe-modal-body">
-        <div class="mfe-modal-loading" id="mfeModalLoading">
-          <span class="mfe-modal-spinner" aria-hidden="true"></span>
-          Loading…
-        </div>
-        <iframe class="mfe-modal-iframe" id="mfeModalIframe" title="Modify Employee" style="display:none;"></iframe>
-      </div>
-    </div>
-  </div>
-
-  <script nonce="<%= locals.cspNonce || '' %>">
-    function toggleEmployeeCollapse(type, idx) {
-      const collapseDiv = document.getElementById('collapse-' + type + '-' + idx);
-      const arrow = document.getElementById('arrow-' + type + '-' + idx);
-      if (collapseDiv && arrow) {
-        if (collapseDiv.style.display === 'none') {
-          collapseDiv.style.display = 'block';
-          arrow.innerHTML = '▾';
-        } else {
-          collapseDiv.style.display = 'none';
-          arrow.innerHTML = '▸';
-        }
-      }
-    }
-
-    const UX_ACCESS = <%- JSON.stringify(workspaceAccess().employees) %>;
-    /* ---- Add Employee drawer (AJAX, no page navigation) ---- */
-    let empModalIframeLoaded = false;
-    let empModalDirty = false;
-
-    function openAddEmployeeModal() {
-      const overlay = document.getElementById('empModalOverlay');
-      const iframe = document.getElementById('empModalIframe');
-      const loading = document.getElementById('empModalLoading');
-      if (!overlay || !iframe) return;
-
-      if (!empModalIframeLoaded) {
-        iframe.addEventListener('load', function onLoad() {
-          empModalIframeLoaded = true;
-          if (loading) loading.style.display = 'none';
-          iframe.style.display = 'block';
-        });
-        iframe.src = '/common/createEmployee?embed=workspace';
-      }
-
-      overlay.classList.add('is-open');
-      overlay.setAttribute('aria-hidden', 'false');
-      document.body.style.overflow = 'hidden';
-    }
-
-    function closeAddEmployeeModal() {
-      const overlay = document.getElementById('empModalOverlay');
-      if (!overlay) return;
-      overlay.classList.remove('is-open');
-      overlay.setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = '';
-
-      // createEmployee.ejs redirects back to itself after a successful
-      // save instead of navigating here, so it posts a message to us
-      // instead. Only refresh the list if that actually happened; a plain
-      // cancel/close shouldn't reload anything.
-      if (empModalDirty) {
-        empModalDirty = false;
-        window.location.reload();
-      }
-    }
-
-    window.addEventListener('message', function (event) {
-      if (event.origin !== window.location.origin) return;
-      if (event.data && event.data.managiraDrawerSaved) {
-        empModalDirty = true;
-      }
-    });
-
-    document.getElementById('empModalClose').addEventListener('click', closeAddEmployeeModal);
-    document.getElementById('empModalOverlay').addEventListener('click', function (event) {
-      /* closes only with X or Escape */
-    });
-    document.addEventListener('keydown', function (event) {
-      if (event.key !== 'Escape') return;
-      const overlay = document.getElementById('empModalOverlay');
-      if (overlay && overlay.classList.contains('is-open')) closeAddEmployeeModal();
-    });
-
-    /* ---- Filters ---- */
-    (function () {
-      var get = function (id) { return document.getElementById(id); };
-      var people = [];
-      try { people = JSON.parse(get('uxUsers').textContent) || []; } catch (e) { people = []; }
-      // The table is drawn here, a page at a time (Rows per page: 10 to 200): the school's staff are sent once as compact data.
-      var matches = people.slice(), tbody = get('employeeTableBody'), SSO = window.UX_SSO || {};
-      function esc(v) { var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; }
-      function statusPill(st) { return st === 'Invite sent' ? '<span class="ws-pill ws-pill--amber">Invite sent</span>' : st === 'On hold' ? '<span class="ws-pill ws-pill--amber">On hold</span>' : st === 'Removed' ? '<span class="ws-pill ws-pill--red">Removed</span>' : '<span class="ws-pill ws-pill--green">Active</span>'; }
-      function collapse(kind, idx, count, inner) {
-        return '<button type="button" class="collapsible-btn" data-collapse="' + kind + '-' + idx + '">' + count + ' <span class="arrow">▸</span></button><div class="collapsible-content" id="collapse-' + kind + '-' + idx + '" style="display:none;">' + inner + '</div>';
-      }
-      function rowHtml(u, idx) {
-        var classes = u.classes || [];
-        var subjectNames = {}; classes.forEach(function (c) { (c.subjects || []).forEach(function (n) { subjectNames[n] = 1; }); });
-        var classInner = classes.length ? '<ul>' + classes.map(function (c) { return '<li>' + esc(c.name) + '</li>'; }).join('') + '</ul>' : '<span>None</span>';
-        var subjInner = classes.length ? classes.map(function (c) { return '<div style="margin-bottom:8px;"><strong>' + esc(c.name) + ':</strong>' + ((c.subjects || []).length ? '<ul>' + c.subjects.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '<div>None</div>') + '</div>'; }).join('') : '<span>None</span>';
-        return '<tr class="ux-row' + (u.removed ? ' is-removed' : '') + '" tabindex="0" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '" data-status="' + esc(u.status || 'Active') + '">'
-          + '<td data-label="Status">' + statusPill(u.status) + '</td>'
-          + '<td data-label="Name" class="ws-card-title"><strong>' + esc(u.name) + '</strong></td>'
-          + '<td data-label="Email" class="ws-card-wide">' + esc(u.email) + '</td>'
-          + '<td data-label="Role">' + esc(u.roleName || u.account) + (u.roleName ? ' <small class="ux-via">' + esc(u.account) + '</small>' : '') + (u.owner ? ' <span class="ux-owner">Main</span>' : '') + '</td>'
-          + '<td data-label="Last sign-in" class="ux-when">' + esc(u.when) + (u.withSso ? '<small class="ux-via">with ' + esc(SSO.name || 'single sign-on') + '</small>' : '') + '</td>'
-          + (SSO.on && u.way ? '<td data-label="Sign-in"><span class="ws-pill ' + esc(u.way.pill) + '" title="' + esc(u.way.long) + '">' + esc(u.way.short) + '</span></td>' : '')
-          + '<td data-label="Classes">' + collapse('classes', idx, classes.length, classInner) + '</td>'
-          + '<td data-label="Subjects">' + collapse('subjects', idx, Object.keys(subjectNames).length, subjInner) + '</td></tr>';
-      }
-      var pager = ManagiraPager.create({ mount: get('uxPager'), key: 'staff', total: people.length, onChange: function (st) {
-        var html = '';
-        matches.slice(Math.max(0, st.from - 1), st.to).forEach(function (u, i) { html += rowHtml(u, st.from - 1 + i); });
-        tbody.innerHTML = html;
-      } });
-      function redraw() { pager.setTotal(matches.length); }
-      tbody.addEventListener('click', function (e) {
-        var btn = e.target.closest && e.target.closest('[data-collapse]');
-        if (!btn) return;
-        e.stopPropagation();
-        var box = document.getElementById('collapse-' + btn.getAttribute('data-collapse')), arrow = btn.querySelector('.arrow');
-        var open = box.style.display === 'none';
-        box.style.display = open ? 'block' : 'none';
-        arrow.textContent = open ? '▾' : '▸';
-      });
-      var fields = ['uxName', 'uxEmail', 'uxStatus', 'uxRole', 'uxSignIn', 'uxPermission', 'uxAfter', 'uxBefore', 'uxNever'].filter(function (id) { return get(id); });
-      function apply() {
-        var name = get('uxName').value.trim().toLowerCase();
-        var email = get('uxEmail').value.trim().toLowerCase();
-        var status = get('uxStatus').value;
-        var role = get('uxRole').value;
-        var perm = get('uxPermission').value;
-        var way = get('uxSignIn') ? get('uxSignIn').value : '';
-        var after = get('uxAfter').value;
-        var before = get('uxBefore').value;
-        var never = get('uxNever').checked;
-        matches = people.filter(function (u) {
-          var last = u.lastDay || '';
-          return (!name || u.name.toLowerCase().indexOf(name) !== -1)
-            && (!email || u.email.toLowerCase().indexOf(email) !== -1)
-            && (status ? u.status === status : u.status !== 'Removed')
-            && (!role || (u.roleName || u.account) === role)
-            && (!way || (way === 'used' ? u.usedSso : u.signKey === way || u.signKey === 'both'))
-            && (!perm || (u.perms || []).indexOf(perm) !== -1)
-            && (!never || !last)
-            && (!after || (last && last >= after))
-            && (!before || (last && last <= before));
-        });
-        var shown = matches.length;
-        redraw();
-        var active = fields.filter(function (id) { var el = get(id); return el.type === 'checkbox' ? el.checked : el.value; }).length;
-        var pool = people.filter(function (u) { return status === 'Removed' ? u.status === 'Removed' : u.status !== 'Removed'; }).length;
-        get('uxShown').textContent = 'Showing ' + shown + ' of ' + pool + (status === 'Removed' ? ' removed users' : ' users');
-        get('uxEmpty').hidden = shown !== 0;
-        get('uxEmpty').textContent = status === 'Removed' && !pool ? 'No removed users. People you remove are kept here so you can enable them again.' : 'No one matches these filters.';
-        var count = get('uxFilterCount');
-        count.hidden = !active;
-        count.textContent = active;
-      }
-      fields.forEach(function (id) { get(id).addEventListener(get(id).tagName === 'SELECT' || get(id).type === 'checkbox' || get(id).type === 'date' ? 'change' : 'input', apply); });
-      get('uxClear').addEventListener('click', function () {
-        fields.forEach(function (id) { var el = get(id); if (el.type === 'checkbox') el.checked = false; else el.value = ''; });
-        apply();
-      });
-      var toggle = get('uxFilterToggle');
-      var layout = document.querySelector('.ux-layout');
-      if (window.matchMedia('(max-width: 900px)').matches) { layout.classList.add('ux-filters-off'); toggle.setAttribute('aria-expanded', 'false'); }
-      toggle.addEventListener('click', function () {
-        var off = layout.classList.toggle('ux-filters-off');
-        toggle.setAttribute('aria-expanded', String(!off));
-      });
-      apply();
-    })();
-
-    /* ---- User side panel: account details, and Edit inside the panel ---- */
-    var uxUsers = [];
-    try { uxUsers = JSON.parse(document.getElementById('uxUsers').textContent) || []; } catch (e) { uxUsers = []; }
-    var uxCurrent = null;
-    function uxEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    function uxRow(label, value) { return value ? '<div class="ux-kv"><span>' + label + '</span><strong>' + uxEsc(value) + '</strong></div>' : ''; }
-    function renderUserPanel(user) {
-      var initials = ((user.first || '').charAt(0) + (user.last || '').charAt(0)).toUpperCase() || '?';
-      var statusClass = user.status === 'Active' ? 'ws-pill--green' : user.removed ? 'ws-pill--red' : 'ws-pill--amber';
-      var html = '<div class="ux-who">' +
-        (user.photo ? '<img class="ux-avatar" src="' + uxEsc(user.photo) + '" alt="" data-initials="' + uxEsc(initials) + '" />' : '<span class="ux-avatar">' + uxEsc(initials) + '</span>') +
-        '<div><div class="ux-who__name">' + uxEsc(user.name) + '</div>' +
-        '<span class="ws-pill ' + statusClass + '">' + uxEsc(user.status) + '</span>' +
-        (user.owner ? ' <span class="ux-owner">Main manager</span>' : '') + '</div></div>' +
-        (user.removed ? '<div class="ux-removed"><strong>Removed' + (user.removedOn ? ' on ' + uxEsc(user.removedOn) : '') + (user.removedBy ? ' by ' + uxEsc(user.removedBy) : '') + '.</strong> Can\'t sign in.</div>' : '') +
-        '<section class="ux-sec"><h3>Account</h3>' +
-          uxRow('Email', user.email) + uxRow('Phone', user.phone) + uxRow('Role', user.role) + uxRow('Title', user.title) +
-          uxRow('Signs in with', user.signIn) + uxRow('Last sign-in', user.lastLogin) + uxRow('Last single sign-on', user.lastSso) + uxRow('Added', user.joined) +
-        '</section>' +
-        '<section class="ux-sec"><h3>Classes &amp; subjects <span class="ux-count">' + user.classes.length + '</span></h3>' +
-          (user.classes.length ? user.classes.map(function (c) {
-            return '<div class="ux-class"><strong>' + uxEsc(c.name) + '</strong>' + (c.subjects.length ? '<span>' + c.subjects.map(uxEsc).join(', ') + '</span>' : '<span class="ux-muted">No subjects</span>') + '</div>';
-          }).join('') : '<p class="ux-muted">None</p>') +
-        '</section>' +
-        (user.locked ? '<p class="ux-muted">Managers only.</p>' : user.removed
-          ? !UX_ACCESS.canRemove ? '' : '<form class="ux-actions" method="post" action="/common/enableEmployee/' + encodeURIComponent(user.id) + '" data-no-spa><button type="submit" class="ws-btn ws-btn--primary" id="uxEnable"><i class="fa-solid fa-user-check" aria-hidden="true"></i> Enable</button></form>'
-          : !UX_ACCESS.canEdit ? '' : '<div class="ux-actions"><button type="button" class="ws-btn ws-btn--primary" id="uxEdit"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</button></div>');
-      document.getElementById('uxPanelBody').innerHTML = html;
-      var photo = document.querySelector('#uxPanelBody img.ux-avatar');
-      if (photo) photo.addEventListener('error', function () {
-        var span = document.createElement('span');
-        span.className = 'ux-avatar';
-        span.textContent = photo.getAttribute('data-initials');
-        photo.replaceWith(span);
-      });
-      var editBtn = document.getElementById('uxEdit');
-      if (editBtn) editBtn.addEventListener('click', function () { showUserEdit(user.id); });
-      var enableBtn = document.getElementById('uxEnable');
-      if (enableBtn) enableBtn.form.addEventListener('submit', function () { enableBtn.disabled = true; enableBtn.textContent = 'Enabling…'; });
-    }
-    function setPanelMode(editing) {
-      var panel = document.getElementById('uxPanel');
-      panel.classList.toggle('is-editing', editing);
-      document.getElementById('uxPanelBody').hidden = editing;
-      document.getElementById('uxPanelEdit').hidden = !editing;
-      document.getElementById('uxPanelTitle').textContent = editing ? 'Edit user' : 'User';
-    }
-    function showUserEdit(userId) {
-      var frame = document.getElementById('uxEditFrame');
-      var loading = document.getElementById('uxEditLoading');
-      setPanelMode(true);
-      frame.style.visibility = 'hidden';
-      loading.style.display = 'flex';
-      frame.onload = function () {
-        var path = null;
-        try { path = frame.contentWindow.location.pathname; } catch (err) { /* ignore */ }
-        // A successful save sends the edit page back to this list: it's saved.
-        if (path === '/common/manageEmployees') { window.location.reload(); return; }
-        // Anywhere else (e.g. a sign-in or dashboard page) never shows inside the panel.
-        if (path && path !== '/common/modifyEmployee' && path !== 'blank') {
-          frame.removeAttribute('src');
-          setPanelMode(false);
-          document.getElementById('uxPanelBody').insertAdjacentHTML('afterbegin', '<p class="ux-alert">Couldn\'t open.</p>');
-          return;
-        }
-        loading.style.display = 'none';
-        frame.style.visibility = 'visible';
-      };
-      frame.src = '/common/modifyEmployee?userId=' + encodeURIComponent(userId) + '&embed=workspace';
-    }
-    // Opened from a person card's Modify (?user=<id>&edit=1): that person's panel, at their edit form.
-    setTimeout(function () {
-      var params = new URLSearchParams(window.location.search);
-      var wanted = params.get('user');
-      if (wanted && /^\d+$/.test(wanted)) openUserPanel(wanted, params.get('edit') === '1');
-    }, 0);
-    function openUserPanel(userId, edit) {
-      var user = uxUsers.find(function (u) { return String(u.id) === String(userId); });
-      if (!user) return;
-      uxCurrent = user;
-      renderUserPanel(user);
-      setPanelMode(false);
-      var panel = document.getElementById('uxPanel');
-      document.getElementById('uxBackdrop').hidden = false;
-      panel.classList.add('is-open');
-      panel.setAttribute('aria-hidden', 'false');
-      document.querySelectorAll('tr.ux-row').forEach(function (r) { r.classList.toggle('is-selected', r.dataset.userId === String(userId)); });
-      if (edit) showUserEdit(userId);
-      else document.getElementById('uxClose').focus();
-    }
-    function closeUserPanel() {
-      var panel = document.getElementById('uxPanel');
-      panel.classList.remove('is-open', 'is-editing');
-      panel.setAttribute('aria-hidden', 'true');
-      document.getElementById('uxBackdrop').hidden = true;
-      document.getElementById('uxEditFrame').removeAttribute('src');
-      var row = uxCurrent && document.querySelector('tr.ux-row[data-user-id="' + uxCurrent.id + '"]');
-      document.querySelectorAll('tr.ux-row.is-selected').forEach(function (r) { r.classList.remove('is-selected'); });
-      if (row) row.focus();
-    }
-    document.getElementById('uxClose').addEventListener('click', closeUserPanel);
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && document.getElementById('uxPanel').classList.contains('is-open')) closeUserPanel();
-    });
-    // A row opens the panel; its own buttons (lists, Modify) keep working.
-    document.querySelector('.employees-table tbody').addEventListener('click', function (event) {
-      if (event.target.closest('button, a, input, .collapsible-content')) return;
-      var row = event.target.closest('tr.ux-row');
-      if (row) openUserPanel(row.dataset.userId, false);
-    });
-    document.querySelector('.employees-table tbody').addEventListener('keydown', function (event) {
-      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('tr.ux-row')) {
-        event.preventDefault();
-        openUserPanel(event.target.dataset.userId, false);
-      }
-    });
-
-    /* ---- Modify Employee drawer (AJAX, no page navigation) ---- */
-    function openModifyEmployeeModal(userId) {
-      const overlay = document.getElementById('mfeModalOverlay');
-      const iframe = document.getElementById('mfeModalIframe');
-      const loading = document.getElementById('mfeModalLoading');
-      if (!overlay || !iframe) return;
-
-      // Each row edits a different employee, so unlike the Add Employee
-      // drawer this one reloads its iframe fresh on every open instead of
-      // caching a single load.
-      iframe.style.display = 'none';
-      if (loading) loading.style.display = 'flex';
-
-      iframe.onload = function onLoad() {
-        // modifyEmployee.ejs redirects itself to manageEmployees on a
-        // successful save — when that happens inside our iframe, the
-        // change is already saved, so close the drawer and refresh the
-        // list instead of showing the list page a second time inside itself.
-        let path = null;
-        try { path = iframe.contentWindow.location.pathname; } catch (err) { /* cross-origin, ignore */ }
-        if (path === '/common/manageEmployees') {
-          window.location.reload();
-          return;
-        }
-
-        if (loading) loading.style.display = 'none';
-        iframe.style.display = 'block';
-      };
-      iframe.src = '/common/modifyEmployee?userId=' + encodeURIComponent(userId) + '&embed=workspace';
-
-      overlay.classList.add('is-open');
-      overlay.setAttribute('aria-hidden', 'false');
-      document.body.style.overflow = 'hidden';
-    }
-
-    function closeModifyEmployeeModal() {
-      const overlay = document.getElementById('mfeModalOverlay');
-      if (!overlay) return;
-      overlay.classList.remove('is-open');
-      overlay.setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = '';
-    }
-
-    document.getElementById('mfeModalClose').addEventListener('click', closeModifyEmployeeModal);
-    document.getElementById('mfeModalOverlay').addEventListener('click', function (event) {
-      /* closes only with X or Escape */
-    });
-    document.addEventListener('keydown', function (event) {
-      if (event.key !== 'Escape') return;
-      const overlay = document.getElementById('mfeModalOverlay');
-      if (overlay && overlay.classList.contains('is-open')) closeModifyEmployeeModal();
-    });
-  </script>
+  <script src="<%= assetUrl('/js/staffList.js') %>" defer></script>
   </div>
 </body>
-<script src="<%= locals.assetUrl ? assetUrl('/js/mgActions.js') : '/js/mgActions.js' %>"></script>

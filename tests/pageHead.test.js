@@ -40,9 +40,9 @@ test("icon-only buttons in the converted headers carry an accessible name", () =
     const tags = (s.match(/<(?:button|a)\b(?:<%[\s\S]*?%>|[^>])*>/g) || []).filter((t) => /class="[^"]*\bbtn-icon\b/.test(t));
     for (const t of tags) assert.match(t, /aria-label="/, `${f}: ${t.slice(0, 80)}`);
   }
-  for (const f of ["views/common/manageEmployees.ejs", "views/common/guardians.ejs"]) {
-    assert.match(read(f), /id="uxFilterToggle" aria-label="Filters"/);
-  }
+  assert.match(read("views/common/guardians.ejs"), /id="uxFilterToggle" aria-label="Filters"/);
+  // Users / Employees has a text button (its own list, public/js/staffList.js) that names itself and says what it opens.
+  assert.match(read("views/common/manageEmployees.ejs"), /id="slFiltersBtn" aria-expanded="false" aria-controls="slRest">Filters/);
 });
 
 test("the converted pages use the shared header, not their own", () => {

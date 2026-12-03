@@ -1078,7 +1078,7 @@ module.exports = {
       emailStaff(others, {
         db,
         organizationId,
-        subject: `New task from ${actor.name}: ${title}`,
+        subject: `${actor.name} gave you a new task, ${title}`,
         title: "You have a new task",
         context: "Task assigned",
         paragraphs: [
@@ -1133,7 +1133,7 @@ module.exports = {
         emailStaff(await staffByIds(db, [task.created_by], organizationId), {
           db,
           organizationId,
-          subject: `Task completed: ${task.title}`,
+          subject: `Your task ${task.title} was completed`,
           title: "A task was completed",
           context: "Task done",
           paragraphs: [`${escapeHtml(actor.name)} marked <strong>${escapeHtml(task.title)}</strong> as done.`],
@@ -1195,7 +1195,7 @@ module.exports = {
       emailStaff(await staffByIds(db, [...participants], organizationId), {
         db,
         organizationId,
-        subject: `New reply from ${actor.name}: ${task.title}`,
+        subject: `${actor.name} replied to your task ${task.title}`,
         title: "New reply on a task",
         context: "Task reply",
         paragraphs: [

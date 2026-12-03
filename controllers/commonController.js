@@ -3602,7 +3602,7 @@ async function notifyTeachersForAssessmentControl({
       sendEmailInBackground(
         {
           to: teacher.email,
-          subject: plainSubject(title ? `Assessment access updated: ${title}` : "Assessment access updated"),
+          subject: plainSubject(title ? `Assessment access updated for ${title}` : "Assessment access updated"),
           html,
           category: "assessment_access_update",
           onBehalfOf: organizationId,
@@ -3806,6 +3806,18 @@ async function termClashWithOtherYears(db, organizationId, excludeYearId, ranges
     if (rows.length) return { name: range.name, other: rows[0] };
   }
   return null;
+}
+
+// Who is looking at the staff list (a lead driver sees drivers only), for utils/staffDirectory.js.
+function staffViewOf(req, res) {
+  return {
+    driverOnly: String(req.session.userRole || req.session.user?.account_type || "").trim() === "Driver",
+    nameFormat: req.session?.nameDisplayFormat,
+    imageUrl: (value) => (res.locals.publicImageUrl ? res.locals.publicImageUrl(value) : value),
+    canChangeManagers: Boolean(res.locals.workspaceAccess && res.locals.workspaceAccess().employees.canChangeManagers),
+    viewerId: req.session.userId || (req.session.user && req.session.user.user_id),
+    provider: null,
+  };
 }
 
 const commonController = {
@@ -10819,286 +10831,74 @@ const commonController = {
     return res.redirect("/common/orgDashboard");
   },
 
+  // Users / Employees: the page carries the first page of the list and the filter choices; everything else
+  // (more pages, a search, a person's details) comes from the two data endpoints below, from one batched read
+  // of the school's staff kept for a few seconds (utils/staffDirectory.js).
   manageEmployees: async (req, res, db) => {
     try {
       const isEmbedded = isEmbeddedRequest(req, "manageEmployees");
       await ensurePermissionsSchema(db);
       await ensureClassDashboardLayoutSchema(db);
-
-      const orgOwnerResult = await db.query(
-        `
-          SELECT organization_id, first_name, last_name, email, password
-          FROM organizations
-          WHERE organization_id = $1
-          LIMIT 1
-        `,
-        [req.session.organizationId]
-      );
-
-      if (orgOwnerResult.rows.length > 0) {
-        const orgOwner = orgOwnerResult.rows[0];
-        const ownerEmail = String(orgOwner.email || "").trim();
-
-        if (ownerEmail) {
-          const existingOwnerUser = await db.query(
-            `
-              SELECT user_id, account_type
-              FROM users
-              WHERE organization_id = $1
-                AND LOWER(email) = LOWER($2)
-              ORDER BY user_id ASC
-              LIMIT 1
-            `,
-            [req.session.organizationId, ownerEmail]
-          );
-
-          if (existingOwnerUser.rows.length > 0) {
-            // Only when something differs: opening this page used to rewrite the owner's row every time.
-            await db.query(
-              `
-                UPDATE users
-                SET first_name = $1,
-                    last_name = $2,
-                    email = $3,
-                    account_type = 'Manager',
-                    updated_at = NOW()
-                WHERE user_id = $4
-                  AND (first_name IS DISTINCT FROM $1
-                    OR last_name IS DISTINCT FROM $2
-                    OR email IS DISTINCT FROM $3
-                    OR account_type IS DISTINCT FROM 'Manager')
-              `,
-              [
-                orgOwner.first_name,
-                orgOwner.last_name,
-                orgOwner.email,
-                existingOwnerUser.rows[0].user_id,
-              ]
-            );
-          } else {
-            await db.query(
-              `
-                INSERT INTO users (
-                  organization_id, email, first_name, last_name, password, account_type, created_at, updated_at
-                )
-                VALUES ($1, $2, $3, $4, $5, 'Manager', NOW(), NOW())
-              `,
-              [
-                req.session.organizationId,
-                orgOwner.email,
-                orgOwner.first_name,
-                orgOwner.last_name,
-                orgOwner.password || null,
-              ]
-            );
-          }
-        }
-      }
-
-      // Basic employee info (with class IDs)
-      const employeeNameSortExpression = buildNameSortExpression(req.session?.nameDisplayFormat, "u");
-      const result = await db.query(
-        `
-          SELECT u.user_id, u.first_name, u.last_name, u.email, u.account_type,
-                 u.reset_password_token, u.password, u.on_hold, u.phone_number, u.created_at,
-                 u.org_role_title, COALESCE(NULLIF(u.profile_image_url, ''), NULLIF(u.image_url, '')) AS photo_url,
-                 array_agg(uc.class_id) as class_ids
-          FROM users u
-          LEFT JOIN user_classes uc ON u.user_id = uc.user_id
-          WHERE u.organization_id = $1
-          GROUP BY u.user_id
-          ORDER BY ${employeeNameSortExpression}
-        `,
-        [req.session.organizationId]
-      );
-
-      const classesResult = await db.query(
-        `SELECT * FROM classes WHERE organization_id = $1 ORDER BY ${CLASS_DASHBOARD_ORDER_SQL}`,
-        [req.session.organizationId]
-      );
-
-      const permissionsResult = await db.query(
-        `
-          SELECT user_id, permission_key
-          FROM user_permissions
-          WHERE organization_id = $1
-        `,
-        [req.session.organizationId]
-      );
-
-      const permissionsByUser = permissionsResult.rows.reduce((acc, row) => {
-        if (!acc[row.user_id]) acc[row.user_id] = [];
-        acc[row.user_id].push(row.permission_key);
-        return acc;
-      }, {});
-
-      const permissionLabelMap = PERMISSION_OPTIONS.reduce((acc, option) => {
-        acc[option.key] = permissionFullLabel(option);
-        return acc;
-      }, {});
-
-      const employees = result.rows;
-      // A school's own role shows by its name (utils/schoolRoles.js).
-      const schoolRoleNames = await require("../utils/schoolRoles").namesByUser(db, req.session.organizationId).catch(() => new Map());
-      employees.forEach((employee) => { employee.role_name = schoolRoleNames.get(Number(employee.user_id)) || null; });
-
-      // Last sign-in per person, from the activity log (every login is recorded there).
-      const lastLoginResult = employees.length
-        ? await db.query(
-            `SELECT user_id, MAX(created_at) AS last_login
-               FROM organization_activity_logs
-              WHERE organization_id = $1 AND action_type = 'Login' AND user_id = ANY($2::int[])
-              GROUP BY user_id`,
-            [req.session.organizationId, employees.map((e) => e.user_id)]
-          ).catch(() => ({ rows: [] }))
-        : { rows: [] };
-      const lastLoginByUser = new Map(lastLoginResult.rows.map((row) => [Number(row.user_id), row.last_login]));
-      const ownerEmail = String(orgOwnerResult.rows[0]?.email || "").trim().toLowerCase();
-
-      // Everyone's subjects in one query; classes come from the list above
-      // (already in dashboard order), so no query per employee.
-      const subjectsResult = employees.length
-        ? await db.query(
-            `
-              SELECT us.user_id, s.subject_id, s.subject_name, s.class_id
-              FROM user_subjects us
-              JOIN subjects s ON us.subject_id = s.subject_id
-              WHERE us.user_id = ANY($1::int[])
-            `,
-            [employees.map((e) => e.user_id)]
-          )
-        : { rows: [] };
-      const orgClasses = classesResult.rows;
-
-      for (const employee of employees) {
-        const classIds = new Set((employee.class_ids || []).filter((id) => id !== null).map(Number));
-        // What the person can really do: the main manager has everything; everyone
-        // else what was saved for them (or their role's defaults if never saved).
-        employee.is_owner = Boolean(ownerEmail) && String(employee.email || "").trim().toLowerCase() === ownerEmail;
-        const grantedPermissions = permissionsByUser[employee.user_id] || [];
-        employee.permissions = employee.is_owner
-          ? PERMISSION_OPTIONS.map((option) => option.key)
-          : effectivePermissionsForRole(employee.account_type, grantedPermissions).filter((key) => permissionLabelMap[key]);
-        employee.last_login = lastLoginByUser.get(Number(employee.user_id)) || null;
-        // Someone who signs in with the school's provider has no password: once they've signed in, they're active.
-        employee.status = employee.on_hold
-          ? "On hold"
-          : employee.reset_password_token && !employee.password && !employee.last_login ? "Invite sent" : "Active";
-
-        // Group subjects by class_id, keeping the dashboard class order.
-        const classMap = new Map();
-        orgClasses.forEach((cls) => {
-          if (!classIds.has(Number(cls.class_id))) return;
-          classMap.set(Number(cls.class_id), {
-            class_id: cls.class_id,
-            class_name: cls.class_name,
-            subjects: [],
-          });
-        });
-
-        subjectsResult.rows.forEach((sub) => {
-          if (Number(sub.user_id) !== Number(employee.user_id)) return;
-          const targetClass = classMap.get(Number(sub.class_id));
-          if (targetClass) {
-            targetClass.subjects.push({
-              subject_id: sub.subject_id,
-              subject_name: sub.subject_name,
-            });
-          }
-        });
-
-        employee.classes = Array.from(classMap.values());
-      }
-
-      // Removed accounts: kept with their records, shown under Status: Removed
-      // with what they had (put back when enabled).
-      const removedUsers = await require("../utils/removedUsers")
-        .listRemovedUsers(db, req.session.organizationId)
-        .catch((error) => {
-          console.error("[manageEmployees] removed users", error.message);
-          return [];
-        });
-      if (removedUsers.length) {
-        const snapshotSubjectIds = removedUsers.flatMap((u) => (u.removed_snapshot && u.removed_snapshot.subjects) || []);
-        const snapshotSubjects = snapshotSubjectIds.length
-          ? (await db.query(
-              "SELECT subject_id, subject_name, class_id FROM subjects WHERE organization_id = $1 AND subject_id = ANY($2::int[])",
-              [req.session.organizationId, snapshotSubjectIds]
-            )).rows
-          : [];
-        (await db.query(
-          `SELECT user_id, MAX(created_at) AS last_login FROM organization_activity_logs
-            WHERE organization_id = $1 AND action_type = 'Login' AND user_id = ANY($2::int[])
-            GROUP BY user_id`,
-          [req.session.organizationId, removedUsers.map((u) => u.user_id)]
-        ).catch(() => ({ rows: [] }))).rows.forEach((row) => lastLoginByUser.set(Number(row.user_id), row.last_login));
-        removedUsers.forEach((u) => {
-          const snap = u.removed_snapshot || {};
-          const classIds = new Set((snap.classes || []).map((c) => Number(c.class_id)));
-          const subjectIds = new Set((snap.subjects || []).map(Number));
-          const grantedPermissions = snap.permissions || [];
-          employees.push({
-            ...u,
-            status: "Removed",
-            is_removed: true,
-            is_owner: false,
-            last_login: lastLoginByUser.get(Number(u.user_id)) || null,
-            removed_on: u.removed_at,
-            permissions: effectivePermissionsForRole(u.account_type, grantedPermissions).filter((key) => permissionLabelMap[key]),
-            classes: orgClasses
-              .filter((cls) => classIds.has(Number(cls.class_id)))
-              .map((cls) => ({
-                class_id: cls.class_id,
-                class_name: cls.class_name,
-                subjects: snapshotSubjects
-                  .filter((s) => subjectIds.has(Number(s.subject_id)) && Number(s.class_id) === Number(cls.class_id))
-                  .map((s) => ({ subject_id: s.subject_id, subject_name: s.subject_name })),
-              })),
-          });
-        });
-      }
-
-      // How each person signs in: the school's own provider, a password, or either one.
-      const signIn = await require("../utils/sso/connections").staffSignIn(db, req.session.organizationId).catch((error) => {
-        console.error("[manageEmployees] sign-in ways", error.message);
-        return null;
-      });
-      employees.forEach((employee) => {
-        employee.sign_in = signIn ? signIn.wayFor(employee, { isOwner: employee.is_owner }) : "password";
-        const lastSso = signIn ? signIn.lastSsoFor(employee.email) : null;
-        employee.last_sso = lastSso;
-        // The last sign-in was through the provider when that's the latest one recorded.
-        employee.last_login_sso = Boolean(lastSso && (!employee.last_login || new Date(lastSso).getTime() >= new Date(employee.last_login).getTime() - 5000));
-      });
+      const staffDirectory = require("../utils/staffDirectory");
+      const view = staffViewOf(req, res);
+      const data = await staffDirectory.load(db, req.session.organizationId, req.session?.nameDisplayFormat);
+      view.provider = data.provider;
+      const savedSize = Number.parseInt(req.query.limit, 10);
+      const first = staffDirectory.query(data, { limit: savedSize > 0 ? savedSize : 20, offset: 0 }, view);
 
       // Classes with nobody in charge: listed at the top so someone is chosen.
       const classesWithoutLead = await require("../utils/mainTeacher").classesWithoutMainTeacher(db, req.session.organizationId).catch(() => []);
 
-      // A lead driver leads the other drivers and works on drivers only (utils/staffChangeGuard.js),
-      // so their list shows drivers: not every teacher's and manager's details.
-      const viewerIsDriver = String(req.session.userRole || req.session.user?.account_type || "").trim() === "Driver";
-      const employeesShown = viewerIsDriver ? employees.filter((employee) => employee.account_type === "Driver") : employees;
-
       res.render("common/manageEmployees", {
         title: "Users / Employees",
         classesWithoutLead,
-        ssoProvider: signIn ? signIn.provider : null,
-        permissionOptions: PERMISSION_OPTIONS,
+        ssoProvider: data.provider,
         isEmbedded,
         hideGlobalHeader: isEmbedded,
         hideGlobalFooter: isEmbedded,
         hideGlobalChatbot: isEmbedded,
-        employees: employeesShown,
-        permissionLabelMap,
+        firstPage: first,
+        facets: staffDirectory.facets(data, view),
+        permissionChoices: PERMISSION_OPTIONS.filter((p) => !p.parent && !p.retired).map((p) => ({ key: p.key, label: p.label })),
         messages: {
           success: req.flash("success"),
           error: req.flash("error"),
         },
       });
     } catch (error) {
-      // ...removed error log for clean background operation...
       req.flash("error", "Failed to load employees.");
       res.redirect("/common/createEmployee");
+    }
+  },
+
+  // GET /common/manageEmployees/list.json?q=&status=&role=&classId=&signIn=&limit=&offset=
+  manageEmployeesList: async (req, res, db) => {
+    try {
+      const staffDirectory = require("../utils/staffDirectory");
+      const view = staffViewOf(req, res);
+      const data = await staffDirectory.load(db, req.session.organizationId, req.session?.nameDisplayFormat);
+      view.provider = data.provider;
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, ...staffDirectory.query(data, req.query, view) });
+    } catch (error) {
+      res.status(503).json({ success: false, message: "Couldn't load users. Try again in a moment." });
+    }
+  },
+
+  // GET /common/manageEmployees/person.json?id=: what a person's panel shows.
+  manageEmployeePerson: async (req, res, db) => {
+    try {
+      const staffDirectory = require("../utils/staffDirectory");
+      const view = staffViewOf(req, res);
+      const data = await staffDirectory.load(db, req.session.organizationId, req.session?.nameDisplayFormat);
+      view.provider = data.provider;
+      const id = Number.parseInt(req.query.id, 10);
+      const rec = Number.isInteger(id) ? data.records.find((r) => r.id === id && (!view.driverOnly || r.account === "Driver")) : null;
+      res.set("Cache-Control", "no-store");
+      if (!rec) return res.status(404).json({ success: false, message: "Not found." });
+      res.json({ success: true, person: staffDirectory.detailOf(rec, view) });
+    } catch (error) {
+      res.status(500).json({ success: false, message: "Couldn't load this person." });
     }
   },
 
@@ -21199,6 +20999,7 @@ NUMBERING:
       const signsInWithIt = failure.user_type === 'staff' || failure.user_type === 'student';
       const html = renderCleanEmail({
         title: 'Your email address was updated',
+        security: "If you didn't make this change, reset your password right away and write to support@managira.com.",
         greeting: firstName ? `Hi ${he.encode(firstName)},` : 'Hello,',
         paragraphs: [
           `${schoolName ? he.encode(schoolName) : 'Your school'} updated the email address it has for you to this one.${signsInWithIt ? ' Use it the next time you sign in to Managira.' : ''}`,
@@ -24501,6 +24302,7 @@ NUMBERING:
       const html = renderCleanEmail(isNewAccount
         ? {
             title: 'Set up your parent portal account',
+            security: "This link expires after a short time. If you weren't expecting this email, you can ignore it; nothing changes until you choose a password. Managira will never ask for your password by email.",
             greeting,
             paragraphs: [
               `${schoolText} invited you to its parent portal, where you can follow your child's progress.`,
@@ -24514,6 +24316,7 @@ NUMBERING:
           }
         : {
             title: 'Reset your parent portal password',
+            security: "This link expires after a short time. If you didn't ask for this, you can ignore this email; your password won't change. Managira will never ask for your password by email.",
             greeting,
             paragraphs: [`${schoolText} sent you a link to set a new password for its parent portal.`],
             cta: { text: 'Set a new password', url: resetLink },
@@ -26242,7 +26045,7 @@ async function sendInviteEmail(
       ? { text: `Log in with ${sso.name}`, url: `${new URL(link).origin}/account/login` }
       : { text: "Set your password", url: link },
     showLink: !ssoOnly,
-    note: ssoOnly ? "" : "This link expires in 3 days.",
+    security: (ssoOnly ? "" : "This link expires in 3 days and can be used once. ") + "If you weren't expecting this invitation, you can ignore this email; no account is opened until you sign in. Managira will never ask for your password by email.",
     schoolName: school,
     organizationId,
   });
@@ -26263,6 +26066,7 @@ async function sendInviteEmail(
 async function sendPasswordSetSuccessEmail(email, firstName, lastName, organizationId = null) {
   const html = renderCleanEmail({
     title: "Your password is set",
+    security: "If you didn't make this change, reset your password right away and write to support@managira.com.",
     greeting: firstName ? `Hi ${he.encode(firstName)},` : "Hello,",
     paragraphs: [
       "Your Managira password was set. You can now sign in with your email address and new password.",
@@ -26323,6 +26127,7 @@ const sendGuardianWelcomeEmail = async (guardianEmail, guardianFirstName, guardi
     const school = knownSchoolName(organizationName);
     const html = renderCleanEmail({
       title: "Set up your parent portal account",
+      security: "This link expires after a short time. If you weren't expecting this email, you can ignore it; nothing changes until you choose a password. Managira will never ask for your password by email.",
       greeting: guardianFirstName ? `Hi ${he.encode(guardianFirstName)},` : "Hello,",
       paragraphs: [
         `${school ? he.encode(school) : "Your school"} added you as a parent or guardian of <strong>${he.encode(studentName)}</strong>.`,
@@ -26415,6 +26220,7 @@ async function sendRegistrationPaidEmail(db, { to, organizationId, schoolName, a
     const paid = Number(amount) > 0 ? formatCurrencyAmount(amount, currency) : "";
     const html = renderCleanEmail({
       title: "Application and payment received",
+      security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
       greeting: "Hello,",
       paragraphs: [
         `Thank you. ${school ? he.encode(school) : "The school"} has received your application and payment.`,
@@ -26506,6 +26312,7 @@ function studentPortalPasswordEmail({ organizationId, organizationName, firstNam
   const html = renderCleanEmail(isSetupInvite
     ? {
         title: "Set up your student portal account",
+        security: "This link expires after a short time. If you weren't expecting this email, you can ignore it; nothing changes until you choose a password. Managira will never ask for your password by email.",
         greeting,
         paragraphs: [`${schoolText} invited you to its student portal. Set your password, then sign in with this email address.`],
         cta: { text: "Set your password", url: link },
@@ -26516,6 +26323,7 @@ function studentPortalPasswordEmail({ organizationId, organizationName, firstNam
       }
     : {
         title: "Reset your student portal password",
+        security: "This link expires after a short time. If you didn't ask for this, you can ignore this email; your password won't change. Managira will never ask for your password by email.",
         greeting,
         paragraphs: [`${schoolText} sent you a link to set a new password for its student portal.`],
         cta: { text: "Set a new password", url: link },

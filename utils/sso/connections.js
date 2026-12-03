@@ -268,20 +268,21 @@ async function passwordRefused(db, organizationId, { isMainManager: isMain = fal
 
 // How each member of staff signs in, for the staff list. The same rules as the login page:
 // "sso" (the school's provider), "both" (the provider or a password: the main manager) or "password".
-async function staffSignIn(db, organizationId) {
+// `lite`: the list needs each person's way only, so the per-person choices are read only while single sign-on is on.
+async function staffSignIn(db, organizationId, { lite = false } = {}) {
   const row = await connectionFor(db, organizationId);
   const active = Boolean(row && row.status === "active");
   const { getPrimaryManagerUserId } = require("../../middleware/permissionMiddleware");
   const mainId = active ? Number(await getPrimaryManagerUserId(db, organizationId)) : null;
   const ready = await methodReady(db);
   const methods = new Map();
-  if (ready) {
+  if (ready && (active || !lite)) {
     const { rows } = await db.query("SELECT user_id, sign_in_method FROM users WHERE organization_id = $1", [organizationId]).catch(() => ({ rows: [] }));
     rows.forEach((person) => methods.set(Number(person.user_id), person.sign_in_method));
   }
   // The last time each email signed in through the provider.
   const lastSso = new Map();
-  if (row) {
+  if (row && (active || !lite)) {
     const { rows } = await db.query(
       `SELECT LOWER(email) AS email, MAX(created_at) AS at FROM sso_events
         WHERE organization_id = $1 AND kind = 'login' AND outcome = 'ok' AND email IS NOT NULL

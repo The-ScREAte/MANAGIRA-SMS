@@ -435,7 +435,7 @@ async function sendFile(db, { organizationId, schoolName, file, reportName, repo
       await deliver({
         to: email,
         sender: "reports",
-        subject: `Gov/state report ready: ${reportName}`,
+        subject: `Your state report ${reportName} is ready`,
         html: renderCleanEmail({
           title: "Your Gov/state report is ready",
           organizationId,
@@ -461,7 +461,7 @@ async function sendFile(db, { organizationId, schoolName, file, reportName, repo
     await deliver({
       to: email,
       sender: "reports",
-      subject: `${schoolName}: Gov/state report ${file.file_name}`,
+      subject: `State report ${file.file_name} from ${schoolName}`,
       html: renderCleanEmail({
         title: "A Gov/state report was sent to you",
           organizationId,
@@ -477,7 +477,7 @@ async function sendFile(db, { organizationId, schoolName, file, reportName, repo
     await deliver({
       to: email,
       sender: "reports",
-      subject: `Your code for the Gov/state report from ${schoolName}`,
+      subject: `Your code for the state report from ${schoolName}`,
       html: renderCleanEmail({
         title: "Your code",
           organizationId,
@@ -519,7 +519,7 @@ async function tellReady(db, row, result, day, late, { send, hasPermission }) {
     await deliver({
       to: person.email,
       sender: "reports",
-      subject: `Gov/state report ${sentTo.length ? "made and sent" : "ready"}: ${row.report_name} (${day})`,
+      subject: `Your state report ${row.report_name} for ${day} was ${sentTo.length ? "made and sent" : "made"}`,
       html: renderCleanEmail({
         title: sentTo.length ? "Your Gov/state report was made and sent" : "Your Gov/state report is ready",
         organizationId: Number(row.organization_id),
@@ -544,7 +544,7 @@ async function tellFailed(db, row, day, error, { send }) {
   await (send || sendEmailSafely)({
     to: row.email,
     sender: "reports",
-    subject: `Gov/state report not made: ${row.report_name} (${day})`,
+    subject: `Your state report ${row.report_name} for ${day} could not be made`,
     html: renderCleanEmail({
       title: "Your Gov/state report wasn't made",
       greeting: "Hello,",

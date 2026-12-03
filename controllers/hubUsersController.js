@@ -78,6 +78,7 @@ async function sendInvite(req, res, user) {
     html: renderCleanEmail({
       hubId: req.session.hubId,
       title: `Welcome to ${hubName}`,
+      security: "If you weren't expecting this invitation, you can ignore this email; nothing changes until you accept. Managira will never ask for your password by email.",
       greeting: `Hi ${escapeHtml(user.first_name)},`,
       paragraphs: [
         `${escapeHtml(actorName(req))} added you to ${escapeHtml(hubName)} on Managira as a ${role}. Set your password to get started. The link works for ${INVITE_DAYS} days.`,

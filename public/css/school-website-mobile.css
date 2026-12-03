@@ -50,7 +50,7 @@
   :where(.sw-site) .sw-card__body p { font-size: .95rem; line-height: 1.6; }
   :where(.sw-site) .sw-card:hover { transform: none; }
   /* Academy's program tiles: shorter on a phone, and shorter still without a photo. */
-  .sw-site--academy .sw-program { min-height: 240px; }
+  .sw-site--academy .sw-program { min-height: 208px; }
   .sw-site--academy .sw-program:has(> .sw-card__media--blank) { min-height: 168px; }
 
   /* ---------- Admissions steps ---------- */
@@ -180,7 +180,7 @@
   .sw-site--glide .sw-gl-band--facts { padding-block: 32px; }
 }
 
-/* ==================== Academy, Classic, Modern, Magazine, Story ==================== */
+/* ==================== Academy, Classic, Modern, Magazine, Story ====================
    The phone look of five designs' own parts (their openings, menus, bands and
    closing calls): academy, classic, horizon (Modern), editorial (Magazine) and
    story. Shared sections are in swm-shared.css. Desktop is unchanged. */
@@ -374,7 +374,7 @@
   .sw-site--horizon .sw-hero--horizon .sw-actions .sw-btn { flex: 1 1 0; min-width: max-content; }
 }
 
-/* ==================== Campus, Spotlight, Minimal, Mosaic, Crest, Mascot ==================== */
+/* ==================== Campus, Spotlight, Minimal, Mosaic, Crest, Mascot ====================
    The phone look of six designs' own parts (their openings, menus, tiles, emblems and
    bands): campus, spotlight, minimal, mosaic, crest (on classic's page) and mascot (on
    spotlight's page). Shared sections are in swm-shared.css. Desktop is unchanged. */
@@ -526,10 +526,6 @@
 @media (max-width: 768px) {
   /* ---------- Every 3D design ---------- */
 
-  /* The bottom section menu is hidden on these designs, so the page needn't keep room for it. */
-  body[data-page="publicDashboard"]:is([data-sw-layout="glide"], [data-sw-layout="prism"], [data-sw-layout="panorama"]):has(header#top-header > .sticky-nav) {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
 
   /* Their own menu: the school's name and the main action, then a swipeable row of sections, each a full-size tap. */
   .sw-site:is(.sw-site--glide, .sw-site--prism, .sw-site--panorama) .sw-mo-nav__in { gap: 2px 12px; min-height: 0; padding-top: 6px; }
@@ -639,7 +635,6 @@
   .sw-site.sw-site--panorama .sw-pa-title { font-size: clamp(2.4rem, 11.4vw, 3rem); line-height: 1; }
   .sw-site--panorama .sw-pa-tagline { margin-top: 12px !important; font-size: 1.06rem; line-height: 1.5; }
   .sw-site--panorama .sw-pa-hero .sw-actions { margin-top: 24px; }
-  .sw-site--panorama .sw-pa-hint { bottom: 16px; }
   /* Without movement the opening photo is a plain frame under the title: about square, so a whole photo fills most of it. */
   .sw-site.sw-site--panorama:not(.sw-moving) .sw-pa-hero__frame { height: clamp(300px, 104vw, 62svh); }
   /* Chapters: the outlined number sits above its title, so the title has the full width. */
@@ -673,4 +668,58 @@
   .sw-site--panorama .sw-pa-close__text { font-size: 1.04rem; }
   .sw-site--panorama .sw-pa-close .sw-actions { margin-top: 22px; }
   .sw-site--panorama .sw-pa-close .sw-btn--ghost { color: #fff; border-color: rgba(255, 255, 255, .55); background: rgba(7, 9, 13, .28); }
+}
+
+
+/* ==================== One header on phones ==================== */
+/* Every design uses the same single slim bar on a phone (logo, name, Sign In) and the
+   section bar at the bottom of the screen; the designs' own menus are for wide screens.
+   No second bar stacks under the header. */
+@media (max-width: 768px) {
+  .sw-site .sw-mo-nav,
+  .sw-site .sw-ac-nav,
+  .sw-site--campus .sw-campus__nav,
+  .sw-site--campus .sw-campus__contact { display: none !important; }
+  body[data-page="publicDashboard"] .sw-site--academy,
+  body[data-page="publicDashboard"] .sw-site[data-sw-motion] { margin-top: 0; }
+}
+
+/* ==================== 3D designs on phones: the same design, laid flat ==================== */
+/* Depth, tilt and pinned scenes are for wide screens. On a phone the 3D designs keep
+   their look (colours, glass, layering, cards) but nothing tilts, pins or scrolls
+   sideways in space; parts only fade in with a short rise. */
+@media (max-width: 768px) {
+  .sw-site.sw-moving [data-m] .sw-section > .sw-head:not(.is-in),
+  .sw-site.sw-moving [data-m] .sw-section > :not(.sw-head, .sw-anchor, .sw-visually-hidden) > :not(.is-in) { rotate: none; }
+  .sw-site.sw-moving :is(.sw-site--glide, .sw-site--prism, .sw-site--panorama) :is([data-m] .sw-section > .sw-head, [data-m-items] > *):not(.is-in) { translate: 0 10px; }
+  .sw-site .sw-gl-screen { transform: none; will-change: auto; }
+  .sw-site .sw-gl-stage { perspective: none; }
+  .sw-site .sw-pr-stack { transform: none; }
+  .sw-site .sw-pr-stage { perspective: none; padding-top: 22px; }
+  .sw-site .sw-pr-card--front { transform: none; }
+  .sw-site .sw-pr-card--back { transform: translate3d(calc(var(--side, 1) * 3%), calc(var(--k) * -9px), 0); opacity: calc(.7 - var(--k) * .12); }
+  .sw-site .sw-pr-wall .sw-gallery { transform: none; }
+  .sw-site .sw-pr-wall .sw-gallery__item { translate: none; }
+  .sw-site .sw-or-emblem { transform: none; will-change: auto; }
+  .sw-site .sw-pa-flow .sw-gallery__item { transform: none !important; opacity: 1 !important; }
+  .sw-site .sw-pa-close__photo { transform: none; }
+  /* Panorama's opening: the title, then the photo in a plain 4:3 frame. No pinned scene, no empty dark space. */
+  .sw-site--panorama .sw-pa-hero[data-mp="pin"] { height: auto; }
+  .sw-site--panorama .sw-pa-hero[data-mp="pin"] .sw-pa-hero__stage { position: relative; top: 0; height: auto; min-height: 0; perspective: none; }
+  .sw-site--panorama .sw-pa-hero__frame { position: relative; order: 2; height: auto; aspect-ratio: 4 / 3; transform: none; border-radius: 0; }
+  .sw-site--panorama .sw-pa-hero__shade { display: none; }
+  .sw-site--panorama .sw-pa-hero__copy { transform: none; opacity: 1; padding-block: 28px 28px; }
+  .sw-site--panorama .sw-pa-hero--plain .sw-pa-hero__stage { min-height: 0; }
+  .sw-site--panorama .sw-pa-hero--plain .sw-pa-hero__copy { padding-block: 36px; }
+  .sw-site--panorama .sw-pa-flow.is-pinned .sw-pa-flow__stage { position: relative; top: 0; height: auto; display: block; padding-block: 48px 40px; }
+  /* Academy's notice strip: one line, text cut cleanly. */
+  .sw-site--academy .sw-ac-bar__in p { -webkit-line-clamp: 1; }
+  .sw-site--academy .sw-ac-bar__in { padding-block: 2px; }
+  .sw-site--panorama .sw-pa-close { min-height: clamp(340px, 56svh, 460px); }
+  /* A calm rhythm between sections: 48px. */
+  .sw-site--glide .sw-gl-band { padding-block: 30px; }
+  .sw-site--glide .sw-gl-band--facts { padding-block: 24px; }
+  .sw-site--academy .sw-ac-main > .sw-ac-band { padding-block: 32px; }
+  .sw-site--panorama .sw-pa-scene { padding-block: 48px; }
+  .sw-site--panorama .sw-pa-scene--accent { padding-block: 40px; }
 }

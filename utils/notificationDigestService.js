@@ -2029,7 +2029,7 @@ async function notifyStaffOnGuardianReportCreated(database, {
       eventKey: String(report.report_id),
       recipientEmail: email,
       recipientKind: "staff",
-      subject: subjectLine(`New message from ${guardianName || "a parent"}${topic ? `: ${topic}` : ""}`),
+      subject: subjectLine(`New message from ${guardianName || "a parent"}${topic ? ` about ${topic}` : ""}`),
       category: "guardian_report_created_staff",
       onBehalfOf: organizationId,
       html,
@@ -2140,7 +2140,7 @@ async function notifyStaffOnGuardianReply(database, {
       eventKey: String(reportId),
       recipientEmail: email,
       recipientKind: "staff",
-      subject: subjectLine(`New reply: ${topic || `message from ${guardianName || "a parent"}`}`),
+      subject: subjectLine(`New reply ${topic ? `about ${topic}` : `from ${guardianName || "a parent"}`}`),
       category: "guardian_report_reply_staff",
       onBehalfOf: organizationId,
       html,
@@ -2432,7 +2432,7 @@ async function notifyTeachersOnAssessmentControl(database, { organizationId, gro
   for (const teacher of teachersResult.rows) {
     if (!(await isEmailEnabledForRecipient(database, teacher.email, 'assessment_control_teacher'))) continue;
     const html = renderCleanEmail({
-      title: `Assessment ${msg.verb}: ${groupName}`,
+      title: `Assessment ${msg.verb} for ${groupName}`,
       greeting: greetingFor(teacher.first_name),
       paragraphs: [
         `The assessment <strong>${escapeHtml(groupName)}</strong>${termName ? ` for ${escapeHtml(termName)}` : ""} was ${escapeHtml(msg.verb)}. ${msg.detail}`.trim(),
@@ -2442,7 +2442,7 @@ async function notifyTeachersOnAssessmentControl(database, { organizationId, gro
     });
     sendEmailInBackground({
       to: teacher.email,
-      subject: subjectLine(`Assessment ${msg.verb}: ${groupName}`),
+      subject: subjectLine(`Assessment ${msg.verb} for ${groupName}`),
       html,
       category: "assessment_control_teacher",
       onBehalfOf: organizationId,
@@ -2589,7 +2589,7 @@ async function notifyGuardianOnStaffReply(database, { organizationId, reportId, 
   });
   sendEmailInBackground({
     to: guardianEmail,
-    subject: subjectLine(topic ? `New reply: ${topic}` : `New reply from ${sender || "the school"}`),
+    subject: subjectLine(topic ? `New reply about ${topic}` : `New reply from ${sender || "the school"}`),
     html,
     category: "staff_reply_to_guardian",
     onBehalfOf: organizationId,

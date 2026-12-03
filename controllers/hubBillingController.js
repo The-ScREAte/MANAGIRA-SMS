@@ -49,6 +49,7 @@ async function inviteHubPerson(hubId, person, { baseUrl, by }) {
     html: renderCleanEmail({
       hubId,
       title: `Welcome to ${hub.hub_name || 'your hub'}`,
+      security: "If you weren't expecting this invitation, you can ignore this email; nothing changes until you accept. Managira will never ask for your password by email.",
       greeting: person.first_name ? `Hi ${escapeHtml(person.first_name)},` : 'Hello,',
       paragraphs: [
         `Managira added you to ${hubName} as a ${role}. ${person.role === 'hub_admin' ? 'You’ll see everything in the hub, including Billing.' : 'You’ll see the hub’s Billing page, its reports and its schools.'}`,

@@ -273,7 +273,7 @@ async function sendActivityReminders(db, { today = new Date() } = {}) {
     const clock = (t) => (t ? new Date(`2000-01-01T${String(t).slice(0, 5)}:00Z`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }) : "");
     const time = a.start_time ? `${clock(a.start_time)}${a.end_time ? ` – ${clock(a.end_time)}` : ""}` : "All day";
     const title = String(a.title || "").replace(/\s+/g, " ").trim() || "School activity";
-    const subject = title.length > 60 ? `Tomorrow: ${title.slice(0, 59).replace(/\s+\S*$/, "")}…` : `Tomorrow: ${title}`;
+    const subject = title.length > 60 ? `Tomorrow at school, ${title.slice(0, 59).replace(/\s+\S*$/, "")}…` : `Tomorrow at school, ${title}`;
     // What the school typed is escaped; each line of the details is a paragraph.
     const detailLines = a.details ? String(a.details).split(/\n+/).map((line) => line.trim()).filter(Boolean).map(escapeHtml) : [];
     families.rows.forEach((family) => {

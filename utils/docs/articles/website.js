@@ -24,7 +24,7 @@ module.exports = [
         steps: [
           ["Go to <strong>Management</strong> and select <strong>School website</strong> in the menu on the left."],
           ["<strong>Website setup</strong> shows how far along you are, for example <em>6/6</em>. Each tile (<strong>About</strong>, <strong>Phone &amp; email</strong>, <strong>Photos</strong>, <strong>Sections</strong>, <strong>Contact form</strong>, <strong>Design</strong>, <strong>News</strong>, <strong>Online admission</strong>) says what is done. Select one to jump to its panel."],
-          "Under the setup tiles are the panels: <strong>Website design</strong>, <strong>Light or dark</strong>, <strong>Photos &amp; videos</strong>, <strong>News</strong>, <strong>Online admission</strong>, <strong>Page Sections &amp; Order</strong>, <strong>About &amp; contact details</strong>, <strong>Contact Form &amp; Messages</strong> and <strong>Website Sections</strong>. Open or close a panel with the arrow at its right.",
+          "Under the setup tiles are the panels: <strong>Website design</strong>, <strong>Light or dark</strong>, <strong>Photos and videos</strong>, <strong>News</strong>, <strong>Online admission</strong>, <strong>Page sections and order</strong>, <strong>About and contact details</strong>, <strong>Contact form and messages</strong> and <strong>Website sections</strong>. Open or close a panel with the arrow at its right.",
         ],
       },
       {
@@ -46,7 +46,7 @@ module.exports = [
       {
         title: "On a phone",
         images: [["website-visitor-phone.webp", "The same site on a phone. The menu moves to the bottom."], ],
-        text: "The site fits any screen. On a phone the header keeps your logo at the left and Sign In at the right, and the menu (Gallery, Articles, About, Contact) sits along the bottom.",
+        text: "The site fits any screen. On a phone every design has one slim header, with your logo at the left and Sign In at the right, and the menu (Gallery, Articles, About, Contact) sits along the bottom.",
       },
       {
         title: "Use your own website instead",
@@ -108,13 +108,13 @@ module.exports = [
       },
       {
         title: "3D designs",
-        text: "These move smoothly as visitors scroll. Visitors who have asked their device to reduce motion see them still, and nothing is ever hidden behind the animation.",
+        text: "These ease in gently as visitors scroll on a computer or tablet, and lie flat on a phone. Visitors who have asked their device to reduce motion see them still, and nothing is ever hidden behind the animation.",
         table: [
           ["Design", "Looks like"],
-          ["<strong>Glide</strong>", "Calm and simple. Your photo tilts into place as visitors scroll."],
-          ["<strong>Prism</strong>", "Glass panels, a 3D photo stack and a photo wall that straightens."],
-          ["<strong>Panorama</strong>", "Full-screen scenes and a gallery that sweeps sideways."],
-          ["<strong>Orbit</strong>", "Your emblem floats in 3D behind glass and turns as visitors scroll. It uses your emblem."],
+          ["<strong>Glide</strong>", "Calm and simple. Your photo settles into place as visitors scroll."],
+          ["<strong>Prism</strong>", "Glass panels, a layered photo stack and a photo wall that settles into place."],
+          ["<strong>Panorama</strong>", "Full-width scenes and a gallery that glides sideways."],
+          ["<strong>Orbit</strong>", "Your emblem sits behind glass and turns slightly as visitors scroll. It uses your emblem."],
         ],
         images: [
           ["website-design-glide.webp", "Glide"],
@@ -167,7 +167,7 @@ module.exports = [
       {
         title: "About and contact details",
         steps: [
-          ["Open <strong>About &amp; contact details</strong>. Write <strong>About your school</strong> and the <strong>Motto</strong>."],
+          ["Open <strong>About and contact details</strong>. Write <strong>About your school</strong> and the <strong>Motto</strong>."],
           "Under <strong>Emails on the website</strong> and <strong>Phones on the website</strong>, enter each address and number. Use <strong>+ Add email</strong> or <strong>+ Add phone</strong> for more, and <strong>Remove</strong> to take one away.",
           ["Select <strong>Save</strong>."],
         ],
@@ -175,9 +175,9 @@ module.exports = [
       {
         title: "Photos and videos",
         image: "website-photos.webp",
-        caption: "Photos & videos: the slideshow at the top of the site, then the gallery.",
+        caption: "Photos and videos: the slideshow at the top of the site, then the gallery.",
         steps: [
-          ["Open <strong>Photos &amp; videos</strong> and select <strong>Add photos or videos</strong>."],
+          ["Open <strong>Photos and videos</strong> and select <strong>Add photos or videos</strong>."],
           ["Choose <strong>Content Type</strong>: <strong>Slideshow (top of the website)</strong> or <strong>Gallery</strong>. Pick your files and add a caption for each, then select <strong>Upload</strong>."],
           "Each photo then has its own <strong>Caption</strong>, <strong>Allocation</strong> (<strong>Slideshow Image</strong> or <strong>Gallery Image</strong>) and <strong>Save</strong>. Change them any time.",
         ],
@@ -198,8 +198,8 @@ module.exports = [
       {
         title: "Website sections",
         image: "website-sections.webp",
-        caption: "Website Sections: each card has a Show on website switch and a Save button.",
-        text: "Open <strong>Website Sections</strong> to fill in the cards below. A section shows once it is switched on and has something in it.",
+        caption: "Website sections: each card has a Show on website switch and a Save button.",
+        text: "Open <strong>Website sections</strong> to fill in the cards below. A section shows once it is switched on and has something in it.",
         table: [
           ["Section", "What to put in it"],
           ["School Banner", "A small line above the school name and a tagline. The name and logo come from your school settings."],
@@ -223,9 +223,9 @@ module.exports = [
       {
         title: "Arrange the page",
         image: "website-order.webp",
-        caption: "Page Sections & Order: each section, whether it is live, and its heading.",
+        caption: "Page sections and order: each section, whether it is live, and its heading.",
         steps: [
-          ["Open <strong>Page Sections &amp; Order</strong>. Each row is a part of the page and says <strong>Live</strong> or <strong>Nothing added yet</strong>."],
+          ["Open <strong>Page sections and order</strong>. Each row is a part of the page and says <strong>Live</strong> or <strong>Nothing added yet</strong>."],
           "Rename a heading in its box, check or uncheck <strong>Show</strong>, and use ▲ and ▼ to move a row. <strong>Edit</strong> takes you to that section's panel, and <strong>Manage</strong> beside Events and Announcements opens Events, announcements &amp; activities.",
           ["Select <strong>Save order</strong>. <strong>Default order</strong> puts everything back as it was."],
         ],
@@ -233,7 +233,7 @@ module.exports = [
       },
     ],
     faq: [
-      ["I saved a section but visitors don't see it.", "Check that <strong>Show on website</strong> is checked, that the section has at least one item, and that it is not hidden in <strong>Page Sections &amp; Order</strong>."],
+      ["I saved a section but visitors don't see it.", "Check that <strong>Show on website</strong> is checked, that the section has at least one item, and that it is not hidden in <strong>Page sections and order</strong>."],
       ["How do I change the logo or school color?", "Those come from <a href=\"/legal/user-documentation/customize-your-school\">Customize your school</a>."],
     ],
     related: ["school-website", "school-website-designs", "school-website-contact-messages", "events-announcements-notifications"],
@@ -251,9 +251,9 @@ module.exports = [
       {
         title: "Set up the contact form",
         image: "website-contact.webp",
-        caption: "Contact Form & Messages: the form's settings, then the inbox.",
+        caption: "Contact form and messages: the form's settings, then the inbox.",
         steps: [
-          "Open <strong>Contact Form &amp; Messages</strong> in <strong>Management › School website</strong>.",
+          "Open <strong>Contact form and messages</strong> in <strong>Management › School website</strong>.",
           "Check <strong>Show the contact form on the website</strong>.",
           "Choose where messages are emailed in <strong>Send messages to</strong>. It lists your school's emails, or choose <strong>Another email...</strong>.",
           "Fill in the <strong>Section heading</strong>, an optional <strong>Intro</strong>, your <strong>Address</strong> and <strong>Office hours</strong>. Check <strong>Show a map of the address</strong> if you want a map.",
@@ -268,7 +268,7 @@ module.exports = [
         title: "Read and answer messages",
         steps: [
           ["Under <strong>Messages from your website</strong>, use <strong>Inbox</strong>, <strong>Unread</strong> and <strong>Archived</strong> to switch between lists."],
-          "A red number beside <strong>Contact Form &amp; Messages</strong> and a note in Website setup show how many are new.",
+          "A red number beside <strong>Contact form and messages</strong> and a note in Website setup show how many are new.",
           "On a message, select <strong>Reply</strong> to answer by email, <strong>Mark as read</strong> when you have seen it, or <strong>Archive</strong> to tidy it away. <strong>Restore</strong> brings an archived message back.",
         ],
       },

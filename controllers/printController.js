@@ -7350,6 +7350,7 @@ const printController = (db) => ({
               const guardianFirstName = target.guardianFirstName;
               const guardianEmailHtml = renderCleanEmail({
                 title: 'Report card ready',
+                security: "This link opens the parent portal, where you sign in to see the report card. We never ask for your password by email.",
                 greeting: guardianFirstName ? `Hi ${escapeHtml(guardianFirstName)},` : 'Hello,',
                 paragraphs: [
                   `<strong>${escapeHtml(target.studentName)}</strong>'s report card for ${escapeHtml(termName)} is ready in the parent portal.`,

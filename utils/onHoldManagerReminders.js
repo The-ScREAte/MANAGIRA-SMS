@@ -46,6 +46,7 @@ async function sendOnHoldReminderEmail({ email, firstName, organizationId, organ
   const html = renderCleanEmail({
     organizationId,
     title: "Your school's account is still on hold",
+    security: "We never ask for your card number or password by email. Update billing only after signing in at managira.com.",
     greeting: String(firstName || "").trim() ? `Hi ${escapeHtml(String(firstName).trim())},` : "Hello,",
     paragraphs: [
       `${school}'s Managira account has been on hold${since} because a payment didn't go through.`,
@@ -61,7 +62,7 @@ async function sendOnHoldReminderEmail({ email, firstName, organizationId, organ
   return sendEmailSafely(
     {
       to: email,
-      subject: `Reminder: ${organizationName || "your school"}'s Managira account is on hold`.replace(/\s*[\r\n]+\s*/g, " "),
+      subject: `${organizationName || "Your school"}'s Managira account is still on hold`.replace(/\s*[\r\n]+\s*/g, " "),
       sender: "reminders",
       html,
     },

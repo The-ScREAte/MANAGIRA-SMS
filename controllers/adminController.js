@@ -2786,7 +2786,7 @@ const adminController = {
 
       const mailOptions = {
         to: thread.email,
-        subject: `Reply to your Managira request #${threadIdInt}`,
+        subject: `Our reply to your Managira request (number ${threadIdInt})`,
         html,
       };
 
@@ -2840,7 +2840,7 @@ const adminController = {
 
       const mailOptions = {
         to: thread.email,
-        subject: `Your Managira request #${threadIdInt} is resolved`,
+        subject: `Your Managira request (number ${threadIdInt}) is resolved`,
         html,
       };
 
@@ -2916,7 +2916,7 @@ const adminController = {
 
       const mailOptions = {
         to: thread.email,
-        subject: `Your Managira request #${threadIdInt} is open again`,
+        subject: `Your Managira request (number ${threadIdInt}) is open again`,
         html,
       };
 
@@ -3770,7 +3770,7 @@ const adminController = {
       sendEmailInBackground(
         {
           to: application.email,
-          subject: oneLine(`Interview invitation: ${application.job_title}`),
+          subject: oneLine(`Interview invitation for ${application.job_title}`),
           html,
         },
         "Employment Approval Email"
@@ -4010,7 +4010,7 @@ const adminController = {
       });
 
       sendEmailInBackground(
-        { to: app.email, subject: oneLine(`Second interview: ${app.job_title}`), html },
+        { to: app.email, subject: oneLine(`Invitation to a second interview for ${app.job_title}`), html },
         "Second Interview Invite Email"
       );
 
@@ -4069,7 +4069,7 @@ const adminController = {
       });
 
       sendEmailInBackground(
-        { to: app.email, subject: oneLine(`Final interview: ${app.job_title}`), html },
+        { to: app.email, subject: oneLine(`Invitation to a final interview for ${app.job_title}`), html },
         "Final Interview Invite Email"
       );
 
@@ -4925,6 +4925,7 @@ async function sendEmailNotification(to, subject, text, { firstName = "", organi
 async function sendAdminInviteEmail(email, firstName, lastName, link) {
   const html = renderCleanEmail({
     title: "Set up your admin account",
+    security: "This link expires after a short time. If you weren't expecting this email, you can ignore it; nothing changes until you choose a password. Managira will never ask for your password by email.",
     greeting: hiName(firstName),
     paragraphs: [
       "You've been added to Managira's admin team. Choose a password to get started. The link expires in 24 hours.",
@@ -5070,6 +5071,7 @@ adminController.hubCreatePost = async (req, res) => {
     const hubLoginUrl = `${baseUrl}/hub/login`;
     const emailHtml = renderCleanEmail({
       title: 'Your Managira hub is ready',
+      security: "This link expires after a short time. If you weren't expecting this email, you can ignore it; nothing changes until you choose a password. Managira will never ask for your password by email.",
       greeting: hiName(firstName),
       paragraphs: [
         `Your hub, <strong>${escapeHtml(String(hubName))}</strong>, is set up on Managira. Choose a password to sign in. The link expires in 7 days.`,
@@ -5694,6 +5696,7 @@ adminController.hubSendResetPost = async (req, res) => {
       subject: 'Set a new password for your Managira hub',
       html: renderCleanEmail({
         title: 'Set a new password',
+        security: "This link expires in 24 hours. If you didn't expect it, you can ignore this email; your password won't change. Managira will never ask for your password by email.",
         greeting: hiName(hub.first_name),
         paragraphs: [
           `Managira support sent you this link to set a new password for ${escapeHtml(hub.hub_name || 'your hub')}. It works for 24 hours.`,

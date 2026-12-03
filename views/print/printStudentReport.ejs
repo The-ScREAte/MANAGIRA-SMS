@@ -2743,16 +2743,24 @@
         #actionsBar .desktop-actions-menu .qa-item[aria-disabled="true"] .qa-ico { color: #475569 !important; }
         #actionsBar .desktop-actions-menu .qa-hint, #actionsBar .desktop-actions-menu .qa-text { display: none; }
     }
+    #actionsBar .qa-search-btn { display: none; }
     @media (max-width: 768px) {
         /* Same icon buttons as on a wide screen, in one row (no hamburger, no words). */
         #actionsBar { padding: 8px; display: flex !important; flex-direction: row !important; flex-wrap: wrap; justify-content: flex-start !important; align-items: center; gap: 8px; }
         #actionsBar .actions-menu-toggle { display: none !important; }
         #actionsBar.collapsed .actions-left, #actionsBar.collapsed .actions-right { display: flex !important; }
         #actionsBar .actions-left, #actionsBar .actions-right { margin: 0 !important; justify-content: flex-start; }
-        #actionsBar .actions-mobile-controls { margin-right: 0; width: 100%; display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-        #actionsBar .actions-mobile-controls .search-box { grid-column: 1 / 3 !important; grid-row: 1 !important; max-width: none; min-width: 0; }
-        #actionsBar .actions-mobile-controls .select-all-checkbox { grid-column: 1 !important; grid-row: 2 !important; justify-content: flex-start; }
-        #actionsBar .actions-mobile-controls .qa-count { grid-column: 2; grid-row: 2; }
+        #actionsBar .actions-mobile-controls { margin-right: 0; width: 100%; display: grid !important; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+        /* Search is one button; it opens a bar over the page, under the app header. */
+        #actionsBar .qa-search-btn { display: inline-flex; position: relative; align-items: center; justify-content: center; grid-column: 1; grid-row: 1; width: 44px; height: 44px; margin: 0; padding: 0; border: 1px solid #94a3b8; border-radius: 11px; background: #fff; color: #0f172a; cursor: pointer; box-shadow: none; }
+        #actionsBar .qa-search-dot { display: none; position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--org-primary-color, #01535b); border: 2px solid #fff; }
+        #actionsBar .qa-search-btn.has-search .qa-search-dot { display: block; }
+        #actionsBar .actions-mobile-controls .select-all-checkbox { grid-column: 2 !important; grid-row: 1 !important; justify-content: flex-start; }
+        #actionsBar .actions-mobile-controls .qa-count { grid-column: 3; grid-row: 1; }
+        #actionsBar .actions-mobile-controls .search-box { display: none; }
+        #actionsBar.search-open .actions-mobile-controls .search-box { display: block; position: fixed; z-index: 13050; top: var(--qa-search-top, 72px); left: 10px; right: 10px; width: auto !important; box-sizing: border-box; max-width: none; min-width: 0; margin: 0; padding: 8px; border: 1px solid #cbd5e1; border-radius: 14px; background: #fff; box-shadow: 0 14px 34px rgba(15, 23, 42, .22); }
+        #actionsBar.search-open .actions-mobile-controls .search-box::before { left: 22px; }
+        #actionsBar.search-open .search-box input { width: 100%; box-sizing: border-box; }
         #actionsBar .search-box input { height: 40px; font-size: 16px; padding-left: 36px; }
         #actionsBar .actions-left { width: auto; flex: 0 0 auto; }
         #actionsBar .desktop-actions-popup { width: auto; }
@@ -2770,6 +2778,7 @@
         <div class="actions-no-print collapsed" id="actionsBar">
                 <div class="actions-mobile-controls">
                 <button class="actions-menu-toggle" id="actionsMenuToggle" aria-expanded="false" aria-controls="actionsBar" data-onclick="print-printStudentReport.1" aria-label="Show actions"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+                    <button type="button" class="qa-search-btn" id="qaSearchBtn" aria-label="Search students" aria-expanded="false" aria-controls="studentSearch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="qa-search-dot" aria-hidden="true"></span></button>
                     <div class="search-box">
                         <input type="text" id="studentSearch" name="student-report-search" placeholder="Search student..." value="" readonly autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true">
                     </div>
@@ -4637,6 +4646,36 @@ function updateClass(studentId) {
                     }
                 });
             }
+
+        // Phones: the search is a button that opens a bar over the page and closes again.
+        (function () {
+            const btn = document.getElementById('qaSearchBtn');
+            const bar = document.getElementById('actionsBar');
+            const input = document.getElementById('studentSearch');
+            if (!btn || !bar || !input) return;
+            const syncDot = () => btn.classList.toggle('has-search', !!input.value.trim());
+            const setOpen = (open) => {
+                if (open) {
+                    const header = document.getElementById('top-header');
+                    bar.style.setProperty('--qa-search-top', ((header ? Math.round(header.getBoundingClientRect().bottom) : 0) + 8) + 'px');
+                    input.dispatchEvent(new Event('pointerdown'));
+                    input.readOnly = false;
+                }
+                bar.classList.toggle('search-open', open);
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (open) setTimeout(() => input.focus(), 0); else { input.blur(); syncDot(); }
+            };
+            btn.addEventListener('click', (event) => { event.stopPropagation(); setOpen(!bar.classList.contains('search-open')); });
+            document.addEventListener('click', (event) => {
+                if (!bar.classList.contains('search-open')) return;
+                if (event.target.closest('#actionsBar .search-box') || event.target.closest('#qaSearchBtn')) return;
+                setOpen(false);
+            }, true);
+            document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && bar.classList.contains('search-open')) { setOpen(false); btn.focus(); } });
+            input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); setOpen(false); } });
+            input.addEventListener('input', syncDot);
+            window.addEventListener('resize', () => { if (window.innerWidth > 768) setOpen(false); }, { passive: true });
+        })();
         const studentSearchInput = document.getElementById('studentSearch');
         if (studentSearchInput) {
             const forceClearSearchField = () => {

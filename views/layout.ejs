@@ -97,7 +97,7 @@
     <link rel="stylesheet" href="<%= assetUrl('/css/appearance.css') %>">
     <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appearance.js') %>" defer></script><% } %>
     <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/embedPopupLift.js') %>" defer></script><% } %>
-    <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
+    <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>" defer></script><% } %>
 <script nonce="<%= locals.cspNonce || '' %>">
   (function () {
     try {

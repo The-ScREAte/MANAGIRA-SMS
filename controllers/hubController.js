@@ -1512,6 +1512,7 @@ const hubController = {
       const emailHtml = renderCleanEmail({
         hubId: hub.hub_id,
         title: `Invitation to join ${hub.hub_name}`,
+        security: "If you weren't expecting this invitation, you can ignore this email; nothing changes until you accept. Managira will never ask for your password by email.",
         greeting: hiName(contact_person_name),
         paragraphs: [
           `${hubName} invited ${escapeHtml(organization_name)} to join its hub on Managira. A hub brings schools together, such as a district, and takes care of their Managira plan.`,
@@ -1597,6 +1598,7 @@ const hubController = {
         hubId: hub.hub_id,
         ...(existingSchool ? { organizationId: invitation.existing_org_id } : {}),
         title: `Invitation to join ${hub.hub_name}`,
+        security: "If you weren't expecting this invitation, you can ignore this email; nothing changes until you accept. Managira will never ask for your password by email.",
         greeting: existingSchool ? 'Hello,' : hiName(invitation.contact_person_name),
         paragraphs: [
           `${hubName} invited ${escapeHtml(invitation.organization_name)} to join its hub on Managira, and the invitation is still open.`,
@@ -1614,7 +1616,7 @@ const hubController = {
       await sendEmail({
         to: invitation.contact_person_email,
         sender: "reminders",
-        subject: `Reminder: invitation to join ${hub.hub_name} on Managira`,
+        subject: `Your invitation to join ${hub.hub_name} on Managira`,
         html: emailHtml
       });
 
@@ -2205,6 +2207,7 @@ const hubController = {
         hubId: hub.hub_id,
         organizationId: org.organization_id,
         title: `Invitation to join ${hub.hub_name}`,
+        security: "If you weren't expecting this invitation, you can ignore this email; nothing changes until you accept. Managira will never ask for your password by email.",
         greeting: hiName(org.first_name),
         paragraphs: [
           `${hubName} invited ${escapeHtml(org.organization_name)} to join its hub on Managira.`,

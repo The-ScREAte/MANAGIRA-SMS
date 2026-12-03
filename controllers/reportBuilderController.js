@@ -1118,7 +1118,7 @@ async function runDueReportSchedules(db, { now = new Date(), send, hasPermission
           to: email,
           sender: "reports",
           category: "scheduled_reports",
-          subject: `Your ${frequency} report: ${reportName}`,
+          subject: `Your ${frequency} report ${reportName} is ready`,
           html: renderCleanEmail({
             title: reportName,
             greeting: recipient.firstName ? `Hi ${escapeHtml(recipient.firstName)},` : "Hello,",

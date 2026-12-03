@@ -1,7 +1,7 @@
 // Movement for the school website's 3D designs: Glide, Prism and Panorama
 // (views/partials/website/site.ejs, public/css/school-website-3d.css).
 // The page is complete without this file; it only adds movement:
-//   - parts float in as they arrive (REVEAL, the same list as the stylesheet);
+//   - parts ease in as they arrive (REVEAL, the same list as the stylesheet);
 //   - parts marked data-mp get --p, from 0 to 1 as they scroll through
 //     (data-mp="pin": while a pinned scene is held on screen);
 //   - Panorama's gallery sweeps sideways in 3D; figures count up; Prism's
@@ -198,7 +198,7 @@
     var start = null;
     var step = function (now) {
       if (start === null) start = now;
-      var k = Math.min(1, (now - start) / 1400);
+      var k = Math.min(1, (now - start) / 900);
       el.textContent = k < 1 ? show(target * (1 - Math.pow(1 - k, 3))) : text;
       if (k < 1) raf(step);
     };

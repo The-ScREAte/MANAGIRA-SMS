@@ -308,7 +308,7 @@ const notifyTeachersOnNewClassAssignments = async ({ db, req, orgId, docId, docT
 
       sendEmailInBackground({
         to: teacher.email,
-        subject: `New file for your ${teacher.classes.length === 1 ? 'class' : 'classes'}: ${title}`,
+        subject: `New file for your ${teacher.classes.length === 1 ? 'class' : 'classes'}, ${title}`,
         html,
         category: 'files_assigned_to_class',
         onBehalfOf: orgId,

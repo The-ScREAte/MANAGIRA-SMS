@@ -70,18 +70,20 @@ function sendCode(email, code, { organizationId = null, hubId = null, firstName 
   // The HTML and the plain-text part say the same thing.
   const intro = "Enter this code to finish signing in to Managira:";
   const expiry = `The code expires in ${minutes} minutes.`;
-  const notYou = "If you didn't try to sign in, you can ignore this email, but we recommend changing your password.";
+  const notYou = "If you didn't try to sign in, ignore this email and consider changing your password.";
+  const neverShare = "Never share this code. Managira will never ask for it by phone, text or email.";
   const html = renderCleanEmail({
     organizationId,
     hubId,
-    title: "Your verification code",
-    preheader: `Your code is ${code}. ${expiry}`,
+    title: "Your Managira sign-in code",
+    preheader: `Your code is ${code}. ${expiry} Never share it with anyone.`,
     greeting: firstName ? `Hi ${escapeHtml(firstName)},` : "Hello,",
     paragraphs: [
       intro,
       `<div style="margin:4px 0 4px;padding:16px 20px;border-radius:12px;background:#f1f5f9;text-align:center;font:700 30px/1.2 'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:8px;color:#0f172a;">${code}</div>`,
-      `${expiry} ${notYou}`,
+      expiry,
     ],
+    security: `${neverShare} ${notYou}`,
   });
   const text = [
     firstName ? `Hi ${firstName},` : "Hello,",
@@ -90,9 +92,13 @@ function sendCode(email, code, { organizationId = null, hubId = null, firstName 
     "",
     code,
     "",
-    `${expiry} ${notYou}`,
+    expiry,
+    "",
+    `${neverShare} ${notYou}`,
+    "",
+    "Managira, support@managira.com",
   ].join("\n");
-  return sendEmailInBackground({ to: email, subject: `Your Managira code is ${code}`, html, text, sender: "reminders", senderName: "Managira Security", personal: true }, "Login code");
+  return sendEmailInBackground({ to: email, subject: `Your Managira code is ${code}`, html, text, sender: "reminders", senderName: "Managira", personal: true }, "Login code");
 }
 
 // ---------- a browser that has already entered a code ----------

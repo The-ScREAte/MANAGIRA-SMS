@@ -42,7 +42,8 @@ test("photos are always shown whole, and the 3D designs have them", () => {
 });
 
 test("every design has a thumbnail in the design picker, and every 3D design has its own page", () => {
-  const manage = fs.readFileSync(path.join(ROOT, "views/account/managePublicContent.ejs"), "utf8");
+  // The picker's thumbnails are drawn in the page's cached stylesheet (moved out of the view).
+  const manage = fs.readFileSync(path.join(ROOT, "views/account/managePublicContent.ejs"), "utf8") + fs.readFileSync(path.join(ROOT, "public/css/managePublicContent.css"), "utf8");
   const site = fs.readFileSync(SITE, "utf8");
   LAYOUTS.forEach((l) => {
     if (l.key === "classic") return; // Classic is drawn by the shared thumbnail rules

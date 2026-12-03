@@ -47,6 +47,7 @@ async function tell(db, organizationId, guardianId, results, currency) {
         subject: `Automatic payment of ${money(total(paid), currency)} made`,
         html: renderCleanEmail({
           title: "Automatic payment made",
+          security: "We never ask for your card number or password by email. Make changes only after signing in at managira.com.",
           greeting,
           paragraphs: [`Your card was charged ${escapeHtml(money(total(paid), currency))} for what was due today. Thank you.`],
           details: lines(paid),

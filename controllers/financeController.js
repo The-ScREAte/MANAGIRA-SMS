@@ -3676,12 +3676,13 @@ async function notifyGuardiansOfStaffCollection(display, result) {
           ...(result.reference ? [{ label: "Reference", value: escapeHtml(result.reference) }] : []),
           { label: "Balance", value: escapeHtml(balanceText) },
         ],
+        security: "We never ask for your card number by email. If you don't recognise this payment, contact the school.",
         schoolName: orgName,
         organizationId: result.orgId,
       });
       await sendEmailSafely({
         to,
-        subject: `Payment received for ${String(result.studentName || "").replace(/\s+/g, " ").trim()}`,
+        subject: `Your receipt from ${String(orgName || "your school").replace(/\s+/g, " ").trim()} for ${String(result.studentName || "").replace(/\s+/g, " ").trim()}`,
         html,
         onBehalfOf: result.orgId,
         failureNotification: buildFailureNotification(result.orgId, {

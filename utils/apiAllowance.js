@@ -230,7 +230,7 @@ async function notifyAdmins(request, current) {
   const base = String(process.env.NODE_ENV === "production" ? process.env.BASE_URL_PRODUCTION || "" : process.env.BASE_URL_LOCAL || "").replace(/\/$/, "");
   sendEmailInBackground({
     to,
-    subject: `API allowance request: ${name}`.replace(/\s*[\r\n]+\s*/g, " "),
+    subject: `API allowance request from ${name}`.replace(/\s*[\r\n]+\s*/g, " "),
     html: renderCleanEmail({
       organizationId: request.organization_id,
       title: "A school asked for a bigger API allowance",

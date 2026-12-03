@@ -1456,6 +1456,7 @@ async function sendBrandedReceiptEmail({
       email ? { label: "Account email", value: escapeHtml(String(email)) } : null,
     ].filter(Boolean),
     note: `Questions about this payment? Email ${SUPPORT_LINK}.`,
+    security: "We never ask for your card number or password by email. If something here doesn't look right, write to us instead of replying with payment details.",
     organizationId,
   });
 
@@ -1478,6 +1479,7 @@ async function sendInvoiceEmail(email, orgName, invoice) {
     ].filter(Boolean),
     cta: invoiceUrl ? { text: "View invoice", url: invoiceUrl } : null,
     note: `Questions about this invoice? Email ${SUPPORT_LINK}.`,
+    security: "We never ask for your card number by email. The button opens your invoice on Stripe, our payment processor.",
   });
 
   sendEmailInBackground({ to: email, subject: "Your Managira invoice is ready", html }, "Invoice Email");
@@ -1521,13 +1523,14 @@ async function sendPasswordResetEmail(email, token, baseUrl, options = {}) {
 
   const html = renderCleanEmail({
     title: "Reset your password",
+    preheader: "Use this link within " + expiryMinutes + " minutes to choose a new password.",
     greeting: "Hello,",
     paragraphs: [
-      `We received a request to reset the password for your ${portal ? `${portal} account` : "Managira account"}. Choose a new one with the button below. The link expires in ${expiryMinutes} minutes.`,
+      `We received a request to reset the password for your ${portal ? `${portal} account` : "Managira account"}. Choose a new one with the button below.`,
     ],
-    cta: { text: "Reset your password", url: resetLink },
+    cta: { text: "Reset password", url: resetLink },
     showLink: true,
-    note: "If you didn't ask for this, you can ignore this email. Your password won't change.",
+    security: "This link expires in " + expiryMinutes + " minutes and can be used once. If you didn't ask for this, you can ignore this email; your password won't change. Managira will never ask for your password by email.",
   });
 
   sendEmailInBackground({
@@ -1563,7 +1566,7 @@ async function notifyAdminOfRegistration(
 ) {
   sendEmailInBackground({
     to: process.env.ADMIN_EMAIL,
-    subject: oneLine(`New school sign-up: ${orgName || "unnamed school"}`),
+    subject: oneLine(`New school sign-up from ${orgName || "an unnamed school"}`),
     text: `A new school signed up.\n\nSchool: ${orgName}\nName: ${firstName} ${lastName}\nEmail: ${email}\nPhone: ${orgPhone}`,
   }, "Admin Registration Notification");
 }
@@ -4208,7 +4211,7 @@ const accountController = {
           const rd = registrationDetails || {};
           sendEmailInBackground({
             to: process.env.ADMIN_EMAIL || "info@managira.com",
-            subject: oneLine(`Sign-up needs attention: ${rd.orgName || "a new school"}`),
+            subject: oneLine(`A sign-up from ${rd.orgName || "a new school"} needs a follow-up`),
             html: renderCleanEmail({
               title: "A sign-up didn't finish",
               paragraphs: [
