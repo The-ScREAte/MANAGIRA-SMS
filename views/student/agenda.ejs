@@ -1,0 +1,13 @@
+<%# The student's own class agenda: a week at a time, with a tick box on each to-do that is the student's own.
+    Shown only while the class shares its agenda with students (Class settings › Share with › Agenda). %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/classAgenda.css') %>" />
+<div class="ph">
+  <%- include('../partials/flash') %>
+  <%- include('../partials/portalHead', { title: 'Agenda', icon: 'homework', sub: 'Your week at school. Tick a to-do off when it is done.' }) %>
+  <div data-ag-root data-mode="student" data-feed="<%= feedUrl %>" data-key="student" data-title="Agenda" data-file="agenda"></div>
+</div>
+<script src="<%= assetUrl('/js/agendaWeek.js') %>"></script>
+<script src="<%= assetUrl('/js/familyAgenda.js') %>"></script>

@@ -1154,7 +1154,7 @@ module.exports = [
     topic: T,
     order: 7,
     summary: "See enrollment, scores, pass rate, attendance, score entry and staffing for a term, compare classes, and download a PDF.",
-    tags: ["analytics", "statistics", "organization stats", "view statistics", "dashboard", "school performance", "enrollment trends", "pass rate", "compare classes", "download pdf", "data"],
+    tags: ["analytics", "statistics", "organization stats", "view statistics", "dashboard", "school performance", "enrollment trends", "pass rate", "compare classes", "download pdf", "data", "over the years", "year over year", "compare school years", "attendance by month", "students per staff member", "billed and collected"],
     who: "Managers, and staff given <strong>Manage School Records</strong>, on plans that include organization analytics.",
     intro: "One page of numbers and charts for a term. Use it to spot a class that needs help or scores that are still missing, then build a list in " + link("report-builder", "Report builder") + ".",
     sections: [
@@ -1200,6 +1200,25 @@ module.exports = [
         ],
       },
       {
+        title: "Compare school years",
+        images: [["stats-years.webp", "Over the years: pick the school years to compare. Each year keeps its own color."]],
+        steps: [
+          ["Where your school has it, select <strong>Over the years</strong> under the page title. <strong>This term</strong> takes you back."],
+          ["Under <strong>School years</strong>, tick the years to compare. The latest four with saved data are ticked to start. Each year keeps its own colour in every chart, and the newest year uses your school colour."],
+          ["Under <strong>Break down by</strong>, choose <strong>Grade level</strong> or <strong>Class</strong>. Classes named for a grade, such as Grade 3 or 3B, are added together; any other class is listed under Other classes."],
+        ],
+        list: [
+          "<strong>Students</strong>: students enrolled each year, and by grade level or class. A student who changed class during a year is counted once in the year and in each class they were in.",
+          "<strong>Attendance</strong>: the attendance rate for each month, with a line for each year so the same month lines up, and the rate by grade level or class.",
+          "<strong>Academic results</strong>: average score and pass rate for each year, and by grade level or class.",
+          "<strong>Staffing</strong>: students for each staff member. Past years use the staff Managira recorded each night, or the teachers on class assignments that year, so older years may show no figure.",
+          "<strong>Money</strong>, only for people who also have <strong>PayGira Overview</strong>: billed and collected each month, the yearly totals, and overdue balances by how many days late. The totals are the same as in Finance. Overdue balances are as of today.",
+          "Each chart has <strong>Download CSV</strong> for a spreadsheet of its numbers and <strong>View as table</strong> for the same numbers on the page.",
+          "If attendance or scores were not saved for a year, the chart says so, for example <em>No attendance has been taken in 2024-2025 yet</em>. A year without them is left out, never shown as zero.",
+          "Teachers see only the figures for their own classes, and no staffing or money.",
+        ],
+      },
+      {
         title: "Download or print",
         steps: [
           ["Select <strong>Download PDF</strong> for the page as a PDF. <strong>Print</strong> prints it where your school allows it."],
@@ -1209,6 +1228,8 @@ module.exports = [
     faq: [
       ["The page says statistics appear once students are enrolled.", "Enroll students in the term, or save scores and attendance. The page shows what exists for the term."],
       ["I can't see Organization stats.", "It needs Manage School Records and a plan with organization analytics."],
+      ["Why does a past year show no staff?", "Staff counts are recorded each night from now on, so older years fill in over time. Until then Managira uses the teachers on class assignments that year, and shows nothing when there are none."],
+      ["Why can't I see the Money charts?", "They need the PayGira Overview permission on top of Manage School Records."],
       ["How do I see the list behind a number?", "Build it in " + link("report-builder", "Report builder") + "."],
     ],
     related: ["report-builder", "report-card"],

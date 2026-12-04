@@ -187,7 +187,7 @@ module.exports = [
         ],
         steps: [
           ["These choices sit together in the middle of Settings."],
-          ["<strong>Resources</strong> are notes, files (<strong>Upload</strong>) and links (<strong>Link</strong>) for the test. Under <strong>Visible to</strong>, check <strong>Students</strong> to show them with the test (open-book tests always show them) and <strong>Parents</strong> to show them on the parent portal so families can help at home. They stay saved either way, whoever can see them."],
+          ["<strong>Resources</strong> are notes, files (<strong>Upload</strong>) and links (<strong>Link</strong>) for the test and, where your school has lesson plans, <strong>Add a lesson plan</strong>: pick one of your posted lesson plans for the same class and subject (see <a href=\"/legal/user-documentation/write-a-lesson-note\">Write a lesson plan</a>). Under <strong>Shared with</strong>, check <strong>Students</strong> to show them with the test (open-book tests always show them) and <strong>Parents</strong> to show them on the parent portal so families can help at home. They stay saved either way, whoever can see them."],
         ],
         note: "A secure (closed-book) test blocks only Ctrl and Cmd shortcuts. Leaving the page locks it. Nothing saves once a test is locked or out of time, and answers sent more than 2 minutes after the time limit don't count. The ones already saved do.",
       },

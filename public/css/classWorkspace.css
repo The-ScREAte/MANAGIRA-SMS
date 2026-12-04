@@ -4109,3 +4109,57 @@ a.teacher-chip:hover { border-color: var(--primary, #0f766e); box-shadow: 0 1px 
 .workspace-sidebar .nav-link .nav-icon.nav-icon--pair { width: 36px; min-width: 36px; padding: 0; gap: 1px; }
 .workspace-sidebar .nav-link .nav-icon.nav-icon--pair svg { width: 15px; height: 15px; }
 .workspace-sidebar .nav-sublist .nav-link-label { font-size: 13px; }
+
+/* Class Tools menu: rows sit close together and the chosen row always keeps its icon visible.
+   A global `li { margin-bottom: 10px }` made every row 56px apart; a row is now 44px (a 36px tile, 4px above and below)
+   with a 2px gap. The chosen, hovered and pressed rows use a soft tint of the school colour with its own colour for the
+   label and icon, so no theme or global button style can paint the row solid and hide the icon (desktop; the phone
+   menu has its own rules in classToolsMenu.css). */
+@media (min-width: 961px) {
+  .workspace-sidebar .nav-list > li { margin: 0 !important; }
+  .workspace-sidebar .nav-list > li.nav-section-label { margin: 12px 0 4px !important; padding-left: 10px; }
+  .workspace-sidebar .nav-list { gap: 0; }
+  .workspace-sidebar .nav-link { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+  .workspace-sidebar .nav-link:hover:not(.active):not(.is-locked) { background: color-mix(in srgb, var(--text, #0f172a) 5%, transparent); color: var(--text, #0f172a); }
+  .workspace-sidebar .nav-link.active,
+  .workspace-sidebar .nav-link.active:hover,
+  .workspace-sidebar .nav-link.active:focus,
+  .workspace-sidebar .nav-link.active:active {
+    background: color-mix(in srgb, var(--primary) 10%, transparent) !important; color: var(--primary) !important; box-shadow: none;
+  }
+  .workspace-sidebar .nav-link.active .nav-link-label { color: var(--primary) !important; }
+  .workspace-sidebar .nav-link.active .nav-icon,
+  .workspace-sidebar .nav-link:active .nav-icon {
+    background: color-mix(in srgb, var(--primary) 16%, #ffffff) !important; color: var(--primary) !important;
+  }
+  .workspace-sidebar .nav-link.active .nav-icon svg { opacity: 1 !important; visibility: visible !important; stroke: currentColor; }
+}
+
+/* Gradebook list in Class Tools: Review Assessment and Set Questions (plain, like the subjects, each with its own icon),
+   then a labelled divider (a line before and after "Subjects / courses") above the class's subjects. */
+.nav-sublink.has-icon { display: flex; align-items: center; gap: 8px; }
+.nav-sublink .nav-sub-icon { display: inline-flex; flex: 0 0 auto; width: 16px; height: 16px; color: var(--muted, #64748b); }
+.nav-sublink .nav-sub-icon svg { width: 16px; height: 16px; }
+.nav-sublink .nav-sub-label { flex: 1 1 auto; min-width: 0; text-align: left; }
+.nav-sublink.is-locked { opacity: .55; cursor: not-allowed; }
+.nav-sublist > .nav-sub-heading { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 0 4px 0 2px; list-style: none; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #64748b); }
+.nav-sublist > .nav-sub-heading::before, .nav-sublist > .nav-sub-heading::after { content: ""; flex: 1 1 0; height: 1px; background: var(--border, #e5e7eb); }
+.nav-sublist > .nav-sub-heading span { flex: 0 0 auto; }
+/* Gradebook list: a little more room so the labels stay on one line and the divider lines show on both sides. */
+@media (min-width: 961px) {
+  .nav-sublist { padding-left: 12px; margin-left: 22px; }
+  .nav-sublink .nav-sub-label { white-space: nowrap; font-size: 12.5px; }
+  .nav-sublist > .nav-sub-heading { gap: 6px; font-size: 10.5px; letter-spacing: .06em; padding-left: 0; }
+}
+@media (min-width: 961px) {
+  .nav-sublist > .nav-sub-heading { font-size: 10px; letter-spacing: .05em; }
+  .nav-sublist > .nav-sub-heading::before, .nav-sublist > .nav-sub-heading::after { background: color-mix(in srgb, var(--muted, #64748b) 38%, transparent); min-width: 12px; }
+}
+
+/* "Subjects / courses" divider: small and quiet (plain text between two thin lines). Not tied to the screen width. */
+.workspace-sidebar .nav-sublist > .nav-sub-heading {
+  font-family: inherit; font-size: 9.5px; font-weight: 600; letter-spacing: .06em; line-height: 1.2; text-transform: uppercase;
+  color: var(--muted, #64748b); margin: 8px 0 2px; gap: 6px;
+}
+.workspace-sidebar .nav-sublist > .nav-sub-heading::before, .workspace-sidebar .nav-sublist > .nav-sub-heading::after { min-width: 10px; }
+.workspace-sidebar .nav-sublink .nav-count-pill { background: color-mix(in srgb, var(--text, #0f172a) 8%, transparent); color: var(--muted, #475569); }

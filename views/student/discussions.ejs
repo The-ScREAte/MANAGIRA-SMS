@@ -1,0 +1,14 @@
+<%# The student portal's Discussions page (feature class_discussions): the discussions a teacher invited this student to.
+    Opens only for a student invited to at least one (controllers/discussionsController.js student.page);
+    public/js/classDiscussions.js draws the list and the conversation. Every right is checked again on the server. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/classDiscussions.css') %>" />
+<div class="ph">
+  <%- include('../partials/flash') %>
+  <%- include('../partials/portalHead', { title: 'Discussions', icon: 'discussions', sub: 'Talk with your class. Be kind, and think before you post.' }) %>
+  <div id="discussionsApp" data-discussions data-autostart="true" data-mode="student" data-base="/student/discussions" data-open="<%= openId || 0 %>"></div>
+  <noscript><p>Discussions need JavaScript. Turn it on in your browser to read and post.</p></noscript>
+</div>
+<script src="<%= assetUrl('/js/classDiscussions.js') %>" defer></script>

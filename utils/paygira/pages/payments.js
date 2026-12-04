@@ -4,15 +4,12 @@
 // the JSON these functions give (routes/finance/payments.js); `load` only says what the person may do.
 const db = require("../../../config/db");
 
-const METHODS = {
-  card: "Card", stripe: "Card", paystack: "Card", autopay: "Autopay", momo: "Mobile money", mobile_money: "Mobile money",
-  cash: "Cash", cheque: "Check", check: "Check", bank_transfer: "Bank transfer", transfer: "Bank transfer", credit: "Credit", other: "Other",
-};
-const ONLINE = ["card", "stripe", "paystack", "autopay", "momo", "mobile_money"];
-const OFFICE = ["cash", "cheque", "check", "bank_transfer", "transfer", "other"];
+const methodNames = require("../methodNames");
+const ONLINE = methodNames.ONLINE;
+const OFFICE = methodNames.OFFICE;
 const GROUPS = {
-  card: ["card", "stripe", "paystack"], autopay: ["autopay"], cash: ["cash"], check: ["cheque", "check"],
-  bank: ["bank_transfer", "transfer"], credit: ["credit"], other: ["other", "momo", "mobile_money"],
+  card: ["card", "stripe", "paystack", "apple_pay", "google_pay", "link"], bank_account: ["us_bank_account", "ach"], autopay: ["autopay"], cash: ["cash"], check: ["cheque", "check"],
+  bank: ["bank_transfer", "transfer"], credit: ["credit"], other: ["other", "momo", "mobile_money", "cashapp", "affirm", "afterpay_clearpay", "klarna"],
 };
 const SIZES = [10, 20, 50, 100, 200];
 
@@ -28,6 +25,9 @@ async function load(ctx) {
   const wantsPayouts = String(ctx.req.query.tab || "").toLowerCase() === "payouts";
   const tab = (wantsPayouts && can.payouts) || !can.payments ? "payouts" : "payments";
   const payouts = can.payouts ? await require("./payouts").load(ctx) : null;
+  // Refunds (feature paygira_refunds): the Refund button and its window, for whoever may correct payments.
+  const refunds = require("../refunds");
+  can.refund = can.remove && (await refunds.active(db, ctx.organizationId).catch(() => false));
   return {
     can, tab, payouts,
     openRecord: Number(ctx.req.query.record) > 0 ? Number(ctx.req.query.record) : 0,
@@ -36,9 +36,9 @@ async function load(ctx) {
 
 function dateOnly(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null; }
 
+// Asked once: a column found stays found (utils/schemaHas.js), so listing payments doesn't read the catalog each time.
 async function hasPayerColumn() {
-  return db.query(`SELECT 1 FROM information_schema.columns WHERE table_name='finance_payments' AND column_name='paid_by_guardian'`)
-    .then((r) => r.rowCount > 0).catch(() => false);
+  return require("../../schemaHas").alreadyThere(db, { columns: [["finance_payments", "paid_by_guardian"]] });
 }
 
 // One page of payments with the numbers over the whole school.
@@ -75,19 +75,38 @@ async function list(orgId, q = {}) {
         ORDER BY p.received_at DESC, p.payment_id DESC LIMIT ${PAGE} OFFSET ${(page - 1) * PAGE}`, params),
     db.query(`SELECT COUNT(*)::int AS n ${base} WHERE ${where.join(" AND ")}`, params),
     db.query(
-      `SELECT COALESCE(SUM(CASE WHEN p.received_at >= date_trunc('week', now()) THEN (CASE WHEN p.is_refund THEN -p.amount ELSE p.amount END) END), 0)::float AS week,
-              COALESCE(SUM(CASE WHEN LOWER(p.method) = ANY($2::text[]) THEN (CASE WHEN p.is_refund THEN -p.amount ELSE p.amount END) END), 0)::float AS online,
-              COALESCE(SUM(CASE WHEN LOWER(p.method) = ANY($3::text[]) THEN (CASE WHEN p.is_refund THEN -p.amount ELSE p.amount END) END), 0)::float AS office
+      // A refund is a negative row, so what was collected is the plain total.
+      `SELECT COALESCE(SUM(CASE WHEN p.received_at >= date_trunc('week', now()) THEN p.amount END), 0)::float AS week,
+              COALESCE(SUM(CASE WHEN LOWER(p.method) = ANY($2::text[]) THEN p.amount END), 0)::float AS online,
+              COALESCE(SUM(CASE WHEN LOWER(p.method) = ANY($3::text[]) THEN p.amount END), 0)::float AS office
          FROM finance_payments p WHERE p.organization_id = $1 AND p.received_at >= now() - interval '30 days'`,
       [orgId, ONLINE, OFFICE]),
     waitingList(orgId).catch(() => []),
   ]);
+  // What each payment has had taken back, and what each refund row is (a refund, a bank return, a dispute).
+  const refunds = require("../refunds");
+  const [described, reversals] = await Promise.all([
+    refunds.describe(db, orgId, rows.rows).catch(() => new Map()),
+    refunds.ready(db).then((on) => (on && rows.rows.some((r) => r.is_refund)
+      ? db.query("SELECT ledger_payment_id, kind, reason, status FROM finance_refunds WHERE organization_id = $1 AND ledger_payment_id = ANY($2::int[])", [orgId, rows.rows.filter((r) => r.is_refund).map((r) => r.payment_id)]).then((q) => new Map(q.rows.map((x) => [Number(x.ledger_payment_id), x])))
+      : new Map())).catch(() => new Map()),
+  ]);
   return {
-    rows: rows.rows.map((r) => ({
-      ...r,
-      how: METHODS[r.method] || r.method || "Other",
-      student: [r.first_name, r.last_name].filter(Boolean).join(" ") || "Unknown student",
-    })),
+    rows: rows.rows.map((r) => {
+      const d = described.get(Number(r.payment_id));
+      const rev = reversals.get(Number(r.payment_id));
+      return {
+        ...r,
+        how: methodNames.label(r.method),
+        student: [r.first_name, r.last_name].filter(Boolean).join(" ") || "Unknown student",
+        // For the Refund button: what can still go back, and how (Stripe, the student's credit, or recorded by the school).
+        refundable: d ? d.refundable : 0,
+        refunded: d ? d.refunded : 0,
+        refundVia: d ? d.how : "",
+        online: refunds.isStripePayment(r),
+        reversal: r.is_refund ? { kind: rev ? rev.kind : "refund", label: refunds.kindWord(rev ? rev.kind : "refund"), reason: rev ? rev.reason : "" } : null,
+      };
+    }),
     total: total.rows[0].n, page, pageSize: PAGE,
     nums: { week: nums.rows[0].week, online: nums.rows[0].online, office: nums.rows[0].office, waiting: waiting.length },
   };
@@ -100,12 +119,13 @@ async function waitingList(orgId) {
             COUNT(DISTINCT p.student_id)::int AS students, SUM(p.amount)::float AS total, MAX(p.received_at) AS last_at
        FROM finance_payments p
        JOIN finance_bills b ON b.bill_id = p.bill_id AND b.organization_id = p.organization_id
-      WHERE p.organization_id = $1 AND NOT p.is_refund AND LOWER(p.method) = ANY($2::text[])
+      WHERE p.organization_id = $1 AND LOWER(p.method) = ANY($2::text[])
         AND (b.assignee_id IS NOT NULL OR EXISTS (SELECT 1 FROM finance_bill_collectors c WHERE c.bill_id = b.bill_id))
         AND NOT EXISTS (SELECT 1 FROM finance_collection_signoffs h
                          WHERE h.organization_id = p.organization_id AND h.bill_id = p.bill_id
                            AND (h.scope_key = 'bill' OR h.occurrence_date = p.occurrence_date))
       GROUP BY p.bill_id, b.title, p.occurrence_date
+      HAVING SUM(p.amount) > 0
       ORDER BY MAX(p.received_at) DESC LIMIT 30`,
     [orgId, OFFICE]
   );
@@ -117,7 +137,7 @@ async function waitingDetail(orgId, billId, date) {
     `SELECT p.payment_id, p.amount::float AS amount, p.received_at, s.first_name, s.last_name
        FROM finance_payments p
        LEFT JOIN students s ON s.student_id = p.student_id AND s.organization_id = p.organization_id
-      WHERE p.organization_id = $1 AND p.bill_id = $2 AND NOT p.is_refund
+      WHERE p.organization_id = $1 AND p.bill_id = $2
         AND (($3::date IS NULL AND p.occurrence_date IS NULL) OR p.occurrence_date = $3::date)
       ORDER BY s.first_name, s.last_name`,
     [orgId, billId, dateOnly(date)]
@@ -143,4 +163,4 @@ function run(handler, req) {
   });
 }
 
-module.exports = { load, list, waitingList, waitingDetail, run, METHODS, GROUPS };
+module.exports = { load, list, waitingList, waitingDetail, run, METHODS: methodNames.NAMES, GROUPS };

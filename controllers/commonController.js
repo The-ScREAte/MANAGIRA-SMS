@@ -17992,6 +17992,9 @@ NUMBERING:
         classId: Number(classId),
         term: realCurrentTerm || currentTerm,
       }).catch((error) => { console.error("[ClassDashboard] class settings:", error.message); return null; }));
+      // Discussions (feature class_discussions): the Class Tools item shows only where the class has them on and this person may open them.
+      const classDiscussionsP = early(require("../utils/classDiscussions").classAccess(db, req, Number(classId))
+        .then((access) => ({ canCreate: Boolean(access.person.canPost) })).catch(() => null));
       const classFormTilesP = early(require("../utils/customForms").tilesFor(db, req.session.organizationId, "staff", {
         classId,
         builder: (res.locals.userPermissions || []).includes(PERMISSIONS.CUSTOM_FORMS),
@@ -18039,7 +18042,8 @@ NUMBERING:
         || classDashOrgSwitchRestriction.flags.canViewPaygira)
         && await isBillCollectorP;
 
-      const routePanel = String(req.params.panel || '').trim().toLowerCase();
+      // ?tab=schedule or ?tab=calendar (an older style of link) names the panel when the path doesn't.
+      const routePanel = String(req.params.panel || (['schedule', 'calendar', 'agenda'].includes(String(req.query.tab || '').toLowerCase()) ? req.query.tab : '') || '').trim().toLowerCase();
       const routeItemId = req.params.itemId ? String(req.params.itemId).trim() : '';
       const queryReportId = req.query.reportId ? String(req.query.reportId).trim() : '';
       let initialWorkspaceRoute = {
@@ -18052,8 +18056,11 @@ NUMBERING:
         initialWorkspaceRoute = { panel: 'attendance', itemId: '' };
       } else if (routePanel === 'reports') {
         initialWorkspaceRoute = { panel: queryReportId ? 'report-detail' : 'reports', itemId: queryReportId };
-      } else if (routePanel === 'schedule') {
-        initialWorkspaceRoute = { panel: 'schedule', itemId: '' };
+      } else if (routePanel === 'schedule' || routePanel === 'calendar' || routePanel === 'agenda') {
+        // /agenda, /schedule/agenda and ?view=agenda open the Agenda side of Agenda & schedule; /calendar, /schedule/calendar
+        // and ?view=calendar (the earlier name) do too. The page reads itemId only while the class_agenda feature is on.
+        const wantsAgenda = routePanel !== 'schedule' || ['agenda', 'calendar'].includes(routeItemId) || ['agenda', 'calendar'].includes(String(req.query.view || ''));
+        initialWorkspaceRoute = { panel: 'schedule', itemId: wantsAgenda ? 'agenda' : '' };
       } else if (routePanel === 'transportation') {
         initialWorkspaceRoute = { panel: 'transportation', itemId: '' };
       } else if (routePanel === 'activities') {
@@ -18086,6 +18093,12 @@ NUMBERING:
         initialWorkspaceRoute = { panel: 'forms', itemId: /^\d+$/.test(routeItemId) ? routeItemId : '' };
       } else if (routePanel === 'settings') {
         initialWorkspaceRoute = { panel: 'settings', itemId: '' };
+      } else if (routePanel === 'lesson-plans' && res.locals.featureOn && res.locals.featureOn('lesson_notes')) {
+        // The class's Lesson plans page (feature lesson_notes); ?lessonNote=12 (the bell's link) opens that plan.
+        initialWorkspaceRoute = { panel: 'lesson-plans', itemId: '' };
+      } else if (routePanel === 'discussions') {
+        // /discussions/12 opens that discussion (the bell's link).
+        initialWorkspaceRoute = { panel: 'discussions', itemId: /^\d+$/.test(routeItemId) ? routeItemId : '' };
       }
       // Class Tools › Class settings (feature class_settings): only for someone who may manage
       // this class (controllers/classSettingsController.js); null leaves it out of the menu.
@@ -18094,6 +18107,8 @@ NUMBERING:
       const classServices = await require("../utils/schoolServices").classServices(db, req.session.organizationId, Number(classId));
       // Forms the school gave a Class Tools item of their own (the school's cached list).
       const classFormTiles = await classFormTilesP;
+      const classDiscussions = await classDiscussionsP;
+      if (routePanel === 'discussions' && !classDiscussions) initialWorkspaceRoute = { panel: 'overview', itemId: '' };
       // Forms shown beside each student in the Students list (feature report_remarks_forms), and
       // who already has this period's entry: one read for the class. Remarks collected with the
       // Custom editor leave the remark pop-up; with none left, its pencil goes.
@@ -18115,6 +18130,7 @@ NUMBERING:
         toReviewBySubject: Object.fromEntries(toReviewBySubject),
         toReviewTotal: [...toReviewBySubject.values()].reduce((sum, n) => sum + n, 0),
         classFormTiles,
+        classDiscussions,
         classSettingsPanel,
         classToolsOrder: Array.isArray(classToolsOrder) ? classToolsOrder : [],
         title: `Class Dashboard - ${className}`,

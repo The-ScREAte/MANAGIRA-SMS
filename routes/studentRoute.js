@@ -48,12 +48,26 @@ module.exports = (db) => {
   const familyCalendar = require("../controllers/familyCalendarController");
   router.get("/family-details", isStudentAuthenticated, require("../controllers/familyDetailsController").studentGet);
   router.get("/activities", isStudentAuthenticated, require("../controllers/familyActivitiesController").studentPage);
+  // The class agenda the student's class shares with students, with their own tick-offs (feature class_agenda).
+  // The lesson plans the student's teachers shared with students (feature lesson_notes), read only.
+  router.get("/lesson-plans", isStudentAuthenticated, (req, res) => require("../controllers/familyLessonPlansController").students.page(req, res));
+  router.get("/lesson-plans/list.json", isStudentAuthenticated, (req, res) => require("../controllers/familyLessonPlansController").students.list(req, res));
+  router.get("/lesson-plan/:noteId(\\d+)", isStudentAuthenticated, (req, res) => require("../controllers/familyLessonPlansController").students.plan(req, res));
+  router.get("/lesson-plan/:noteId(\\d+)/file/:fileId(\\d+)", isStudentAuthenticated, (req, res) => require("../controllers/familyLessonPlansController").students.file(req, res));
+  router.get("/agenda", isStudentAuthenticated, (req, res) => require("../controllers/classAgendaController").studentPage(req, res));
+  router.get("/agenda/feed", isStudentAuthenticated, (req, res) => require("../controllers/classAgendaController").studentFeed(req, res));
+  router.post("/agenda/tick", isStudentAuthenticated, express.json({ limit: "2kb" }), (req, res) => require("../controllers/classAgendaController").studentTick(req, res));
   // A student's own settings (appearance; it isn't in the menu any more).
   router.get("/settings", isStudentAuthenticated, (req, res) => res.render("student/settings", { title: "Settings" }));
   // Forms the school asks the student to fill in, and ones it shares.
   const customForms = require("../controllers/customFormsController");
   const { upload } = require("../middleware/s3Upload");
   router.get("/forms", isStudentAuthenticated, (req, res) => customForms.studentPage(req, res, db));
+  // Approvals the school asks a student for (feature form_flows).
+  const formFlow = require("../controllers/formFlowController");
+  router.get("/forms/flow/waiting.json", isStudentAuthenticated, (req, res) => formFlow.studentWaiting(req, res, db));
+  router.get("/forms/flow/task/:taskId(\\d+).json", isStudentAuthenticated, (req, res) => formFlow.studentTask(req, res, db));
+  router.post("/forms/flow/task/:taskId(\\d+)/act", isStudentAuthenticated, express.json({ limit: "20kb" }), (req, res) => formFlow.studentAct(req, res, db));
   // The dashboard's Requests and Bus reports tabs (feature portal_requests).
   router.get("/requests", isStudentAuthenticated, (req, res) => require("../controllers/portalRequestsController").student(req, res, db));
   router.get("/bus-reports", isStudentAuthenticated, (req, res) => require("../controllers/portalRequestsController").studentBusReports(req, res, db));
@@ -86,6 +100,13 @@ module.exports = (db) => {
 
   router.get("/testing-room/:assessmentId(\\d+)/resource/:fileId(\\d+)", isStudentAuthenticated, requireStudentTestingRoomFeature, (req, res) =>
     studentController.testingRoomResourceGet(req, res, db)
+  );
+
+  router.get("/testing-room/:assessmentId(\\d+)/lesson-note/:resourceId(\\d+)", isStudentAuthenticated, requireStudentTestingRoomFeature, (req, res) =>
+    studentController.testingRoomLessonNoteGet(req, res, db)
+  );
+  router.get("/testing-room/:assessmentId(\\d+)/lesson-note/:resourceId(\\d+)/file/:fileId(\\d+)", isStudentAuthenticated, requireStudentTestingRoomFeature, (req, res) =>
+    studentController.testingRoomLessonNoteFileGet(req, res, db)
   );
 
   router.post("/testing-room/:assessmentId/autosave", isStudentAuthenticated, requireStudentTestingRoomFeature, express.json(), (req, res) =>

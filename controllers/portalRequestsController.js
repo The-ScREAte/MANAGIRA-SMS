@@ -14,12 +14,16 @@ async function listFor(req, res, db, people, audience, linkFor) {
   const organizationId = Number(req.session.organizationId);
   const bucket = bucketOf(req);
   const day = todayKeyFor(req);
-  const [items, waiting] = await Promise.all([
+  // Approvals the school asked for (feature form_flows) sit with the forms.
+  const me = audience === "student" ? { type: "student", id: Number(req.session.studentId) } : null;
+  const [items, waiting, asked, askedNew] = await Promise.all([
     portalRequests.forms(db, organizationId, people, audience, { bucket, day, linkFor }),
     bucket === "new" ? null : portalRequests.forms(db, organizationId, people, audience, { bucket: "new", day, linkFor }),
+    me ? portalRequests.flowItems(db, organizationId, me, { bucket }) : [],
+    me && bucket !== "new" ? portalRequests.flowItems(db, organizationId, me, { bucket: "new" }) : null,
   ]);
   noStore(res);
-  return res.json({ success: true, bucket, requests: items, newCount: (waiting || items).length });
+  return res.json({ success: true, bucket, requests: asked.concat(items), newCount: (waiting || items).length + (askedNew || asked).length });
 }
 
 // A family's yearly agreements as request items: waiting ones to sign, signed ones done.
@@ -70,7 +74,13 @@ module.exports = {
         // Yearly agreements to sign (utils/paygira/agreements.js), at the school signed in to.
         const signs = school.organizationId === home.organizationId ? await agreementItems(db, school.organizationId, school.guardianId) : [];
         const mine = signs.filter((item) => (bucket === "new" ? item.status === "new" : item.status === "sent"));
-        return { items: named(items.concat(mine)), newCount: (waiting || items).length + signs.filter((item) => item.status === "new").length };
+        // Approvals the school asked for (feature form_flows), at this school, for this parent's account there.
+        const me = { type: "guardian", id: school.guardianId };
+        const [asked, askedNew] = await Promise.all([
+          portalRequests.flowItems(db, school.organizationId, me, { bucket }),
+          bucket === "new" ? null : portalRequests.flowItems(db, school.organizationId, me, { bucket: "new" }),
+        ]);
+        return { items: named(asked.concat(items, mine)), newCount: (waiting || items).length + signs.filter((item) => item.status === "new").length + (askedNew || asked).length };
       }));
       const requests = lists.flatMap((l) => l.items);
       if (bucket === "new") requests.sort((a, b) => String(a.dueDate || "9999").localeCompare(String(b.dueDate || "9999")) || Number(b.required) - Number(a.required));

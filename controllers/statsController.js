@@ -83,9 +83,27 @@ function renderStats(req, res, locals) {
     hideGlobalChatbot: hideChrome,
     passMark: PASS_MARK,
     lowAttendanceRate: LOW_ATTENDANCE_RATE,
+    // "Over the years" (feature school_trends): the tab and its section; the figures load after the page.
+    trendsEnabled: false,
+    trendsStart: false,
     ...locals,
   });
 }
+
+// "Over the years" (utils/schoolTrends.js): who may ask, which classes they may see, and whether money is theirs.
+// Same door as the rest of the page (Manage Records); a teacher keeps to their own classes; money needs PayGira Overview.
+async function trendsContext(req) {
+  const organizationId = req.session.organizationId;
+  if (!organizationId) return { status: 401, error: "Unauthorized" };
+  if (!require("../utils/shards/features").isOn("school_trends", { organizationId })) return { status: 404, error: "Not available." };
+  const { sessionActor } = require("../middleware/permissionMiddleware");
+  const trends = require("../utils/schoolTrends");
+  const scope = await require("../utils/classScope").listScope(db, req);
+  const money = scope ? false : await trends.canSeeMoney(db, sessionActor(req));
+  return { organizationId, trends, scope, money };
+}
+
+const idList = (value) => String(value || "").split(",").map((v) => Number(v.trim())).filter((n) => Number.isInteger(n) && n > 0).slice(0, 12);
 
 const statsController = {
   // Classes with students enrolled in a term (for class comparison).
@@ -136,13 +154,56 @@ const statsController = {
     }
   },
 
+  // The school compared across school years: GET /stats/trends.json?years=3,4,5
+  getTrendsJson: async (req, res) => {
+    try {
+      const ctx = await trendsContext(req);
+      if (ctx.error) return res.status(ctx.status).json({ error: ctx.error });
+      const value = await ctx.trends.forYears(db, { organizationId: ctx.organizationId, yearIds: idList(req.query.years), scope: ctx.scope, money: ctx.money });
+      res.setHeader("Cache-Control", "no-store");
+      return res.json({
+        ok: true,
+        ...value,
+        available: value.available.map((y) => ({ id: y.id, label: y.label, current: y.current, hasData: y.hasData })),
+        changes: ctx.trends.changes(value),
+        moneyAllowed: ctx.money,
+        moneyYearId: (value.years.find((y) => y.current) || value.years[value.years.length - 1] || {}).year_id || null,
+      });
+    } catch (error) {
+      console.error("[stats/getTrendsJson]", error);
+      return res.status(500).json({ error: "The comparison could not be loaded. Please try again." });
+    }
+  },
+
+  // One chart's figures as a spreadsheet: GET /stats/trends/export?measure=attendance_month&years=3,4&by=class
+  exportTrendsCsv: async (req, res) => {
+    try {
+      const ctx = await trendsContext(req);
+      if (ctx.error) return res.status(ctx.status).send(ctx.error);
+      const measure = String(req.query.measure || "");
+      if (!ctx.trends.MEASURES.includes(measure)) return res.status(400).send("Choose what to download.");
+      const value = await ctx.trends.forYears(db, { organizationId: ctx.organizationId, yearIds: idList(req.query.years), scope: ctx.scope, money: ctx.money });
+      const body = ctx.trends.csvFor(measure, value, { by: req.query.by === "class" ? "class" : "grade", moneyYear: req.query.moneyYear });
+      if (!body) return res.status(404).send("There is nothing to download for this yet.");
+      const name = `${safeFileSegment(req.session.organizationName || "School", "School")}_${measure}_${new Date().toISOString().slice(0, 10)}.csv`;
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+      res.setHeader("Cache-Control", "no-store");
+      return res.send(`\uFEFF${body}`);
+    } catch (error) {
+      console.error("[stats/exportTrendsCsv]", error);
+      return res.status(500).send("The file could not be made. Please try again.");
+    }
+  },
+
   getOrganizationStats: async (req, res) => {
     const organizationId = req.session.organizationId;
     if (!organizationId) return res.status(403).send("Unauthorized access.");
 
     try {
       const { schoolYears, currentTerm, selectedSchoolYear, stats } = await buildOrganizationStats(organizationId, req.query.selectedTermId);
-      return renderStats(req, res, { schoolYears, currentTerm, selectedSchoolYear, stats });
+      const trendsEnabled = req.query.pdf !== "true" && require("../utils/shards/features").isOn("school_trends", { organizationId });
+      return renderStats(req, res, { schoolYears, currentTerm, selectedSchoolYear, stats, trendsEnabled, trendsStart: trendsEnabled && req.query.view === "years" });
     } catch (error) {
       console.error("[stats/getOrganizationStats]", error);
       req.flash("error", "Failed to load school stats.");
@@ -629,3 +690,5 @@ module.exports.PASS_MARK = PASS_MARK;
 module.exports.LOW_ATTENDANCE_RATE = LOW_ATTENDANCE_RATE;
 module.exports.statsToCsv = statsToCsv;
 module.exports.statsFileName = statsFileName;
+module.exports.csvCell = csvCell;
+module.exports.attendanceOffClassIds = attendanceOffClassIds;

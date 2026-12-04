@@ -90,6 +90,9 @@ const SOURCES = {
     },
     { table: "term_staff_history", column: "class_id", label: ["teaching record", "teaching records"] },
     { table: "class_placements", column: "class_id", label: ["class history entry", "class history entries"] },
+    { table: "class_discussions", column: "class_id", label: ["class discussion", "class discussions"] },
+    // Lesson plans (drafts too: a teacher's work) and what inspectors said about them are kept.
+    { table: "lesson_notes", column: "class_id", label: ["lesson plan", "lesson plans"] },
   ],
   // A student's own records (not setup such as subjects, enrollment or guardians).
   student: [
@@ -102,6 +105,8 @@ const SOURCES = {
     { table: "class_positions", column: "student_id", label: ["class position", "class positions"] },
     { table: "student_assessment_attempts", column: "student_id", label: ["online test attempt", "online test attempts"] },
     { table: "finance_payments", column: "student_id", label: ["fee payment", "fee payments"] },
+    // What a student posted in a class discussion is kept (a teacher may have reported or hidden it).
+    { table: "class_discussion_posts", column: "author_id", where: "author_type = 'student'", label: ["class discussion post", "class discussion posts"] },
   ],
   subject: [
     { table: "assessment_results", column: "subject_id", label: ["score", "scores"] },
@@ -120,6 +125,7 @@ const SOURCES = {
     { table: "student_subjects", column: "subject_id", label: ["pupil's subject choice", "pupils' subject choices"] },
     { table: "subject_term_students", column: "subject_id", label: ["pupil chosen for a term", "pupils chosen for a term"] },
     { table: "term_staff_history", column: "subject_id", label: ["teaching record", "teaching records"] },
+    { table: "lesson_notes", column: "subject_id", label: ["lesson plan", "lesson plans"] },
   ],
 };
 
@@ -158,7 +164,8 @@ async function savedRecords(db, kind, ids, organizationId) {
       const tableColumns = columns.get(source.table);
       if (!tableColumns || !tableColumns.has(source.column)) continue;
       const scoped = tableColumns.has("organization_id");
-      sql = `SELECT COUNT(*)::int AS n FROM ${source.table} WHERE ${source.column} = ANY($1::int[])${scoped ? " AND organization_id = $2" : ""}`;
+      // `where` narrows a table that holds several kinds of rows (a fixed condition written here, never from a request).
+      sql = `SELECT COUNT(*)::int AS n FROM ${source.table} WHERE ${source.column} = ANY($1::int[])${scoped ? " AND organization_id = $2" : ""}${source.where ? ` AND ${source.where}` : ""}`;
       if (!scoped) params = [safeIds];
     }
     const { rows } = await db.query(sql, params);

@@ -42,6 +42,7 @@ const ARTICLES = [
   ...require("./articles/portals"),
   ...require("./articles/staff"),
   ...require("./articles/classroom"),
+  ...require("./articles/discussions"),
   ...require("./articles/assessments"),
   ...require("./articles/reports"),
   ...require("./articles/calendar"),

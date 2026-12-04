@@ -286,7 +286,7 @@ async function getStudentFees(req, res) {
     );
     const totals = await db.query(
       `SELECT COALESCE(SUM(amount) FILTER (WHERE is_refund IS NOT TRUE), 0) AS total_paid,
-              COALESCE(SUM(amount) FILTER (WHERE is_refund IS TRUE), 0) AS total_refunded
+              COALESCE(-SUM(amount) FILTER (WHERE is_refund IS TRUE), 0) AS total_refunded
        FROM finance_payments WHERE student_id = $1 AND organization_id = $2`,
       [studentId, organizationId]
     );
@@ -473,7 +473,7 @@ async function getMiraActivationStatusApi(req, res) {
 // can't do, and why: not given to them, or not in the school's plan.
 // Parents and students hold no staff permission.
 // The features Mira needs to know about (its own, and the ones some of its read tools depend on).
-const MIRA_FEATURES = ["mira_skills", "mira_forms", "mira_read_more", "weekly_briefing", "class_settings", "mira_report_cards"];
+const MIRA_FEATURES = ["mira_skills", "mira_forms", "mira_read_more", "weekly_briefing", "class_settings", "mira_report_cards", "school_trends"];
 async function getMiraAccessApi(req, res) {
   try {
     const organizationId = parseInt(req.query.organizationId, 10);

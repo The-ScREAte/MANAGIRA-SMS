@@ -25,9 +25,17 @@
   }, {});
 %>
 <style>
-      /* To review stands apart from the subjects: its own colour. */
-      .nav-sublink[data-nav-key="to-review"] { color: #d97706; font-weight: 700; }
-      .nav-sublink[data-nav-key="to-review"] .nav-count-pill { margin-left: 6px; background: color-mix(in srgb, #d97706 16%, transparent); color: #d97706; }
+      /* Class Tools rows sit close together. Written here (in the page itself, with !important) so no cached stylesheet,
+         bundle rule (a global `li { margin-bottom: 10px }`) or theme can bring the old gaps back. Desktop only. */
+      @media (min-width: 961px) {
+        #class-tools-panel .nav-list { gap: 0 !important; }
+        #class-tools-panel .nav-list > li { margin: 0 !important; }
+        #class-tools-panel .nav-list > li.nav-section-label { margin: 12px 0 4px !important; padding-left: 10px !important; }
+        #class-tools-panel .nav-link { min-height: 40px !important; padding-top: 2px !important; padding-bottom: 2px !important; }
+        #class-tools-panel .nav-link.active, #class-tools-panel .nav-link.active:hover, #class-tools-panel .nav-link.active:focus { background: color-mix(in srgb, var(--primary) 10%, transparent) !important; color: var(--primary) !important; }
+        #class-tools-panel .nav-link.active .nav-icon { background: color-mix(in srgb, var(--primary) 16%, #ffffff) !important; color: var(--primary) !important; }
+        #class-tools-panel .nav-link.active .nav-icon svg { opacity: 1 !important; visibility: visible !important; stroke: currentColor; }
+      }
       .subject-review { flex: none; margin-left: auto; margin-right: 10px; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, #d97706 14%, transparent); color: #b45309; font-size: .76rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
       .subject-review b { font-weight: 800; }
 
@@ -64,6 +72,8 @@
   <%# The weekly briefing's choices for this class: in Class settings when the class has it, else in Class Tools. %>
   <% const _briefingAllowed = Boolean(locals.featureOn && featureOn('weekly_briefing') && locals.workspaceAccess && workspaceAccess().management.briefing); %>
   <% const _classSettingsShown = Boolean(locals.classSettingsPanel && locals.featureOn && featureOn('class_settings')); %>
+  <%# Agenda & schedule (feature class_agenda): one Class Tools item with a Schedule | Agenda switch. Off: the classroom is as it was. %>
+  <% const _classAgendaOn = Boolean(locals.featureOn && featureOn('class_agenda')); %>
   <div class="workspace-shell">
     <button class="nav-toggle" type="button" aria-label="Open Class Tools" aria-expanded="false" aria-controls="class-tools-panel">
       <span class="class-nav-toggle-label">
@@ -114,7 +124,7 @@
             <li>
               <button class="nav-link" type="button" id="class-schedule-nav-link" data-nav-key="schedule" data-onclick="common-classDashboard.4">
                 <span class="nav-icon" aria-hidden="true"><%- navIcon('schedule') %></span>
-                <span class="nav-link-label">Class Schedule</span>
+                <span class="nav-link-label"><%= _classAgendaOn ? 'Agenda & schedule' : 'Class Schedule' %></span>
               </button>
             </li>
             <% if (locals.classPickup) { %>
@@ -157,6 +167,15 @@
             </li>
             <% }) %>
             <% } %>
+            <%# Discussions (feature class_discussions): only where the class has them on and this person may open them. %>
+            <% if (locals.classDiscussions) { %>
+            <li>
+              <button class="nav-link" type="button" data-nav-key="discussions" data-onclick="common-classDashboard.discussions">
+                <span class="nav-icon" aria-hidden="true"><%- navIcon('discussions') %></span>
+                <span class="nav-link-label">Discussions</span>
+              </button>
+            </li>
+            <% } %>
             <% if (_canOpenPaygiraWorkspace) { %>
             <li>
               <button class="nav-link" type="button" data-nav-key="paygira" data-onclick="common-classDashboard.10">
@@ -176,22 +195,6 @@
             <% } %>
 
             <% if (hasAssessmentFeature) { %>
-              <% if (canAccessAssessmentQuestions) { %>
-              <li>
-                <button class="nav-link" type="button" data-nav-key="assessment-questions" data-onclick="common-classDashboard.12">
-                  <span class="nav-icon" aria-hidden="true"><%- navIcon('questions') %></span>
-                  <span class="nav-link-label">Assessment Questions</span>
-                </button>
-              </li>
-              <% } else if (locals.assessmentQuestionsLocked && Array.isArray(typeof userPermissions !== 'undefined' ? userPermissions : null) && userPermissions.includes('manage_assessments')) { %>
-              <%# Not given Set Assessment Questions: shown greyed, opens nothing, says who to ask. %>
-              <li>
-                <button class="nav-link is-locked" type="button" data-nav-key="assessment-questions-locked" aria-disabled="true" title="Ask your admin for access" aria-describedby="aq-lock-hint" data-onclick="common-classDashboard.13">
-                  <span class="nav-icon" aria-hidden="true"><%- navIcon('questions') %></span>
-                  <span class="nav-link-label">Assessment Questions<small class="nav-lock-hint" id="aq-lock-hint">Ask your admin for access</small></span>
-                </button>
-              </li>
-              <% } %>
               <li class="nav-section-collapsible">
                 <button class="nav-link nav-section-toggle" type="button" id="subjects-section-toggle" aria-expanded="false" aria-controls="subjects-section-list" data-onclick="common-classDashboard.14">
                   <span class="nav-icon" aria-hidden="true"><%- navIcon('grading') %></span>
@@ -202,15 +205,22 @@
               </li>
               <li class="nav-section-children" id="subjects-section-list" hidden>
                 <ul class="nav-sublist">
+                  <%# Review assessment and Set questions live under the Gradebook; the class's subjects / courses follow a labelled divider. %>
+                  <% const _gbTools = canAccessAssessmentQuestions || (locals.assessmentQuestionsLocked && Array.isArray(typeof userPermissions !== 'undefined' ? userPermissions : null) && userPermissions.includes('manage_assessments')); %>
                   <% if (canAccessAssessmentQuestions) { %>
-                    <li><button class="nav-sublink" type="button" data-nav-key="to-review" data-onclick="common-classDashboard.15">Review<% if ((locals.toReviewTotal || 0) > 0) { %> <span class="nav-count-pill"><%= locals.toReviewTotal %></span><% } %></button></li>
+                    <li><button class="nav-sublink has-icon" type="button" data-nav-key="to-review" data-onclick="common-classDashboard.15"><span class="nav-sub-icon" aria-hidden="true"><%- navIcon('reviewAssessment', 16) %></span><span class="nav-sub-label">Review Assessment</span><% if ((locals.toReviewTotal || 0) > 0) { %> <span class="nav-count-pill"><%= locals.toReviewTotal %></span><% } %></button></li>
+                    <li><button class="nav-sublink has-icon" type="button" data-nav-key="assessment-questions" data-onclick="common-classDashboard.12"><span class="nav-sub-icon" aria-hidden="true"><%- navIcon('questions', 16) %></span><span class="nav-sub-label">Set Questions</span></button></li>
+                  <% } else if (_gbTools) { %>
+                    <%# Not given Set Assessment Questions: shown greyed, opens nothing, says who to ask. %>
+                    <li><button class="nav-sublink has-icon is-locked" type="button" data-nav-key="assessment-questions-locked" aria-disabled="true" title="Ask your admin for access" data-onclick="common-classDashboard.13"><span class="nav-sub-icon" aria-hidden="true"><%- navIcon('questions', 16) %></span><span class="nav-sub-label">Set Questions</span></button></li>
                   <% } %>
+                  <li class="nav-sub-heading" id="courses-heading" role="presentation"><span>Subjects / courses</span></li>
                   <% if (subjects.length > 0) { %>
                     <% subjects.forEach(function(subject) { %>
                       <li><button class="nav-sublink" type="button" data-onclick="common-classDashboard.16" data-mga0="<%= subject.subject_id %>"><%= subject.subject_name %></button></li>
                     <% }); %>
                   <% } else { %>
-                    <li class="nav-sub-empty">No subjects assigned.</li>
+                    <li class="nav-sub-empty">No subjects / courses assigned.</li>
                   <% } %>
                 </ul>
               </li>
@@ -228,6 +238,16 @@
               </li>
             <% } %>
 
+            <%# Lesson plans (feature lesson_notes): in the classroom for the class's teachers, and in Management for the people who review them (like Docs). %>
+            <% if (locals.featureOn && featureOn('lesson_notes')) { %>
+              <li>
+                <button class="nav-link" type="button" data-nav-key="lesson-plans" data-onclick="common-classDashboard.lessonNotes">
+                  <span class="nav-icon" aria-hidden="true"><%- navIcon('lessonNotes') %></span>
+                  <span class="nav-link-label">Lesson plans</span>
+                </button>
+              </li>
+            <% } %>
+
             <%# Class settings (feature class_settings): only for someone who may manage this class. %>
             <% if (locals.classSettingsPanel && locals.featureOn && featureOn('class_settings')) { %>
               <li>
@@ -241,6 +261,13 @@
           </ul>
         </div>
       </aside>
+      <%# Lesson plans (feature lesson_notes): the Class Tools item, the Agenda's Lesson plans button and their pop-ups. %>
+      <% if (locals.featureOn && featureOn('lesson_notes')) { %>
+      <link rel="stylesheet" href="<%= assetUrl('/css/lessonNotes.css') %>" />
+      <link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>" />
+      <script src="<%= assetUrl('/js/listPager.js') %>"></script>
+      <script src="<%= assetUrl('/js/lessonNotes.js') %>"></script>
+      <% } %>
       <link rel="stylesheet" href="<%= assetUrl('/css/menuArrange.css') %>" />
       <script src="<%= assetUrl('/js/menuArrange.js') %>"></script>
       <script src="/js/busTracker.js?v=<%= assetVersion %>" defer></script>
@@ -596,7 +623,17 @@
               </div>
             </section>
 
-            <section class="workspace-panel" id="panel-schedule" data-panel-key="schedule" data-mobile-collapsed="true">
+            <section class="workspace-panel" id="panel-schedule" data-panel-key="schedule" data-mobile-collapsed="<%= _classAgendaOn ? 'false' : 'true' %>"<% if (_classAgendaOn) { %> data-cc="1" data-class-name="<%= className %>" data-viewer="<%= (session && session.organizationId || '') + '-' + (session && (session.userId || (session.user && session.user.user_id)) || '') %>"<% } %>>
+              <% if (_classAgendaOn) { %>
+              <div class="cc-bar">
+                <div class="cc-switch" role="group" aria-label="Show the class schedule or the class agenda">
+                  <button type="button" class="cc-switch__opt" data-cc-view="schedule" aria-pressed="true">Schedule</button>
+                  <button type="button" class="cc-switch__opt" data-cc-view="agenda" aria-pressed="false">Agenda</button>
+                </div>
+
+              </div>
+              <% } %>
+              <div class="cc-view" data-cc-pane="schedule">
               <div class="workspace-panel-head">
                 <button type="button" class="schedule-mobile-toggle" aria-expanded="false" aria-controls="schedule-panel-body" data-onclick="common-classDashboard.27">
                   <span class="section-title">Class Schedule</span>
@@ -616,6 +653,15 @@
                   <p style="color:#6b7280;font-size:13px;">Open the schedule tab to load the timetable.</p>
                 </div>
               </div>
+              </div>
+              <% if (_classAgendaOn) { %>
+              <div class="cc-view cc-agenda" data-cc-pane="agenda" data-class-id="<%= classId %>" hidden>
+                <link rel="stylesheet" href="<%= assetUrl('/css/classAgenda.css') %>" />
+                <div data-ag-root></div>
+              </div>
+              <script src="<%= assetUrl('/js/agendaWeek.js') %>"></script>
+              <script src="<%= assetUrl('/js/classAgenda.js') %>"></script>
+              <% } %>
             </section>
 
             <% if (locals.classPickup) { %>
@@ -725,6 +771,21 @@
               <div id="panel-forms-fill" data-cf-fill data-skip-tiles data-base="/common/forms" data-class-id="<%= classId %>" data-term-id="<%= currentTerm.term_id %>" data-empty="Forms your school builds in Management › Custom editor show here."></div>
               <script src="<%= assetUrl('/js/customFormRender.js') %>" defer></script>
               <script src="<%= assetUrl('/js/customFormsFill.js') %>" defer></script>
+            </section>
+            <% } %>
+
+            <% if (locals.classDiscussions) { %>
+            <section class="workspace-panel" id="panel-discussions" data-panel-key="discussions">
+              <link rel="stylesheet" href="<%= assetUrl('/css/classDiscussions.css') %>" />
+              <div id="panel-discussions-app" data-discussions data-mode="staff" data-base="/common/discussions" data-class-id="<%= classId %>"></div>
+              <script id="panel-discussions-script" src="<%= assetUrl('/js/classDiscussions.js') %>" defer></script>
+            </section>
+            <% } %>
+
+            <%# Lesson plans (feature lesson_notes): a page of its own, like Discussions; public/js/lessonNotes.js mounts it the first time its tab is shown. %>
+            <% if (locals.featureOn && featureOn('lesson_notes')) { %>
+            <section class="workspace-panel" id="panel-lesson-plans" data-panel-key="lesson-plans">
+              <div id="panel-lesson-plans-app" data-lesson-plans data-class-id="<%= classId %>" data-class-name="<%= className %>"></div>
             </section>
             <% } %>
 
@@ -1148,6 +1209,11 @@
         Array.prototype.forEach.call(document.querySelectorAll('[data-nav-key]'), function(node) {
           node.classList.toggle('active', node.getAttribute('data-nav-key') === activeSidebarKey);
         });
+        if (activeSidebarKey === 'assessment-questions' || activeSidebarKey === 'to-review') {
+          var gbBtn = document.getElementById('subjects-section-toggle');
+          var gbList = document.getElementById('subjects-section-list');
+          if (gbBtn && gbList && gbBtn.getAttribute('aria-expanded') !== 'true') { gbBtn.setAttribute('aria-expanded', 'true'); gbList.removeAttribute('hidden'); }
+        }
       }
 
       function updateWorkspaceChrome() {
@@ -1442,23 +1508,36 @@
       function getWorkspaceScheduleTab() {
         return {
           id: 'schedule',
-          title: 'Class Schedule',
+          title: <%- JSON.stringify(_classAgendaOn ? 'Agenda & schedule' : 'Class Schedule') %>,
           panelId: 'panel-schedule',
           routePath: workspaceContext.basePath + '/schedule',
           sidebarKey: 'schedule',
           onActivate: function() {
-            classScheduleState.isEditing = false;
-            classScheduleState.pendingAction = '';
-            if (classScheduleState.payload) {
-              syncDraftRowsFromPayload(classScheduleState.payload);
-              renderClassSchedule();
-              refreshClassScheduleInBackground();
-              return;
-            }
-            loadClassSchedule();
+            // With the Agenda chosen (feature class_agenda) the schedule isn't loaded until someone asks for it.
+            if (window.ManagiraClassAgenda && window.ManagiraClassAgenda.onTab()) return;
+            activateClassSchedule();
           },
         };
       }
+
+      function activateClassSchedule() {
+        // A deep link (/schedule) opens this tab while the page is still being read; the schedule's code
+        // (classDashboard.part1.js) comes last, so wait for it rather than fail.
+        if (typeof syncDraftRowsFromPayload !== 'function' || typeof loadClassSchedule !== 'function') {
+          document.addEventListener('DOMContentLoaded', activateClassSchedule, { once: true });
+          return;
+        }
+        classScheduleState.isEditing = false;
+        classScheduleState.pendingAction = '';
+        if (classScheduleState.payload) {
+          syncDraftRowsFromPayload(classScheduleState.payload);
+          renderClassSchedule();
+          refreshClassScheduleInBackground();
+          return;
+        }
+        loadClassSchedule();
+      }
+      window.__activateClassSchedule = activateClassSchedule;
 
       function getWorkspaceActivitiesTab() {
         return {
@@ -1504,6 +1583,41 @@
       }
       function openWorkspaceFormTab(formId, options) {
         return openWorkspaceTab(getWorkspaceFormTab(formId) || getWorkspaceFormsTab(), options || {});
+      }
+
+      // Discussions (feature class_discussions): the panel mounts the first time it is shown; /discussions/12 opens that one.
+      var workspaceDiscussionId = '';
+      function getWorkspaceDiscussionsTab() {
+        return {
+          id: 'discussions',
+          title: 'Discussions',
+          panelId: 'panel-discussions',
+          routePath: workspaceContext.basePath + '/discussions',
+          sidebarKey: 'discussions',
+          onActivate: function () {
+            var host = document.getElementById('panel-discussions-app');
+            var open = workspaceDiscussionId; workspaceDiscussionId = '';
+            if (!host) return;
+            var go = function () { if (window.ManagiraDiscussions) window.ManagiraDiscussions.activate(host, open); };
+            if (window.ManagiraDiscussions) go();
+            else { var script = document.getElementById('panel-discussions-script'); if (script) script.addEventListener('load', go, { once: true }); }
+          },
+        };
+      }
+
+      // Lesson plans (feature lesson_notes): the panel mounts the first time it is shown; ?lessonNote=12 (the bell's link) opens that plan.
+      function getWorkspaceLessonPlansTab() {
+        return {
+          id: 'lesson-plans',
+          title: 'Lesson plans',
+          panelId: 'panel-lesson-plans',
+          routePath: workspaceContext.basePath + '/lesson-plans',
+          sidebarKey: 'lesson-plans',
+          onActivate: function () {
+            var host = document.getElementById('panel-lesson-plans-app');
+            if (host && window.ManagiraLessonNotes) window.ManagiraLessonNotes.mountPanel(host);
+          },
+        };
       }
 
       function getWorkspacePickupTab() {
@@ -1771,6 +1885,8 @@
         if (tabKey === 'settings') return openWorkspaceTab(getWorkspaceSettingsTab(), options || {});
         if (tabKey === 'activities') return openWorkspaceTab(getWorkspaceActivitiesTab(), options || {});
         if (tabKey === 'forms' && document.getElementById('panel-forms')) return openWorkspaceTab(getWorkspaceFormsTab(), options || {});
+        if (tabKey === 'discussions' && document.getElementById('panel-discussions')) return openWorkspaceTab(getWorkspaceDiscussionsTab(), options || {});
+        if (tabKey === 'lesson-plans' && document.getElementById('panel-lesson-plans')) return openWorkspaceTab(getWorkspaceLessonPlansTab(), options || {});
         if (tabKey === 'students') return openWorkspaceTab(getWorkspaceStudentsTab(), options || {});
         if (tabKey === 'assessment-questions') return openWorkspaceTab(getWorkspaceAssessmentQuestionsTab(), options || {});
         if (tabKey === 'to-review') { openToReviewDrawer(); return openWorkspaceTab(getWorkspaceOverviewTab(), options || {}); }
@@ -2514,6 +2630,9 @@
         if (segments[0] === 'subject' && segments[1]) {
           return { panel: 'subject', itemId: segments[1] };
         }
+        if (segments[0] === 'calendar' || segments[0] === 'agenda') {
+          return { panel: 'schedule', itemId: 'agenda' };
+        }
         if (segments[0] === 'reports') {
           var params = new URLSearchParams(search || '');
           var reportId = params.get('reportId') || '';
@@ -2532,10 +2651,16 @@
           if (safeRoute.itemId) openReportDetail(Number(safeRoute.itemId));
           return;
         }
-        if (safeRoute.panel === 'schedule') return openWorkspaceTabByKey('schedule', safeOptions);
+        if (safeRoute.panel === 'schedule') {
+          // /schedule/agenda, /agenda, /calendar (the older name) or ?view=agenda open the Agenda side (when the feature is on).
+          if (window.ManagiraClassAgenda && (safeRoute.itemId === 'agenda' || safeRoute.itemId === 'calendar')) window.ManagiraClassAgenda.prefer('agenda');
+          return openWorkspaceTabByKey('schedule', safeOptions);
+        }
         if (safeRoute.panel === 'transportation') return openWorkspaceTabByKey('transportation', safeOptions);
         if (safeRoute.panel === 'activities') return openWorkspaceTabByKey('activities', safeOptions);
         if (safeRoute.panel === 'forms') return safeRoute.itemId ? openWorkspaceFormTab(safeRoute.itemId, safeOptions) : openWorkspaceTabByKey('forms', safeOptions);
+        if (safeRoute.panel === 'lesson-plans') return openWorkspaceTabByKey('lesson-plans', safeOptions);
+        if (safeRoute.panel === 'discussions') { workspaceDiscussionId = safeRoute.itemId || ''; return openWorkspaceTabByKey('discussions', safeOptions); }
         if (safeRoute.panel === 'pickup') return openWorkspaceTabByKey('pickup', safeOptions);
         if (safeRoute.panel === 'settings') return openWorkspaceTabByKey('settings', safeOptions);
         if (safeRoute.panel === 'students') return openWorkspaceTabByKey('students', safeOptions);

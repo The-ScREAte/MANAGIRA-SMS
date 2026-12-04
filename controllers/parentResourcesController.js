@@ -20,7 +20,39 @@ async function answer(req, res, work) {
   }
 }
 
+// Lesson plans as resources (feature lesson_notes, utils/lessonNoteResources.js): the picker's list and adding one.
+function lessonNoteFailure(res, error) {
+  if (error instanceof require("../utils/lessonNotes").LessonNoteError) return res.status(error.status).json({ success: false, message: error.message });
+  console.error("[Parent resources] lesson plan:", error.message);
+  return res.status(500).json({ success: false, message: "Something went wrong. Try again." });
+}
+const manager = (req) => require("../utils/sessionRole").isManagerSession(req.session);
+const userOf = (req) => Number(req.session.userId || req.session.user?.user_id || 0) || 0;
+
 module.exports = {
+  lessonNoteCandidates: async (req, res, db) => {
+    try {
+      const result = await require("../utils/lessonNoteResources").candidates(db, {
+        organizationId: Number(req.session.organizationId), questionSetId: toId(req.query.questionSetId), assessmentId: toId(req.query.assessmentId),
+        userId: userOf(req), manager: manager(req), q: req.query.q,
+      });
+      return res.json({ success: true, ...result });
+    } catch (error) {
+      return lessonNoteFailure(res, error);
+    }
+  },
+
+  addLessonNote: async (req, res, db) => {
+    try {
+      const file = await require("../utils/lessonNoteResources").add(db, {
+        organizationId: Number(req.session.organizationId), questionSetId: toId(req.body?.questionSetId), noteId: req.body?.noteId, userId: userOf(req), manager: manager(req),
+      });
+      return res.json({ success: true, file });
+    } catch (error) {
+      return lessonNoteFailure(res, error);
+    }
+  },
+
   read: (req, res, db) => answer(req, res, () => parentResources.readSettings(db, req.session.organizationId, toId(req.query.questionSetId))),
 
   save: (req, res, db) => answer(req, res, async () => {

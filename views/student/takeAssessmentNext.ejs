@@ -193,6 +193,6 @@
   startedAt: attemptStartedAt ? new Date(attemptStartedAt).toISOString() : '',
   finalAttempt: Number(maxAttempts || 1) - Number(submittedAttemptCount || 0) <= 1,
   backUrl: _back,
-  resources: _resources.map((file) => ({ name: file.name, kind: file.kind, url: '/student/testing-room/' + assessment.assessment_id + '/resource/' + file.id })),
+  resources: _resources.map((file) => ({ name: file.name, kind: file.kind, url: '/student/testing-room/' + assessment.assessment_id + (file.lessonNote ? '/lesson-note/' : '/resource/') + file.id })),
 }).replace(/</g, '\\u003c') %></script>
 <script src="<%= assetUrl('/js/examRoom.js') %>" defer></script>

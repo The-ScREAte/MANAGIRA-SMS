@@ -17,16 +17,20 @@ async function readSettings(db, organizationId, questionSetId) {
   try {
     const [set, files, extras] = await Promise.all([
       db.query("SELECT show_on_parent_portal, parent_notes FROM assessment_question_sets WHERE organization_id = $1 AND question_set_id = $2", [organizationId, questionSetId]),
-      db.query("SELECT resource_id, file_name, file_url, file_key FROM assessment_set_resources WHERE organization_id = $1 AND question_set_id = $2 ORDER BY resource_id", [organizationId, questionSetId]),
+      db.query("SELECT r.resource_id, r.file_name, r.file_url, r.file_key, (to_jsonb(r) ->> 'lesson_note_id')::int AS lesson_note_id FROM assessment_set_resources r WHERE r.organization_id = $1 AND r.question_set_id = $2 ORDER BY r.resource_id", [organizationId, questionSetId]),
       studentExtras(db, organizationId, questionSetId),
     ]);
     if (!set.rows[0]) return null;
+    // A lesson plan is a reference (feature lesson_notes): its topic, day and subject are read from the note.
+    const noted = await require("./lessonNoteResources").annotate(db, organizationId, files.rows.map((row) => ({
+      id: Number(row.resource_id), name: row.file_name, link: !row.file_key && !row.lesson_note_id, url: row.file_key || row.lesson_note_id ? null : row.file_url, lessonNoteId: row.lesson_note_id,
+    })));
     return {
       show: set.rows[0].show_on_parent_portal,
       students: extras.students,
       notes: set.rows[0].parent_notes || "",
       // A link has no stored file: it opens the address the teacher gave.
-      files: files.rows.map((row) => ({ id: Number(row.resource_id), name: row.file_name, link: !row.file_key, url: row.file_key ? null : row.file_url })),
+      files: noted.map(({ lessonNoteId, ...file }) => file),
     };
   } catch (error) {
     return orEmpty(error, { show: false, students: false, notes: "", files: [] });
@@ -118,14 +122,20 @@ async function shownSets(db, organizationId, questionSetIds) {
   }
 }
 
-async function filesForSets(db, organizationId, questionSetIds) {
+// `family`: { audience: "parents" | "students", classId } when a family reads the list. A lesson-note resource is left out
+// unless the class shares lesson plans with that audience, so a caller that doesn't say who is reading never gets one.
+async function filesForSets(db, organizationId, questionSetIds, family = null) {
   if (!questionSetIds.length) return [];
   try {
     const { rows } = await db.query(
-      "SELECT resource_id, question_set_id, file_name, created_at, file_key IS NULL AS is_link FROM assessment_set_resources WHERE organization_id = $1 AND question_set_id = ANY($2::int[]) ORDER BY created_at DESC, resource_id DESC",
+      "SELECT r.resource_id, r.question_set_id, r.file_name, r.created_at, r.file_key IS NULL AND (to_jsonb(r) ->> 'lesson_note_id') IS NULL AS is_link, (to_jsonb(r) ->> 'lesson_note_id')::int AS lesson_note_id FROM assessment_set_resources r WHERE r.organization_id = $1 AND r.question_set_id = ANY($2::int[]) ORDER BY r.created_at DESC, r.resource_id DESC",
       [organizationId, questionSetIds]
     );
-    return rows.map((row) => ({ id: Number(row.resource_id), setId: Number(row.question_set_id), name: row.file_name, at: row.created_at, link: row.is_link }));
+    const all = rows.map((row) => ({ id: Number(row.resource_id), setId: Number(row.question_set_id), name: row.file_name, at: row.created_at, link: row.is_link, lessonNoteId: row.lesson_note_id }));
+    if (!all.some((row) => row.lessonNoteId)) return all;
+    const resources = require("./lessonNoteResources");
+    const shown = family ? await resources.forFamily(db, organizationId, all, family) : all.filter((row) => !row.lessonNoteId);
+    return shown.map(({ lessonNoteId, ...file }) => file);
   } catch (error) {
     return orEmpty(error, []);
   }
@@ -158,7 +168,7 @@ async function termSetsForChild(db, organizationId, studentId, classId, termId) 
 async function fileById(db, organizationId, resourceId) {
   try {
     const { rows } = await db.query(
-      "SELECT resource_id, question_set_id, file_name, file_url FROM assessment_set_resources WHERE organization_id = $1 AND resource_id = $2",
+      "SELECT r.resource_id, r.question_set_id, r.file_name, r.file_url FROM assessment_set_resources r WHERE r.organization_id = $1 AND r.resource_id = $2 AND (to_jsonb(r) ->> 'lesson_note_id') IS NULL",
       [organizationId, resourceId]
     );
     return rows[0] || null;

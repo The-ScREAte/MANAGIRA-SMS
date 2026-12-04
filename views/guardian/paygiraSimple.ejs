@@ -13,6 +13,13 @@
   // A bill shared between parents shows this parent's part, never more than the bill still owes.
   function balance(a){ if (a.share) return Math.max(Number(a.scheduled_outstanding_total||0), 0); return Math.max(billedTotal(a) + Number(a.late_fee_applied||0) - Number(a.amount_paid||0), 0); }
   function statusClass(s){ return ({paid:'paid',partial:'partial',overdue:'overdue',pending:'pending'})[s||'pending']; }
+  // What a family reads in the chip: not the database's "pending". A bill whose date hasn't come is "Not due yet".
+  function statusWords(a){
+    if (a.status === 'overdue') return 'Overdue';
+    if (a.status === 'partial') return 'Part paid';
+    if (a.status === 'paid') return 'Paid';
+    return Number(a.due_now_total || 0) > 0.004 ? 'Due' : 'Not due yet';
+  }
 %>
 
 <link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
@@ -232,6 +239,7 @@
   .pg-status.partial { background:rgba(180,83,9,.15); color:var(--pg-gold);   border:1px solid rgba(180,83,9,.3); }
   .pg-status.overdue { background:rgba(220,38,38,.15); color:var(--pg-red);    border:1px solid rgba(220,38,38,.3); }
   .pg-status.pending { background:rgba(138,147,168,.15);color:var(--pg-muted);  border:1px solid rgba(138,147,168,.3); }
+  .pg-status.processing { background:rgba(37,99,235,.12); color:#1d4ed8; border:1px solid rgba(37,99,235,.28); }
 
   .pg-btn {
     display:inline-flex; align-items:center; justify-content:center; gap:6px;
@@ -1064,6 +1072,8 @@
   .pg-modal[data-ap-skip] .pg-modal-header h3 {
     margin:0;
   }
+  .pg-modal[data-ap-skip] .pg-modal-sub { margin:2px 0 0; font-size:.8rem; color:var(--pg-muted); }
+  .pg-modal[data-ap-skip] .pg-modal-sub:empty { display:none; }
   .pg-modal[data-ap-skip] .pg-modal-close {
     display:inline-flex;
     align-items:center;
@@ -1362,6 +1372,10 @@
     <% if (messages && messages.error && messages.error.length) { %>
       <div class="pg-flash error"><%= messages.error[0] %></div>
     <% } %>
+    <%# Bank payments that came back, in plain words (utils/paygira/bankPayments.js). %>
+    <% (typeof bankProblems !== 'undefined' && Array.isArray(bankProblems) ? bankProblems : []).forEach(function (p) { %>
+      <div class="pgs-note is-warn" role="alert"><strong>Your bank payment didn’t go through.</strong> <%= money(p.amount) %> for <%= p.billTitle %><%= p.studentName ? ' (' + p.studentName + ')' : '' %>: <%= p.reason %>. Nothing was counted, so the bill is still unpaid. You can pay it again below.</div>
+    <% }); %>
 
     <%
       var _pgStripeOnlineReady = (typeof stripeAccountReady !== 'undefined') && stripeAccountReady && allowedMethods && allowedMethods.stripeOn;
@@ -1381,31 +1395,42 @@
         const map = { bank_transfer: 'Bank transfer', transfer: 'Bank transfer', cheque: 'Check', check: 'Check', card: 'Card', stripe: 'Card', cash: 'Cash', mobile_money: 'Mobile money', momo: 'Mobile money', paystack: 'Card', credit: 'Credit', balance: 'Credit', autopay: 'Autopay' };
         return map[k] || k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
       };
-      const _payable = assignments.filter(a => balance(a) > 0).sort((x, y) => String(x.due_date || '9999').localeCompare(String(y.due_date || '9999')));
+      const _way = (typeof onTheWay !== 'undefined' && onTheWay) || {};
+      const _payable = assignments.filter(a => balance(a) > 0 && !(_way[a.assignment_id] && String(a.bill_type || '') !== 'recurring')).sort((x, y) => String(x.due_date || '9999').localeCompare(String(y.due_date || '9999')));
       const _next = _payable[0] || null;
       const _overdue = _payable.filter(a => String(a.status) === 'overdue').length;
       const _credit = Number(totals.credit || 0);
       const _dueTotal = Number(totals.outstanding || 0);
+      // Due today or earlier; the rest of the balance is scheduled (installments, a yearly agreement, a repeating bill's later dates).
+      const _dueNowTotal = Math.min(Number(totals.dueNow || 0), _dueTotal);
+      const _later = Math.max(_dueTotal - _dueNowTotal, 0);
+      const _nextLater = _payable.find(a => Number(a.due_now_total || 0) <= 0.004) || null;
+      const _dueNowBills = _payable.filter(a => Number(a.due_now_total || 0) > 0.004);
     %>
     <% if (_pgOnlineIntended && !_pgOnlinePaymentReady) { %>
     <div class="pgs-note is-warn" role="alert"><strong>Online payment is not available yet.</strong> The school setup is incomplete. Please contact the school for cash or bank transfer payment.</div>
     <% } %>
 
-    <section class="pgs-total<%= _dueTotal > 0 ? '' : ' is-clear' %>" aria-label="Total due">
+    <section class="pgs-total<%= _dueNowTotal > 0 ? '' : ' is-clear' %>" aria-label="Due now">
       <div class="pgs-total-main">
-        <span class="pgs-label">Total due</span>
-        <strong class="pgs-amount"><%= money(_dueTotal) %></strong>
-        <% if (_next) { %>
-          <span class="pgs-sub"><%= _overdue ? _overdue + ' overdue · ' : '' %>Next due <%= _sd(_next.due_date) %><% if (_payable.length > 1) { %> · <%= _payable.length %> bills<% } %></span>
+        <span class="pgs-label">Due now</span>
+        <strong class="pgs-amount"><%= money(_dueNowTotal) %></strong>
+        <% if (_dueNowTotal > 0) { %>
+          <span class="pgs-sub"><%= _overdue ? _overdue + ' overdue · ' : '' %><%= _dueNowBills.length %> bill<%= _dueNowBills.length === 1 ? '' : 's' %> to pay today</span>
+        <% } else if (_dueTotal > 0.004) { %>
+          <span class="pgs-sub">Nothing is due today.</span>
         <% } else { %>
           <span class="pgs-sub">You're all paid up.</span>
         <% } %>
+        <% if (_later > 0.004) { %><span class="pgs-sub"><%= money(_later) %> more is scheduled for later<% if (_nextLater) { %>. Next: <%= _nextLater.bill_title %>, due <%= _sd(_nextLater.due_date) %><% } %>.</span><% } %>
         <% if (_credit > 0) { %><span class="pgs-credit">Credit available <%= money(_credit) %></span><% } %>
+        <% var _wayTotal = Object.keys(_way).reduce(function (sum, k) { return sum + Number(_way[k].amount || 0); }, 0); if (_wayTotal > 0) { %><span class="pgs-sub"><%= money(_wayTotal) %> is on its way. It counts once the bank confirms it.</span><% } %>
       </div>
       <% if (_next) { %>
         <div class="pgs-total-act">
           <button type="button" class="pg-btn primary pgs-pay" data-onclick="guardian-paygira.1" data-mga0="<%= _next.assignment_id %>">Pay<%= _payable.length > 1 ? ' next bill' : '' %></button>
           <% if (_payable.length > 1) { %><a class="pgs-link" href="#pgsChildren">See all bills</a><% } %>
+          <% if (typeof installments !== 'undefined' && installments && installments.askingOn && (installments.eligible || []).length > 1) { %><button type="button" class="pgs-ask" data-inst-ask data-all="1">Ask to pay everything in installments</button><% } %>
         </div>
       <% } %>
     </section>
@@ -1429,9 +1454,10 @@
             <img class="pgs-avatar" src="<%= publicImageUrl(child.image_url && child.image_url !== 'profilePlaceholder.png' ? child.image_url : '/images/profilePlaceholder.png') %>" alt="">
             <div class="pgs-child-copy">
               <h2><%= childName %></h2>
-              <p><%= child.class_name || 'No class yet' %><% if (Number(child.student_credit || 0) > 0) { %> · Balance available <%= money(child.student_credit) %><% } %><% if (Number(child.paid_by_others || 0) > 0) { %> · <%= child.paid_by_others %> bill<%= child.paid_by_others === 1 ? ' is' : 's are' %> paid by another parent<% } %></p>
+              <p><%= child.class_name || 'No class yet' %><% if (Number(child.student_credit || 0) > 0) { %> · Credit available <%= money(child.student_credit) %><% } %><% if (Number(child.paid_by_others || 0) > 0) { %> · <%= child.paid_by_others %> bill<%= child.paid_by_others === 1 ? ' is' : 's are' %> paid by another parent<% } %></p>
             </div>
-            <div class="pgs-child-owes<%= childOwes > 0 ? '' : ' is-zero' %>"><small><%= childOwes > 0 ? 'Owes' : 'Nothing owed' %></small><% if (childOwes > 0) { %><strong><%= money(childOwes) %></strong><% } %></div>
+            <% const childDueNow = Math.min(kidOpen.reduce((sum, item) => sum + Number(item.due_now_total || 0), 0), childOwes); %>
+            <div class="pgs-child-owes<%= childOwes > 0 ? '' : ' is-zero' %>"><small><%= childOwes > 0 ? (childDueNow > 0.004 ? 'Due now' : 'Balance') : 'Nothing owed' %></small><% if (childOwes > 0) { %><strong><%= money(childDueNow > 0.004 ? childDueNow : childOwes) %></strong><% if (childDueNow > 0.004 && childOwes - childDueNow > 0.004) { %><small class="pgs-child-all"><%= money(childOwes) %> in all</small><% } else if (childDueNow <= 0.004) { %><small class="pgs-child-all">Nothing due today</small><% } %><% } %></div>
           </header>
 
           <% if (!kidOpen.length) { %>
@@ -1440,20 +1466,28 @@
           <ul class="pgs-bills">
             <% kidOpen.forEach(a => {
                  const bal = balance(a);
-                 const recurring = String(a.bill_type || '') === 'recurring'; %>
+                 const recurring = String(a.bill_type || '') === 'recurring';
+                 // A payment Stripe hasn't settled yet (a bank account takes a few business days): not counted, not payable twice.
+                 const way = (typeof onTheWay !== 'undefined' && onTheWay && onTheWay[a.assignment_id]) || null; %>
             <li class="pgs-bill">
               <div class="pgs-bill-main">
-                <div class="pgs-bill-title"><%= a.bill_title %></div>
-                <div class="pgs-bill-sub">Due <%= _sd(a.due_date) %><% if (recurring && a.recurrence) { %> · Repeats <%= a.recurrence %><% } %><% if (recurring && a.recurrence_end_date) { %> · Through <%= _sd(a.recurrence_end_date) %><% } %><% if (Number(a.discount_amount) > 0) { %> · <%= a.discount_label || 'Discount' %> −<%= money(a.discount_amount) %><% } %><% if (Number(a.amount_paid) > 0) { %> · <%= money(a.amount_paid) %> paid of <%= money(billedTotal(a)) %><% } %><% if (a.bill_description) { %> · <%= a.bill_description %><% } %></div>
+                <div class="pgs-bill-title"><%= a.bill_title %><% if (a.bill_kind) { %><span class="pgs-kind"><%= a.bill_kind %></span><% } %></div>
+                <% const _dates = a.scheduled_occurrence_dates || []; const _each = Number(a.amount || 0); const _agreementNote = /^From the yearly agreement families signed/.test(String(a.bill_description || '')); %>
+                <div class="pgs-bill-sub"><% if (recurring && _dates.length > 1) { %>Repeats <%= a.recurrence || '' %> · <%= _dates.length %> payments of <%= money(_each) %>, <%= _sd(_dates[0]) %> to <%= _sd(_dates[_dates.length - 1]) %><% } else { %>Due <%= _sd(a.due_date) %><% if (recurring && a.recurrence) { %> · Repeats <%= a.recurrence %><% } %><% } %><% if (Number(a.discount_amount) > 0) { %> · <%= a.discount_label || 'Discount' %> −<%= money(a.discount_amount) %><%= recurring && _dates.length > 1 ? ' each time' : '' %><% } %><% if (Number(a.amount_paid) > 0) { %> · <%= money(a.amount_paid) %> paid of <%= money(billedTotal(a)) %><% } %><% if (_agreementNote) { %> · Part of your yearly agreement<% } else if (a.bill_description) { %> · <%= a.bill_description %><% } %></div>
+                <% if (a.bill_items && a.bill_items.length) { %><ul class="pgs-items" aria-label="What this bill is for"><% a.bill_items.forEach(function (it) { %><li><span><%= it.name %></span><span><%= money(it.amount) %></span></li><% }); %></ul><% } %>
+                <% if (Number(a.bill_plan_fee) > 0) { %><div class="pgs-bill-sub">Includes a plan fee of <%= money(a.bill_plan_fee) %></div><% } %>
+                <% if (Number(a.late_fee_applied) > 0) { %><div class="pgs-bill-sub">Includes a late fee of <%= money(a.late_fee_applied) %></div><% } else if (a.bill_late_text) { %><div class="pgs-bill-sub"><%= a.bill_late_text %></div><% } %>
                 <% if (a.share) { %><span class="pgf-share" title="This bill is shared with another parent"><%= a.share.whole ? 'You pay this bill' : 'Your part: ' + Number(a.share.percent) + '%' %></span><% } %>
+                <% if (way) { %><span class="pgf-share" title="The bill shows as paid once Stripe confirms the money arrived"><%= way.verify ? 'Bank payment of ' + money(way.amount) + ': confirm your bank account with two small deposits' : (way.bank ? 'Bank payment' : 'Payment') + ' of ' + money(way.amount) + ' on its way' + (way.bank ? ' (a few business days)' : '') %></span><% } %>
               </div>
               <div class="pgs-bill-side">
                 <strong class="pgs-bill-amt"><%= money(bal) %></strong>
-                <span class="pg-status <%= statusClass(a.status) %>"><%= a.status %></span>
+                <span class="pg-status <%= way ? 'processing' : statusClass(a.status) %>"><%= way ? (way.verify ? 'Confirm bank' : 'On its way') : statusWords(a) %></span>
               </div>
               <div class="pgs-bill-act">
-                <button type="button" class="pg-btn primary" data-onclick="guardian-paygira.1" data-mga0="<%= a.assignment_id %>"><%= recurring ? 'Pay dates' : 'Pay' %></button>
+                <% if (!way || recurring) { %><button type="button" class="pg-btn primary" data-onclick="guardian-paygira.1" data-mga0="<%= a.assignment_id %>"><%= recurring ? 'Choose dates to pay' : 'Pay' %></button><% } %>
                 <a href="/guardian/paygira/invoice/<%= a.assignment_id %>" target="_blank" rel="noopener" class="pgs-doc" aria-label="Invoice for <%= a.bill_title %>">Invoice</a>
+                <% if (typeof installments !== 'undefined' && installments && installments.askingOn && (installments.eligible || []).indexOf(a.assignment_id) >= 0) { %><button type="button" class="pgs-ask" data-inst-ask data-id="<%= a.assignment_id %>" data-title="<%= a.bill_title %> for <%= childName %> (<%= money(bal) %>)">Ask to pay in installments</button><% } %>
               </div>
             </li>
             <% }); %>
@@ -1467,13 +1501,13 @@
               <% kidPaid.forEach(a => { %>
               <li class="pgs-bill">
                 <div class="pgs-bill-main">
-                  <div class="pgs-bill-title"><%= a.bill_title %></div>
+                  <div class="pgs-bill-title"><%= a.bill_title %><% if (a.bill_kind) { %><span class="pgs-kind"><%= a.bill_kind %></span><% } %></div>
                   <div class="pgs-bill-sub">Due <%= _sd(a.due_date) %><% if (Number(a.discount_amount) > 0) { %> · <%= a.discount_label || 'Discount' %> −<%= money(a.discount_amount) %><% } %></div>
                   <% if (a.share) { %><span class="pgf-share"><%= a.share.whole ? 'You pay this bill' : 'Your part: ' + Number(a.share.percent) + '%' %></span><% } %>
                 </div>
                 <div class="pgs-bill-side">
                   <strong class="pgs-bill-amt"><%= money(billedTotal(a)) %></strong>
-                  <span class="pg-status paid"><%= a.status %></span>
+                  <span class="pg-status paid">Paid</span>
                 </div>
                 <div class="pgs-bill-act"><a href="/guardian/paygira/invoice/<%= a.assignment_id %>" target="_blank" rel="noopener" class="pgs-doc" aria-label="Invoice for <%= a.bill_title %>">Invoice</a></div>
               </li>
@@ -1495,8 +1529,8 @@
       <ul class="pgs-pays">
         <% recentPayments.forEach((p, pi) => { %>
         <li<%= pi >= 5 ? ' hidden data-more' : '' %>>
-          <div class="pgs-pay-main"><span><%= p.bill_title %></span><small><%= p.display_student_name || _guardianNameFormat(p) %> · <%= _sd(p.received_at) %> · <%= _methodName(p.method) %></small></div>
-          <strong><%= money(p.amount) %></strong>
+          <div class="pgs-pay-main"><span><%= p.bill_title %></span><small><%= p.display_student_name || _guardianNameFormat(p) %> · <%= _sd(p.received_at) %> · <%= p.is_refund ? 'Refund' : (p.how || _methodName(p.method)) %></small></div>
+          <strong><%= p.is_refund ? '−' + money(Math.abs(p.amount)) : money(p.amount) %></strong>
           <% if (p.payment_id) { %><a href="/guardian/paygira/receipt/<%= p.payment_id %>" target="_blank" rel="noopener" class="pgs-doc" aria-label="Receipt">Receipt</a><% } else { %><span></span><% } %>
         </li>
         <% }); %>
@@ -1534,7 +1568,7 @@
 <div class="pg-modal-bg" id="pgPayModal">
   <div class="pg-modal" data-ap-skip role="dialog" aria-modal="true" aria-labelledby="pgPayTitle" aria-hidden="true">
     <div class="pg-modal-header">
-      <h3 id="pgPayTitle">Pay Bill</h3>
+      <div class="pg-modal-title"><h3 id="pgPayTitle">Pay bill</h3><p id="pgPaySub" class="pg-modal-sub"></p></div>
       <button type="button" class="pg-modal-close" aria-label="Close payment panel" data-onclick="guardian-paygira.3">×</button>
     </div>
     <form action="/guardian/paygira/pay" method="POST" id="pgPayForm">
@@ -1561,11 +1595,11 @@
         <div class="pgv2-balance-card">
           <div class="pgv2-balance-top">
             <div>
-              <div class="pgv2-balance-heading">Available Balance</div>
+              <div class="pgv2-balance-heading">Credit on your account</div>
               <div class="pgv2-balance-figure" id="pgCreditAmount"><%= money(0) %></div>
             </div>
             <%# A switch: use the balance toward this payment (it clicks the original button's logic). %>
-            <label class="pgf-switch pgv2-use-balance"><span>Use my balance</span><input type="checkbox" id="pgUseBalance"><span class="pgf-switch__track"></span></label>
+            <label class="pgf-switch pgv2-use-balance"><span>Use my credit</span><input type="checkbox" id="pgUseBalance"><span class="pgf-switch__track"></span></label>
             <button type="button" class="pgv2-apply-btn" id="pgApplyBalanceBtn" hidden>Apply to payment</button>
           </div>
           <div class="pgv2-balance-hint" id="pgCreditHint"></div>
@@ -1575,7 +1609,7 @@
 
       <div class="pg-field span2 pg-recurring-panel" id="pgRecurringPanel" hidden>
         <div class="pg-recurring-toolbar">
-          <label>Select Dates to Pay</label>
+          <label>Choose the dates to pay</label>
           <div class="pg-recurring-actions">
             <button type="button" class="pg-btn ghost" id="pgSelectAllDates" style="width:auto;margin:0;padding:6px 10px;font-size:.72rem;">Select all</button>
           </div>
@@ -1587,7 +1621,7 @@
 
       <div class="pgv2-amount-wrap" style="margin-bottom:14px;grid-template-columns:1fr;">
         <div class="pg-field">
-          <label>Amount (<%= currencyCode %>)</label>
+          <label>Amount to pay (<%= currencyCode %>)</label>
           <input type="number" step="0.01" min="0.01" name="amount" id="pgPayAmount" required placeholder="0.00">
         </div>
       </div>
@@ -1675,6 +1709,7 @@
     var stripePaymentElement = null;
     var expressCheckoutElement = null;
     var stripeMountedAmount = null;
+    var stripeMountedKind = null;
     var stripeBusy = false;
     var bypassStripeSubmit = false;
     var activeRecord = null;
@@ -1797,18 +1832,13 @@
       }
     }
 
+    // "Dec 8, 2026": never 08/12/2026, which reads as two different days depending on where a person lives.
     function fmtDate(dateValue) {
       try {
         if (!dateValue) return '—';
         var parsedDate = new Date(dateValue);
         if (Number.isNaN(parsedDate.getTime())) return '—';
-        var day = String(parsedDate.getDate()).padStart(2, '0');
-        var month = String(parsedDate.getMonth() + 1).padStart(2, '0');
-        var year = parsedDate.getFullYear();
-        var dateFormat = (window.displayPreferences && window.displayPreferences.dateDisplayFormat) || '<%= (displayPreferences && displayPreferences.dateDisplayFormat) ? displayPreferences.dateDisplayFormat : "dd_mm_yyyy" %>';
-        if (dateFormat === 'mm_dd_yyyy') return month + '/' + day + '/' + year;
-        if (dateFormat === 'yyyy_mm_dd') return year + '/' + month + '/' + day;
-        return day + '/' + month + '/' + year;
+        return parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
       } catch (_) {
         return '—';
       }
@@ -1823,8 +1853,8 @@
       if (diff === 0) return 'Today';
       if (diff === 1) return normalized === 'daily' ? 'Tomorrow' : 'Next';
       if (diff === -1) return normalized === 'daily' ? 'Yesterday' : 'Previous';
-      if (diff < 0) return Math.abs(diff) + ' day(s) ago';
-      return 'In ' + diff + ' day(s)';
+      if (diff < 0) return Math.abs(diff) + ' days ago';
+      return 'In ' + diff + ' days';
     }
 
     function buildOccurrences(record) {
@@ -1847,14 +1877,14 @@
           var diff = Math.round((occurrenceDate - today) / 86400000);
           var paidAmount = Number(paymentMap[value] || 0);
           var outstandingAmount = Math.max(Number(record.amount || 0) - paidAmount, 0);
-          var status = outstandingAmount <= 0 ? 'Paid' : (paidAmount > 0 ? 'Partial' : 'Owing');
+          var status = outstandingAmount <= 0 ? 'Paid' : (paidAmount > 0 ? 'Partial' : 'Unpaid');
           rows.push({
             value: value,
             label: fmtDate(occurrenceDate),
             meta: smartLabel(diff, record.recurrence),
             windowTag: diff < 0 ? 'Past' : (diff === 0 ? 'Due' : 'Upcoming'),
             status: status,
-            statusClass: status.toLowerCase(),
+            statusClass: status === 'Unpaid' ? 'owing' : status.toLowerCase(),
             paidAmount: paidAmount,
             outstandingAmount: outstandingAmount,
             amountLabel: outstandingAmount > 0 ? formatMoney(outstandingAmount) : ''
@@ -1872,14 +1902,14 @@
             var exactValue = isoDate(cursor);
             var exactPaidAmount = Number(paymentMap[exactValue] || 0);
             var exactOutstandingAmount = Math.max(Number(record.amount || 0) - exactPaidAmount, 0);
-            var exactStatus = exactOutstandingAmount <= 0 ? 'Paid' : (exactPaidAmount > 0 ? 'Partial' : 'Owing');
+            var exactStatus = exactOutstandingAmount <= 0 ? 'Paid' : (exactPaidAmount > 0 ? 'Partial' : 'Unpaid');
             occurrences.push({
               value: exactValue,
               label: fmtDate(cursor),
               meta: smartLabel(exactDiff, record.recurrence),
               windowTag: exactDiff < 0 ? 'Past' : (exactDiff === 0 ? 'Due' : 'Upcoming'),
               status: exactStatus,
-              statusClass: exactStatus.toLowerCase(),
+              statusClass: exactStatus === 'Unpaid' ? 'owing' : exactStatus.toLowerCase(),
               paidAmount: exactPaidAmount,
               outstandingAmount: exactOutstandingAmount,
               amountLabel: exactOutstandingAmount > 0 ? formatMoney(exactOutstandingAmount) : ''
@@ -1900,14 +1930,14 @@
         var value = isoDate(occurrenceDate);
         var paidAmount = Number(paymentMap[value] || 0);
         var outstandingAmount = Math.max(Number(record.amount || 0) - paidAmount, 0);
-        var status = outstandingAmount <= 0 ? 'Paid' : (paidAmount > 0 ? 'Partial' : 'Owing');
+        var status = outstandingAmount <= 0 ? 'Paid' : (paidAmount > 0 ? 'Partial' : 'Unpaid');
         occurrences.push({
           value: value,
           label: fmtDate(occurrenceDate),
           meta: smartLabel(diff, record.recurrence),
           windowTag: diff < 0 ? 'Past' : (diff === 0 ? 'Due' : 'Upcoming'),
           status: status,
-          statusClass: status.toLowerCase(),
+          statusClass: status === 'Unpaid' ? 'owing' : status.toLowerCase(),
           paidAmount: paidAmount,
           outstandingAmount: outstandingAmount,
           amountLabel: outstandingAmount > 0 ? formatMoney(outstandingAmount) : ''
@@ -1961,6 +1991,7 @@
 
     function destroyStripeElements() {
       stripeMountedAmount = null;
+      stripeMountedKind = null;
       if (stripePaymentElement && typeof stripePaymentElement.destroy === 'function') {
         stripePaymentElement.destroy();
       }
@@ -1996,7 +2027,8 @@
         setStripeError(''); // the balance note above already says nothing is charged
         return;
       }
-      if (stripeElements && stripeMountedAmount === amountMinor) return;
+      var payKind = stripeKindOf();
+      if (stripeElements && stripeMountedAmount === amountMinor && stripeMountedKind === payKind) return;
       destroyStripeElements();
 
       // The same ways to pay as the PaymentIntent the server makes (the school's choice).
@@ -2005,19 +2037,20 @@
       if (Array.isArray(stripeCheckoutConfig.types) && stripeCheckoutConfig.types.length) {
         // Pay-over-time methods only between Stripe's amounts (utils/stripeMethods.js AMOUNT_LIMITS).
         var limits = { affirm: [3500, 3000000], afterpay_clearpay: [100, 400000], klarna: [1000, 1000000], cashapp: [100, 750000] };
-        elementsOptions.paymentMethodTypes = stripeCheckoutConfig.types.filter(function(id) {
+        elementsOptions.paymentMethodTypes = typesForKind(stripeCheckoutConfig.types, payKind).filter(function(id) {
           var l = limits[id];
           return !l || (amountMinor >= l[0] && amountMinor <= l[1]);
         });
       }
       stripeElements = stripe.elements(elementsOptions);
       stripeMountedAmount = amountMinor;
+      stripeMountedKind = payKind;
       var walletChoice = stripeCheckoutConfig.expressWallets || {};
       stripePaymentElement = stripeElements.create('payment', {
         layout: { type: 'tabs' },
         paymentMethodOrder: Array.isArray(stripeCheckoutConfig.paymentMethodOrder) && stripeCheckoutConfig.paymentMethodOrder.length
-          ? stripeCheckoutConfig.paymentMethodOrder
-          : ['card'],
+          ? typesForKind(stripeCheckoutConfig.paymentMethodOrder, payKind)
+          : [payKind === 'bank' ? 'us_bank_account' : 'card'],
         wallets: { applePay: walletChoice.applePay || 'auto', googlePay: walletChoice.googlePay || 'auto' },
       });
       stripePaymentElement.mount('#pgStripePaymentElement');
@@ -2025,6 +2058,7 @@
         setStripeError(event && event.error ? event.error.message : '');
       });
 
+      if (payKind === 'bank') return; // wallets are for cards
       expressCheckoutElement = stripeElements.create('expressCheckout', {
         paymentMethods: {
           applePay: walletChoice.applePay || 'auto',
@@ -2048,15 +2082,26 @@
       expressCheckoutElement.mount('#pgExpressCheckoutElement');
     }
 
-    function getStripeMethodSummary() {
+    // Which of the school's online ways to pay a choice covers: the bank-account choice is only ACH, the card choice is everything else.
+    function stripeKindOf() { return selectedChannel === 'bank' ? 'bank' : (selectedChannel === 'card' ? 'card' : ''); }
+    function typesForKind(types, kind) {
+      return (types || []).filter(function(id) {
+        if (kind === 'bank') return id === 'us_bank_account';
+        if (kind === 'card') return id !== 'us_bank_account';
+        return true;
+      });
+    }
+
+    function getStripeMethodSummary(kind) {
       // Build from the methods the school actually enabled in Stripe.
       var parts = [];
-      var selectedIds = Array.isArray(stripeCheckoutConfig.selectedIds) ? stripeCheckoutConfig.selectedIds : [];
+      var selectedIds = typesForKind(Array.isArray(stripeCheckoutConfig.selectedIds) ? stripeCheckoutConfig.selectedIds : [], kind);
       selectedIds.forEach(function(id) {
+        if (id === 'link') return; // Link is a tab inside the card form, not a choice of its own
         var match = stripeCatalog.find(function(entry) { return entry.id === id; });
-        parts.push(match ? match.label : String(id).replace(/_/g, ' '));
+        parts.push(id === 'card' ? 'Credit or debit card' : (match ? match.label : String(id).replace(/_/g, ' ')));
       });
-      if (!parts.length) parts.push('Card');
+      if (!parts.length) parts.push('Credit or debit card');
       var wallets = (stripeCheckoutConfig && stripeCheckoutConfig.expressWallets) || {};
       if (wallets.applePay && wallets.applePay !== 'never') parts.push('Apple Pay');
       if (wallets.googlePay && wallets.googlePay !== 'never') parts.push('Google Pay');
@@ -2087,7 +2132,13 @@
         options.push({ value: 'stripe', channel: 'card', label: 'Card', desc: 'Visa, Mastercard and more', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></svg>' });
         options.push({ value: 'stripe', channel: 'mobile_money', label: 'Mobile money', desc: 'Pay from your mobile money wallet', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M11 18h2"/></svg>' });
       } else if (online && stripeEnabled && stripeAccountReady) {
-        options.push({ value: 'stripe', channel: '', label: 'Card', desc: getStripeMethodSummary(), icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></svg>' });
+        // A US bank account (ACH) is its own choice: it works differently from a card (a few business days to clear).
+        var stripeTypes = Array.isArray(stripeCheckoutConfig.types) ? stripeCheckoutConfig.types : [];
+        var hasBank = stripeTypes.indexOf('us_bank_account') >= 0;
+        options.push({ value: 'stripe', channel: hasBank ? 'card' : '', label: 'Card', desc: getStripeMethodSummary(hasBank ? 'card' : ''), icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></svg>' });
+        if (hasBank) {
+          options.push({ value: 'stripe', channel: 'bank', label: 'Bank account (ACH)', desc: 'From a US bank account. Takes a few business days to clear.', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg>' });
+        }
       }
       if (allowedMethods && allowedMethods.bankOn && record && record.accepts_transfer) {
         options.push({ value: 'bank_transfer', channel: '', label: 'Bank transfer', desc: 'Transfer, then let the school know', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg>' });
@@ -2142,7 +2193,7 @@
           return;
         }
         if (fullyCovered) {
-          submitButton.textContent = 'Apply Balance — No Card Charge';
+          submitButton.textContent = 'Use my credit (no charge)';
           return;
         }
         if (charge > 0) {
@@ -2181,12 +2232,27 @@
           if (newCardSection) newCardSection.style.display = 'none';
           destroyStripeElements();
         } else {
-          methodHint.style.display = 'none';
+          // A bank debit isn't instant: say so before the parent pays, not after.
+          if (stripeKindOf() === 'bank') {
+            methodHint.textContent = 'This starts a payment from your bank account. The bill shows as paid once your bank confirms it, in a few business days.';
+            methodHint.style.display = '';
+          } else {
+            methodHint.style.display = 'none';
+          }
           if (stripeIntro) {
-            stripeIntro.textContent = 'Pay online with Stripe using the methods your school enabled for PayGira.';
+            stripeIntro.textContent = stripeKindOf() === 'bank' ? 'Pay from your US bank account.' : 'Pay online with a card or wallet.';
           }
           renderStripeMethodChips();
           renderSavedCardSection();
+          if (stripeKindOf() === 'bank') {
+            // A saved card is for the card choice; a bank account is entered fresh.
+            selectedSavedCardId = null;
+            document.getElementById('pgSavedCardId').value = '';
+            var savedForBank = document.getElementById('pgSavedCardsSection');
+            if (savedForBank) savedForBank.style.display = 'none';
+            var useNewForBank = document.getElementById('pgUseNewCardBtn');
+            if (useNewForBank) useNewForBank.style.display = 'none';
+          }
           var newCardSectionForStripe = document.getElementById('pgNewCardSection');
           if (newCardSectionForStripe) newCardSectionForStripe.style.display = '';
           if (!selectedSavedCardId) ensureStripeElements();
@@ -2262,7 +2328,7 @@
       if (creditAmount) creditAmount.textContent = formatMoney(availableCredit);
       if (applyBalanceButton) {
         applyBalanceButton.classList.toggle('is-applied', usingCredit);
-        applyBalanceButton.textContent = usingCredit ? '✓ Balance applied' : 'Apply to payment';
+        applyBalanceButton.textContent = usingCredit ? '✓ Credit used' : 'Apply to payment';
         applyBalanceButton.disabled = !(availableCredit > 0);
       }
       var useBalance = document.getElementById('pgUseBalance');
@@ -2272,21 +2338,21 @@
           creditHint.textContent = '';
           creditHint.className = 'pgv2-balance-hint';
         } else if (!usingCredit) {
-          creditHint.textContent = 'Switch on to use ' + formatMoney(Math.min(availableCredit, dueAmount)) + ' from your balance.';
+          creditHint.textContent = 'Switch on to use ' + formatMoney(Math.min(availableCredit, dueAmount)) + ' of your credit.';
           creditHint.className = 'pgv2-balance-hint';
         } else if (fullyCovered) {
-          creditHint.textContent = '✓ Your balance fully covers this payment — no card charge needed.';
+          creditHint.textContent = '✓ Your credit covers this payment, so nothing will be charged.';
           creditHint.className = 'pgv2-balance-hint is-covered';
         } else {
-          creditHint.textContent = formatMoney(creditToApply) + ' from your balance · ' + formatMoney(chargeNow) + ' remaining to charge.';
+          creditHint.textContent = formatMoney(creditToApply) + ' of your credit · ' + formatMoney(chargeNow) + ' left to pay.';
           creditHint.className = 'pgv2-balance-hint';
         }
       }
 
       var isRecurring = String((record && record.bill_type) || '') === 'recurring';
       amountLabel.textContent = usingCredit
-        ? 'Charge Now (<%= currencyCode %>)'
-        : 'Amount (<%= currencyCode %>)';
+        ? 'Left to pay after your credit (<%= currencyCode %>)'
+        : 'Amount to pay (<%= currencyCode %>)';
 
       if (isRecurring) {
         amountInput.value = chargeNow > 0 ? chargeNow.toFixed(2) : '0.00';
@@ -2331,7 +2397,7 @@
       if (!selectedDates.length) {
         amountInput.value = '';
         recurringSummary.textContent = '';
-        recurringHint.textContent = 'Fully paid dates are unavailable.';
+        recurringHint.textContent = 'Choose at least one date. Dates already paid can’t be chosen.';
         syncCreditPanel({ setAmount: false });
         submitButton.disabled = true;
         updateSubmitButton();
@@ -2347,8 +2413,8 @@
         : 0;
       var chargeNow = Math.max(totalAmount - creditUsed, 0);
       recurringSummary.textContent = selectedDates.length + (selectedDates.length === 1 ? ' date selected' : ' dates selected')
-        + (creditUsed > 0 ? (' · ' + formatMoney(creditUsed) + ' from balance · ' + formatMoney(chargeNow) + ' to charge') : '');
-      recurringHint.textContent = 'The total updates based on the selected dates.';
+        + (creditUsed > 0 ? (' · ' + formatMoney(creditUsed) + ' from your credit · ' + formatMoney(chargeNow) + ' to pay') : '');
+      recurringHint.textContent = 'The amount below changes with the dates you choose.';
       submitButton.disabled = !(totalAmount > 0);
       if (isStripeFlowSelected()) ensureStripeElements();
       updateSubmitButton();
@@ -2356,7 +2422,7 @@
 
     function renderRecurringPanel(record) {
       recurringPanel.hidden = false;
-      amountLabel.textContent = 'Amount (<%= currencyCode %>)';
+      amountLabel.textContent = 'Amount to pay (<%= currencyCode %>)';
       amountInput.readOnly = true;
       amountInput.max = '';
       var occurrences = buildOccurrences(record);
@@ -2375,7 +2441,7 @@
             '<input type="checkbox" class="pg-occ-check" value="' + item.value + '" data-outstanding="' + item.outstandingAmount.toFixed(2) + '"' + (index === firstUpcomingIndex ? ' checked' : '') + (isDisabled ? ' disabled' : '') + '>' +
             '<div class="pg-occ-card-copy">' +
               '<div class="pg-occ-date">' + item.label + '</div>' +
-              '<div class="pg-occ-meta">' + item.meta + ' · ' + item.windowTag + '</div>' +
+              '<div class="pg-occ-meta">' + item.meta + ({ Past: ' · Past due', Due: '', Upcoming: '' }[item.windowTag] || '') + '</div>' +
             '</div>' +
             '<div class="pg-occ-status">' +
               (item.amountLabel ? '<span class="pg-occ-amount">' + item.amountLabel + '</span>' : '') +
@@ -2401,7 +2467,7 @@
       recurringList.innerHTML = '';
       occurrenceDateInput.value = '';
       occurrenceDatesInput.value = '';
-      amountLabel.textContent = 'Amount (<%= currencyCode %>)';
+      amountLabel.textContent = 'Amount to pay (<%= currencyCode %>)';
       amountInput.readOnly = false;
       amountInput.min = '0';
       submitButton.disabled = false;
@@ -2541,7 +2607,9 @@
             redirect: 'if_required',
           });
           if (savedConfirm.error) throw savedConfirm.error;
-          if (savedConfirm.paymentIntent && (savedConfirm.paymentIntent.status === 'succeeded' || savedConfirm.paymentIntent.status === 'processing')) {
+          // A bank account that still has to be confirmed with two small deposits (requires_action) goes to the same page: it says what to do.
+          if (savedConfirm.paymentIntent && (savedConfirm.paymentIntent.status === 'succeeded' || savedConfirm.paymentIntent.status === 'processing'
+              || (savedConfirm.paymentIntent.status === 'requires_action' && savedConfirm.paymentIntent.next_action && savedConfirm.paymentIntent.next_action.type === 'verify_with_microdeposits'))) {
             window.location.href = intentData.returnUrl + '?payment_intent=' + encodeURIComponent(savedConfirm.paymentIntent.id);
             return;
           }
@@ -2565,7 +2633,9 @@
             redirect: 'if_required',
           });
           if (confirmation.error) throw confirmation.error;
-          if (confirmation.paymentIntent && (confirmation.paymentIntent.status === 'succeeded' || confirmation.paymentIntent.status === 'processing')) {
+          // A bank account that still has to be confirmed with two small deposits (requires_action) goes to the same page: it says what to do.
+          if (confirmation.paymentIntent && (confirmation.paymentIntent.status === 'succeeded' || confirmation.paymentIntent.status === 'processing'
+              || (confirmation.paymentIntent.status === 'requires_action' && confirmation.paymentIntent.next_action && confirmation.paymentIntent.next_action.type === 'verify_with_microdeposits'))) {
             window.location.href = intentData.returnUrl + '?payment_intent=' + encodeURIComponent(confirmation.paymentIntent.id);
             return;
           }
@@ -2603,6 +2673,9 @@
       payForm.reset();
       stripeBusy = false;
       document.getElementById('pgPayAssignment').value = record.assignment_id;
+      var payTitle = document.getElementById('pgPayTitle'), paySub = document.getElementById('pgPaySub');
+      if (payTitle) payTitle.textContent = record.bill_title ? 'Pay ' + record.bill_title : 'Pay bill';
+      if (paySub) paySub.textContent = record.student_name ? 'For ' + record.student_name : '';
       var billNameInput = document.getElementById('pgPayBillName');
       if (billNameInput) billNameInput.value = record.bill_title;
       var studentInput = document.getElementById('pgPayStudent');

@@ -1356,6 +1356,9 @@ app.post(
   (req, res) => financeController.financeStripeWebhookPost(req, res, db)
 );
 
+// A local copy's stand-in Stripe (never reachable on a server: needs PAYGIRA_FAKE_STRIPE=1 and a database on this machine).
+if (require("./utils/paygira/fakeStripe").allowed()) app.use("/__fake-stripe", require("./utils/paygira/fakeStripeRoutes").router());
+
 // 10mb (Express default is 100kb) - Mira's internal API forwards an
 // already-attached chat image (base64, up to ~5MB raw -> ~6.7MB encoded)
 // straight through as a JSON body when publishing it to the school
@@ -1464,10 +1467,17 @@ app.get("/calendar/ics/:token([a-f0-9]{48}).ics", (req, res) =>
 app.get("/calendar/family/:token([a-f0-9]{48}).ics", (req, res) =>
   require("./controllers/familyCalendarController").ics(req, res, db)
 );
+// Class discussions (feature class_discussions): staff, students and parents each have their own door.
+const discussionDoors = require("./routes/discussionsRoute")(db);
+app.use("/common/discussions", discussionDoors.staff);
+app.use("/student/discussions", discussionDoors.student);
+app.use("/guardian/child/discussions", discussionDoors.parent);
 // A student's documents on the student page.
 app.use("/common/student-documents", require("./routes/studentDocumentsRoute"));
 // The weekly briefing's settings and preview (feature weekly_briefing).
 app.use("/common/briefing", require("./routes/briefingRoute"));
+// Lesson plans (feature lesson_notes): the classroom writes them, Management › Lesson plans inspects them.
+app.use("/common/lesson-notes", require("./routes/lessonNotesRoute"));
 app.use("/common", commonRoute);
 // Service accounts, access tokens and client secrets (school admin screens).
 app.use("/api-access", require("./routes/apiAccessRoute"));

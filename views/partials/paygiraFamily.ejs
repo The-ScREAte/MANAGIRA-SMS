@@ -12,6 +12,9 @@
   const _day = (d) => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
   const _cards = (typeof cards !== 'undefined' && Array.isArray(cards)) ? cards : [];
   const _apOn = Boolean(_ap.shown && _ap.school && _ap.school.available);
+  // A US bank account (ACH) next to a card, where the school offers it (utils/paygira/autopay.js).
+  const _apBankOffered = Boolean(_apOn && (_ap.school.methods || []).indexOf('us_bank_account') >= 0);
+  const _apGuardianName = (typeof guardian !== 'undefined' && guardian) ? [guardian.first_name, guardian.last_name].filter(Boolean).join(' ') : '';
 %>
 <link rel="stylesheet" href="<%= assetUrl('/css/paygiraFamily.css') %>">
 
@@ -28,22 +31,42 @@
 
 <% if (_apOn) { %>
 <section class="pgf-auto<%= _ap.on ? ' is-on' : '' %>" id="pgfAutopay" aria-labelledby="pgfAutoTitle"
-         data-required="<%= _ap.school.setting === 'required' ? '1' : '' %>" data-fake="<%= _ap.school.fake ? '1' : '' %>">
+         data-required="<%= _ap.required && _ap.required.on ? '1' : '' %>" data-fake="<%= _ap.school.fake ? '1' : '' %>" data-bank="<%= _apBankOffered ? '1' : '' %>" data-name="<%= _apGuardianName %>">
   <span class="pgf-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/><path d="M12 8v4l2.5 1.5"/></svg></span>
   <div class="pgf-body">
     <div class="pgf-head">
       <strong id="pgfAutoTitle">Automatic payments</strong>
       <%# One switch: on asks which card, off asks to confirm (public/js/guardianAutopay.js). %>
-      <label class="pgf-switch" title="<%= _ap.on && _ap.school.setting === 'required' ? 'Your school requires automatic payments' : '' %>"><input type="checkbox" data-autopay-switch aria-labelledby="pgfAutoTitle" <%= _ap.on ? 'checked' : '' %> <%= _ap.on && _ap.school.setting === 'required' ? 'disabled' : '' %>><span></span></label>
+      <label class="pgf-switch" title="<%= _ap.on && _ap.required && _ap.required.on ? 'Your school requires automatic payments' : '' %>"><input type="checkbox" data-autopay-switch aria-labelledby="pgfAutoTitle" <%= _ap.on ? 'checked' : '' %> <%= _ap.on && _ap.required && _ap.required.on ? 'disabled' : '' %>><span></span></label>
     </div>
-    <% if (_ap.on && _ap.card) { %>
+    <% if (_ap.on && _ap.bank) { %>
+      <% if (_ap.bank.verification === 'pending') { %>
+        <p class="pgf-warn">Your bank account (<%= _ap.bank.name %> •••• <%= _ap.bank.last4 %>) isn’t confirmed yet. Two small deposits arrive in it within 1 to 2 business days. Stripe emailed you a link to enter their amounts. Automatic payments start once it is confirmed. Until then, pay your bills below.</p>
+      <% } else if (_ap.bank.verification === 'failed') { %>
+        <p class="pgf-warn">We couldn’t confirm your bank account (<%= _ap.bank.name %> •••• <%= _ap.bank.last4 %>). Choose how to pay again to keep paying automatically.</p>
+      <% } else { %>
+        <p><%= _ap.bank.name %> •••• <%= _ap.bank.last4 %> pays each bill on its due date. Bank payments take a few business days to clear; you get an email when each one starts and when it clears.</p>
+        <% if (_ap.next) { %><p class="pgf-next">Next: <b><%= _fm(_ap.next.amount) %></b> on <%= _day(_ap.next.dueOn) %> · <%= _ap.next.items.map((i) => i.billTitle + ' for ' + i.studentName).join(', ') %></p><% } else { %><p class="pgf-next">Nothing is due in the next two months.</p><% } %>
+      <% } %>
+    <% } else if (_ap.on && _ap.card) { %>
       <p><%= (_ap.card.brand || 'Card').replace(/^./, (c) => c.toUpperCase()) %> •••• <%= _ap.card.last4 %> pays each bill on its due date. You get a receipt every time.</p>
       <% if (_ap.next) { %><p class="pgf-next">Next: <b><%= _fm(_ap.next.amount) %></b> on <%= _day(_ap.next.dueOn) %> · <%= _ap.next.items.map((i) => i.billTitle + ' for ' + i.studentName).join(', ') %></p><% } else { %><p class="pgf-next">Nothing is due in the next two months.</p><% } %>
     <% } else if (_ap.on) { %>
       <p class="pgf-warn">Your card was removed. Choose a card to keep paying automatically.</p>
     <% } else { %>
-      <p>Pay each bill on its due date with your saved card. You get a receipt every time, and you can turn it off whenever you like.</p>
-      <% if (_ap.school.setting === 'required') { %><p class="pgf-ask">Your school asks every family to pay automatically.</p><% } %>
+      <p>Pay each bill on its due date with your saved card<%= _apBankOffered ? ' or a US bank account' : '' %>. You get a receipt every time, and you can turn it off whenever you like.</p>
+      <% if (_ap.required && _ap.required.on) { %><p class="pgf-ask"><%= _ap.required.kinds.length === 4 ? 'Your school asks every family to pay automatically.' : 'Your school asks you to pay ' + _ap.kinds.filter(function (k) { return k.required; }).map(function (k) { return k.label.toLowerCase(); }).join(' and ') + ' automatically.' %></p><% } %>
+    <% } %>
+    <% if (_ap.on && _ap.kinds && (_ap.card || _ap.bank)) { %>
+    <div class="pgf-kinds" data-autopay-kinds>
+      <span class="pgf-kinds-h">Paid automatically</span>
+      <%# A yearly agreement's bills are listed only for a family that has an agreement; the choice is still kept for them. %>
+      <% _ap.kinds.forEach(function (k) { %>
+      <label class="pgf-kind"<%= k.key === 'agreement' && !_agreements.length && !k.required ? ' hidden' : '' %>><input type="checkbox" value="<%= k.key %>" <%= k.on ? 'checked' : '' %> <%= k.required ? 'disabled' : '' %>> <%= k.label %><%= k.required ? ' (your school requires this)' : '' %></label>
+      <% }); %>
+      <button type="button" class="pgf-btn" data-autopay-kinds-save hidden>Save</button>
+      <p class="pgf-said" data-autopay-kinds-said role="alert" hidden></p>
+    </div>
     <% } %>
     <% if (_ap.problem) { %>
       <p class="pgf-warn"><%= _ap.problem.status === 'needs_action' ? 'Your bank asked you to confirm' : 'Your last automatic payment didn’t go through' %>: <%= _ap.problem.billTitle %>, <%= _fm(_ap.problem.amount) %>. Pay it below<%= _ap.on ? ' or change your card' : '' %>.</p>
@@ -51,7 +74,7 @@
   </div>
   <div class="pgf-actions">
     <% if (_ap.on) { %>
-      <button type="button" class="pgf-btn" data-autopay-open="change">Change card</button>
+      <button type="button" class="pgf-btn" data-autopay-open="change"><%= _apBankOffered ? 'Change how you pay' : 'Change card' %></button>
     <% } %>
   </div>
 </section>
@@ -63,6 +86,18 @@
       <button type="button" class="dlg-close" data-autopay-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="dlg-body">
+      <% if (_apBankOffered) { %>
+      <div class="pgf-methods" role="radiogroup" aria-label="Pay with">
+        <label class="pgf-method"><input type="radio" name="pgfMethod" value="card" checked><span>Card</span></label>
+        <label class="pgf-method"><input type="radio" name="pgfMethod" value="us_bank_account"><span>Bank account (ACH)</span></label>
+      </div>
+      <div data-autopay-step="bank" hidden>
+        <p class="pgf-dlg-lead">Pay from your bank account</p>
+        <p class="pgf-note">You sign in to your bank in a secure Stripe window (or confirm two small deposits). Stripe keeps the account details; <%= schoolName || 'your school' %> and Managira never see them.</p>
+        <p class="pgf-note">Bank payments take a few business days to clear, so a bill shows as paid once the bank confirms it.</p>
+        <p class="pgf-note">You allow <%= schoolName || 'your school' %> to debit this account for your children's bills on their due dates. You can turn it off at any time.</p>
+      </div>
+      <% } %>
       <div data-autopay-step="card">
         <p class="pgf-dlg-lead">Which card should pay?</p>
         <div class="pgf-cards" role="radiogroup" aria-label="Card">
@@ -90,3 +125,68 @@
 </div>
 <script src="<%= assetUrl('/js/guardianAutopay.js') %>" defer></script>
 <% } %>
+
+<%# Installments after a bill exists (feature paygira_installment_requests): offers to accept, requests waiting, and the window to ask. %>
+<%
+  const _inst = (typeof installments !== 'undefined' && installments) || {};
+  const _instRows = (_inst.shown ? (_inst.requests || []) : []).filter(function (r) { return r.status === 'offered' || r.status === 'pending' || (r.status === 'declined' && r.decidedAt && (Date.now() - new Date(r.decidedAt).getTime()) < 14 * 864e5); }).slice(0, 6);
+  const _spacingWords = { month: 'every month', '2weeks': 'every 2 weeks', week: 'every week' };
+  const _instEligible = Array.isArray(_inst.eligible) ? _inst.eligible : [];
+  const _planDay = (d) => d ? new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
+%>
+<% if (_instRows.length) { %>
+<section class="pgf-inst" aria-label="Installments" id="pgfInst">
+  <% _instRows.forEach(function (r) { %>
+  <div class="pgf-inst-row<%= r.status === 'offered' ? ' is-offer' : '' %>" data-inst-row="<%= r.id %>">
+    <div class="pgf-inst-text">
+      <% if (r.status === 'offered') { %>
+        <strong>Installment plan for <%= r.students.join(' and ') %></strong>
+        <p><%= r.parts %> payments <%= _spacingWords[r.spacing] || '' %>, the first on <%= _planDay(r.firstDue) %>. You would pay <b><%= _fm(r.total) %></b> in all<%= r.fee > 0 ? ', which includes a plan fee of ' + _fm(r.fee) : '' %>. Your bills change only when you accept.</p>
+        <% if (r.schoolNote) { %><p>From the school: <%= r.schoolNote %></p><% } %>
+      <% } else if (r.status === 'pending') { %>
+        <strong>You asked to pay in installments</strong>
+        <p><%= r.students.join(' and ') %>: <%= r.parts %> payments <%= _spacingWords[r.spacing] || '' %>, <%= _fm(r.owed) %> owed. The school will answer here and by email.</p>
+      <% } else { %>
+        <strong>Installments for <%= r.students.join(' and ') %> weren't set up</strong>
+        <p>Your bills stay as they were.<%= r.schoolNote ? ' From the school: ' + r.schoolNote : ' You can still pay each bill on this page.' %></p>
+      <% } %>
+    </div>
+    <div class="pgf-actions">
+      <% if (r.status === 'offered') { %>
+        <button type="button" class="pgf-btn" data-inst-act="refuse" data-id="<%= r.id %>">Decline</button>
+        <button type="button" class="pgf-btn is-primary" data-inst-act="accept" data-id="<%= r.id %>">Accept the plan</button>
+      <% } else if (r.status === 'pending') { %>
+        <button type="button" class="pgf-btn is-quiet" data-inst-act="withdraw" data-id="<%= r.id %>">Take it back</button>
+      <% } %>
+    </div>
+  </div>
+  <% }); %>
+  <p class="pgf-said" data-inst-said role="alert" hidden></p>
+</section>
+<% } %>
+<% if (_inst.shown && _inst.askingOn && _instEligible.length) { %>
+<div class="dlg-overlay pgf-dlg" id="pgfInstDialog" hidden>
+  <div class="dlg dlg--sm" role="dialog" aria-modal="true" aria-labelledby="pgfInstTitle">
+    <div class="dlg-head">
+      <h2 id="pgfInstTitle">Ask to pay in installments</h2>
+      <button type="button" class="dlg-close" data-inst-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <p class="pgf-dlg-lead" data-inst-what></p>
+      <label class="pgf-inst-field"><span>How many payments</span>
+        <select data-inst-parts><% for (var n = 2; n <= _inst.maxParts; n++) { %><option value="<%= n %>"<%= n === Math.min(4, _inst.maxParts) ? ' selected' : '' %>><%= n %> payments</option><% } %></select></label>
+      <label class="pgf-inst-field"><span>How often</span>
+        <select data-inst-spacing><option value="month">Every month</option><option value="2weeks">Every 2 weeks</option><option value="week">Every week</option></select></label>
+      <label class="pgf-inst-field"><span>A note for the school (optional)</span>
+        <textarea data-inst-note rows="2" maxlength="500"></textarea></label>
+      <p class="pgf-note">The school looks at your request and sets the dates. If it adds a plan fee, you see the fee and the total first, and nothing changes until you accept. Bills that already have a payment stay as they are.</p>
+      <p class="pgf-said" data-inst-error role="alert" hidden></p>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="dlg-btn" data-inst-close>Cancel</button>
+      <button type="button" class="dlg-btn dlg-btn--primary" data-inst-send>Send request</button>
+    </div>
+  </div>
+</div>
+<% } %>
+<% if (_inst.shown) { %><script src="<%= assetUrl('/js/guardianInstallments.js') %>" defer></script><% } %>

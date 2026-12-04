@@ -280,4 +280,4 @@ function buildSiteModel(input = {}) {
   };
 }
 
-module.exports = { LAYOUTS, LAYOUT_GROUPS, LAYOUT_VALUES, layoutsFor, layoutFor, buildSiteModel, stripHtml };
+module.exports = { LAYOUTS, LAYOUT_GROUPS, LAYOUT_VALUES, layoutsFor, layoutFor, buildSiteModel, stripHtml, articleHtml };

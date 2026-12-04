@@ -13,6 +13,9 @@
 // a form, the class's main teacher hears of it; and families who haven't filled in a required
 // form hear once, two days before its deadline (custom_section_runs keeps it to once).
 //
+// A section filled in by staff, a parent or a student can also have approval steps after it is sent
+// (feature form_flows, utils/formFlows.js): section.flow, started from saveEntry, shown with each answer.
+//
 // A school's sections are cached for a few seconds (BoundedMap, dropped on every save), and every
 // list is read in one statement however many sections or students there are.
 //
@@ -257,6 +260,8 @@ function normalizeSection(raw = {}) {
     origin: originOf(raw.origin),
     // What happens to a Payment field's total: a bill on the child's account, or (parents) a bill paid right away.
     payment: paymentOf(raw.payment, filledBy, fields),
+    // Approval steps after it's sent (feature form_flows, utils/formFlows.js). undefined = not said: keep what is saved.
+    flow: require("./formFlows").cleanFlow(raw.flow, filledBy),
     fields,
   };
 }
@@ -515,6 +520,7 @@ function fromRow(row) {
     status: row.status,
     origin: originOf(options.origin),
     payment: paymentOf(options.payment, row.filled_by, Array.isArray(row.fields) ? row.fields : []),
+    flow: require("./formFlows").flowOf(options.flow, row.filled_by),
     fields: Array.isArray(row.fields) ? row.fields : [],
     position: Number(row.position || 0),
     updatedAt: row.updated_at,
@@ -594,7 +600,7 @@ async function saveSection(db, organizationId, raw, actorId, { builtin = false }
   }
   const clean = normalizeSection(isBuiltin ? asBuiltinRemarks(raw) : raw);
   if (isBuiltin) await giveRemarkSlots(db, organizationId, clean);
-  const options = { repeat: clean.repeat, reportCard: clean.reportCard, beside: clean.beside, tile: clean.tile, attendance: clean.attendance, tell: clean.tell, via: clean.via, ...(clean.filledBy === "website" ? { site: clean.site } : {}), ...(clean.origin ? { origin: clean.origin } : {}), ...(clean.payment ? { payment: clean.payment } : {}), ...(isBuiltin ? { builtin: BUILTIN_REMARKS } : {}),
+  const options = { repeat: clean.repeat, reportCard: clean.reportCard, beside: clean.beside, tile: clean.tile, attendance: clean.attendance, tell: clean.tell, via: clean.via, ...(clean.filledBy === "website" ? { site: clean.site } : {}), ...(clean.origin ? { origin: clean.origin } : {}), ...(clean.payment ? { payment: clean.payment } : {}), ...(clean.flow !== undefined && !isBuiltin ? { flow: clean.flow } : {}), ...(isBuiltin ? { builtin: BUILTIN_REMARKS } : {}),
     // The school itself unticked "Beside each student" (kept, so it is never switched back on for it).
     ...(isBuiltin && !clean.beside && was && (was.chosen === "true" || was.beside === "true") ? { besideChosen: true } : {}) };
   const values = [clean.name, clean.icon, clean.notes || null, clean.multiple, clean.filledBy, clean.classIds, clean.showParents, clean.showStudents,
@@ -605,7 +611,9 @@ async function saveSection(db, organizationId, raw, actorId, { builtin = false }
       `WITH before AS (SELECT status FROM custom_sections WHERE section_id = $16 AND organization_id = $17)
        UPDATE custom_sections SET name = $1, icon = $2, notes = $3, multiple = $4, filled_by = $5, class_ids = $6, show_parents = $7,
               show_students = $8, protected = $9, required = $10, due_date = $11, status = $12, fields = $13::jsonb,
-              options = CASE WHEN $14::jsonb ? 'origin' OR NOT (custom_sections.options ? 'origin') THEN $14::jsonb ELSE $14::jsonb || jsonb_build_object('origin', custom_sections.options->'origin') END,
+              options = (CASE WHEN $14::jsonb ? 'origin' OR NOT (custom_sections.options ? 'origin') THEN $14::jsonb ELSE $14::jsonb || jsonb_build_object('origin', custom_sections.options->'origin') END)
+                       || (CASE WHEN custom_sections.options ? 'seeded' THEN jsonb_build_object('seeded', custom_sections.options->'seeded') ELSE '{}'::jsonb END)
+                       || (CASE WHEN NOT ($14::jsonb ? 'flow') AND custom_sections.options ? 'flow' THEN jsonb_build_object('flow', custom_sections.options->'flow') ELSE '{}'::jsonb END),
               once = $15, updated_at = NOW()
         WHERE section_id = $16 AND organization_id = $17
         RETURNING *, (SELECT status FROM before) AS was`,
@@ -633,11 +641,12 @@ async function saveSection(db, organizationId, raw, actorId, { builtin = false }
 async function deleteSection(db, organizationId, sectionId) {
   forget(organizationId);
   const { rowCount: hidden } = await db.query(
-    "UPDATE custom_sections SET status = 'draft', updated_at = NOW() WHERE organization_id = $1 AND section_id = $2 AND options->>'builtin' = $3",
-    [organizationId, sectionId, BUILTIN_REMARKS]
+    "UPDATE custom_sections SET status = 'draft', updated_at = NOW() WHERE organization_id = $1 AND section_id = $2 AND (options->>'builtin' = $3 OR options->>'seeded' = $4)",
+    [organizationId, sectionId, BUILTIN_REMARKS, SEEDED_SKILLS]
   );
   if (hidden) return true;
   const { rowCount } = await db.query("DELETE FROM custom_sections WHERE organization_id = $1 AND section_id = $2", [organizationId, sectionId]);
+  if (rowCount > 0) await require("./formFlows").afterSectionDelete(db, organizationId, sectionId).catch((error) => console.error("[Form approvals] section delete:", error.message));
   return rowCount > 0;
 }
 
@@ -931,7 +940,7 @@ async function entriesFor(db, organizationId, section, studentId, period = null)
 //   override: someone who builds forms may correct anything.
 //   paperOnly: staff entering a family's paper form may not change what the family sent.
 //   partial: a quick section's row, answered a tap at a time (nothing required yet; emptied, it is removed).
-async function saveEntry(db, { organizationId, section, studentId, entryId = null, payload, saver, override = false, paperOnly = false, period = null, partial = false }) {
+async function saveEntry(db, { organizationId, section, studentId, entryId = null, payload, saver, override = false, paperOnly = false, period = null, partial = false, siteUrl = "" }) {
   const now = period || await currentPeriod(db, organizationId);
   const columns = "entry_id, data, saved_by_type, saved_by_id, term_id, school_year_id";
   let existing = null;
@@ -960,6 +969,11 @@ async function saveEntry(db, { organizationId, section, studentId, entryId = nul
   }
   // Locked once sent (someone who builds forms can still correct it).
   if (existing && section.once && !override) return { error: "This was already submitted. It can only be sent once.", status: 409 };
+  // Waiting for approval, or approved (feature form_flows): what was shown to the approvers stays as it is.
+  if (existing && !override) {
+    const locked = await require("./formFlows").lockMessage(db, organizationId, existing.entry_id).catch(() => null);
+    if (locked) return { error: locked, status: 409 };
+  }
   const { data, errors } = normalizeEntry(section, payload, { organizationId, previous: existing ? existing.data || {} : {}, partial });
   if (errors.length) return { errors, status: 400 };
   if (!Object.keys(data).length) {
@@ -993,6 +1007,13 @@ async function saveEntry(db, { organizationId, section, studentId, entryId = nul
       organizationId, section, studentId, entryId: Number(row.entry_id), data: row.data, period: now, saver,
     }).catch((error) => { console.error("[Form payments] bill:", error.message); return { failed: true }; });
   }
+  // Approval steps (feature form_flows): start for an answer sent for the first time. Never fails the save.
+  if (!partial && row) {
+    const flow = await require("./formFlows").afterSave(db, {
+      organizationId, section, entryId: Number(row.entry_id), studentId, saver, created: !existing, override, partial, siteUrl,
+    }).catch((error) => { console.error("[Form approvals] start:", error.message); return null; });
+    if (flow) result.flow = flow;
+  }
   return result;
 }
 
@@ -1003,6 +1024,7 @@ async function deleteEntry(db, organizationId, sectionId, entryId) {
   );
   // An answer taken away cancels its bill unless anything was paid on it.
   if (rowCount > 0) await require("./formPayments").afterDelete(db, organizationId, entryId).catch((error) => console.error("[Form payments] delete:", error.message));
+  if (rowCount > 0) await require("./formFlows").afterDelete(db, organizationId, entryId).catch((error) => console.error("[Form approvals] delete:", error.message));
   return rowCount > 0;
 }
 
@@ -1029,6 +1051,8 @@ async function portalForms(db, organizationId, student, audience, { day = null }
     ),
   ]);
   const now = { ...period, day };
+  // Where a form has approval steps (feature form_flows), each answer says where it has got to.
+  const flows = await require("./formFlows").statusFor(db, organizationId, rows.map((row) => row.entry_id), { trail: false }).catch(() => new Map());
   return sections.map((section) => {
     const all = rows.filter((row) => Number(row.section_id) === section.id);
     const current = all.filter((row) => inPeriod(section, now, row));
@@ -1039,6 +1063,7 @@ async function portalForms(db, organizationId, student, audience, { day = null }
       savedBy: row.saved_by_name || "",
       updatedAt: row.updated_at,
       mine: row.saved_by_type === audience,
+      flow: flows.has(Number(row.entry_id)) ? { label: flows.get(Number(row.entry_id)).label, tone: flows.get(Number(row.entry_id)).tone, locks: flows.get(Number(row.entry_id)).locks } : null,
     }));
     const fillsIn = section.filledBy === audience;
     // Sent once and locked: it leaves their list.
@@ -1334,7 +1359,7 @@ async function exportRows(db, organizationId, section, { reachClasses = null, st
   const byId = new Map(students.map((student) => [student.id, student]));
   const fields = answerFields(section);
   const { rows } = await db.query(
-    `SELECT e.student_id, e.data, e.saved_by_type, e.saved_by_name, e.updated_at, e.entry_date::text AS entry_day, t.term_name, sy.year_label
+    `SELECT e.entry_id, e.student_id, e.data, e.saved_by_type, e.saved_by_name, e.updated_at, e.entry_date::text AS entry_day, t.term_name, sy.year_label
        FROM custom_section_entries e
        LEFT JOIN terms t ON t.term_id = e.term_id AND t.organization_id = e.organization_id
        LEFT JOIN school_years sy ON sy.id = e.school_year_id
@@ -1342,14 +1367,18 @@ async function exportRows(db, organizationId, section, { reachClasses = null, st
       ORDER BY e.student_id, e.created_at LIMIT ${EXPORT_ROWS}`,
     [organizationId, section.id, students.map((student) => student.id)]
   );
-  const header = ["Student", "Class", "Day", "Term", "School year", "Saved", "Saved by", ...fields.map((field) => field.label)];
+  // A Status column where steps are (or were) asked after it was sent (feature form_flows).
+  const flows = await require("./formFlows").statusFor(db, organizationId, rows.map((row) => row.entry_id), { trail: false }).catch(() => new Map());
+  const withStatus = flows.size > 0;
+  const header = ["Student", "Class", "Day", "Term", "School year", "Saved", "Saved by", ...(withStatus ? ["Status"] : []), ...fields.map((field) => field.label)];
   const out = rows.map((row) => {
     const student = byId.get(Number(row.student_id)) || {};
     return [student.name || "", student.className || "", row.entry_day || "", row.term_name || "", row.year_label || "", new Date(row.updated_at).toISOString().slice(0, 16).replace("T", " "),
       [row.saved_by_name, row.saved_by_type === "staff" ? "" : `(${row.saved_by_type})`].filter(Boolean).join(" "),
+      ...(withStatus ? [(flows.get(Number(row.entry_id)) || {}).label || ""] : []),
       ...fields.map((field) => (field.type === "file" && Array.isArray(row.data[field.id]) ? row.data[field.id].map((f) => require("./storedFiles").fileLink(f, { absolute: true })).filter(Boolean).join(" ") : display(field, row.data[field.id])))];
   });
-  students.filter((student) => !student.entries).forEach((student) => out.push([student.name, student.className, "", "", "", "", "Not yet", ...fields.map(() => "")]));
+  students.filter((student) => !student.entries).forEach((student) => out.push([student.name, student.className, "", "", "", "", "Not yet", ...(withStatus ? [""] : []), ...fields.map(() => "")]));
   return [header, ...out];
 }
 
@@ -1495,6 +1524,11 @@ function remarksSection(remarks) {
 // school hid stays hidden: it is only made when the school has none at all.
 const ensured = new BoundedMap(500);
 async function ensureRemarksSection(db, organizationId, actorId = null) {
+  const made = await ensureRemarksOnly(db, organizationId, actorId);
+  await ensureSkillsSection(db, organizationId, actorId).catch((error) => console.error("[Custom forms] skills & effort:", error.message));
+  return made;
+}
+async function ensureRemarksOnly(db, organizationId, actorId = null) {
   const org = Number(organizationId);
   if (!org || !(await ready(db))) return null;
   const hit = ensured.get(org);
@@ -1530,6 +1564,39 @@ async function ensureRemarksSection(db, organizationId, actorId = null) {
   }
   forget(org);
   ensured.set(org, Date.now());
+  return true;
+}
+
+// Skills & effort: a ready-made classroom section every school starts with, collected every term and
+// printed on the report card (Effort, Participation, Homework, Punctuality, Works well with others,
+// Follows instructions, each Excellent / Good / Satisfactory / Needs improvement). It is made once, the
+// first time the school's Custom editor or Report Settings is read (`options.seeded`), only when the
+// school has no section of that name, and a school that switches it off or "removes" it keeps it hidden
+// (see deleteSection): it is never made again and never turned back on.
+const SEEDED_SKILLS = "skills_effort";
+const SKILLS_NAME = "Skills & effort";
+const SKILL_LEVELS = ["Excellent", "Good", "Satisfactory", "Needs improvement"];
+const SKILL_ITEMS = ["Effort", "Participation", "Homework", "Punctuality", "Works well with others", "Follows instructions"];
+const seededSkills = new BoundedMap(500);
+async function ensureSkillsSection(db, organizationId, actorId = null) {
+  const org = Number(organizationId);
+  if (!org || !(await ready(db))) return null;
+  const hit = seededSkills.get(org);
+  if (hit && Date.now() - hit < 5 * 60 * 1000) return true;
+  const clean = normalizeSection({
+    name: SKILLS_NAME, icon: "star", filledBy: "staff", repeat: "term", reportCard: true, status: "live",
+    fields: SKILL_ITEMS.map((label) => ({ type: "choice", label, options: SKILL_LEVELS, width: "half" })),
+  });
+  const inserted = await db.query(
+    `INSERT INTO custom_sections (name, icon, notes, multiple, filled_by, class_ids, show_parents, show_students, protected, required, due_date, status, fields, options, once, organization_id, created_by, position)
+     SELECT $1,$2,NULL,FALSE,'staff','{}',FALSE,FALSE,FALSE,FALSE,NULL,'live',$3::jsonb,$4::jsonb,FALSE,$5,$6,COALESCE((SELECT MAX(position) + 1 FROM custom_sections WHERE organization_id = $5), 0)
+      WHERE NOT EXISTS (SELECT 1 FROM custom_sections WHERE organization_id = $5 AND (options->>'seeded' = $7 OR lower(name) = lower($1)))
+        AND (SELECT COUNT(*) FROM custom_sections WHERE organization_id = $5) < $8
+     ON CONFLICT DO NOTHING RETURNING section_id`,
+    [SKILLS_NAME, clean.icon, JSON.stringify(clean.fields), JSON.stringify({ repeat: "term", reportCard: true, beside: false, tile: false, attendance: false, tell: clean.tell, via: clean.via, seeded: SEEDED_SKILLS }), org, actorId || null, SEEDED_SKILLS, MAX_SECTIONS - 1]
+  );
+  if (inserted.rows.length) forget(org);
+  seededSkills.set(org, Date.now());
   return true;
 }
 
@@ -1644,6 +1711,6 @@ module.exports = {
   buildersOf, afterSave, announce, runReminders, remindMissing, exportRows, reportCardSections, reportCard, studentToDo, studentDashboard,
   quickFields, attendanceColumns, REPEATS, ANSWER_ICONS,
   // Report-card remarks and forms beside each student (feature report_remarks_forms).
-  REMARK_SLOTS, REMARK_LABELS, REMARKS_NAME, remarkSlot, remarksOn, ensureRemarksSection, remarksCard, turnOnRemarks, remarkFields, remarkSectionsFor, classRemarks, besideFor,
+  REMARK_SLOTS, REMARK_LABELS, REMARKS_NAME, resetSkillsCache: () => { seededSkills.clear && seededSkills.clear(); }, remarkSlot, remarksOn, ensureRemarksSection, remarksCard, turnOnRemarks, remarkFields, remarkSectionsFor, classRemarks, besideFor,
   schoolRemarks, remarksSection, reportSettingsSections,
 };

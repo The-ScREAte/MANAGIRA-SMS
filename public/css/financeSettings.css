@@ -150,6 +150,7 @@ html body .fs .fcard-x.is-sure { width: auto; padding: 0 10px; background: var(-
 .fset-tiles-part { display: contents; }
 .fset-tile { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--fs-line, #e3e9ea); border-radius: 10px; font-size: .88rem; font-weight: 600; cursor: pointer; background: #fff; }
 .fset-tile:has(input:checked) { border-color: color-mix(in srgb, var(--fs-brand, #01535b) 40%, #fff); background: color-mix(in srgb, var(--fs-brand, #01535b) 5%, #fff); }
+.fset-tile small { display: block; margin-top: 2px; font-weight: 400; font-size: .74rem; line-height: 1.3; color: var(--fs-muted, #5b6b6e); }
 .fset-tiles .fset-reveal { grid-column: 1 / -1; }
 @media (max-width: 640px) { .fset-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fset-tile { font-size: .8rem; padding: 8px 10px; } }
 
@@ -259,3 +260,16 @@ html body .fs .fca-add:hover { background: var(--fs-brand-soft, #eef6f6); }
 html body .fs #discounts .fdisc-line input[type="number"], html body .fs #discounts .fdisc-line select, html body .fs #discounts .fdisc-pick input[type="search"] { height: 36px; padding: 0 10px; border: 1px solid var(--fs-line, #d5dedf); border-radius: 8px; background: #fff; font-family: inherit; font-size: .88rem; box-sizing: border-box; }
 #discounts .fdisc-chip button { display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1; font-size: .75rem; }
 .fset-testmode { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; font-size: .84rem; font-weight: 700; }
+
+/* Automatic payments: who is required (the parent finder and the kinds of bill) */
+#autopay .fset-rules .fset-row { padding-left: 0; padding-right: 0; }
+#autopay .fset-rules-pick { padding: 4px 0 12px; }
+#autopay .fset-rules-kinds { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: flex-end; }
+html body .fs #autopay .fset-rules-pick input[type="search"], html body .fs #autopay [data-autopay-scope] { height: 36px; padding: 0 10px; border: 1px solid var(--fs-line, #d5dedf); border-radius: 8px; background: #fff; font-family: inherit; font-size: .88rem; box-sizing: border-box; }
+html body .fs #autopay .fset-rules-pick input[type="search"] { width: 100%; max-width: 320px; }
+#autopay .fdisc-check input { width: auto; }
+#autopay .fdisc-chip button { display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1; font-size: .75rem; }
+@media (max-width: 640px) {
+  #autopay .fset-row-stack { flex-direction: column; align-items: flex-start; gap: 8px; }
+  #autopay .fset-rules-kinds { justify-content: flex-start; }
+}

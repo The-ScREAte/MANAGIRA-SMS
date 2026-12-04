@@ -112,6 +112,7 @@ test.after(async () => {
     await db.query("DELETE FROM finance_autopay_charges WHERE student_id = ANY($1::int[])", [ids]);
     await db.query("DELETE FROM finance_pending_stripe_payments WHERE student_id = ANY($1::int[])", [ids]);
     await db.query("DELETE FROM notifications WHERE organization_id = $1 AND title LIKE '%says they paid%' AND ref_id IN (SELECT assignment_id FROM finance_bill_assignments WHERE student_id = ANY($2::int[]))", [ORG, ids]).catch(() => {});
+    await db.query("DELETE FROM notifications WHERE organization_id = $1 AND recipient_type = 'guardian' AND recipient_id = ANY($2::int[])", [ORG, made.guardians]).catch(() => {});
     await db.query("DELETE FROM finance_payments WHERE student_id = ANY($1::int[])", [ids]);
     await db.query("DELETE FROM finance_assignment_payer WHERE assignment_id IN (SELECT assignment_id FROM finance_bill_assignments WHERE student_id = ANY($1::int[]))", [ids]).catch(() => {});
     await db.query("DELETE FROM finance_bill_assignments WHERE student_id = ANY($1::int[])", [ids]);
@@ -233,7 +234,7 @@ test("parent: pays one date of a repeating bill from credit", { skip }, async ()
   await db.query("INSERT INTO finance_student_credits (organization_id, student_id, amount) VALUES ($1, $2, 100)", [ORG, kid]);
   const g = await guardianCookie(mum);
   const page = await (await call("/guardian/paygira", g)).text();
-  assert.match(page, /Pay dates/);
+  assert.match(page, /Choose dates to pay/);
   const date = plusDays(-14);
   // A transfer by hand records nothing; credit pays the date.
   await form("/guardian/paygira/pay", g, { assignment_id: aid, occurrence_date: date, method: "bank_transfer" });
@@ -310,7 +311,7 @@ test("parent: a bill shared 50/50 shows each parent half and refuses more", { sk
   const overBody = await over.json().catch(() => ({}));
   assert.equal(over.status, 400);
   // Without the school's Stripe connected the window says so first; with it, the part is named.
-  assert.match(String(overBody.message || ""), /Your part of this bill is 50\.00|Stripe is not ready|has not set up a payout account/);
+  assert.match(String(overBody.message || ""), /Your part of this bill is \$50\.00|isn’t ready at your school yet|isn’t set up at your school yet/);
   assert.equal((await paymentsOf(aid)).length, 0);
   // The school records mum's half, named as hers.
   let rec = await (await jpost("/account/settings/finance/record/payment.json", staff, { assignment_id: aid, amount: "50.00", method: "check", paid_by_guardian: mum })).json();
@@ -347,6 +348,93 @@ test("parent: the pay window opens for a card bill when Stripe is not connected"
   const card = await form("/guardian/paygira/pay", g, { assignment_id: aid, amount: "40.00", method: "card" });
   assert.equal(card.status, 302);
   assert.equal((await paymentsOf(aid)).length, 0);
+});
+
+// The local copy's stand-in Stripe (utils/paygira/fakeStripeRoutes.js): the parent's browser confirms a payment and,
+// days later, the bank pays or sends the debit back (Stripe's webhook, signed, reaches the real route).
+const stripeConfirm = async (clientSecret, scenario) => (await fetch(BASE + "/__fake-stripe/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_secret: clientSecret, scenario }) })).json();
+const stripeSettle = async (paymentIntent, result, message) => (await fetch(BASE + "/__fake-stripe/settle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ payment_intent: paymentIntent, result, message }) })).json();
+
+test("parent: a bank payment (ACH) is on its way, not paid; a second payment is refused; it counts once when the bank pays", { skip }, async () => {
+  const kid = await student("Kwabena");
+  const mum = await parent("Maame", [kid]);
+  const { ids: [aid] } = await bill([kid], 450);
+  const g = await guardianCookie(mum);
+  const intent = await (await jpost("/guardian/paygira/stripe-intent", g, { assignment_id: aid, amount: "450" })).json();
+  assert.equal(intent.success, true, JSON.stringify(intent));
+  assert.ok(intent.paymentMethodTypes.includes("us_bank_account"), "a bank account is offered where Stripe has it on");
+  const confirmed = await stripeConfirm(intent.clientSecret, "ach");
+  assert.equal(confirmed.paymentIntent.status, "processing");
+  const back = await call(`/guardian/paygira/stripe-return?payment_intent=${intent.paymentIntentId}`, g);
+  assert.equal(back.status, 302);
+  // Nothing is counted yet; the bill is still owed and says it is on its way.
+  assert.equal((await paymentsOf(aid)).length, 0);
+  assert.notEqual((await assignment(aid)).status, "paid");
+  const page = await (await call("/guardian/paygira", g)).text();
+  assert.match(page, /on its way/i);
+  assert.match(page, /Bank payment of \$450\.00 on its way/);
+  // The same bill can't be paid again while the debit is on its way.
+  const again = await jpost("/guardian/paygira/stripe-intent", g, { assignment_id: aid, amount: "450" });
+  assert.equal(again.status, 409);
+  assert.match((await again.json()).message, /already on its way/);
+  // The school's ledger shows it, still unpaid.
+  const staff = await staffCookie(STAFF);
+  const kidDetail = await (await call(`/account/settings/finance/students/${kid}/detail.json`, staff)).json();
+  assert.equal(kidDetail.onTheWay.length, 1);
+  assert.equal(kidDetail.onTheWay[0].amount, 450);
+
+  // The bank pays (the event arrives twice: counted once).
+  assert.equal((await stripeSettle(intent.paymentIntentId, "succeeded")).ok, true);
+  assert.equal((await stripeSettle(intent.paymentIntentId, "succeeded")).ok, true);
+  const pays = await paymentsOf(aid);
+  assert.equal(pays.length, 1);
+  assert.equal(pays[0].amount, 450);
+  assert.equal(pays[0].method, "us_bank_account");
+  assert.equal(Number(pays[0].paid_by_guardian), mum);
+  assert.equal((await assignment(aid)).status, "paid");
+});
+
+test("parent: a bank debit the bank sends back leaves the bill owed, tells the parent, and lets them pay again", { skip }, async () => {
+  const kid = await student("Kwaku");
+  const mum = await parent("Yaa", [kid]);
+  const { ids: [aid] } = await bill([kid], 200);
+  const g = await guardianCookie(mum);
+  const intent = await (await jpost("/guardian/paygira/stripe-intent", g, { assignment_id: aid, amount: "200" })).json();
+  await stripeConfirm(intent.clientSecret, "ach");
+  await call(`/guardian/paygira/stripe-return?payment_intent=${intent.paymentIntentId}`, g);
+  assert.equal((await stripeSettle(intent.paymentIntentId, "failed", "The bank returned the payment: insufficient funds (R01).")).ok, true);
+  assert.equal((await paymentsOf(aid)).length, 0);
+  assert.notEqual((await assignment(aid)).status, "paid");
+  const row = (await db.query("SELECT status, last_error FROM finance_pending_stripe_payments WHERE payment_intent_id = $1", [intent.paymentIntentId])).rows[0];
+  assert.equal(row.status, "failed");
+  // The parent's page says so in plain words and the bill can be paid again.
+  const page = await (await call("/guardian/paygira", g)).text();
+  assert.match(page, /Your bank payment didn.t go through/);
+  assert.match(page, /enough money/);
+  const next = await jpost("/guardian/paygira/stripe-intent", g, { assignment_id: aid, amount: "200" });
+  assert.equal(next.status, 200);
+  const bell = (await db.query("SELECT title FROM notifications WHERE organization_id = $1 AND recipient_type = 'guardian' AND recipient_id = $2 AND title LIKE '%bank payment didn%'", [ORG, mum])).rows;
+  assert.equal(bell.length, 1, "told once on the bell");
+  // A late "failed" event never undoes a payment that cleared.
+  const kid2 = await student("Kofi");
+  const mum2 = await parent("Efua", [kid2]);
+  const { ids: [aid2] } = await bill([kid2], 80);
+  const g2 = await guardianCookie(mum2);
+  const i2 = await (await jpost("/guardian/paygira/stripe-intent", g2, { assignment_id: aid2, amount: "80" })).json();
+  await stripeConfirm(i2.clientSecret, "ach");
+  await stripeSettle(i2.paymentIntentId, "succeeded");
+  assert.equal((await assignment(aid2)).status, "paid");
+  await stripeSettle(i2.paymentIntentId, "failed"); // a failure after it cleared
+  const after = await paymentsOf(aid2);
+  if (after.length === 1) {
+    // Refunds and returned payments off for this school: a late "failed" event never undoes a payment that cleared.
+    assert.equal((await db.query("SELECT status FROM finance_pending_stripe_payments WHERE payment_intent_id = $1", [i2.paymentIntentId])).rows[0].status, "completed");
+  } else {
+    // On (utils/paygira/refunds.js, tests/paygiraReturns.test.js): the bank sent it back, so it is taken back once and the bill is owed again.
+    assert.equal(after.length, 2);
+    assert.equal(after.reduce((n, p) => n + Number(p.amount), 0), 0);
+    assert.notEqual((await assignment(aid2)).status, "paid");
+  }
 });
 
 test("class collection: tap, edit, mark several, sign off with the teacher's password", { skip }, async () => {

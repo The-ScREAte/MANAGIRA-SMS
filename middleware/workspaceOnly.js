@@ -59,6 +59,8 @@ const RULES = {
   "/common/manageRecords": notTeacher(management("school-year", "School years & terms")),
   "/common/manageClassSubjectAndGradYr": notTeacher(management("graduation", "Classes & subjects")),
   "/common/class-settings": notTeacher(management("class-settings", "Class & notif. settings")),
+  // Lesson plans (Management, Inspect Lesson Plans): the page's own guard decides who may open it, so a teacher holding the permission gets the panel too.
+  "/common/lesson-notes/manage": management("lesson-notes", "Lesson plans"),
   "/enrollment/manageEnrollment": notTeacher(management("enrollment", "Enrollment")),
   "/enrollment/enroll": notTeacher(management("enrollment", "Enrollment")),
   "/promotion/apply": notTeacher(management("promotion", "Promotion")),
@@ -114,6 +116,7 @@ const PATTERNS = [
     return home ? `${home}#${m[2] === "portfolio" ? "portfolio" : "files"}` : null;
   }],
   [/^\/documents\/(edit\/.*|\d+)$/, staffOrTeacher(management("documents", "Docs & sheets"), "docs")],
+  [/^\/common\/lesson-notes\/manage\/(\d+)$/, (req, db, m) => management("lesson-notes", "Lesson plans")({ originalUrl: `/common/lesson-notes/manage?open=${m[1]}` })],
   [/^\/common\/briefing\/(preview|students)$/, notTeacher(() => briefingHome())],
   [/^\/common\/briefing\/class\/(\d+)$/, notTeacher((req, db, m) => `/common/classDashboard/${m[1]}/settings`)],
   [/^\/common\/migration\/(old-records|roles\/report)$/, notTeacher(management("migration", "Data migration"))],

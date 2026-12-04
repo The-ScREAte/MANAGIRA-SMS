@@ -29,6 +29,7 @@
 .fs-num span { display: block; color: var(--fs-muted); font-size: .68rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
 .fs-num b { display: block; font-size: clamp(1rem, 4.4vw, 1.4rem); font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fs-num small { display: block; color: var(--fs-muted); font-size: .76rem; }
+.fs-num small .fs-inl { display: inline; font-style: normal; }
 .fs-num.is-good b { color: var(--fs-good); } .fs-num.is-bad b { color: var(--fs-bad); }
 
 .fs-attn { display: flex; flex-wrap: wrap; gap: 8px; }

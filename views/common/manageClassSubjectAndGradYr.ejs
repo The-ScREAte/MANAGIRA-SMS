@@ -4,7 +4,7 @@
     <link rel="stylesheet" href="/css/globalScale.css">
     <meta charset="UTF-8" />
     <meta name="viewport" content="<%= locals.viewportContent || 'width=device-width, initial-scale=1.0' %>" />
-    <title>Classes & subjects</title>
+    <title>Classes & subjects / courses</title>
     <style>
       :root {
         --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", sans-serif;
@@ -865,8 +865,8 @@
     <div class="page-shell ws-root">
     <header class="ws-head">
       <div class="ws-head__text">
-        <h1 class="ws-head__title">Classes &amp; subjects</h1>
-        <p class="ws-head__sub">Rename classes, subjects and graduation groups, or add new ones.</p>
+        <h1 class="ws-head__title">Classes &amp; subjects / courses</h1>
+        <p class="ws-head__sub">Rename classes, subjects / courses and graduation groups, or add new ones.</p>
       </div>
       <div class="ws-head__actions">
         <button type="button" class="ws-btn ws-btn--primary" data-onclick="common-manageClassSubjectAndGradYr.1"><%- navIcon('plus', 18) %><span class="ws-btn__label">Add new</span></button>
@@ -1018,10 +1018,10 @@
       </fieldset>
       <% } %> <% if (classes.length > 0 || _obsSubjects.length) { %>
       <fieldset>
-        <legend>Subjects <span class="cs-count" data-cs-count="subjects"><%= (subjectGroups || []).length %></span></legend>
-        <% if ((subjectGroups || []).length > 6) { %><div class="cs-search"><input type="search" id="csSubjectSearch" placeholder="Search <%= subjectGroups.length %> subjects" aria-label="Search subjects" autocomplete="off"></div><div class="cs-none" id="csSubjectNone" hidden>No subject matches.</div><% } %>
+        <legend>Subjects / courses <span class="cs-count" data-cs-count="subjects"><%= (subjectGroups || []).length %></span></legend>
+        <% if ((subjectGroups || []).length > 6) { %><div class="cs-search"><input type="search" id="csSubjectSearch" placeholder="Search <%= subjectGroups.length %> subjects / courses" aria-label="Search subjects" autocomplete="off"></div><div class="cs-none" id="csSubjectNone" hidden>No subject matches.</div><% } %>
         <% if (!subjectGroups || subjectGroups.length === 0) { %>
-          <div class="subject-empty">No subjects yet. Add subjects first.</div>
+          <div class="subject-empty">No subjects or courses yet. Add one first.</div>
         <% } else { %>
           <form id="bulkSubjectUpdateForm" action="/common/editSubject" method="post"></form>
 

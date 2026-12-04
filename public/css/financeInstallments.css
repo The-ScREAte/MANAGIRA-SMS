@@ -1,0 +1,33 @@
+/* The school's installment window (public/js/financeInstallments.js): the shared pop-up look (.dlg, public/css/dialogs.css)
+   with a few plain rows. It sits outside .fs, so it brings its own colours. */
+.pl-dialog { --pl-ink: #0f172a; --pl-muted: #64748b; --pl-line: #e6eaf0; --pl-brand: #0f766e; --pl-bad: #b91c1c; --pl-soft: #f4f7f9; }
+.pl-dialog .pl-body { display: flex; flex-direction: column; gap: 12px; color: var(--pl-ink); font-size: 14px; }
+.pl-dialog .pl-body > * { flex-shrink: 0; }
+.pl-dialog .pl-who { margin: 0; line-height: 1.4; }
+.pl-dialog .pl-quote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--pl-line); color: var(--pl-muted); background: var(--pl-soft); border-radius: 0 8px 8px 0; font-size: 13.5px; }
+.pl-dialog .pl-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pl-dialog .pl-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pl-dialog .pl-label { font-size: 12.5px; font-weight: 700; color: var(--pl-muted); }
+.pl-dialog .pl-hint, .pl-dialog .pl-muted { font-size: 12.5px; color: var(--pl-muted); margin: 0; }
+.pl-dialog .pl-feerow { display: flex; gap: 8px; }
+.pl-dialog .pl-feerow select { flex: 1 1 120px; } .pl-dialog .pl-feerow input { flex: 0 1 90px; }
+.pl-dialog input[type="number"], .pl-dialog input[type="date"], .pl-dialog select, .pl-dialog textarea {
+  width: 100%; box-sizing: border-box; min-height: 38px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: var(--pl-ink); font: inherit; min-width: 0;
+}
+.pl-dialog textarea { padding: 8px 10px; resize: vertical; }
+.pl-dialog [hidden] { display: none !important; }
+.pl-dialog .pl-preview { display: grid; gap: 8px; }
+.pl-dialog .pl-student { border: 1px solid var(--pl-line); border-radius: 10px; }
+.pl-dialog .pl-student-h { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; background: var(--pl-soft); border-radius: 10px 10px 0 0; font-size: 13px; }
+.pl-dialog .pl-part { display: flex; justify-content: space-between; gap: 10px; padding: 7px 12px; border-top: 1px solid var(--pl-line); font-size: 13.5px; }
+.pl-dialog .pl-part .n { font-variant-numeric: tabular-nums; }
+.pl-dialog .pl-sum { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13.5px; }
+.pl-dialog .pl-error { margin: 0; color: var(--pl-bad); font-size: 13px; }
+.pl-dialog .pl-btn { cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: var(--pl-ink); }
+.pl-dialog .pl-btn.is-primary { background: var(--pl-brand); border-color: var(--pl-brand); color: #fff; }
+.pl-dialog .pl-btn.is-danger { color: var(--pl-bad); border-color: #e5b4b4; margin-right: auto; }
+.pl-dialog .pl-btn[disabled] { opacity: .55; cursor: default; }
+@media (max-width: 520px) { .pl-dialog .pl-row { grid-template-columns: minmax(0, 1fr); } }
+html[data-appearance="dark"] .pl-dialog { --pl-ink: #e5e7eb; --pl-muted: #9aa5b1; --pl-line: #3a424c; --pl-soft: rgba(255, 255, 255, .05); }
+html[data-appearance="dark"] .pl-dialog input, html[data-appearance="dark"] .pl-dialog select, html[data-appearance="dark"] .pl-dialog textarea { background: #15191e; border-color: #3a424c; color: #e5e7eb; }
+html[data-appearance="dark"] .pl-dialog .pl-btn { background: transparent; border-color: #3a424c; color: #e5e7eb; }

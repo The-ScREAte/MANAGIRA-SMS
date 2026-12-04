@@ -10,6 +10,8 @@
   var icon = R.icon;
   var esc = R.esc;
   var boot = JSON.parse(document.getElementById('cf-boot').textContent || '{}');
+  window.__cfBoot = boot;
+  var FLOW = window.CFFlowEditor || null; // "After it's sent" (feature form_flows)
   var listEl = document.getElementById('cf-sections');
   var state = { sections: boot.sections || [], openId: null, current: null, original: null, pickClasses: false };
   var TYPES = boot.types || [];
@@ -61,6 +63,8 @@
   };
   // Choices that no longer fit what the section now is are switched off (the server does the same).
   function tidy(s) {
+    // Approval steps belong to forms staff, a parent or a student fill in.
+    if (s.filledBy !== 'staff' && s.filledBy !== 'parent' && s.filledBy !== 'student') s.flow = null;
     if (s.filledBy === 'website') {
       // A form on the school website: each visit is one answer, nothing about classes or families.
       s.multiple = false; s.once = false; s.repeat = ''; s.reportCard = false; s.attendance = false; s.beside = false; s.tile = false;
@@ -314,7 +318,7 @@
   }
 
   function blank() {
-    return { id: null, name: '', icon: 'form', notes: '', multiple: false, once: false, repeat: '', reportCard: false, beside: false, tile: false, attendance: false, payment: null, tell: { teacher: true, builders: false }, site: { button: true, text: '' }, via: { email: false, sms: false, whatsapp: false }, filledBy: 'staff', classIds: [], showParents: false, showStudents: false, protected: false, required: false, dueDate: null, status: 'live', fields: [], entries: 0 };
+    return { id: null, name: '', icon: 'form', notes: '', multiple: false, once: false, repeat: '', reportCard: false, beside: false, tile: false, attendance: false, payment: null, flow: null, tell: { teacher: true, builders: false }, site: { button: true, text: '' }, via: { email: false, sms: false, whatsapp: false }, filledBy: 'staff', classIds: [], showParents: false, showStudents: false, protected: false, required: false, dueDate: null, status: 'live', fields: [], entries: 0 };
   }
 
   // ── Modal ─────────────────────────────────────────────────────────────────────────────
@@ -426,9 +430,10 @@
     var daily = s.repeat === 'day';
     var counted = daily || s.repeat === 'week';
     var hears = s.filledBy !== 'staff' || s.multiple;
-    var moreOpen = state.moreOpen || (canPay(s) && hasPayField(s)) || s.dueDate || s.required || s.protected || s.notes || s.reportCard || s.tile || s.attendance || (REMARKS && s.beside)
+    var flowRow = FLOW && s.filledBy !== 'website' ? FLOW.html(s, boot, esc) : '';
+    var moreOpen = state.moreOpen || (s.flow && s.flow.steps && s.flow.steps.length) || (canPay(s) && hasPayField(s)) || s.dueDate || s.required || s.protected || s.notes || s.reportCard || s.tile || s.attendance || (REMARKS && s.beside)
       || s.via.email || s.via.sms || s.via.whatsapp || s.tell.builders || !s.tell.teacher || (!portal && (s.showParents || s.showStudents));
-    var more = (portal ? row('Due', '<div class="cf-inline"><input type="date" class="cf-input cf-input--auto" data-bind="dueDate" value="' + esc(s.dueDate || '') + '" aria-label="Due date" />'
+    var more = flowRow + (portal ? row('Due', '<div class="cf-inline"><input type="date" class="cf-input cf-input--auto" data-bind="dueDate" value="' + esc(s.dueDate || '') + '" aria-label="Due date" />'
         + check('required', s.required, 'Required') + '</div>') : '')
       // Families hear on their bell; the school chooses what else (text and WhatsApp only when it has them).
       + (s.filledBy === 'parent' ? row('Notify', '<div class="cf-inline"><label class="cf-check"><input type="checkbox" checked disabled /><span>Notification</span></label>'
@@ -1170,6 +1175,9 @@
     }
     var s = state.current;
     if (!s) return;
+    if (FLOW && (t = e.target.closest('[data-fl-starter],[data-fl-add],[data-fl-remove],[data-fl-up],[data-fl-down],[data-fl-clear]'))) {
+      if (FLOW.click(e, s)) { state.moreOpen = true; return changed(true); }
+    }
     if ((t = e.target.closest('[data-place]'))) {
       s.filledBy = t.getAttribute('data-place');
       if (s.filledBy === 'parent') s.showParents = true;
@@ -1208,6 +1216,7 @@
   });
   listEl.addEventListener('input', function (e) {
     if (!state.current) return;
+    if (FLOW && e.target.hasAttribute('data-fl-msg') && FLOW.input(e, state.current)) return changed(false);
     var k = e.target.getAttribute('data-bind');
     if (k === 'site.text') { state.current.site = state.current.site || { button: true, text: '' }; state.current.site.text = e.target.value; return changed(false); }
     if (k) {
@@ -1229,6 +1238,10 @@
       if (parts.length === 2) s[parts[0]][parts[1]] = e.target.checked; else s[k] = e.target.checked;
       tidy(s);
       return changed(k === 'protected' || k === 'reportCard' || parts.length === 2);
+    }
+    if (FLOW && e.target.closest && e.target.closest('.cf-flow')) {
+      var outcome = FLOW.change(e, s);
+      if (outcome) { state.moreOpen = true; return changed(outcome === 'redraw'); }
     }
     if (e.target.hasAttribute('data-live')) { s.status = e.target.checked ? 'live' : 'draft'; return changed(true); }
     if (e.target.getAttribute('data-bind') === 'dueDate') { s.dueDate = e.target.value || null; return changed(false); }

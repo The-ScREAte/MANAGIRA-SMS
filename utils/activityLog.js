@@ -12,6 +12,15 @@ const NOISE_PATH_PREFIXES = [
   // Running a report only reads data; saving, deleting and exporting are still logged.
   "/common/report-builder/run",
   "/common/report-builder/options",
+  // Class discussions write their own lines (who hid, closed or removed what, and why); what children type is never copied into the log.
+  "/common/discussions",
+  "/guardian/child/discussions",
+  // Lesson plans write their own lines (who wrote, posted or reviewed what); the note's words are never copied into the log.
+  "/common/lesson-notes",
+  // Form approvals write their own lines (who approved, declined, acknowledged, skipped or moved what, and why; utils/formFlows.js).
+  "/common/forms/flow",
+  "/common/custom-forms/flow",
+  "/guardian/forms/flow",
 ];
 const SENSITIVE_KEYS = new Set([
   "password",

@@ -99,4 +99,4 @@ function clearBirthdayCache(organizationId) {
   for (const k of cache.keys()) if (!organizationId || k.startsWith(`${organizationId}|`)) cache.delete(k);
 }
 
-module.exports = { birthdayItems, clearBirthdayCache, isElevated };
+module.exports = { birthdayItems, clearBirthdayCache, isElevated, dayIn };

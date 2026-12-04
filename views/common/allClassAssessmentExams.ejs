@@ -8662,6 +8662,7 @@
     })();
   </script>
 <%# Resources & recommendations and help on each question: setResources.js takes the place of the older parent-only box. %>
+<% if (locals.featureOn && featureOn('lesson_notes')) { %><script nonce="<%= locals.cspNonce || '' %>">window.__lessonNoteResources = true;</script><% } %>
 <link rel="stylesheet" href="<%= assetUrl('/css/learningResources.css') %>" /><script src="<%= assetUrl('/js/setResources.js') %>" defer></script><script src="<%= assetUrl('/js/questionHelp.js') %>" defer></script><link rel="stylesheet" href="<%= assetUrl('/css/questionRubric.css') %>" /><script nonce="<%= locals.cspNonce || '' %>">window.QuestionRubricConfig = { on: <%= locals.rubricAvailable ? 'true' : 'false' %> };</script><script src="<%= assetUrl('/js/questionRubric.js') %>" defer></script>
 <link rel="stylesheet" href="<%= assetUrl('/css/parentResources.css') %>" /><script src="<%= assetUrl('/js/parentResources.js') %>" defer></script>
 <link rel="stylesheet" href="<%= assetUrl('/css/assessmentFlow.css') %>" /><link rel="stylesheet" href="<%= assetUrl('/css/questionBuilderFlow.css') %>" /><link rel="stylesheet" href="<%= assetUrl('/css/classroomPhone.css') %>" /><link rel="stylesheet" href="<%= assetUrl('/css/classroomPages.css') %>" /><script src="<%= assetUrl('/js/assessmentFlow.js') %>" defer></script><script src="<%= assetUrl('/js/questionMarks.js') %>" defer></script><script src="<%= assetUrl('/js/questionBuilderFlow.js') %>" defer></script>

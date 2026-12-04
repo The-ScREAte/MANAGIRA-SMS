@@ -18,6 +18,9 @@ function shouldAllowInsecureStripeTls() {
 }
 
 function createStripeClient(secretKey) {
+  // A local copy (PAYGIRA_FAKE_STRIPE=1, a database on this machine) pays through a stand-in Stripe.
+  const fake = require("./paygira/fakeStripe").clientFor(secretKey);
+  if (fake) return fake;
   const baseConfig = {
     maxNetworkRetries: 2,
   };
@@ -228,6 +231,8 @@ async function getActiveStripePublicKey(dbClient = defaultDb) {
 }
 
 async function getStripePlatformCredentials(dbClient = defaultDb) {
+  const standIn = require("./paygira/fakeStripe");
+  if (standIn.allowed()) return { mode: "test", secretKey: standIn.FAKE_SECRET_KEY, publicKey: standIn.FAKE_PUBLISHABLE_KEY, issue: "" };
   const settings = await getStripeSettings(dbClient);
   const mode = normalizeMode(settings.mode);
   const connectKey = normalizeMode(mode) === "live"

@@ -88,6 +88,7 @@ const PERMISSIONS = {
   MIRA_SCHOOL_SKILLS: "mira_school_skills",
   CLASS_SETTINGS: "class_settings",
   CLASS_SETTINGS_ALL: "class_settings_all",
+  INSPECT_LESSON_NOTES: "inspect_lesson_notes",
 };
 
 // Not a PERMISSION_OPTIONS entry (so it never renders as its own checkbox) —
@@ -130,6 +131,9 @@ const PERMISSION_OPTIONS = [
   // classroom. "Every class" adds Management › Class settings (the calendar stays in Settings › Profile).
   { key: PERMISSIONS.CLASS_SETTINGS, label: "Class Settings", group: "Academics", sandboxFeature: "class_settings", description: "Turn class features on and off and choose what parents and students see, for the classes they lead" },
   { key: PERMISSIONS.CLASS_SETTINGS_ALL, label: "Every Class", parent: PERMISSIONS.CLASS_SETTINGS, highRisk: true, sandboxFeature: "class_settings", description: "Manage Class Settings for every class from Management" },
+  // Lesson plans (feature lesson_notes, utils/lessonNotes.js): Management › Lesson plans lists every posted note and lets the holder
+  // review the notes of classes that have "Inspect lesson plans" on. Managers get it by default only when never saved.
+  { key: PERMISSIONS.INSPECT_LESSON_NOTES, label: "Inspect Lesson Plans", group: "Academics", highRisk: true, sandboxFeature: "lesson_notes", description: "Read every class's posted lesson plans and mark them Reviewed or Needs changes, for the classes the school inspects" },
   { key: PERMISSIONS.MANAGE_RECORDS, label: "Manage School Records", group: "Academics", description: "See school years, statistics and the activity log" },
   { key: PERMISSIONS.MANAGE_SCHOOL_YEAR_TERMS, label: "Manage School Years & Terms", group: "Academics", highRisk: true, description: "Open and close terms, graduate and withdraw students" },
 
@@ -184,7 +188,7 @@ const PERMISSION_OPTIONS = [
   { key: PERMISSIONS.PAYGIRA_SUBSCRIPTIONS, label: "Repeating Bills", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "See the bills that repeat (a tab of Bills)" },
   { key: PERMISSIONS.PAYGIRA_PAYMENTS, label: "Payments", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "Every payment received, with receipts and sign-offs" },
   { key: PERMISSIONS.PAYGIRA_RECORD_PAYMENTS, label: "Record Payments", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "Enter cash, check and bank payments" },
-  { key: PERMISSIONS.PAYGIRA_DELETE_PAYMENTS, label: "Correct Payments & Reopen Sign-Offs", parent: PERMISSIONS.PAYGIRA_WORKSPACE, highRisk: true, description: "Undo recorded payments and reopen signed-off collections" },
+  { key: PERMISSIONS.PAYGIRA_DELETE_PAYMENTS, label: "Correct Payments & Reopen Sign-Offs", parent: PERMISSIONS.PAYGIRA_WORKSPACE, highRisk: true, description: "Refund payments, undo ones recorded by mistake and reopen signed-off collections" },
   { key: PERMISSIONS.PAYGIRA_RECOVERY, label: "Overdue Balances", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "Who is overdue, with notes, reports and reminder emails (a tab of the Student Ledger)" },
   { key: PERMISSIONS.PAYGIRA_PAYOUTS, label: "Pay Staff & Vendors", parent: PERMISSIONS.PAYGIRA_WORKSPACE, highRisk: true, description: "Send school money to staff and vendors" },
   { key: PERMISSIONS.PAYGIRA_SETTINGS, label: "PayGira Settings", parent: PERMISSIONS.PAYGIRA_WORKSPACE, highRisk: true, description: "Payment providers and where school money is paid" },

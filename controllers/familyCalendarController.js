@@ -7,6 +7,7 @@ const { getOpenAssessments, resolveCurrentStudentTermContext } = require("./stud
 const { childrenOf, openWorkFor } = require("./parentHubController");
 
 const { BoundedMap } = require("../utils/boundedMap");
+const classAgenda = require("../utils/classAgenda");
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -22,6 +23,10 @@ function recent(key, load) {
   recentFeeds.set(key, { at: Date.now(), promise });
   promise.catch(() => { if (recentFeeds.get(key) && recentFeeds.get(key).promise === promise) recentFeeds.delete(key); });
   return promise;
+}
+// A tick on the agenda shows on the calendar at once: this school's kept feeds are dropped.
+function forgetFeeds(organizationId) {
+  for (const key of [...recentFeeds.keys()]) if (/^[gs]:(\d+):/.exec(key) && Number(/^[gs]:(\d+):/.exec(key)[1]) === Number(organizationId)) recentFeeds.delete(key);
 }
 const toId = (value) => {
   const id = Number.parseInt(value, 10);
@@ -80,6 +85,15 @@ async function workForStudent(db, organizationId, studentId, classId, termId, fr
   })).filter((row) => row.date >= from && row.date < to);
 }
 
+// A parent's children with the term each is in (the lesson plans a child takes depend on it): one term lookup per child, as the work above does.
+async function withTerms(db, organizationId, children) {
+  if (!classAgenda.featureOn(organizationId)) return [];
+  return Promise.all(children.map(async (child) => {
+    const context = await resolveCurrentStudentTermContext(db, organizationId, child.id);
+    return { id: child.id, name: child.name, classId: context.enrolledClassId || child.classId, termId: context.selectedTerm ? context.selectedTerm.term_id : null };
+  }));
+}
+
 async function studentPerson(db, organizationId, studentId) {
   const { rows } = await db.query(
     "SELECT student_id, first_name, class_id FROM students WHERE student_id = $1 AND organization_id = $2",
@@ -128,6 +142,7 @@ const guardianSync = syncHandlers("guardian", (req) => req.session.guardianId, s
 const studentSync = syncHandlers("student", (req) => req.session.studentId, schoolName);
 
 module.exports = {
+  forgetFeeds,
   guardianPage: async (req, res, db) => {
     const organizationId = req.session.organizationId;
     try {
@@ -156,11 +171,12 @@ module.exports = {
       const items = await recent(`g:${organizationId}:${req.session.guardianId}:${dates.from}:${dates.to}:${withWork}`, async () => {
         const children = await childrenOf(db, organizationId, req.session.guardianId);
         // What's on the calendar and the work closing don't depend on each other.
-        const [list, work] = await Promise.all([
+        const [list, work, agenda] = await Promise.all([
           familyCalendar.itemsFor(db, organizationId, children, dates),
           withWork ? workForChildren(db, organizationId, children, dates.from, dates.to) : [],
+          classAgenda.familyCalendarItems(db, { organizationId, people: await withTerms(db, organizationId, children), audience: "parents", from: dates.from, to: dates.to, viewer: { kind: "guardian", id: Number(req.session.guardianId) } }),
         ]);
-        return [...list, ...work];
+        return [...list, ...work, ...agenda];
       });
       return res.json({ success: true, items });
     } catch (error) {
@@ -189,11 +205,12 @@ module.exports = {
       const items = await recent(`s:${organizationId}:${req.session.studentId}:${dates.from}:${dates.to}:${withWork}`, async () => {
         const person = await studentPerson(db, organizationId, req.session.studentId);
         if (!person) return [];
-        const [list, work] = await Promise.all([
+        const [list, work, agenda] = await Promise.all([
           familyCalendar.itemsFor(db, organizationId, [person], dates),
           withWork ? workForStudent(db, organizationId, person.id, person.classId, person.termId, dates.from, dates.to) : [],
+          classAgenda.familyCalendarItems(db, { organizationId, people: [person], audience: "students", from: dates.from, to: dates.to, viewer: { kind: "student", id: person.id } }),
         ]);
-        return [...list, ...work];
+        return [...list, ...work, ...agenda];
       });
       return res.json({ success: true, items });
     } catch (error) {

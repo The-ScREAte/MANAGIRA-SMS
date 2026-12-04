@@ -41,6 +41,7 @@
       <label class="cal-layer" style="--dot:#12883f"><input type="checkbox" data-cal-layer="activity" checked><span class="cal-layer__box"></span>Activities<small data-cal-count="activity"></small></label>
       <label class="cal-layer" style="--dot:#b45309"><input type="checkbox" data-cal-layer="class" checked><span class="cal-layer__box"></span>Classes<small data-cal-count="class"></small></label>
       <label class="cal-layer" style="--dot:#d92d20"><input type="checkbox" data-cal-layer="work" checked><span class="cal-layer__box"></span>Due<small data-cal-count="work"></small></label>
+      <% if (locals.featureOn && featureOn('class_agenda')) { %><label class="cal-layer" style="--dot:#2563eb"><input type="checkbox" data-cal-layer="agenda" checked><span class="cal-layer__box"></span>Agenda<small data-cal-count="agenda"></small></label><% } %>
     </div>
 
     <div class="cal-card">

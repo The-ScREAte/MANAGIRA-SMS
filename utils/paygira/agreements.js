@@ -326,7 +326,7 @@ async function billFor(client, organizationId, family, planKey, part, count, due
     `INSERT INTO finance_bills (organization_id, title, description, amount, bill_type, applies_to, school_year_id, due_date,
                                 accepts_card, accepts_cash, accepts_transfer, notify_email, notify_sms, status, created_by, target_student_ids)
      VALUES ($1, $2, $3, $4, $5, 'students', $6, $7, TRUE, TRUE, TRUE, FALSE, FALSE, 'active', $8, '{}'::int[]) RETURNING bill_id`,
-    [organizationId, title.slice(0, 200), "From the yearly agreement families signed. Each family's amount is its own.", amount, count === 1 ? "one_time" : "installment", family.school_year_id || null, dueOn, family.created_by || null]
+    [organizationId, title.slice(0, 200), "Part of your yearly agreement.", amount, count === 1 ? "one_time" : "installment", family.school_year_id || null, dueOn, family.created_by || null]
   );
   await client.query(
     `INSERT INTO finance_agreement_bills (agreement_id, organization_id, plan_key, part, bill_id) VALUES ($1, $2, $3, $4, $5)

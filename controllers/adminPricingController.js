@@ -282,7 +282,7 @@ async function planPost(req, res) {
   const client = await db.connect();
   try {
     // Chosen plan features (by catalog key), plus what every plan includes, plus the old rows
-    // the form no longer offers (the parent portal, Lesson Notes), which stay as they were.
+    // the form no longer offers (the parent portal, Lesson Plans), which stay as they were.
     const chosen = new Set([].concat(req.body.features || []).map(String));
     await client.query("BEGIN");
     const plan = (await client.query("SELECT id, plan_name FROM plans WHERE id = $1 FOR UPDATE", [planId])).rows[0];

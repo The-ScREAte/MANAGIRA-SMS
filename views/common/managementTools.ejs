@@ -24,6 +24,15 @@
 %>
 
 <style>
+  /* Management menu rows: close together, a little more open than Class Tools. In the page itself (with !important) so a
+     cached stylesheet or a global `li { margin-bottom: 10px }` can't bring the old gaps back. Desktop only. */
+  @media (min-width: 961px) {
+    .management-nav .nav-list { gap: 4px !important; }
+    .management-nav .nav-list > li, .management-nav .nav-list li { margin: 0 !important; }
+    .management-nav .nav-link { min-height: 40px !important; padding-top: 1px !important; padding-bottom: 1px !important; }
+    .management-nav .nav-link.active .nav-link-icon { color: var(--primary, #01535b) !important; background: color-mix(in srgb, var(--primary, #01535b) 16%, #ffffff) !important; }
+    .management-nav .nav-link.active .nav-link-icon svg { opacity: 1 !important; visibility: visible !important; stroke: currentColor; }
+  }
   :root {
     --border: #e5e7eb;
     --muted: #6b7280;
@@ -518,7 +527,7 @@
         <li>
           <a class="nav-link" href="/common/manageClassSubjectAndGradYr" data-no-spa data-section="graduation" data-embed-url="/common/manageClassSubjectAndGradYr" data-embed-label="Classes &amp; subjects">
             <span class="nav-link-icon"><%- navIcon('classesSubjects') %></span>
-            <span>Classes &amp; subjects</span>
+            <span>Classes &amp; subjects / courses</span>
           </a>
         </li>
         <% } %>
@@ -528,6 +537,15 @@
           <a class="nav-link" href="/common/class-settings" data-no-spa data-section="class-settings" data-embed-url="/common/class-settings" data-embed-label="Class &amp; notif. settings">
             <span class="nav-link-icon"><%- navIcon('classSettings') %></span>
             <span>Class &amp; notif. settings</span>
+          </a>
+        </li>
+        <% } %>
+        <%# Posted lesson plans of every class, reviewed by people holding Inspect Lesson Plans (feature lesson_notes). %>
+        <% if (menuAccess.lessonNotes && locals.featureOn && featureOn('lesson_notes')) { %>
+        <li>
+          <a class="nav-link" href="/common/lesson-notes/manage" data-no-spa data-section="lesson-notes" data-embed-url="/common/lesson-notes/manage" data-embed-label="Lesson plans">
+            <span class="nav-link-icon"><%- navIcon('lessonNotes') %></span>
+            <span>Lesson plans</span>
           </a>
         </li>
         <% } %>
@@ -697,7 +715,7 @@
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M22 10L12 4 2 10l10 6 10-6z"/><path d="M6 12v5c0 1 3 3 6 3s6-2 6-3v-5"/></svg>
-            <p>Loading Classes &amp; subjects…</p>
+            <p>Loading Classes &amp; subjects / courses…</p>
           </div>
         </div>
       </section>
@@ -708,6 +726,17 @@
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
             <p>Loading Class &amp; notif. settings…</p>
+          </div>
+        </div>
+      </section>
+      <% } %>
+
+      <% if (menuAccess.lessonNotes && locals.featureOn && featureOn('lesson_notes')) { %>
+      <section class="management-section" id="lesson-notes">
+        <div class="embed-panel-body">
+          <div class="embed-placeholder">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="M8 13h8M8 17h5"/></svg>
+            <p>Loading Lesson plans…</p>
           </div>
         </div>
       </section>

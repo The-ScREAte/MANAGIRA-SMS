@@ -50,6 +50,7 @@ module.exports = [
           ["Select <strong>Create</strong>."],
         ],
         note: "The person gets an email with a link to set their password, and their status is <strong>Invite sent</strong> until they sign in. If your school uses single sign-on, someone set to sign in that way gets <strong>Log in with</strong> your provider instead of a password link.",
+        tip: "Adding a teacher: once they have their classes, they can write lesson plans, use the class Agenda and start discussions in them (where your school has those and the class has them on). Give <strong>Classroom PayGira</strong> only to a teacher who collects fees in class, and <strong>Inspect Lesson Plans</strong> (high risk, managers only) only to someone who reviews other teachers' lesson plans.",
       },
       {
         title: "Pick classes, subjects and main teacher",
@@ -191,6 +192,8 @@ module.exports = [
         title: "Class settings, Mira and plans",
         list: [
           "<strong>Class Settings</strong> lets someone change the settings of the classes they lead as main or assistant teacher. Its follow-up <strong>Every Class</strong> adds every class, from Management. See <a href=\"/legal/user-documentation/class-settings\">Class settings</a>.",
+          "<strong>Inspect Lesson Plans</strong> opens <strong>Management › Lesson plans</strong>, where every posted lesson plan can be read and marked Reviewed or Needs changes. See <a href=\"/legal/user-documentation/inspect-lesson-notes\">Inspect lesson plans</a>.",
+          "<strong>Classroom PayGira</strong> (under <strong>PayGira</strong>) lets a teacher collect fees in their class for bills that name them. See <a href=\"/legal/user-documentation/paygira-class-collection\">Collect fees in your class</a>.",
           "<strong>Use Mira</strong> is set per person. Mira can do only what the person asking may do, and says which permission is missing. See <a href=\"/legal/user-documentation/mira-ai-assistant\">Mira</a>.",
           "A feature outside your school's plan can't be given to anyone, managers included, and the form doesn't offer it.",
         ],

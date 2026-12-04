@@ -86,6 +86,8 @@ function workspaceAccess({ permissions, features, role, featureOn } = {}) {
     // Class settings for every class (controllers/classSettingsController.js managementPage):
     // the class_settings feature and Class Settings › Every Class.
     classSettings: can("class_settings_all") && released("class_settings"),
+    // Lesson plans (utils/lessonNotes.js manageAccess): every posted note, reviewed by those who hold Inspect Lesson Plans.
+    lessonNotes: can("inspect_lesson_notes") && released("lesson_notes"),
   };
   const reports = {
     stats: can("manage_records") && hasFeature("Organization Analytics & Insights"),

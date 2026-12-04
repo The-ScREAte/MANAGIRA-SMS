@@ -177,6 +177,33 @@ module.exports = [
         example: "<em>Send the 6th Grade science results to families</em>, assigned to a colleague, due Friday at 3:00 PM, priority <strong>High</strong>.",
       },
       {
+        title: "The agenda inside a class",
+        images: [["agenda-teacher-week.webp", "Agenda: one card for each school day, built from lesson plans, tests and what you add."], ["agenda-add-menu.webp", "Add a to-do, add a note or write a lesson plan."], ["agenda-add-dialog-zoom.webp", "A to-do with a day, who it is for and a short note."], ["agenda-filter.webp", "Choose what to show: agenda items, lesson plans, tests, events and more."]],
+        text: "Where your school has the class Agenda, <strong>Class Tools</strong> has one item, <strong>Agenda &amp; schedule</strong>, with a <strong>Schedule | Agenda</strong> switch at the top. <strong>Schedule</strong> is the class timetable as it always was. <strong>Agenda</strong> is this class a week at a time, one card for each school day, built from what you already plan: you don't type it twice. Each card lists the lesson plans, to-dos, tests and events first, then a short <strong>Schedule</strong> of that day's periods (the first four, with <strong>Show more</strong> for the rest). Untick <strong>Schedule</strong> in the filter to hide it. Managira remembers which side you last chose, and older links to the class calendar open the agenda.",
+        steps: [
+          "Open a class, choose <strong>Agenda &amp; schedule</strong> in Class Tools, then <strong>Agenda</strong>. The arrows move a week back or forward and <strong>Today</strong> returns to this week. Saturday and Sunday show only when something is on them.",
+          "A to-do has a tick box and anything else a dot. Tick one of your own to-dos or tasks off for yourself. For a lesson plan's homework the tick box is the students' (and shows <strong>3 of 24 done</strong>), so yours is grayed.",
+          "The filter button chooses what to show: agenda items, lesson plans, homework, tests, lessons, events, holidays, birthdays and your tasks, and a subject. The download button saves the week as a CSV file and the print button prints a clean one-page copy.",
+          "Select a lesson plan, its homework or a test to open it: a lesson plan opens read only, and a test opens its subject in the Gradebook.",
+          "For a quick extra, select <strong>Add</strong> on a day. Give it a <strong>Title</strong>, a <strong>Day</strong> and, if you like, a short <strong>Note</strong> (start lines with a dash for a short list). Choose <strong>To do</strong> (a tick box) or <strong>Note</strong> (a dot). <strong>Applies to</strong> is the whole class or the subjects you choose, and <strong>Also add to</strong> copies a whole-class item to other classes you lead. Select the pencil on an item you wrote to change or delete it. Managers can change any item.",
+        ],
+        list: [
+          "<strong>Lesson plans</strong> you or colleagues have <em>posted</em> (see Lesson plans): a one-day lesson plan on its day, a week or range lesson plan on each school day. A lesson plan's <strong>Homework</strong> line is also a to-do, on the lesson plan's day, or on the last school day of a week or range.",
+          "<strong>Tests and work</strong>: this class's assessments, on the day they close. A teacher of some subjects sees those subjects' tests.",
+          "<strong>Agenda items</strong> that teachers write by hand.",
+          "<strong>Lessons</strong> from the class timetable, never on a day the school is closed.",
+          "<strong>Events</strong>: school events (not website-only ones) and activities for this class or the whole school.",
+          "<strong>Holidays</strong>: school closures, public holidays, and the day each term begins and ends.",
+          "<strong>Birthdays</strong>: this class's students, for managers and supervisors and for teachers assigned to the class. Names only, never ages.",
+          "<strong>My tasks</strong>: your own tasks. Nobody else's appear here.",
+        ],
+        note: "A teacher opens a class's agenda only for classes they teach. Drivers, parents and students don't see this staff view. <strong>Class settings &rsaquo; Share with</strong> decides what families see. <strong>Agenda</strong> shares the agenda items, online tests, events, the timetable and holidays. <strong>Lesson plans</strong> shares a lesson plan's line and its homework, and only when the lesson plan itself is marked for parents or students and its <em>visible from</em> day has come. Families never see staff-only events, birthdays, tasks or the body of a lesson plan.",
+      },
+      {
+        title: "The agenda on parents' and students' calendars",
+        text: "Parents and students already have a calendar. The class's agenda items, lesson plan lines and homework to-dos appear on it too, as <strong>Agenda</strong>, and tests stay where they were, under <strong>Due</strong>, so nothing shows twice. A parent with several children sees each child's name on the item. Select an item for a small card: a to-do has <strong>Mark done</strong>. A student ticks their own, and a parent may tick one for their own child. The teacher's count includes both, and only the person who ticked a to-do can undo it.",
+      },
+      {
         title: "Share your calendar",
         steps: [
           ["Select <strong>Share</strong>, add your colleagues and select <strong>Save</strong>."],

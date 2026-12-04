@@ -89,7 +89,7 @@ async function askToSign(organizationId, agreementId, familyIds) {
   const by = a.sign_by ? new Date(a.sign_by).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : "";
   await require("../utils/notificationService").createNotifications(db, list.map((r) => ({
     orgId: organizationId, recipientType: "guardian", recipientId: Number(r.guardian_id), type: "agreement_to_sign",
-    title: `Please review and sign: ${a.title}`, body: by ? `Sign by ${by}.` : "Choose how you'll pay and sign.", link: `/guardian/agreements/${r.family_id}`,
+    title: `Please review and sign ${a.title}`, body: by ? `Sign by ${by}.` : "Choose how you'll pay and sign.", link: `/guardian/agreements/${r.family_id}`,
   })));
   setImmediate(async () => {
     for (const r of list) {
@@ -97,10 +97,10 @@ async function askToSign(organizationId, agreementId, familyIds) {
         to: r.email,
         subject: `Please review and sign ${a.title}`,
         html: renderCleanEmail({
-          title: a.title,
+          title: "Your agreement is ready to sign",
           greeting: r.first_name ? `Hi ${escapeHtml(r.first_name)},` : "Hello,",
           paragraphs: [
-            `${escapeHtml(school || "Your school")} sent your family's ${escapeHtml(a.title)}. It shows each child's fees and your total, and you choose how you'll pay.`,
+            `${escapeHtml(school || "Your school")} sent your family's ${escapeHtml(a.title)}. It shows each child's fees and your family's total. You choose how to pay, then sign.`,
             by ? `Please sign by ${escapeHtml(by)}.` : "",
           ].filter(Boolean),
           cta: { text: "Review and sign", url: `${publicBase()}/guardian/agreements/${r.family_id}` },
@@ -226,7 +226,8 @@ const parentOf = (req) => ({ organizationId: Number(req.session.organizationId),
 async function autopaySetupPost(req, res) {
   const { organizationId, guardianId } = parentOf(req);
   try {
-    const setup = await autopay.startSetup(db, organizationId, guardianId, { cardId: Number(req.body && req.body.card_id) || null });
+    const method = req.body && req.body.method === "us_bank_account" ? "us_bank_account" : "card";
+    const setup = await autopay.startSetup(db, organizationId, guardianId, { cardId: Number(req.body && req.body.card_id) || null, method });
     return json(res, 200, { success: true, ...setup });
   } catch (error) {
     return fail(res, error, "Automatic payments couldn't start. Try again.");
@@ -237,10 +238,16 @@ async function autopaySetupPost(req, res) {
 async function autopayOnPost(req, res) {
   const { organizationId, guardianId } = parentOf(req);
   try {
-    const card = await autopay.finishSetup(db, organizationId, guardianId, { setupIntentId: req.body && req.body.setup_intent_id });
+    const saved = await autopay.finishSetup(db, organizationId, guardianId, { setupIntentId: req.body && req.body.setup_intent_id });
     forget(organizationId);
-    await log(req, "Turned on", "Automatic payments", guardianId, `Card ending ${card.last4}`, `A parent turned on automatic payments with a card ending ${card.last4}.`);
-    return json(res, 200, { success: true, message: `Automatic payments are on with your card ending ${card.last4}.` });
+    if (saved.method === "us_bank_account") {
+      await log(req, "Turned on", "Automatic payments", guardianId, `Bank account ending ${saved.last4}`, `A parent turned on automatic payments with a bank account ending ${saved.last4}${saved.pending ? " (waiting for the bank to verify it)" : ""}.`);
+      return json(res, 200, { success: true, message: saved.pending
+        ? `Your bank account ending ${saved.last4} is saved. Stripe emails you two small deposits to confirm it (1 to 2 business days). Automatic payments start once it is confirmed.`
+        : `Automatic payments are on with your bank account ending ${saved.last4}. Bank payments take a few business days to clear.` });
+    }
+    await log(req, "Turned on", "Automatic payments", guardianId, `Card ending ${saved.last4}`, `A parent turned on automatic payments with a card ending ${saved.last4}.`);
+    return json(res, 200, { success: true, message: `Automatic payments are on with your card ending ${saved.last4}.` });
   } catch (error) {
     return fail(res, error, "Automatic payments couldn't be turned on. Try again.");
   }
@@ -256,6 +263,19 @@ async function autopayOffPost(req, res) {
     return json(res, 200, { success: true, message: "Automatic payments are off. You'll pay each bill yourself." });
   } catch (error) {
     return fail(res, error, "That didn't work. Try again.");
+  }
+}
+
+// POST /guardian/autopay/kinds { kinds: ["one_time", ...] } — which kinds of bill are paid automatically.
+async function autopayKindsPost(req, res) {
+  const { organizationId, guardianId } = parentOf(req);
+  try {
+    const saved = await autopay.setKinds(db, organizationId, guardianId, req.body && req.body.kinds);
+    forget(organizationId);
+    await log(req, "Changed", "Automatic payments", guardianId, "", `A parent chose to pay these automatically: ${saved.kinds.map((k) => autopay.KIND_LABELS[k].toLowerCase()).join(", ")}.`);
+    return json(res, 200, { success: true, message: "Saved. Only these kinds of bill are paid automatically." });
+  } catch (error) {
+    return fail(res, error, "That didn't save. Try again.");
   }
 }
 
@@ -307,7 +327,42 @@ async function agreementSignPost(req, res) {
   }
 }
 
+// ---------- installments the family asks for (utils/paygira/installmentPlans.js) ----------
+// POST /guardian/installments/ask { assignment_ids | all, parts, spacing, note }
+//      /guardian/installments/:id/accept | refuse | withdraw
+async function installmentAskPost(req, res) {
+  const plans = require("../utils/paygira/installmentPlans");
+  const organizationId = req.session.organizationId;
+  const guardianId = req.session.guardianId;
+  try {
+    const b = req.body || {};
+    const list = Array.isArray(b.assignment_ids) ? b.assignment_ids : (b.assignment_ids ? [b.assignment_ids] : []);
+    await plans.ask(db, organizationId, guardianId, { assignmentIds: list, all: b.all === true || b.all === "1" || b.all === "true", parts: b.parts, spacing: b.spacing, note: b.note });
+    forget(organizationId);
+    return json(res, 200, { success: true, message: "Sent. The school will answer here and by email." });
+  } catch (error) {
+    if (error && error.name === "PlanError") return json(res, error.status || 400, { success: false, message: error.message });
+    return fail(res, error, "That didn't send. Try again.");
+  }
+}
+async function installmentRespondPost(req, res) {
+  const plans = require("../utils/paygira/installmentPlans");
+  const organizationId = req.session.organizationId;
+  try {
+    const action = { accept: "accept", refuse: "refuse", withdraw: "withdraw" }[String(req.params.action)];
+    if (!action) return json(res, 400, { success: false, message: "Choose Accept or Decline." });
+    const made = await plans.respond(db, organizationId, req.session.guardianId, Number(req.params.id), action);
+    forget(organizationId);
+    const message = { approved: "Your installment plan is ready. Each payment is a bill below.", declined: "Declined. Your bills stay as they were.", withdrawn: "Your request was taken back." }[made.status] || "Done.";
+    return json(res, 200, { success: true, status: made.status, message });
+  } catch (error) {
+    if (error && error.name === "PlanError") return json(res, error.status || 400, { success: false, message: error.message });
+    return fail(res, error, "That didn't work. Try again.");
+  }
+}
+
 module.exports = {
+  installmentAskPost, installmentRespondPost,
   payersPost, agreementSavePost, agreementSendPost, agreementRemindPost, agreementClosePost, agreementDeletePost, agreementDetailGet,
-  autopaySetupPost, autopayOnPost, autopayOffPost, agreementPageGet, agreementSignPost, askToSign,
+  autopaySetupPost, autopayOnPost, autopayOffPost, autopayKindsPost, agreementPageGet, agreementSignPost, askToSign,
 };

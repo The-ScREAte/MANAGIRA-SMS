@@ -46,6 +46,8 @@ const READS = [
   ["Any pending bus requests?", ["get_bus_requests"]],
   ["What's Kofi's fee balance?", ["get_student_ledger", "get_fees"]],
   ["What's 4B's timetable?", ["get_class_schedule"]],
+  ["How has attendance changed over the last three years?", ["get_school_trends"]],
+  ["Is enrollment growing year over year?", ["get_school_trends"]],
 ];
 
 READS.forEach(([question, tools]) => {

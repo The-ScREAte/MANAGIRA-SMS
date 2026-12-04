@@ -30,6 +30,10 @@ router.get("/organization/export", checkFeatureAccess, isAuthenticated, canViewS
 router.get("/organization/pdf", checkFeatureAccess, isAuthenticated, canViewStatsPage, statsController.downloadOrganizationStatsPdf);
 
 
+// Over the years (feature school_trends): the figures, and each chart as a spreadsheet.
+router.get("/trends.json", checkFeatureAccess, isAuthenticated, canViewStatsJson, statsController.getTrendsJson);
+router.get("/trends/export", checkFeatureAccess, isAuthenticated, canViewStatsJson, statsController.exportTrendsCsv);
+
 // 📚 Fetch Classes by Term (for class comparison selection)
 router.get("/classes/:termId",  checkFeatureAccess, isAuthenticated, canViewStatsJson, statsController.getClassesByTerm);
 

@@ -125,11 +125,11 @@
       }).then(function () { input.removeAttribute('aria-busy'); });
     });
 
-    // Attendance and Lunch rows ("Share with" and the attendance notices) show only while the class takes them:
+    // Attendance, Lunch and Discussions rows ("Share with" and the attendance notices) show only while the class takes them:
     // their own switch is on. In the table, "All classes" shows them while any class takes them.
     function syncNeeds(input) {
       var key = input && input.getAttribute('data-cs-key');
-      if (key !== 'attendance' && key !== 'lunch') return;
+      if (key !== 'attendance' && key !== 'lunch' && key !== 'discussions') return;
       var scope = from === 'management' ? input.closest('.cset-crow') : root;
       var on = input.checked || input.indeterminate;
       if (scope) scope.querySelectorAll('[data-cs-needs="' + key + '"]').forEach(function (el) { el.hidden = !on; });

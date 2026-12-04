@@ -27,6 +27,7 @@
 .pgs .pgs-child-owes { text-align: right; display: flex; flex-direction: column; }
 .pgs .pgs-child-owes small { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--pg-muted, #6b7280); }
 .pgs .pgs-child-owes strong { font-size: 1.15rem; font-weight: 800; }
+.pgs .pgs-child-owes small.pgs-child-all { margin-top: 2px; font-size: .74rem; font-weight: 500; text-transform: none; letter-spacing: 0; }
 .pgs .pgs-child-owes.is-zero small { color: var(--pg-teal, #01535b); }
 .pgs .pgs-empty { margin: 0; padding: 14px 18px 18px; font-size: .85rem; color: var(--pg-muted, #6b7280); }
 
@@ -67,8 +68,9 @@
 
 @media (max-width: 600px) {
   .pgs .pgs-total { padding: 16px; }
-  .pgs .pgs-total-act { flex-direction: row; width: 100%; justify-content: space-between; align-items: center; }
-  .pgs .pgs-pay { flex: 1; }
+  .pgs .pgs-total-act { flex-direction: column; width: 100%; align-items: stretch; text-align: center; gap: 10px; }
+  .pgs .pgs-total-act .pgs-link, .pgs .pgs-total-act .pgs-ask { align-self: center; }
+  .pgs .pgs-pay { flex: 1; width: 100%; }
   .pgs .pgs-amount { font-size: 1.9rem; }
   .pgs .pgs-child { padding: 14px; }
   .pgs .pgs-bill { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }

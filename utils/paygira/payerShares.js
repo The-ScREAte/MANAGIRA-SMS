@@ -76,7 +76,7 @@ async function paidBy(db, organizationId, guardianId, assignmentIds, fractionOf 
   if (!ids.length) return { total, byDate };
   const { rows } = await db.query(
     `SELECT assignment_id, occurrence_date::text AS occurrence_date, (paid_by_guardian IS NULL) AS unnamed,
-            COALESCE(SUM(CASE WHEN is_refund THEN -amount ELSE amount END), 0) AS paid
+            COALESCE(SUM(amount), 0) AS paid /* a refund is a negative row (utils/paygira/refunds.js) */
        FROM finance_payments
       WHERE organization_id = $1 AND assignment_id = ANY($3::int[]) AND (paid_by_guardian = $2 OR paid_by_guardian IS NULL)
       GROUP BY assignment_id, occurrence_date, (paid_by_guardian IS NULL)`,

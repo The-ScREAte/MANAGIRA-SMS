@@ -23,11 +23,15 @@
   function sub(f) {
     if (f.fillsIn && f.todo) return [f.dueDate ? 'Due ' + day(f.dueDate) : '', f.required ? 'Required' : ''].filter(Boolean).join(' · ') || 'To fill in';
     if (f.fillsIn && f.multiple) return f.entries.length + (f.entries.length === 1 ? ' entry' : ' entries');
+    // Where its approval steps have got to, when the school asks for them.
+    if (f.fillsIn && !f.multiple && f.entries[0] && f.entries[0].flow) return f.entries[0].flow.label;
     if (f.fillsIn) return 'Sent ' + day(f.entries[0] && f.entries[0].updatedAt);
     return f.entries.length ? 'Updated ' + day(f.entries[0].updatedAt) : 'Nothing yet';
   }
   function pill(f) {
     if (f.fillsIn && f.todo) return '<span class="cf-pill cf-pill--warn">To do</span>';
+    var flow = f.fillsIn && !f.multiple && f.entries[0] && f.entries[0].flow;
+    if (flow) return '<span class="cf-pill' + (flow.tone === 'ok' ? ' cf-pill--live' : flow.tone === 'bad' ? ' cf-pill--warn' : '') + '">' + (flow.tone === 'ok' ? 'Approved' : flow.tone === 'bad' ? 'Declined' : 'Waiting') + '</span>';
     if (f.fillsIn) return '<span class="cf-pill cf-pill--live">Sent</span>';
     return '<span class="cf-pill">From school</span>';
   }
@@ -56,6 +60,12 @@
     // One record: the form, filled with what was sent (or read only if the school filled it).
     if (!f.multiple) {
       var current = f.entries[0];
+      // Waiting for approval, or approved: what was sent stays as it is.
+      if (current && current.mine && current.flow && current.flow.locks) {
+        el.innerHTML = '<p class="cf-card__sub">' + esc(current.flow.label) + '. It can’t be changed now.</p><div data-view></div>';
+        R.view(el.querySelector('[data-view]'), f, current.data);
+        return;
+      }
       if (current && !current.mine) {
         el.innerHTML = '<p class="cf-card__sub">The school filled this in.</p><div data-view></div>';
         R.view(el.querySelector('[data-view]'), f, current.data);
@@ -68,7 +78,7 @@
     el.innerHTML = '<div><button type="button" class="cf-btn cf-btn--primary" data-add="' + f.id + '">' + icon('plus', 15) + 'Add</button></div>'
       + f.entries.map(function (e) {
         return '<div class="cf-entry"><div class="cf-entry__head"><strong>' + esc(day(e.updatedAt)) + '</strong><span class="cf-spacer"></span>'
-          + (e.mine ? '<button type="button" class="cf-btn cf-btn--sm" data-edit="' + f.id + ':' + e.id + '">Edit</button>' : '<span>From school</span>') + '</div><div class="cf-entry__body" data-view="' + e.id + '"></div></div>';
+          + (e.flow ? '<span>' + esc(e.flow.label) + '</span>' : '') + (e.mine && !(e.flow && e.flow.locks) ? '<button type="button" class="cf-btn cf-btn--sm" data-edit="' + f.id + ':' + e.id + '">Edit</button>' : e.mine ? '' : '<span>From school</span>') + '</div><div class="cf-entry__body" data-view="' + e.id + '"></div></div>';
       }).join('');
     f.entries.forEach(function (e) { R.view(el.querySelector('[data-view="' + e.id + '"]'), f, e.data); });
   }
@@ -105,7 +115,7 @@
         .then(function (res) {
           // "Pay now": the form made a bill, so the parent goes straight to its pay panel.
           if (res.pay && res.pay.url && /^\/guardian\/paygira\?/.test(res.pay.url)) { window.location.href = res.pay.url; return; }
-          var saved = { id: res.entry.id, data: res.entry.data, updatedAt: res.entry.updatedAt, mine: true };
+          var saved = { id: res.entry.id, data: res.entry.data, updatedAt: res.entry.updatedAt, mine: true, flow: res.flow || null };
           f.entries = [saved].concat(f.entries.filter(function (e) { return !entry || e.id !== entry.id; }));
           f.todo = false;
           open[f.id] = true;

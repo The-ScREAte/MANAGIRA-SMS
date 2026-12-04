@@ -306,7 +306,7 @@ router.get("/paygira/balances", ...listRoute("paygira.read",
     ORDER BY ${req.since ? "updated_at, fa.assignment_id" : "fa.assignment_id"}`, (req) => [id(req.query.student_id), id(req.query.bill_id), req.since], { incremental: true }));
 router.get("/paygira/payments", ...listRoute("paygira.read",
   (req) => `SELECT payment_id AS id, bill_id, student_id, assignment_id,
-          CASE WHEN COALESCE(is_refund, FALSE) THEN -amount ELSE amount END AS amount,
+          amount, -- a refund is a negative row (utils/paygira/refunds.js)
           CASE WHEN COALESCE(is_refund, FALSE) THEN 'refund' ELSE 'payment' END AS kind,
           method, reference, received_at
      FROM finance_payments

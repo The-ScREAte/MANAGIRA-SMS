@@ -48,11 +48,29 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
       if (section === "invoice") return answer(await saveGeneral({ invoice_footer: text(body.invoice_footer, 300) }));
       if (section === "autopay") {
         if (!features.autopay()) return res.status(400).json({ success: false, message: "Automatic payments aren’t available yet." });
-        return answer(await saveGeneral({ autopay: String(body.autopay || "off") }));
+        // Who must pay automatically while it is required, and for which kinds of bill (utils/paygira/autopay.js).
+        const rules = {
+          scope: String(body.autopay_scope || "all") === "chosen" ? "chosen" : "all",
+          kinds: Array.isArray(body.autopay_kinds) ? body.autopay_kinds.map(String) : [],
+          families: String(body.autopay_families || "").split(",").map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0),
+        };
+        if (String(body.autopay) === "required" && rules.scope === "chosen" && !rules.families.length) {
+          return res.status(400).json({ success: false, message: "Choose at least one family, or choose every family." });
+        }
+        return answer(await saveGeneral({ autopay: String(body.autopay || "off"), autopay_rules: rules }));
+      }
+      if (section === "refunds") {
+        if (!(await require("../../utils/paygira/refunds").active(db, organizationId))) return res.status(400).json({ success: false, message: "Refunds aren’t available yet." });
+        return answer(await saveGeneral({ refund_notify: onOff(body.value) }));
       }
       if (section === "shared") {
         if (!features.shared()) return res.status(400).json({ success: false, message: "Shared bills aren’t available yet." });
         return answer(await saveGeneral({ shared_bills: onOff(body.value) }));
+      }
+      if (section === "installments") {
+        if (!require("../../utils/paygira/installmentPlans").isOn(organizationId)) return res.status(400).json({ success: false, message: "Installment requests aren’t available yet." });
+        const most = Math.max(2, Math.min(12, Math.floor(Number(body.max_parts)) || 6));
+        return answer(await saveGeneral({ installment_requests: onOff(body.value) === "on" ? "on" : "off", installment_max_parts: most }));
       }
       if (section === "agreements") {
         if (!features.agreements()) return res.status(400).json({ success: false, message: "Yearly agreements aren’t available yet." });
@@ -115,6 +133,29 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
       );
       return res.set("Cache-Control", "no-store").json({ success: true, students: rows.map((r) => ({ id: r.student_id, name: [r.first_name, r.last_name].filter(Boolean).join(" "), cls: r.class_name || "" })) });
     } catch (error) { return fail(res, error, "discount students"); }
+  });
+
+  // Automatic payments, "required for chosen families": find a parent by name or email (the school comes from the session).
+  router.get("/finance/autopay/families.json", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_SETTINGS), async (req, res) => {
+    const organizationId = Number(req.session.organizationId);
+    try {
+      const q = String(req.query.q || "").trim().slice(0, 60);
+      if (q.length < 2) return res.json({ success: true, families: [] });
+      const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+      const { rows } = await db.query(
+        `SELECT gp.guardian_id, gp.first_name, gp.last_name,
+                (SELECT string_agg(s.first_name, ', ' ORDER BY s.first_name) FROM guardian_students gs JOIN students s ON s.student_id = gs.student_id AND s.organization_id = $1 WHERE gs.guardian_id = gp.guardian_id) AS children
+           FROM guardian_profiles gp
+          WHERE gp.organization_id = $1 AND EXISTS (SELECT 1 FROM guardian_students g2 WHERE g2.guardian_id = gp.guardian_id)
+            AND ((gp.first_name || ' ' || gp.last_name) ILIKE $2 OR COALESCE(gp.email, '') ILIKE $2)
+          ORDER BY gp.first_name, gp.last_name LIMIT 20`,
+        [organizationId, like]
+      );
+      return res.set("Cache-Control", "no-store").json({ success: true, families: rows.map((r) => ({ id: r.guardian_id, name: [r.first_name, r.last_name].filter(Boolean).join(" "), children: r.children || "" })) });
+    } catch (error) {
+      console.error("[Finance] autopay families", error && error.message);
+      return res.status(500).json({ success: false, message: "That didn’t load. Try again." });
+    }
   });
 
   // ── The school's Stripe account in a pop-up, and the cards used for payouts (Finance › Settings and

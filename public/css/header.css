@@ -2543,3 +2543,10 @@ header#top-header .siteName .fam-logos:hover .fam-logo + .fam-logo { transform: 
       flex-shrink: 0 !important;
     }
   }
+
+/* Spinner on a menu link that loads a whole page (see headerMenu.js). */
+#header-nav-menu a.is-loading { pointer-events: none; }
+#header-nav-menu a.is-loading .menu-icon { position: relative; }
+#header-nav-menu a.is-loading .menu-icon > svg, #header-nav-menu a.is-loading .menu-icon > img, #header-nav-menu a.is-loading .menu-icon > i { opacity: 0; }
+#header-nav-menu .nav-link-spin { position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: srSpin .7s linear infinite; }
+@media (prefers-reduced-motion: reduce) { #header-nav-menu .nav-link-spin { animation-duration: 1.6s; } }

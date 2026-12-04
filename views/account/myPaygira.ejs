@@ -9,8 +9,12 @@
   function fmtDate(d){
     try {
       if (!d) return '—';
-      if (typeof formatDisplayDate === 'function') return formatDisplayDate(d);
-      return new Date(d).toLocaleDateString();
+      // "Dec 13, 2026": never 13/12/2026, which reads as two different days.
+      const text = String(d);
+      const plain = /^\d{4}-\d{2}-\d{2}$/.test(text.slice(0, 10)) && text.length <= 10;
+      const day = plain ? new Date(text + 'T00:00:00Z') : new Date(d);
+      if (isNaN(day)) return '—';
+      return day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: plain ? 'UTC' : undefined });
     } catch (e) {
       return '—';
     }
@@ -311,7 +315,7 @@
       <div class="mp-stat"><div class="label">Bills</div><div class="value" id="mpStatBills"><%= stats.bills %></div></div>
       <div class="mp-stat"><div class="label">Students</div><div class="value" id="mpStatStudents"><%= stats.students %></div></div>
       <div class="mp-stat teal"><div class="label">Collected</div><div class="value" id="mpStatCollected"><%= moneyFmt(stats.collected) %></div></div>
-      <div class="mp-stat gold"><div class="label">Outstanding</div><div class="value" id="mpStatOutstanding"><%= moneyFmt(stats.outstanding) %></div></div>
+      <div class="mp-stat gold"><div class="label">Still to collect</div><div class="value" id="mpStatOutstanding"><%= moneyFmt(stats.outstanding) %></div></div>
     </div>
 
     <% if (!bills.length) { %>
@@ -328,7 +332,7 @@
           <div class="mp-bill-card <%= isRecurring ? 'recurring' : '' %>"
                data-bill-id="<%= b.bill_id %>"
                data-onclick="account-myPaygira.1" data-mga0="<%= b.bill_id %>">
-            <% const _tag = isRecurring ? String(b.recurrence || 'recurring') : 'one-time'; %>
+            <% const _tag = isRecurring ? 'repeats ' + String(b.recurrence || '') : 'once'; %>
             <div class="bc-top">
               <div class="bc-title"><%= b.title %></div>
               <span class="bc-tag"><%= (_tag.charAt(0).toUpperCase() + _tag.slice(1)).replace(/_/g, ' ') %></span>
@@ -340,7 +344,7 @@
             <div class="bc-amts">
               <div>Billed<strong class="bc-billed"><%= moneyFmt(b.total_amount) %></strong></div>
               <div class="col">Collected<strong class="bc-collected"><%= moneyFmt(b.total_paid) %></strong></div>
-              <div class="out">Outstanding<strong class="bc-outstanding"><%= moneyFmt(b.total_outstanding) %></strong></div>
+              <div class="out">Still to collect<strong class="bc-outstanding"><%= moneyFmt(b.total_outstanding) %></strong></div>
             </div>
           </div>
         <% }); %>
@@ -473,13 +477,13 @@
             <option value="other">Other</option>
           </select>
         </div>
-        <div class="mp-field"><label>Occurrence</label><input type="text" id="mpBulkOccDisplay" disabled style="color:var(--fin-text);background:rgba(15,23,42,.04);"></div>
+        <div class="mp-field"><label>For</label><input type="text" id="mpBulkOccDisplay" disabled style="color:var(--fin-text);background:rgba(15,23,42,.04);"></div>
         <div class="mp-field"><label>Reference</label><input type="text" id="mpBulkReference" placeholder="Receipt batch, txn ref"></div>
         <div class="mp-field"><label>Selected Total</label><input type="text" id="mpBulkTotalDisplay" disabled style="color:var(--fin-text);background:rgba(15,23,42,.04);"></div>
         <div class="mp-field span2"><label>Notes</label><textarea id="mpBulkNotes" rows="1"></textarea></div>
       </div>
       <div class="mp-bulk-total">
-        <span><strong id="mpBulkCountValue">0</strong> student(s) ready</span>
+        <span><strong id="mpBulkCountValue">0</strong> students chosen</span>
         <strong id="mpBulkTotalValue"><%= typeof formatMoney === 'function' ? formatMoney(0) : moneyFmt(0) %></strong>
       </div>
       <div class="mp-bulk-list" id="mpBulkList"></div>
@@ -739,13 +743,8 @@
         var parsed = dateOnly ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])) : new Date(dateValue);
         if (Number.isNaN(parsed.getTime())) return '—';
 
-        var day = String(parsed.getDate()).padStart(2, '0');
-        var month = String(parsed.getMonth() + 1).padStart(2, '0');
-        var year = parsed.getFullYear();
-
-        if (_dateDisplayFormat === 'mm_dd_yyyy') return month + '/' + day + '/' + year;
-        if (_dateDisplayFormat === 'yyyy_mm_dd') return year + '/' + month + '/' + day;
-        return day + '/' + month + '/' + year;
+        // "Dec 13, 2026": never 13/12/2026, which reads as two different days.
+        return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
       } catch (_) {
         return '—';
       }
@@ -1275,12 +1274,12 @@
 
       document.getElementById('mpDrawerTitle').textContent = bill.title || 'Bill';
       document.getElementById('mpDrawerSub').innerHTML = '' +
-        (bill.bill_type === 'recurring' ? '<span class="sub-chip recur"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 12V10a4 4 0 014-4h14M7 22l-4-4 4-4M21 12v2a4 4 0 01-4 4H3"/></svg> ' + escapeHtml(bill.recurrence || 'recurring') + '</span>' : '<span class="sub-chip">One-time</span>') +
+        (bill.bill_type === 'recurring' ? '<span class="sub-chip recur"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 12V10a4 4 0 014-4h14M7 22l-4-4 4-4M21 12v2a4 4 0 01-4 4H3"/></svg> ' + escapeHtml(bill.recurrence || 'recurring') + '</span>' : '<span class="sub-chip">Once</span>') +
         '<span class="sub-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg> Due ' + escapeHtml(fmt(bill.due_date)) + '</span>' +
         (bill.bill_type === 'recurring' && (bill.recurrence_end_date || bill.term_end_date)
           ? '<span class="sub-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Through ' + escapeHtml(fmt(bill.recurrence_end_date || bill.term_end_date)) + '</span>'
           : '') +
-        '<span class="sub-chip students"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18.5 20a6.5 6.5 0 00-3-5.5"/></svg> ' + (bill.students || []).length + ' student(s)</span>';
+        '<span class="sub-chip students"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18.5 20a6.5 6.5 0 00-3-5.5"/></svg> ' + (bill.students || []).length + ((bill.students || []).length === 1 ? ' student' : ' students') + '</span>';
 
       var html = '';
       var occRowsHtml = '';
@@ -1373,7 +1372,7 @@
           state.selectedOccDate = value;
           state.selectedOccLabel = match
             ? (match.getAttribute('data-label') || fmt(value))
-            : new Date(value + 'T00:00:00').toLocaleDateString();
+            : new Date(value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
           closeOccPopup();
           renderDrawer(state.currentBillId, { preserveState: true });
         };
@@ -1619,10 +1618,10 @@
       document.getElementById('mpBulkList').innerHTML = selectedStudents.map(buildBulkReviewRow).join('');
       document.getElementById('mpBulkContext').innerHTML = '' +
         '<span class="mp-bulk-context-chip">' + escapeHtml(bill.title || 'Bill') + '</span>' +
-        '<span class="mp-bulk-context-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18.5 20a6.5 6.5 0 00-3-5.5"/></svg> ' + selectedStudents.length + ' student(s)</span>' +
-        '<span class="mp-bulk-context-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg> ' + escapeHtml(state.selectedOccLabel || (state.selectedOccDate ? new Date(state.selectedOccDate + 'T00:00:00').toLocaleDateString() : 'One-time bill')) + '</span>';
+        '<span class="mp-bulk-context-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18.5 20a6.5 6.5 0 00-3-5.5"/></svg> ' + selectedStudents.length + (selectedStudents.length === 1 ? ' student' : ' students') + '</span>' +
+        '<span class="mp-bulk-context-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg> ' + escapeHtml(state.selectedOccLabel || (state.selectedOccDate ? new Date(state.selectedOccDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Once')) + '</span>';
 
-      document.getElementById('mpBulkOccDisplay').value = state.selectedOccLabel || (state.selectedOccDate ? new Date(state.selectedOccDate + 'T00:00:00').toLocaleDateString() : 'One-time bill');
+      document.getElementById('mpBulkOccDisplay').value = state.selectedOccLabel || (state.selectedOccDate ? new Date(state.selectedOccDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Once');
       document.getElementById('mpBulkOccurrenceDate').value = state.selectedOccDate || '';
       document.getElementById('mpBulkNotes').value = state.selectedOccLabel ? ('Occurrence: ' + state.selectedOccLabel) : '';
       if (state.selectedOccDate) document.getElementById('mpBulkReference').value = 'BATCH-' + state.selectedOccDate;

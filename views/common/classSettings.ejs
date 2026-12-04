@@ -9,7 +9,7 @@
 <%
   const _totalText = rows.length === 1 ? '1 class' : rows.length + ' classes';
   const _what = (item, audience) => 'shares ' + item.label.toLowerCase() + ' with ' + audience.label.toLowerCase();
-  const _whatFor = { attendance: 'takes attendance', lunch: 'takes lunch', portal: 'lets students use the student portal' };
+  const _whatFor = { attendance: 'takes attendance', lunch: 'takes lunch', portal: 'lets students use the student portal', discussions: 'has Discussions', inspectNotes: 'inspects lesson plans' };
   // "All classes": on / locked only when every class is. Each class's own rows load when its row opens, so the
   // switches' state travels as compact data (the page's "All classes" boxes read it, not the rows).
   const _keys = rows.length ? Object.keys(rows[0].on) : [];
@@ -86,6 +86,11 @@
       </div>
       <% } %>
       <div class="cset-classes">
+        <div class="cset-colheads" aria-hidden="true">
+          <span class="cset-colheads__name">Class</span>
+          <% classSwitches.forEach((s) => { %><span class="cset-hcell"><span class="cset-hcell__label"><%= s.label %></span></span><% }) %>
+          <span class="cset-colheads__end"></span>
+        </div>
         <% [{ all: true }].concat(rows).forEach((r, _i) => { const isAll = Boolean(r.all); const _on = (key) => isAll ? rows.every((x) => x.on[key]) : r.on[key]; const _locked = (key) => isAll ? rows.every((x) => x.locked[key]) : r.locked[key]; const _lockArgs = (keys) => ({ locked: keys.every(_locked), keys: keys, canLock: Boolean(locals.canLock), classId: isAll ? null : r.id, isAll: isAll }); const _label = isAll ? 'All classes' : r.name; %>
         <div class="cset-crow" <% if (!isAll) { %>data-cs-name="<%= r.name %>" data-cs-find="<%= [r.name, r.lead, r.cohort].join(' ').toLowerCase() %>" data-cs-i="<%= _i - 1 %>"<%= _i - 1 >= 20 ? ' hidden' : '' %><% } %>>
           <div class="cset-crow__head">

@@ -709,7 +709,7 @@ async function studentProfile(db, actor, q) {
       ledgerFor(actor, sid).catch(() => null),
       db.query(
         `SELECT COUNT(*) FILTER (WHERE is_refund IS NOT TRUE)::int AS n, COALESCE(SUM(amount) FILTER (WHERE is_refund IS NOT TRUE), 0) AS paid,
-                COALESCE(SUM(amount) FILTER (WHERE is_refund IS TRUE), 0) AS refunded
+                COALESCE(-SUM(amount) FILTER (WHERE is_refund IS TRUE), 0) AS refunded
            FROM finance_payments WHERE organization_id = $1 AND student_id = $2`,
         [organizationId, sid]
       ).then((r) => r.rows[0]).catch(() => null),

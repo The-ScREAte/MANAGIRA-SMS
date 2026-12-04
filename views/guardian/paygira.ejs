@@ -2515,7 +2515,9 @@
             redirect: 'if_required',
           });
           if (savedConfirm.error) throw savedConfirm.error;
-          if (savedConfirm.paymentIntent && (savedConfirm.paymentIntent.status === 'succeeded' || savedConfirm.paymentIntent.status === 'processing')) {
+          // A bank account that still has to be confirmed with two small deposits (requires_action) goes to the same page: it says what to do.
+          if (savedConfirm.paymentIntent && (savedConfirm.paymentIntent.status === 'succeeded' || savedConfirm.paymentIntent.status === 'processing'
+              || (savedConfirm.paymentIntent.status === 'requires_action' && savedConfirm.paymentIntent.next_action && savedConfirm.paymentIntent.next_action.type === 'verify_with_microdeposits'))) {
             window.location.href = intentData.returnUrl + '?payment_intent=' + encodeURIComponent(savedConfirm.paymentIntent.id);
             return;
           }
@@ -2539,7 +2541,9 @@
             redirect: 'if_required',
           });
           if (confirmation.error) throw confirmation.error;
-          if (confirmation.paymentIntent && (confirmation.paymentIntent.status === 'succeeded' || confirmation.paymentIntent.status === 'processing')) {
+          // A bank account that still has to be confirmed with two small deposits (requires_action) goes to the same page: it says what to do.
+          if (confirmation.paymentIntent && (confirmation.paymentIntent.status === 'succeeded' || confirmation.paymentIntent.status === 'processing'
+              || (confirmation.paymentIntent.status === 'requires_action' && confirmation.paymentIntent.next_action && confirmation.paymentIntent.next_action.type === 'verify_with_microdeposits'))) {
             window.location.href = intentData.returnUrl + '?payment_intent=' + encodeURIComponent(confirmation.paymentIntent.id);
             return;
           }

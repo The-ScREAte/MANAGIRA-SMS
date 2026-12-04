@@ -303,6 +303,9 @@ async function buildStudentNotifications(db, { orgId, studentId, testingRoom = f
     });
   });
 
+  // Discussions the student was invited to in the last two weeks (feature class_discussions); never one line per post.
+  items.push(...await require('../utils/classDiscussions').bellItemsForStudent(db, orgId, Number(studentId)));
+
   // Grades the teacher posted and shared (the assessments flow).
   if (require('../utils/assessmentApproval').flowOn(orgId)) {
     const shared = await require('../utils/testResults').sharedResults(db, orgId, Number(studentId), { classId, termId: term.term_id }).catch(() => []);

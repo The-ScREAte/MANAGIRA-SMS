@@ -191,6 +191,7 @@ async function load(ctx) {
     billed: r2(t.total_billed),
     collected: r2(t.total_collected),
     owed: r2(t.outstanding),
+    owedNow: r2(t.due_now),
     owedStudents: owing.length,
     over30: r2(over30Amount),
     over30Students: over30Students.size,
@@ -210,6 +211,8 @@ async function load(ctx) {
     overview: Boolean(access.overview),
   };
   can.record = canRecord;
+  // A refund from a student's panel (feature paygira_refunds): whoever may correct payments.
+  can.refund = Boolean(access.canCorrectPayments) && (await require("../refunds").active(db, org).catch(() => false));
 
   const data = {
     rows,

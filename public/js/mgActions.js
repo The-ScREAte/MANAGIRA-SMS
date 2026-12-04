@@ -387,6 +387,10 @@ var H={
 },
 "common-classDashboard.18": function(event){ openWorkspaceTabByKey('settings')
 },
+"common-classDashboard.lessonNotes": function(event){ openWorkspaceTabByKey('lesson-plans')
+},
+"common-classDashboard.discussions": function(event){ openWorkspaceTabByKey('discussions')
+},
 "common-classDashboard.19": function(event){ toggleWorkspaceMeta(this)
 },
 "common-classDashboard.2": function(event){ toggleReportsPanel(event)

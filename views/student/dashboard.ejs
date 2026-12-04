@@ -941,6 +941,12 @@
         <div class="app-tiles sp-app-tiles">
           <button class="sp-action-tile app-tile" type="button" data-panel="schedule"><span class="app-tile__icon"><%- navIcon('schedule', 24) %></span><span class="app-tile__name">Schedule</span></button>
           <a class="sp-action-tile app-tile" href="/student/calendar"><span class="app-tile__icon"><%- navIcon('calendar', 24) %></span><span class="app-tile__name">Calendar</span></a>
+          <% if (locals.featureOn && featureOn('class_agenda') && _sees.agenda !== false) { %>
+          <a class="sp-action-tile app-tile" href="/student/agenda"><span class="app-tile__icon"><%- navIcon('homework', 24) %></span><span class="app-tile__name">Agenda</span></a>
+          <% } %>
+          <% if (locals.featureOn && featureOn('lesson_notes') && _sees.lessonNotes === true) { %>
+          <a class="sp-action-tile app-tile" href="/student/lesson-plans"><span class="app-tile__icon"><%- navIcon('lessonNotes', 24) %></span><span class="app-tile__name">Lesson plans</span></a>
+          <% } %>
           <button class="sp-action-tile app-tile" type="button" data-panel="activities"><span class="app-tile__icon"><%- navIcon('activities', 24) %></span><span class="app-tile__name">Activities</span><% if (studentActivities && studentActivities.length) { %><span class="app-tile__badge"><%= studentActivities.length > 99 ? '99+' : studentActivities.length %></span><% } %></button>
           <button class="sp-action-tile app-tile" type="button" data-panel="grades"><span class="app-tile__icon"><%- navIcon('grading', 24) %></span><span class="app-tile__name">Grades</span></button>
           <button class="sp-action-tile app-tile" type="button" data-panel="teachers"><span class="app-tile__icon"><%- navIcon('teachers', 24) %></span><span class="app-tile__name">Teachers</span></button>
@@ -955,6 +961,9 @@
           <% (locals.formTiles || []).forEach((form) => { %>
           <a class="sp-action-tile app-tile" href="/student/forms?form=<%= form.id %>"><span class="app-tile__icon"><%- formIcon(form.icon) %></span><span class="app-tile__name"><%= form.name %></span><% if (form.todo) { %><span class="app-tile__badge">1</span><% } %></a>
           <% }) %>
+          <% } %>
+          <% if (locals.discussionsTile && discussionsTile.show) { %>
+          <a class="sp-action-tile app-tile" href="/student/discussions"><span class="app-tile__icon"><%- navIcon('discussions', 24) %></span><span class="app-tile__name">Discussions</span><% if (discussionsTile.unread) { %><span class="app-tile__badge" aria-label="<%= discussionsTile.unread %> new posts"><%= discussionsTile.unread > 99 ? '99+' : discussionsTile.unread %></span><% } %></a>
           <% } %>
           <% if (locals.portfolioShared !== false) { %>
           <a class="sp-action-tile app-tile" href="/student/portfolio"><span class="app-tile__icon"><%- navIcon('portfolio', 24) %></span><span class="app-tile__name">Portfolio</span></a>

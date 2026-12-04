@@ -58,6 +58,21 @@ async function forms(db, organizationId, people, audience, { bucket = "new", day
     });
 }
 
+// What the school asks this parent or student to approve or acknowledge (feature form_flows): the same
+// list items as forms. `person`: { type: "guardian" | "student", id }. Each opens that task's pop-up on
+// their own Forms page, which checks again.
+async function flowItems(db, organizationId, person, { bucket = "new" } = {}) {
+  const flows = require("./formFlows");
+  const tasks = await flows.waitingFor(db, organizationId, person, { bucket }).catch(() => []);
+  return tasks.map((task) => ({
+    kind: "form", key: `flow-${task.taskId}`, formId: task.formId, studentId: task.studentId, studentName: task.studentName,
+    title: task.action === "acknowledge" ? `Please acknowledge ${task.formName}` : `Please approve ${task.formName}`, icon: task.icon, required: true, dueDate: null,
+    href: person.type === "student" ? `/student/forms?flow=${task.taskId}` : `/guardian/child/forms?studentId=${task.studentId}&flow=${task.taskId}`,
+    status: bucket === "old" ? "sent" : "new", sentAt: task.answeredAt || null, sentBy: "",
+    actionLabel: task.action === "acknowledge" ? "Read and acknowledge" : "Review", doneLabel: task.action === "acknowledge" ? "Acknowledged" : "Answered",
+  }));
+}
+
 // A parent's children in this school (guardian_students), with their class.
 async function childrenOfGuardian(db, organizationId, guardianId) {
   const { rows } = await db.query(
@@ -76,4 +91,4 @@ async function childrenOfGuardian(db, organizationId, guardianId) {
   }));
 }
 
-module.exports = { FEATURE, isOn, forms, childrenOfGuardian, formsAvailable };
+module.exports = { FEATURE, isOn, forms, flowItems, childrenOfGuardian, formsAvailable };

@@ -112,7 +112,7 @@ const BUNDLE_OF = {
   [P.MANAGE_STUDENTS]: "students", [P.MANAGE_GUARDIANS]: "students", [P.SEE_CONTACTS]: "students", [P.EDIT_CONTACT_TEMPLATE]: "students",
   [P.APPROVE_ADMISSIONS]: "students", [P.APPROVE_PROMOTIONS]: "students",
   [P.MANAGE_CLASSES_SUBJECTS]: "classroom", [P.MANAGE_ASSESSMENTS]: "classroom", [P.ASSESS_OTHER_SCHOOL_YEARS]: "classroom",
-  [P.MARK_ATTENDANCE]: "classroom", [P.CLASS_SETTINGS]: "classroom", [P.MANAGE_RECORDS]: "classroom",
+  [P.MARK_ATTENDANCE]: "classroom", [P.CLASS_SETTINGS]: "classroom", [P.INSPECT_LESSON_NOTES]: "classroom", [P.MANAGE_RECORDS]: "classroom",
   [P.MANAGE_REPORTS]: "reports", [P.GENERATE_TRANSCRIPTS]: "reports",
   [P.PUBLISH_EVENTS_ANNOUNCEMENTS]: "communication", [P.MAILROOM]: "communication", [P.USE_MIRA]: "communication", [P.MIRA_SCHOOL_SKILLS]: "communication",
   [P.MANAGE_PAYGIRA]: "money", [P.MANAGE_BILLING]: "money",

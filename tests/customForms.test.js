@@ -338,18 +338,18 @@ test("every school gets Report remarks once, and one it left out is never made a
     return queries;
   };
   const made = await run(9210, []);
-  const insert = made.find((q) => /INSERT INTO custom_sections/.test(q.sql));
+  const insert = made.find((q) => /INSERT INTO custom_sections/.test(q.sql) && q.params[0] === "Report remarks");
   assert.ok(insert, "a school with none gets it");
   assert.equal(insert.params[0], "Report remarks");
   assert.deepEqual(JSON.parse(insert.params[3]).map((field) => field.printsAs), ["teacher", "conduct", "interest", "attitude"], "the four built-in remarks to start");
   assert.equal(JSON.parse(insert.params[4]).builtin, "report_remarks");
   const left = await run(9211, [{ section_id: 3, b: "report_remarks", name: "Report remarks", beside: "true" }]);
-  assert.equal(left.some((q) => /INSERT INTO custom_sections|UPDATE custom_sections/.test(q.sql)), false, "a school that has it (live or hidden) isn't given another");
+  assert.equal(left.some((q) => /INSERT INTO custom_sections|UPDATE custom_sections/.test(q.sql) && q.params[0] !== "Skills & effort"), false, "a school that has it (live or hidden) isn't given another");
   const older = await run(9212, [{ section_id: 4, b: null, name: "Report card remarks" }]);
   const rename = older.find((q) => /UPDATE custom_sections SET name/.test(q.sql));
   assert.ok(rename, "an older Report card remarks section is adopted");
   assert.deepEqual([rename.params[0], rename.params[1], rename.params[2]], [9212, 4, "Report remarks"]);
-  assert.equal(older.some((q) => /INSERT INTO custom_sections/.test(q.sql)), false, "and its answers stay with it");
+  assert.equal(older.some((q) => /INSERT INTO custom_sections/.test(q.sql) && q.params[0] !== "Skills & effort"), false, "and its answers stay with it");
 });
 
 test("a new remark in Report remarks gets its own remark type; the section can't be renamed or deleted", async () => {

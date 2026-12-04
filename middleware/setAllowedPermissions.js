@@ -54,7 +54,8 @@ const setAllowedPermissions = async (req, res, next) => {
       .update(JSON.stringify([req.session?.user?.user_id || req.session?.userId, res.locals.userPermissions, res.locals.allowedFeatures]
         .concat(res.locals.customFormsReady() ? ['custom_forms'] : [])
         .concat(res.locals.schoolServices && res.locals.schoolServices.name !== 'Attendance & lunch' ? ['services:' + res.locals.schoolServices.name] : [])
-        .concat(features.isOn('class_settings', { organizationId: req.session?.organizationId }) ? ['class_settings'] : [])))
+        .concat(features.isOn('class_settings', { organizationId: req.session?.organizationId }) ? ['class_settings'] : [])
+        .concat(features.isOn('lesson_notes', { organizationId: req.session?.organizationId }) ? ['lesson_notes'] : [])))
       .digest('base64url')
       .slice(0, 12);
     res.locals.accessStamp = stamp;

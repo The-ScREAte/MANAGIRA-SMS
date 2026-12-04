@@ -187,6 +187,8 @@
         "apply_report_signature"
       ],
       "features": [
+        "report_link_codes",
+        "report_history_rb",
         "gpa_credits",
         "transcript_designs",
         "report_remarks_forms",
@@ -202,9 +204,11 @@
       "change": [
         "remind_form_outstanding"
       ],
-      "never": "Building or changing forms (done in the Custom editor)",
+      "never": "Building or changing forms (done in the Custom editor), approving, declining or acknowledging a form step (people answer those themselves)",
       "features": [
-        "mira_forms"
+        "mira_forms",
+        "form_flows",
+        "public_forms"
       ]
     },
     "calendar_events_tasks": {
@@ -226,7 +230,9 @@
         "create_activity",
         "add_to_my_calendar"
       ],
-      "features": []
+      "features": [
+        "class_agenda"
+      ]
     },
     "announcements": {
       "read": [
@@ -304,9 +310,13 @@
     "statistics": {
       "read": [
         "get_organization_statistics",
-        "compare_classes"
+        "compare_classes",
+        "get_school_trends"
       ],
-      "change": []
+      "change": [],
+      "features": [
+        "school_trends"
+      ]
     },
     "transportation": {
       "read": [
@@ -355,7 +365,12 @@
         "finance_simple",
         "paygira_autopay",
         "paygira_shared_bills",
-        "paygira_agreements"
+        "paygira_agreements",
+        "paygira_refunds",
+        "finance_discounts",
+        "form_payments",
+        "finance_bill_options",
+        "paygira_installment_requests"
       ]
     },
     "website": {
@@ -386,9 +401,11 @@
         "get_class_settings"
       ],
       "change": [],
-      "never": "Changing what classes share is done in Class settings",
+      "never": "Changing what classes share is done in Class settings. Class discussions (boards where invited students talk and teachers moderate) are read and moderated only on the Discussions page, and lesson plans (written by teachers, reviewed by inspectors) only in the classroom and Management › Lesson plans: Mira has no tool for either",
       "features": [
-        "class_settings"
+        "class_settings",
+        "class_discussions",
+        "lesson_notes"
       ]
     },
     "school_profile_and_settings": {

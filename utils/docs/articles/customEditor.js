@@ -14,7 +14,7 @@ module.exports = [
     topic: TOPIC,
     order: 1,
     summary: "Make permission slips, seating charts, behavior logs and sign-ups of your own, choose who fills them in, and collect the answers in one place.",
-    tags: ["custom editor", "custom forms", "forms", "permission slip", "consent form", "behavior log", "medical form", "survey", "sign-up", "sections", "fields", "seating chart", "student groups", "report remarks"],
+    tags: ["custom editor", "custom forms", "forms", "permission slip", "consent form", "behavior log", "medical form", "survey", "sign-up", "sections", "fields", "seating chart", "student groups", "report remarks", "approvals"],
     featured: true,
     who: WHO_BUILD + " Teachers, parents, students and drivers fill in the forms made for them.",
     intro: "Use the Custom editor for anything your school records about students that Managira has no page for yet. You make a <strong>section</strong> (one form), choose who fills it in and how often, add its fields, and the answers come back to one place.",
@@ -38,6 +38,7 @@ module.exports = [
           [link("custom-editor-classroom-forms", "Fill in forms in the classroom"), "The class's Forms tab, and what parents, students and drivers do."],
           [link("custom-editor-answers", "Read and report on answers"), "Answers, Download, Remind, and Report."],
           [link("custom-editor-report-remarks", "Report remarks"), "Teacher's remarks through the editor, and adding a form's answers to the report card."],
+          [link("custom-editor-approvals", "Form approvals"), "Ask someone to approve or acknowledge a form after it is sent, or just tell them."],
         ],
       },
       {
@@ -255,6 +256,10 @@ module.exports = [
         steps: [
           ["Under <strong>Tell</strong>, choose <strong>Main teacher</strong>, <strong>Form builders</strong> or both."],
         ],
+      },
+      {
+        title: "After it's sent",
+        text: "Under <strong>After it's sent</strong>, ask a manager or a parent to approve or acknowledge the form once it is sent, or just tell someone. See " + link("custom-editor-approvals", "Form approvals") + ".",
       },
       {
         title: "Who sees the answers",
@@ -487,7 +492,8 @@ module.exports = [
       },
       {
         title: "Add another form to the report card",
-        text: "Use this for things you grade every term, like effort, behavior or work habits.",
+        images: [["forms-skills-effort.webp", "Skills & effort for one student: six ratings from Excellent to Needs improvement."]],
+        text: "Use this for things you grade every term, like effort, behavior or work habits. <em>Skills &amp; effort</em> is ready-made: six ratings (Effort, Participation, Homework, Punctuality, Works well with others and Follows instructions), each Excellent, Good, Satisfactory or Needs improvement, asked once every term.",
         steps: [
           "Create a section whose <strong>Place</strong> is <strong>Classroom</strong> and that is collected <strong>Every term</strong>. <em>Skills &amp; effort</em> in the library is ready-made.",
           "Open <strong>More</strong> and check <strong>On report card</strong> under <strong>Report card</strong>. Save.",
@@ -590,5 +596,106 @@ module.exports = [
       ["Where is the Payment field?", "It shows only in forms that a parent or student fills in, and only once Payments on forms is turned on for your school."],
     ],
     related: ["custom-editor", "custom-editor-fields", "paygira-bills"],
+  },
+  {
+    slug: "custom-editor-approvals",
+    title: "Form approvals: ask people to approve, acknowledge or be told",
+    topic: TOPIC,
+    order: 11,
+    summary: "After a form is sent, ask a manager to approve it, a parent to acknowledge it, or just tell someone. Up to five steps, in order, with a trail.",
+    tags: ["approval", "form approval", "approve", "acknowledge", "decline", "workflow", "discipline form", "permission", "after it's sent", "steps", "waiting for you", "custom editor"],
+    who: WHO_BUILD + " Anyone a step is for answers it: staff, parents and students.",
+    intro: "A form can do more than collect answers. You can say what happens after it is sent: a manager approves it, then a parent acknowledges it, for example. Each step asks one person (or a group, like a form's parents) to do one thing, and the form shows where it has got to. Approvals are offered to schools that have them turned on.",
+    sections: [
+      {
+        title: "What a step can do",
+        table: [
+          ["Step", "What happens"],
+          ["<strong>Ask to approve</strong>", "The person approves or declines. Declining stops everything and tells whoever sent the form. They must add a short note."],
+          ["<strong>Ask to acknowledge</strong>", "The person confirms they have read it. The form waits until they do."],
+          ["<strong>Just tell</strong>", "The person is told and the form moves on at once. Nobody has to answer."],
+        ],
+      },
+      {
+        title: "Who a step is for",
+        list: [
+          "<strong>A person</strong> from your staff.",
+          "<strong>A role</strong>: any manager, any supervisor, or one of your school's own roles. The first person to answer settles the step.",
+          "<strong>The class's main teacher</strong>.",
+          "<strong>The person who filled it in</strong> (not for Ask to approve: nobody approves their own form).",
+          "<strong>The student</strong>, who needs a student portal account to answer.",
+          "<strong>The student's parents</strong>. Any one parent can answer for the family.",
+        ],
+        note: "The form is always about one student, so \"the student\" and \"the student's parents\" are the student the answer is for.",
+      },
+      {
+        title: "Set it up in five steps",
+        images: [["form-approvals-editor-zoom.webp", "After it's sent: ask a manager to approve, then the parents to acknowledge."]],
+        steps: [
+          ["Open the form in <strong>Management › Custom editor</strong> and select <strong>More</strong>. The row is called <strong>After it's sent</strong>. It shows for forms that staff, a parent or a student fill in."],
+          ["Select an example to start from (<strong>Approval then parent acknowledges</strong>, <strong>Manager approves</strong> or <strong>Tell the principal</strong>), or select <strong>+ Add a step</strong>."],
+          ["For each step choose what happens, who it is for, and (if you like) a short message. The message goes in the email and shows in the pop-up. Clear <strong>Email them</strong> if the person should only get a notification."],
+          ["Check the one-line summary under the steps, for example <em>Staff fill it in → A manager approves → The parents acknowledge</em>. Use the arrows to reorder a step and the × to remove one."],
+          ["Choose <strong>Remind after</strong> (3 days to start) and select <strong>Save</strong>."],
+        ],
+        note: "You can have up to five steps. Forms on your school website and drivers' forms can't have steps.",
+      },
+      {
+        title: "Examples",
+        table: [
+          ["Form", "Steps"],
+          ["A discipline report written by a teacher", "Ask a manager to approve, then ask the parents to acknowledge."],
+          ["A field trip request from a parent", "Ask the main teacher to approve."],
+          ["A health office visit", "Just tell the principal."],
+          ["A student's device agreement", "Ask the student to acknowledge, then ask a manager to approve."],
+        ],
+      },
+      {
+        title: "What each person sees",
+        images: [["form-approvals-waiting.webp", "Waiting for you lists the forms that need your answer."], ["form-approvals-popup.webp", "The approver sees the answers and chooses Approve or Decline."], ["form-approvals-parent.webp", "A parent sees it under Waiting for you on the child's Forms page."]],
+        list: [
+          "<strong>Staff</strong> get a bell notice (and an email, if the step has one) with a link. It opens a small pop-up with the form, who sent it, the answers, and the buttons. Everything waiting for you is also listed on the <strong>Waiting for you</strong> page and at the top of the class's <strong>Forms</strong> tab.",
+          "<strong>Parents</strong> get a bell notice and an email. The step is listed under <strong>Requests</strong> and at the top of their child's <strong>Forms</strong> page, and opens the same pop-up.",
+          "<strong>Students</strong> see it under <strong>Requests</strong> and on their <strong>Forms</strong> page, and get an email if their portal account has one.",
+          "The person asked only sees this one answer, and only the answers the form allows. They do not need the Custom Editor permission.",
+        ],
+        warning: "Parents and students who are asked to approve or acknowledge a form can read its answers, even if the form is not otherwise shared with them. Check the answers are ones you want families to see.",
+      },
+      {
+        title: "What the person who sent it sees",
+        text: "In the answers (the student's form in the classroom, or Answers in the editor) each answer shows its status and trail, for example <em>Waiting for Dana Lee to approve</em>, then <em>Approved by Dana Lee, Dec 3</em>.",
+        list: [
+          "While a form is waiting for approval, or after it is approved, the person who sent it can't change the answers. Someone who builds forms can.",
+          "<strong>Download</strong> adds a <strong>Status</strong> column for forms that have steps.",
+          "Every approval, decline, acknowledgment, skip and move is in the activity log.",
+        ],
+      },
+      {
+        title: "If someone declines",
+        text: "The steps stop. The person who sent the form and the form's owner are told, with the note. The sender can change the answers and send the form again, and the steps start again from the first one. The trail keeps the earlier decline.",
+      },
+      {
+        title: "Reminders and stuck steps",
+        list: [
+          "A step that has been waiting for the number of days you chose sends one reminder to each person still to answer.",
+          "If nobody can answer a step (the person is on hold or no longer on staff, a role has no one, a student has no portal account), the step is skipped, the trail says why, and the form's owner is told.",
+          "If someone answers after they have been put on hold or lost access to the form, the step does not count.",
+          "Someone who builds forms can open the answer, select <strong>Ask someone else</strong> to move a stuck step to another person, <strong>Skip this step</strong>, or <strong>Start over</strong>. Each asks for a reason, and the reason goes in the trail.",
+        ],
+      },
+      {
+        title: "Protected forms",
+        text: "If a form is protected (Hide from teachers), only people who build forms can read its answers. So only a person who builds forms can be asked to approve or acknowledge it. Managira tells you when you save if a step does not fit. Just tell steps are fine: a notice never carries the answers.",
+      },
+    ],
+    faq: [
+      ["Can Mira approve a form for me?", "No. Approving, declining and acknowledging are always done by the person asked, themselves."],
+      ["What if two people answer at the same moment?", "Only the first answer counts. The other person is told it was already settled."],
+      ["What happens to forms that were sent before I added steps?", "Nothing. Steps start for answers sent after you save them. Changing the steps later only affects answers sent after that."],
+      ["Can I edit a form's answers after it is approved?", "People who build forms can. The trail records that the answers changed. Select <strong>Start over</strong> to ask everyone again."],
+      ["Do the emails come from my school?", "Yes. They are sent as your school, via Managira, and replies go to your school. They are never marked as optional, so nobody can switch them off."],
+      ["Can a step be for someone from another school?", "No. Steps are only for your own school's staff, students and parents."],
+    ],
+    related: ["custom-editor", "custom-editor-more-options", "custom-editor-answers", "custom-editor-classroom-forms"],
   },
 ];

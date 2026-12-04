@@ -880,7 +880,8 @@ async function notifyPerClassTeachers(db, { orgId, classIds, type, title, body, 
 // Everyone on the school's staff who holds a permission (the same check as the
 // pages, plan included). Accepts the key ("approve_admissions") or its constant
 // name ("APPROVE_ADMISSIONS").
-async function notifyByPermission(db, { orgId, permission, type, title, body, link, refId }) {
+// `exceptUserId`: someone who caused the notice and needn't hear of it (a note's own author).
+async function notifyByPermission(db, { orgId, permission, type, title, body, link, refId, exceptUserId = null }) {
   try {
     const { PERMISSIONS, userHasPermission } = require('../middleware/permissionMiddleware');
     const key = PERMISSIONS[permission] || permission;
@@ -893,6 +894,7 @@ async function notifyByPermission(db, { orgId, permission, type, title, body, li
     );
     const holders = [];
     for (const u of staff.rows) {
+      if (exceptUserId && Number(u.user_id) === Number(exceptUserId)) continue;
       const who = { userId: u.user_id, userRole: u.role, accountType: u.role, organizationId: orgId, userEmail: u.email };
       if (await userHasPermission(db, who, key)) holders.push(u.user_id);
     }

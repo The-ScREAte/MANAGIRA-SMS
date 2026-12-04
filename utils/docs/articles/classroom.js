@@ -43,11 +43,12 @@ module.exports = [
           ["<strong>Class Room</strong>", "The overview described above."],
           ["<strong>Parent Messages</strong>", "Messages from the class's parents and your replies, in one place. A number shows unread conversations."],
           ["<strong>Weekly briefing</strong>", "Appears only where the school has no Class settings tab and the weekly briefing is on, for managers. See <a href=\"/legal/user-documentation/weekly-briefing\">Weekly briefing</a>."],
-          ["<strong>Class Schedule</strong>", "The class timetable by day and period. The main teacher edits it."],
+          ["<strong>Class Schedule</strong>", "The class timetable by day and period. The main teacher edits it. Where your school has the class Agenda, this item is named <strong>Agenda &amp; schedule</strong> and has a <strong>Schedule | Agenda</strong> switch at the top. See <a href=\"/legal/user-documentation/staff-calendar-and-tasks\">Your calendar and tasks</a>."],
           ["<strong>Pickup list</strong>", "Who may collect each student, from the details your school shares with teachers. See <a href=\"/legal/user-documentation/emergency-and-pickup-details\">Emergency &amp; pickup details</a>."],
           ["<strong>Transportation</strong>", "Which students ride which bus, the live bus, and bus reports. Only while transportation is on. See <a href=\"/legal/user-documentation/set-up-transportation\">Set up transportation</a>."],
           ["<strong>Activities</strong>", "Field trips, clubs and events for the class or one student. See <a href=\"/legal/user-documentation/activities\">Activities</a>."],
           ["<strong>Forms</strong>", "The forms your school built for this class. A form with its own place, such as a seating chart, gets its own item. See <a href=\"/legal/user-documentation/custom-editor\">Custom editor</a>."],
+          ["<strong>Discussions</strong>", "Boards where invited students, and their parents if you include them, talk and share pictures and files, and you hide posts or close a discussion. Switch it off for a class in Class settings. See <a href=\"/legal/user-documentation/class-discussions\">Class discussions</a>."],
           ["<strong>Finance (PayGira)</strong>", "Bills you collect cash for: pick the bill, tap <strong>Paid</strong>, then sign off to the office. See <a href=\"/legal/user-documentation/paygira-class-collection\">Collect fees in your class</a>."],
           ["<strong>Attendance &amp; lunch</strong>", "Take attendance and lunch. It says <strong>Attendance</strong> or <strong>Lunch</strong> when the class takes only one, and is hidden when it takes neither. See <a href=\"/legal/user-documentation/mark-attendance-for-a-class\">Take attendance</a>."],
           ["<strong>Assessment Questions</strong>", "Questions for online tests. Grayed with <em>Ask your admin for access</em> if you lack <strong>Set Assessment Questions</strong>. See <a href=\"/legal/user-documentation/assessment-questions-and-online-tests\">Assessment questions</a>."],
@@ -253,7 +254,7 @@ module.exports = [
         title: "Change one class's settings",
         steps: [
           ["Open the class, then select <strong>Class &amp; notif. settings</strong> in Class Tools."],
-          "At the top, switch <strong>Take attendance</strong>, <strong>Take lunch</strong> and <strong>Student portal</strong>. With attendance off, the class has no attendance sheet, and attendance is left off its report cards, its students' pages and the portals; the same goes for lunch. With lunch on, a plate sits beside each student on the attendance sheet. With the student portal on, the class's students can be invited from their page.",
+          "At the top, switch <strong>Take attendance</strong>, <strong>Take lunch</strong>, <strong>Student portal</strong> and <strong>Discussions</strong> (on until you turn it off). Where your school has lesson plans there is also <strong>Inspect lesson plans</strong>: management turns it on, and you see it closed. With attendance off, the class has no attendance sheet, and attendance is left off its report cards, its students' pages and the portals; the same goes for lunch. With lunch on, a plate sits beside each student on the attendance sheet. With the student portal on, the class's students can be invited from their page.",
           ["Under <strong>Share with</strong>, the <strong>Parents</strong> and <strong>Students</strong> columns have a switch for each item. Switch an item off to hide it from that audience for this class.", "class-settings-rows-zoom.webp", "Share with, then Attendance notices, for 6th Grade."],
         ],
         table: [
@@ -266,6 +267,8 @@ module.exports = [
           ["<strong>Student files</strong>", "Files set to share with the family. See <a href=\"/legal/user-documentation/student-files\">Student files</a>."],
           ["<strong>Portfolio</strong>", "Each term's marked work. See <a href=\"/legal/user-documentation/student-portfolio\">A student's portfolio</a>."],
           ["<strong>Alerts</strong>", "Whether they can set alerts about scores, absences and the bus. See <a href=\"/legal/user-documentation/notifications-and-alerts\">Notifications and alerts</a>."],
+          ["<strong>Discussions</strong>", "Students and parents: the discussions they are invited to (both on). Switching Parents off takes the class's parents out of every discussion. See <a href=\"/legal/user-documentation/class-discussions\">Class discussions</a>."],
+          ["<strong>Lesson plans</strong>", "Where your school has lesson plans: a Lesson plans tile on the child's page and the student's home page (topic, subject, days, homework, what will be taught and files), the agenda lines, and the lesson plans a teacher shares as a test resource. The tile is hidden when this is off. Never objectives or a reviewer's comments. Off for both until you turn it on. See <a href=\"/legal/user-documentation/write-a-lesson-note\">Write a lesson plan</a>."],
           ["<strong>Teacher's email</strong>, <strong>phone</strong>, <strong>About me</strong>", "What each teacher shows on a child's Teachers page. The phone is off until you turn it on."],
         ],
         note: "Switching an item off hides it from that class's parents or students only. Staff still see everything, and lunch already taken stays in reports.",
@@ -276,9 +279,10 @@ module.exports = [
       },
       {
         title: "Change many classes: Management",
+        images: [["class-settings-share-zoom.webp", "Share with: what parents and students see for each class, including Agenda, Lesson plans and Discussions."]],
         steps: [
           ["Go to <strong>Management › Class &amp; notif. settings</strong>.", "class-settings-management.webp", "Every class on one page."],
-          "Each class has a row with its <strong>Take attendance</strong>, <strong>Take lunch</strong> and <strong>Student portal</strong> switches. Select its arrow to open <strong>Share with</strong> and the notices.",
+          "Each class has a row with its <strong>Take attendance</strong>, <strong>Take lunch</strong>, <strong>Student portal</strong>, <strong>Discussions</strong> and, where your school has lesson plans, <strong>Inspect lesson plans</strong> switches. Turn <strong>Inspect lesson plans</strong> on for a class and every lesson plan posted there is queued for the people who inspect. See <a href=\"/legal/user-documentation/inspect-lesson-notes\">Inspect lesson plans</a>. Select its arrow to open <strong>Share with</strong> and the notices.",
           ["The <strong>All classes</strong> row sets a switch for every class at once. A dash means the classes differ."],
           "With many classes, use <strong>Find a class</strong> and the page bar under the list.",
         ],
@@ -305,7 +309,7 @@ module.exports = [
         table: [
           ["Permission", "Lets them"],
           ["<strong>Class Settings</strong>", "Change the settings of the classes they lead, as main or assistant teacher. Teachers have it by default."],
-          ["<strong>Every Class</strong> (with Class Settings)", "Change every class, from Management, and lock settings. Managers have it."],
+          ["<strong>Every Class</strong> (with Class Settings)", "Change every class, from Management, and lock settings. Managers have it. Only this permission turns <strong>Inspect lesson plans</strong> on or off."],
         ],
         note: "Without Class Settings the page isn't shown. See <a href=\"/legal/user-documentation/roles-and-permissions\">Roles and permissions</a>.",
       },
@@ -318,8 +322,9 @@ module.exports = [
       ["Why can't I change a setting?", "A manager locked it (you see a closed padlock). Ask a manager to unlock it."],
       ["Can one class take lunch and another not?", "Yes. <strong>Take attendance</strong> and <strong>Take lunch</strong> are set for each class, and a manager can lock them."],
       ["Why can't I change the calendar here?", "It is the same for the whole school, so it is changed in Settings."],
+      ["Why is Inspect lesson plans closed for me?", "Whether a class's lesson plans are inspected is management's choice. A teacher sees the switch so they know their notes are reviewed, but only someone with <strong>Every Class</strong> changes it."],
     ],
-    related: ["attendance-notices", "weekly-briefing", "mark-attendance-for-a-class", "class-page", "customize-your-school", "parent-portal", "student-portal", "roles-and-permissions"],
+    related: ["write-a-lesson-note", "inspect-lesson-notes", "attendance-notices", "weekly-briefing", "mark-attendance-for-a-class", "class-page", "customize-your-school", "parent-portal", "student-portal", "roles-and-permissions"],
   },
   {
     slug: "docs-and-sheets",
@@ -329,7 +334,7 @@ module.exports = [
     summary: "Write letters and notes in Docs and keep tables and lists in Sheets inside Managira: share them with colleagues or attach them to a class.",
     tags: ["documents", "spreadsheets", "docs", "sheets", "share", "class documents", "new doc", "new sheet", "docs & sheets"],
     who: "Staff on a plan that includes Docs &amp; sheets. Managers and staff with <strong>Manage School Records</strong> create and manage the school's documents.",
-    intro: "Docs &amp; sheets keeps school paperwork next to the students it's about: permission letters, lesson notes, sign-up lists, seating charts. Nothing to download, and you choose who can see each one.",
+    intro: "Docs &amp; sheets keeps school paperwork next to the students it's about: permission letters, lesson plans, sign-up lists, seating charts. Nothing to download, and you choose who can see each one.",
     sections: [
       {
         title: "Find Docs &amp; sheets",
@@ -371,5 +376,123 @@ module.exports = [
       ["Who can see a document?", "The person who made it, and anyone it is shared with or attached to a class for."],
     ],
     related: ["class-page", "report-card-templates", "mira-ai-capabilities"],
+  },
+  {
+    slug: "write-a-lesson-note",
+    title: "Write a lesson plan",
+    images: [["lesson-plan-form.webp", "Write a lesson plan: topic, subject, days, notes and who sees it."]],
+    topic: "Classroom & attendance",
+    order: 5,
+    summary: "Keep a lesson plan of what you taught for a day, a week or a range of days, with files. Choose who sees it and post it to the class Agenda.",
+    tags: ["lesson plan", "lesson plans", "what i taught", "teaching record", "agenda", "homework", "objectives", "write a lesson plan", "post a lesson plan", "copy a lesson plan", "duplicate a lesson", "draft"],
+    who: "Teachers for the classes they teach: the main and assistant teachers of a class for every subject in it, and a subject teacher for their own subjects. Managers and supervisors who can open a class may write there too. Managers can write for any class from <strong>Management › Lesson plans</strong>.",
+    intro: "A <strong>lesson plan</strong> is your record of what you will teach or taught: the subject, the days it covers, a description and any files. <strong>Lesson plans</strong> is a page of its own in Class Tools, next to Discussions and Forms. Keep a lesson plan as a draft while you work on it, then post it. A posted lesson plan shows on the class Agenda.",
+    sections: [
+      {
+        title: "Write a lesson plan",
+        steps: [
+          "Open the class, then <strong>Lesson plans</strong> in Class Tools, and select <strong>Write a lesson plan</strong>. You can also choose <strong>Write a lesson plan</strong> in the agenda's <strong>+ Add</strong> menu.",
+          "Give it a <strong>Title (topic)</strong> and choose the <strong>Subject</strong>. If you teach only some subjects of the class, you choose among your own; others can choose <strong>Whole class</strong>.",
+          "Under <strong>Applies to</strong>, choose <strong>One day</strong> (today to begin with), <strong>A week</strong> (use the arrows; a week is Monday to Friday) or <strong>Date range</strong> (a first and last day, up to one school term).",
+          "Write <strong>What will be taught (notes)</strong>. The buttons above it make text bold or italic, start a bulleted or numbered list and add a link. Pasted text arrives as plain text.",
+          "Under <strong>Who sees it</strong>, choose <strong>Yes</strong> or <strong>No</strong> for students and for parents, and the <strong>Visible from</strong> day. Until that day they don't see it. A choice is greyed out, with the reason, when the class doesn't share lesson plans with that group.",
+          "To put the same lesson plan in other classes you teach, tick them under <strong>Post to other classes</strong>. Each class gets its own lesson plan, without the files.",
+          "Select <strong>Add files</strong> to upload up to five files of 10 MB each: PDF, pictures, Word, Excel, PowerPoint or plain text. Each shows a picture or icon and its progress while it uploads.",
+          "Select <strong>Save and post</strong>, or <strong>Save draft</strong> to keep working later. If something is missing, a message under that field says what to fix.",
+        ],
+        tip: "<strong>More options</strong> holds optional Objectives and a Homework line. A posted lesson plan needs a description, objectives or homework, so it says something. A draft needs only a title.",
+      },
+      {
+        title: "Where your lesson plans show",
+        images: [["lesson-plans-panel.webp", "The Lesson plans page in Class Tools."], ["lesson-plans-parent.webp", "What a parent sees: the lesson plans shared with them."]],
+        list: [
+          "<strong>On the agenda.</strong> A one-day lesson plan is a plain line on its day. A week or range lesson plan shows on each school day (Monday to Friday) it covers, as one line such as <em>Week of Mar 27 - Maths: Fractions</em>. Select the title to read it. Drafts never show there.",
+          "<strong>On the Lesson plans page.</strong> Select <strong>Lesson plans</strong> in Class Tools, or the button in the agenda's header. The table lists the topic, subject, when, status and who it is visible to (and, where your school inspects, whether it was reviewed). <strong>My plans</strong> lists yours, drafts too; <strong>This class</strong> lists the lesson plans your colleagues posted for the class (a subject teacher sees only their subjects' and the ones for no subject). Search by topic or subject, and use <strong>Filters</strong> for a subject or a status. It shows 20 to a page, with <strong>Rows per page</strong> and the page arrows. Select a row to read the lesson plan in a panel on the right, with <strong>Edit</strong>, <strong>Copy…</strong> and <strong>Delete</strong> where you may use them.",
+          "<strong>For parents and students</strong> only where your school has turned on <strong>Class settings › Share with › Lesson plans</strong>, you chose <strong>Yes</strong> for them, and the <strong>Visible from</strong> day has come. They then see a <strong>Lesson plans</strong> tile on the child's page or the student's home page: the topic, subject, days, homework, what will be taught and the files, for their own class and subjects. Never the objectives or any review.",
+        ],
+      },
+      {
+        title: "Change, copy or remove a lesson plan",
+        steps: [
+          "Select one of your lesson plans in the list and then <strong>Edit</strong>. Only you and your school's managers change a lesson plan.",
+          "Select <strong>Copy…</strong> to make a draft with the same words for another day (a week or range lesson plan keeps its kind), or for another class you teach (choose the class and the subject). Files are not copied.",
+          "To take a posted lesson plan off the agenda, edit it and select <strong>Move to drafts</strong>. A draft can be deleted. A lesson plan that an inspector has already reviewed is kept.",
+        ],
+      },
+      {
+        title: "Share a lesson plan with a test",
+        text: "When you set up a test's <strong>Resources</strong> (Assessment Questions), select <strong>Add a lesson plan</strong> and tap one of your posted lesson plans for that class and subject. It is added as a link to the lesson plan, not a copy, so later edits show. Remove it with <strong>Remove</strong>; the lesson plan stays. Parents and students then open it, read only, under <strong>Shared with</strong>: <strong>Parents</strong> (Documents on the child's page) or <strong>Students</strong> (beside the test), but only where the school shares lesson plans (<strong>Class settings › Share with › Lesson plans</strong>). If you move the lesson plan back to a draft or remove it, families see <em>No longer available</em>. They never see an inspector's comments.",
+      },
+      {
+        title: "When your school inspects lesson plans",
+        text: "If management turned on <strong>Inspect lesson plans</strong> for your class, the lesson plan says so. Posting sends it to the people who inspect. You see <strong>Waiting for review</strong>, then <strong>Reviewed</strong> or <strong>Needs changes</strong> on your lesson plan, you get an alert with the comment, and the comment stays on the lesson plan with who wrote it and when. Edit the lesson plan and save it to send it back for review. See <a href=\"/legal/user-documentation/inspect-lesson-notes\">Inspect lesson plans</a>.",
+      },
+    ],
+    faq: [
+      ["I don't see Lesson plans in Class Tools.", "Your school may not have lesson plans yet. When it does, the page is in Class Tools and its button is in the Agenda's header."],
+      ["Why can't I pick another subject?", "A subject teacher writes lesson plans for the subjects they teach. Ask a manager to add the subject to your classes on the staff form."],
+      ["Can another teacher read my draft?", "No. A draft is yours alone. Once posted, colleagues who can open the class read it, and so do the people who inspect."],
+      ["A file was refused.", "Only PDF, pictures, Word, Excel, PowerPoint and plain text are accepted, up to 10 MB each and five to a lesson plan. A file that says it is one kind but is another, or that carries macros or scripts, is refused by name. The rest of the lesson plan is saved."],
+      ["Can I copy a lesson plan to a class I don't teach?", "No. You can copy to the classes you teach, with the subjects you teach there."],
+    ],
+    related: ["class-page", "class-settings", "inspect-lesson-notes", "staff-calendar-and-tasks"],
+  },
+  {
+    slug: "inspect-lesson-notes",
+    title: "Inspect lesson plans",
+    topic: "Classroom & attendance",
+    order: 6,
+    summary: "Read every posted lesson plan of your school and mark it Reviewed or Needs changes, for the classes your school inspects.",
+    tags: ["inspect lesson plans", "review lesson plans", "lesson plan inspection", "head of school", "supervisor reviews", "needs changes", "reviewed", "inspection queue", "waiting for review", "inspect lesson plans permission"],
+    who: "Staff given <strong>Inspect Lesson Plans</strong>: the school's own account and managers when their permissions are saved with it, and anyone else a manager gives it to (a head of school or a supervisor, for example) on the staff form. Teachers and supervisors without it never see this page. The school's own sign-in account reads and reviews but cannot write.",
+    intro: "Lesson plans are written by teachers in their classes. For the classes your school chooses, every lesson plan a teacher posts waits for someone to look at it. The people who inspect read it and mark it <strong>Reviewed</strong> or <strong>Needs changes</strong>, with a comment the teacher sees.",
+    sections: [
+      {
+        title: "Choose which classes are inspected",
+        images: [["lesson-plan-inspect-setting-zoom.webp", "Inspect lesson plans, switched on for Grade 6."]],
+        steps: [
+          "Go to <strong>Management › Class &amp; notif. settings</strong>.",
+          "On a class's row, switch <strong>Inspect lesson plans</strong> on. Use <strong>All classes</strong> to set every class. It is off until you turn it on.",
+          "Lesson plans posted from then on wait for review and the people with <strong>Inspect Lesson Plans</strong> get an alert on the bell: <em>New lesson plan: subject, class, teacher</em>. Lesson plans posted before stay as they were.",
+        ],
+        note: "Only managers with <strong>Class Settings › Every Class</strong> turn this on or off. Teachers see the switch closed. With it off, you can still read every posted lesson plan, but nothing is queued, no one is alerted and there is no review status.",
+      },
+      {
+        title: "Give someone the permission",
+        text: "In <strong>Management › Users / Employees</strong>, open the person, select <strong>Edit</strong> and switch on <strong>Inspect Lesson Plans</strong> under <strong>Academics</strong>. It is a high-risk permission, so only a manager gives it. A person who isn't given it gets no Lesson plans item in Management.",
+      },
+      {
+        title: "Review the lesson plans",
+        images: [["lesson-plan-inspect.webp", "Read the lesson plan, choose Reviewed or Needs changes and leave a comment."]],
+        steps: [
+          "Open <strong>Management › Lesson plans</strong>. It lists every posted lesson plan of the school, newest first, with what waits at the top. A badge says how many are waiting.",
+          "Narrow the list with the search box, <strong>Class</strong>, <strong>Subject</strong>, <strong>Teacher</strong>, <strong>Status</strong> (Waiting for review, Reviewed, Needs changes or Not inspected) and the <strong>From</strong> and <strong>To</strong> days. Use <strong>Rows per page</strong> and the arrows under the list.",
+          "Select a lesson plan. It opens on the right, with its objectives, text, homework, files and any earlier reviews. <strong>Edit</strong> is there for its author and for managers.",
+          "Under <strong>Review this lesson plan</strong>, choose <strong>Reviewed</strong> or <strong>Needs changes</strong>, write a short <strong>Comment for the teacher</strong> (it is required) and select <strong>Save review</strong>.",
+        ],
+        note: "You can't review a lesson plan you wrote, only classes that are inspected can be reviewed, and a lesson plan that was edited after you opened it asks you to open it again so you review what it says now.",
+      },
+      {
+        title: "Write a lesson plan for any class",
+        steps: [
+          "In <strong>Management › Lesson plans</strong>, select <strong>+ Write a lesson plan</strong>.",
+          "Start with <strong>Class</strong>: a search box and a list. Managers and people with <strong>Inspect Lesson Plans</strong> can choose any class; everyone else only the classes they lead. The <strong>Subject</strong> list then shows that class's subjects.",
+          "The rest is the same form teachers use, with <strong>What will be taught (notes)</strong>, <strong>Applies to</strong>, <strong>Who sees it</strong> and files. It saves under your own name, and you can edit it later from the same page.",
+        ],
+        note: "A lesson plan you wrote in a class your school inspects can't be reviewed by you: someone else does. The school's own sign-in account can't write; sign in as yourself. Managers can also edit teachers' lesson plans in the same list; they stay the teacher's.",
+      },
+      {
+        title: "What the teacher sees",
+        text: "The teacher gets an alert with your comment. On the lesson plan they see the status and the review trail: who, when and what was said. If you chose <strong>Needs changes</strong>, they edit the lesson plan and save it, and it goes back to <strong>Waiting for review</strong> with a new alert to you. Earlier reviews stay on the lesson plan.",
+      },
+    ],
+    faq: [
+      ["Why don't I see Lesson plans in Management?", "You need the <strong>Inspect Lesson Plans</strong> permission, and your school needs lesson plans. A manager can give it to you on the staff form."],
+      ["Can I read a teacher's draft?", "No. Drafts are the teacher's own. You see posted lesson plans."],
+      ["Why can't I review a lesson plan?", "Its class isn't inspected right now, it is your own lesson plan, or the review form isn't shown for another reason that the page states."],
+      ["Who is alerted when a lesson plan is posted?", "Everyone who holds Inspect Lesson Plans, on the bell. No email is sent. The teacher who wrote it isn't alerted about their own lesson plan."],
+      ["Is the activity recorded?", "Yes. Writing, posting, copying, removing and every review go in the activity log, without the lesson plan's words."],
+    ],
+    related: ["write-a-lesson-note", "class-settings", "roles-and-permissions", "create-and-manage-employee-accounts-and-permissions"],
   },
 ];

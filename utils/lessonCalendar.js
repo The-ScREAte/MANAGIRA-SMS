@@ -165,11 +165,11 @@ async function tripItems(db, { organizationId, userId, start, end }) {
 
 // A class's lessons on one day or many, for the people in that class. Same days as a
 // teacher's: only inside the term, and never on a day the school marked closed.
-async function classLessonItems(db, { organizationId, classIds, start, end }) {
+async function classLessonItems(db, { organizationId, classIds, start, end, subjectIds = null }) {
   if (!organizationId || !classIds || !classIds.length || !start || !end) return [];
   const { rows } = await db.query(
     `SELECT e.entry_id, e.day_of_week, to_char(e.start_time, 'HH24:MI') AS start_time, to_char(e.end_time, 'HH24:MI') AS end_time,
-            e.custom_label, s.subject_name, c.class_id, c.class_name, t.term_id,
+            e.custom_label, e.subject_id, s.subject_name, c.class_id, c.class_name, t.term_id,
             to_char(t.start_date, 'YYYY-MM-DD') AS term_start, to_char(t.end_date, 'YYYY-MM-DD') AS term_end
        FROM class_schedule_entries e
        JOIN class_schedules cs ON cs.schedule_id = e.schedule_id
@@ -179,8 +179,9 @@ async function classLessonItems(db, { organizationId, classIds, start, end }) {
       WHERE cs.organization_id = $1 AND cs.class_id = ANY($4::int[])
         AND t.start_date IS NOT NULL AND t.end_date IS NOT NULL
         AND t.start_date < $3::date AND t.end_date >= $2::date
+        AND ($5::int[] IS NULL OR e.subject_id = ANY($5::int[]))
       ORDER BY e.start_time`,
-    [organizationId, start, end, classIds]
+    [organizationId, start, end, classIds, Array.isArray(subjectIds) ? subjectIds : null]
   );
   if (!rows.length) return [];
   const lastDay = addDays(end, -1);
@@ -200,10 +201,10 @@ async function classLessonItems(db, { organizationId, classIds, start, end }) {
     for (let day = from, n = 0; day <= to && n < MAX_DAYS; day = addDays(day, 1), n++) {
       const isoDay = new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
       if (isoDay !== Number(r.day_of_week) || closed.has(day)) continue;
-      items.push({ entryId: r.entry_id, classId: Number(r.class_id), date: day, startTime: r.start_time, endTime: r.end_time, title: r.subject_name || r.custom_label || "Lesson" });
+      items.push({ entryId: r.entry_id, classId: Number(r.class_id), subjectId: r.subject_id ? Number(r.subject_id) : null, date: day, startTime: r.start_time, endTime: r.end_time, title: r.subject_name || r.custom_label || "Lesson" });
     }
   });
   return items;
 }
 
-module.exports = { lessonItems, tripItems, classLessonItems };
+module.exports = { lessonItems, tripItems, classLessonItems, closedDays };

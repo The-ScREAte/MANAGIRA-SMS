@@ -1,0 +1,28 @@
+/* The refund window (public/js/financeRefund.js): the shared pop-up look (.dlg, public/css/dialogs.css) with
+   a few plain rows. It sits outside .fs, so it brings its own colours. */
+.rf-dialog { --rf-ink: #0f172a; --rf-muted: #64748b; --rf-line: #e6eaf0; --rf-brand: #0f766e; --rf-bad: #b91c1c; }
+.rf-dialog .rf-body { display: flex; flex-direction: column; gap: 12px; color: var(--rf-ink); font-size: 14px; }
+.rf-dialog .rf-body > * { flex-shrink: 0; }
+.rf-dialog .rf-who { margin: 0; line-height: 1.4; }
+.rf-dialog .rf-sums { border: 1px solid var(--rf-line); border-radius: 10px; }
+.rf-dialog .rf-sum { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; }
+.rf-dialog .rf-sum + .rf-sum { border-top: 1px solid var(--rf-line); }
+.rf-dialog .rf-sum span { color: var(--rf-muted); }
+.rf-dialog .rf-field { display: flex; flex-direction: column; gap: 4px; }
+.rf-dialog .rf-label { font-size: 12.5px; font-weight: 700; color: var(--rf-muted); }
+.rf-dialog .rf-hint { font-size: 12px; color: var(--rf-muted); }
+.rf-dialog input[type="number"], .rf-dialog input[type="text"], .rf-dialog input[type="password"], .rf-dialog select {
+  width: 100%; box-sizing: border-box; height: 38px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: var(--rf-ink); font: inherit;
+}
+.rf-dialog .rf-where { margin: 0; padding: 10px 12px; border-radius: 8px; background: #f1f5f9; color: #334155; font-size: 13px; line-height: 1.45; }
+.rf-dialog .rf-check { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.rf-dialog .rf-check input { width: 16px; height: 16px; }
+.rf-dialog .rf-error { margin: 0; color: var(--rf-bad); font-size: 13px; }
+.rf-dialog .rf-muted { margin: 0; color: var(--rf-muted); }
+.rf-dialog .rf-btn { cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: var(--rf-ink); }
+.rf-dialog .rf-btn.is-primary { background: var(--rf-brand); border-color: var(--rf-brand); color: #fff; }
+.rf-dialog .rf-btn[disabled] { opacity: .55; cursor: default; }
+html[data-appearance="dark"] .rf-dialog { --rf-ink: #e5e7eb; --rf-muted: #9aa5b1; --rf-line: #3a424c; }
+html[data-appearance="dark"] .rf-dialog .rf-where { background: rgba(255, 255, 255, .06); color: #cbd5e1; }
+html[data-appearance="dark"] .rf-dialog input, html[data-appearance="dark"] .rf-dialog select { background: #15191e; border-color: #3a424c; color: #e5e7eb; }
+html[data-appearance="dark"] .rf-dialog .rf-btn { background: transparent; border-color: #3a424c; color: #e5e7eb; }

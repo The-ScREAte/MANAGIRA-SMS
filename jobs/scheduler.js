@@ -95,6 +95,18 @@ if (shouldRunScheduler) {
     }
   });
 
+  // School stats over the years (utils/schoolTrends.js, feature school_trends): one small set of totals per school
+  // each night (this year's students, attendance by month and scores by class; a finished year is counted once and
+  // kept), so the page reads a few rows. Only schools that have the feature; nothing else reads these tables.
+  cron.schedule('20 3 * * *', 'school-stats-snapshot', async () => {
+    try {
+      const done = await require('../utils/schoolTrends').snapshotAll(require('../config/db'));
+      if (done.schools) console.log(`[SchoolStats] Kept the totals of ${done.schools} school(s).`);
+    } catch (error) {
+      console.error('[SchoolStats] Snapshot failed:', error.message);
+    }
+  });
+
   // Bus positions older than a month.
   cron.schedule('50 2 * * *', 'live-location-purge', async () => {
     try {
@@ -108,15 +120,35 @@ if (shouldRunScheduler) {
   });
 
   // Automatic payments (utils/paygira/autopay.js): once a day, each parent who has them on pays
-  // what is due, with their saved card. 14:00 UTC is the morning across the United States.
+  // what is due, with their saved card or bank account. 14:00 UTC is the morning across the United States.
   cron.schedule('0 14 * * *', 'paygira-autopay', async () => {
     try {
       const summary = await require('../utils/paygira/autopay').run(require('../config/db'));
-      if (summary.paid || summary.failed || summary.needsAction) {
-        console.log(`[Autopay] schools=${summary.schools} paid=${summary.paid} failed=${summary.failed} confirm=${summary.needsAction} amount=${summary.amount}`);
+      if (summary.paid || summary.started || summary.failed || summary.needsAction) {
+        console.log(`[Autopay] schools=${summary.schools} paid=${summary.paid} started=${summary.started} failed=${summary.failed} confirm=${summary.needsAction} amount=${summary.amount}`);
       }
     } catch (error) {
       console.error('[Autopay] run failed:', error.message);
+    }
+  });
+
+  // Refunds (utils/paygira/refunds.js): a refund whose answer from Stripe was lost is looked up again and finished.
+  cron.schedule('*/15 * * * *', 'paygira-refunds', async () => {
+    try {
+      const done = await require('../utils/paygira/refunds').reconcilePending(require('../config/db'));
+      if (done.settled || done.failed) console.log(`[Refunds] settled=${done.settled} failed=${done.failed}`);
+    } catch (error) {
+      console.error('[Refunds] check failed:', error.message);
+    }
+  });
+
+  // Late fees (utils/paygira/billOptions.js): once a day, a bill that is late_fee_after_days late gets its late fee, once.
+  cron.schedule('0 6 * * *', 'paygira-late-fees', async () => {
+    try {
+      const done = await require('../utils/paygira/billOptions').runLateFees(require('../config/db'));
+      if (done.applied) console.log(`[Late fees] schools=${done.schools} added=${done.applied}`);
+    } catch (error) {
+      console.error('[Late fees] run failed:', error.message);
     }
   });
 
@@ -190,6 +222,17 @@ if (shouldRunNotifications) {
       if (summary.runs) console.log(`[Custom forms] ${summary.runs} reminders`);
     } catch (error) {
       console.error('[Custom forms] Reminders failed:', error.message);
+    }
+  });
+
+  // Hourly: a form-approval step still waiting after its reminder days sends one reminder, and a step
+  // left half-started by a restart carries on (utils/formFlows.js, feature form_flows).
+  cron.schedule('40 * * * *', 'form-approval-reminders', async () => {
+    try {
+      const summary = await require('../utils/formFlows').runReminders(require('../config/db'));
+      if (summary.reminders || summary.resumed) console.log(`[Form approvals] ${summary.reminders} reminders, ${summary.resumed} resumed`);
+    } catch (error) {
+      console.error('[Form approvals] Reminders failed:', error.message);
     }
   });
 

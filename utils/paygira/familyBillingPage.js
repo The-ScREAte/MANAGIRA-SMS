@@ -62,6 +62,26 @@ async function forStudentLedger(db, organizationId, studentId) {
     out.paidBy = Object.fromEntries(rows.map((r) => [r.payment_id, r.name]));
   }
   if (autopay.isOn(organizationId)) out.autopay = await autopay.forStudent(db, organizationId, studentId);
+  // Installments a family asked for or was offered (feature paygira_installment_requests).
+  try {
+    const plans = require("./installmentPlans");
+    if (await plans.active(db, organizationId)) out.installments = (await plans.forStudent(db, organizationId, studentId)).filter((r) => r.status === "pending" || r.status === "offered");
+  } catch (_) { /* optional */ }
+  // Payments a parent started that Stripe hasn't settled (a bank debit takes days): not counted yet.
+  try {
+    const { rows } = await db.query(
+      `SELECT p.payment_intent_id, p.total_external_amount, p.stripe_method_type, p.last_error, p.updated_at, b.title AS bill_title,
+              TRIM(CONCAT_WS(' ', gp.first_name, gp.last_name)) AS parent
+         FROM finance_pending_stripe_payments p
+         LEFT JOIN finance_bills b ON b.bill_id = p.bill_id
+         LEFT JOIN guardian_profiles gp ON gp.guardian_id = p.guardian_id
+        WHERE p.organization_id = $1 AND p.student_id = $2 AND p.status = 'processing'
+          AND p.updated_at > NOW() - ($3 || ' days')::interval
+        ORDER BY p.updated_at DESC LIMIT 10`,
+      [organizationId, studentId, String(require("./bankPayments").ON_ITS_WAY_DAYS)]
+    );
+    out.onTheWay = rows.map((r) => ({ bill: r.bill_title || "Bill", amount: Number(r.total_external_amount), parent: r.parent || "", bank: r.stripe_method_type === "us_bank_account", verify: r.last_error === "verify_with_microdeposits", since: r.updated_at }));
+  } catch (_) { out.onTheWay = []; }
   return out;
 }
 

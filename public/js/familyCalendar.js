@@ -4,8 +4,9 @@
 (function () {
   'use strict';
 
-  var COLOR = { event: '#0f766e', activity: '#12883f', 'class': '#b45309', work: '#d92d20' };
-  var LABEL = { event: 'School event', activity: 'Activity', 'class': 'Class', work: 'Due' };
+  var COLOR = { event: '#0f766e', activity: '#12883f', 'class': '#b45309', work: '#d92d20', agenda: '#2563eb' };
+  var LABEL = { event: 'School event', activity: 'Activity', 'class': 'Class', work: 'Due', agenda: 'Agenda' };
+  var AGENDA_LABEL = { agenda: 'Agenda', lessonnote: 'Lesson plan', homework: 'Homework' };
   var APPS = [
     { key: 'google', name: 'Google Calendar', logo: '<img src="https://www.gstatic.com/images/branding/product/1x/calendar_2020q4_48dp.png" alt="" width="28" height="28">' },
     { key: 'outlook', name: 'Outlook', logo: '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="13" height="16" rx="2" fill="#0078d4"/><rect x="9" y="6" width="13" height="12" rx="2" fill="#28a8ea"/><circle cx="8.5" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.8"/></svg>' },
@@ -50,7 +51,7 @@
       return (item.studentIds || []).map(function (id) { var f = children.filter(function (c) { return c.id === id; })[0]; return f ? f.name : ''; }).filter(Boolean).join(', ');
     }
     function metaOf(item) {
-      return [LABEL[item.kind], item.startTime ? clock(item.startTime) + (item.endTime ? ' – ' + clock(item.endTime) : '') : '', item.location, nameFor(item)].filter(Boolean).join(' · ');
+      return [item.agenda ? (AGENDA_LABEL[item.agenda.type] || 'Agenda') : LABEL[item.kind], item.startTime ? clock(item.startTime) + (item.endTime ? ' – ' + clock(item.endTime) : '') : '', item.location, nameFor(item)].filter(Boolean).join(' · ');
     }
 
     function renderSide() {
@@ -177,12 +178,14 @@
       var rows = ['<div class="ws-peek__row"><i class="fa-regular fa-clock"></i><span>' + esc(when + (item.startTime ? ' · ' + clock(item.startTime) + (item.endTime ? ' – ' + clock(item.endTime) : '') : ' · All day')) + '</span></div>'];
       if (item.location) rows.push('<div class="ws-peek__row"><i class="fa-solid fa-location-dot"></i><span>' + esc(item.location) + '</span></div>');
       var who = nameFor(item);
+      if (item.agenda && item.agenda.subtitle) rows.push('<div class="ws-peek__row"><i class="fa-solid fa-book-open"></i><span>' + esc(item.agenda.subtitle) + '</span></div>');
       if (who) rows.push('<div class="ws-peek__row"><i class="fa-regular fa-user"></i><span>' + esc(who) + '</span></div>');
       if (item.details) rows.push('<div class="ws-peek__row"><i class="fa-solid fa-align-left"></i><span class="ws-peek__details">' + esc(item.details) + '</span></div>');
       sheet.innerHTML = '<div class="ws-peek__top"><span class="ws-peek__bar" style="--c:' + COLOR[item.kind] + '"></span>'
-        + '<div style="flex:1;min-width:0;"><div class="ws-peek__kind">' + esc(LABEL[item.kind] || '') + '</div><h3 class="ws-peek__title">' + esc(item.title) + '</h3></div>'
+        + '<div style="flex:1;min-width:0;"><div class="ws-peek__kind">' + esc(item.agenda ? (AGENDA_LABEL[item.agenda.type] || 'Agenda') : (LABEL[item.kind] || '')) + '</div><h3 class="ws-peek__title">' + esc(item.title) + '</h3></div>'
         + '<button type="button" class="ws-close" data-peek-close aria-label="Close">\u00d7</button></div>'
         + '<div class="ws-peek__rows">' + rows.join('') + '</div>'
+        + (item.agenda ? '<div class="ws-peek__actions">' + agendaActions(item) + '</div>' : '')
         + (item.link ? '<div class="ws-peek__actions"><a class="ws-btn ws-btn--primary"' + (String(item.link).charAt(0) === '/' ? '' : ' data-no-spa') + ' href="' + esc(item.link) + '">Open</a></div>' : '');
       sheet.hidden = false;
       if (anchor) {
@@ -195,6 +198,35 @@
         sheet.style.top = Math.round(Math.max(12, top)) + 'px';
       }
       sheet.querySelector('[data-peek-close]').addEventListener('click', hidePeek);
+      var tickBtn = sheet.querySelector('[data-agenda-tick]');
+      if (tickBtn) tickBtn.addEventListener('click', function () { tickAgenda(item, tickBtn); });
+    }
+    // A to-do on the agenda: Mark done / Done. The student's tick is their own; a parent ticks for the child named on the card.
+    function agendaActions(item) {
+      var a = item.agenda;
+      var open = '<a class="ws-btn" href="' + (base === '/student/calendar' ? '/student/agenda' : '/guardian/child/agenda?studentId=' + esc((item.studentIds || [])[0] || '')) + '">Open agenda</a>';
+      if (!a.todo) return open;
+      if (!a.canTick) return open + '<span class="ws-peek__details">' + (a.done ? 'Done' : '') + '</span>';
+      var label = a.done ? 'Done' : 'Mark done';
+      var disabled = a.done && !a.canUntick ? ' disabled title="Only the person who ticked this can undo it"' : '';
+      return open + '<button type="button" class="ws-btn ws-btn--primary" data-agenda-tick aria-pressed="' + (a.done ? 'true' : 'false') + '"' + disabled + '>' + label + '</button>';
+    }
+    function tickAgenda(item, button) {
+      var a = item.agenda;
+      var want = !a.done;
+      var url = base === '/student/calendar' ? '/student/agenda/tick' : '/guardian/child/agenda/tick?studentId=' + encodeURIComponent((item.studentIds || [])[0] || '');
+      button.disabled = true;
+      fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ key: a.tickKey, done: want }) })
+        .then(function (r) { return r.json().catch(function () { return null; }).then(function (d) { if (!r.ok || !d || d.success === false) throw new Error((d && (d.error || d.message)) || 'That could not be saved. Try again.'); return d; }); })
+        .then(function () {
+          a.done = want;
+          a.canUntick = true;
+          kept = {};
+          button.disabled = false;
+          button.textContent = want ? 'Done' : 'Mark done';
+          button.setAttribute('aria-pressed', want ? 'true' : 'false');
+        })
+        .catch(function (error) { button.disabled = false; window.alert(error.message); });
     }
     document.addEventListener('mousedown', function (e) { if (sheet && !sheet.hidden && !sheet.contains(e.target) && !e.target.closest('.fc-event, [data-up], [data-day-ev]')) hidePeek(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hidePeek(); });

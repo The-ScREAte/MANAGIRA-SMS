@@ -111,6 +111,47 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
     res.json(out);
   });
 
+  // Refunds (feature paygira_refunds, utils/paygira/refunds.js): the window asks what can be refunded, then
+  // the person's own password confirms it. Who may: whoever may correct payments.
+  const refunds = () => require("../../utils/paygira/refunds");
+  const refundOn = async (req, res) => {
+    if (await refunds().active(db, orgOf(req))) return true;
+    res.status(404).json({ success: false, message: "Refunds aren't available yet." });
+    return false;
+  };
+  router.get("/finance/payments/:id/refund-info.json", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_DELETE_PAYMENTS), async (req, res) => {
+    try {
+      if (!(await refundOn(req, res))) return;
+      const info = await refunds().info(db, orgOf(req), Number(req.params.id) || 0);
+      res.set("Cache-Control", "no-store").json({ success: true, ...info, reasons: refunds().REASONS });
+    } catch (e) {
+      if (e && e.name === "RefundError") return res.status(e.status || 400).json({ success: false, message: e.message });
+      console.error("[Finance] refund info", e);
+      res.status(500).json({ success: false, message: "That didn't load. Try again." });
+    }
+  });
+  router.post("/finance/payments/:id/refund.json", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_DELETE_PAYMENTS), async (req, res) => {
+    try {
+      if (!(await refundOn(req, res))) return;
+      const body = req.body || {};
+      const who = await require("../../utils/confirmOwnPassword").confirmOwnPassword(req, body.password, { purpose: "refund a payment" });
+      const out = await refunds().refund(db, {
+        organizationId: orgOf(req),
+        paymentId: Number(req.params.id) || 0,
+        amount: body.amount,
+        reason: body.reason,
+        notify: body.notify !== false && String(body.notify) !== "false" && String(body.notify) !== "0",
+        by: { userId: who.userId, name: who.name, role: who.role, ip: req.ip },
+      });
+      try { fin()._internal.invalidateFinanceCache(orgOf(req)); } catch (_) { /* cache only */ }
+      res.json({ success: out.ok, status: out.status, message: out.message, refundId: out.refund && out.refund.refund_id });
+    } catch (e) {
+      if (e && (e.name === "RefundError" || e.status)) return res.status(e.status || 400).json({ success: false, message: e.message });
+      console.error("[Finance] refund", e);
+      res.status(500).json({ success: false, message: "The refund didn't go through. Check the payment before trying again." });
+    }
+  });
+
   router.post("/finance/payments/:id/delete.json", isAuthenticated, paygiraPage(PERMISSIONS.PAYGIRA_DELETE_PAYMENTS), async (req, res) => {
     const out = await page.run(fin().paymentDeletePost, req);
     res.status(out.success ? 200 : 400).json(out);

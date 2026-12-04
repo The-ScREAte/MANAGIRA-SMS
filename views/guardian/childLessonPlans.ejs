@@ -1,0 +1,9 @@
+<%# A child's Lesson plans page for parents: every plan the teacher shared, grouped by week (controllers/familyLessonPlansController.js). %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<div class="ph">
+  <%- include('../partials/flash') %>
+  <%- include('../partials/portalHead', { title: 'Lesson plans', icon: 'lessonNotes', sub: label ? 'What ' + label + '’s teachers have planned' : 'What the teachers have planned', back: { href: home, label: label || 'My child' } }) %>
+  <%- include('../partials/familyLessonPlansList', { listUrl, planBase, query }) %>
+</div>

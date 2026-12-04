@@ -1,0 +1,10 @@
+<%# A lesson plan the teacher shared with the students as a resource of a test, read only (studentController.testingRoomLessonNoteGet).
+    Opened in the test's resource pane (embed) or on its own. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<div class="ph">
+  <%- include('../partials/flash') %>
+  <%- include('../partials/portalHead', { title: note.gone ? 'Lesson plan' : note.title, icon: 'lessonNotes', sub: 'Shared by your teacher', back: { href: back, label: 'Back' } }) %>
+  <%- include('../partials/familyLessonNote', { note, fileBase, q: 'v=1' }) %>
+</div>

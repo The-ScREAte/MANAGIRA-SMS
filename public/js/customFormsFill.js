@@ -14,6 +14,15 @@
   if (!R) return;
   var icon = R.icon;
   var esc = R.esc;
+  // Form approvals (feature form_flows) draw with public/js/formFlow.js, loaded the first time one is needed.
+  var FLOW_SRC = (document.currentScript && document.currentScript.src || '').replace(/\/customFormsFill\.js/, '/formFlow.js');
+  function withFlow(fn) {
+    if (window.ManagiraFormFlow) return fn(window.ManagiraFormFlow);
+    var tag = document.createElement('script');
+    tag.src = FLOW_SRC || '/js/formFlow.js';
+    tag.onload = function () { if (window.ManagiraFormFlow) fn(window.ManagiraFormFlow); };
+    document.head.appendChild(tag);
+  }
   var PLACE = { staff: 'Classroom', parent: 'Parents fill in', student: 'Students fill in', driver: 'Drivers fill in' };
   var PAGE = 60; // students drawn at a time, however big the school
 
@@ -453,7 +462,27 @@
       var kind = en.savedByType === 'parent' ? ' (parent)' : en.savedByType === 'student' ? ' (student)' : en.savedByType === 'driver' ? ' (driver)' : '';
       return '<div class="cf-entry"><div class="cf-entry__head"><strong>' + esc(when(en.updatedAt || en.createdAt)) + '</strong><span>' + esc((en.savedBy || '') + kind) + '</span><span class="cf-spacer"></span>'
         + (canEdit ? '<button type="button" class="cf-btn cf-btn--sm" data-edit="' + en.id + '">Edit</button><button type="button" class="cf-btn cf-btn--sm cf-btn--ghost cf-btn--danger" data-delete="' + en.id + '" aria-label="Delete">' + icon('trash', 14) + '</button>' : '')
-        + '</div><div class="cf-entry__body" data-view="' + en.id + '"></div></div>';
+        + '</div><div data-flow="' + en.id + '"></div><div class="cf-entry__body" data-view="' + en.id + '"></div></div>';
+    }
+    // Where an answer's approval steps have got to (feature form_flows), with the trail; someone who builds
+    // forms can also move a stuck step.
+    function drawFlows(body, entries) {
+      var any = entries.filter(function (en) { return en.flow; });
+      if (!any.length) return;
+      withFlow(function (F) {
+        any.forEach(function (en) {
+          var holder = body.querySelector('[data-flow="' + en.id + '"]');
+          if (!holder) return;
+          holder.textContent = '';
+          holder.appendChild(F.status(en.flow, {
+            owner: Boolean(drawer && drawer.data && drawer.data.flowOwner), people: (drawer && drawer.data && drawer.data.flowPeople) || [],
+            onChange: function () {
+              if (!drawer) return;
+              api(withTerm(base + '/' + drawer.section.id + '/student/' + drawer.studentId)).then(function (res) { drawer.data = res; drawStudent(); refreshRow(); }).catch(function () {});
+            }
+          }));
+        });
+      });
     }
     function drawStudent() {
       var s = drawer.section;
@@ -478,16 +507,20 @@
           body.innerHTML = '<div class="cf-blank"><strong>Nothing yet</strong></div>';
           return;
         }
-        body.innerHTML = (d.locked ? '<div class="cf-note" style="margin:0 0 12px">' + icon('lock', 16) + '<span>Locked</span></div>' : '') + entryCard(entry, false);
+        body.innerHTML = (d.locked && !entry.flow ? '<div class="cf-note" style="margin:0 0 12px">' + icon('lock', 16) + '<span>Locked</span></div>' : '') + entryCard(entry, false);
         R.view(body.querySelector('[data-view]'), s, entry.data);
+        drawFlows(body, [entry]);
         return;
       }
+      // An answer waiting for approval, or approved, can't be changed by the person who sent it (builders can).
+      var mayChange = function (en) { return editable && (!en.flow || !en.flow.locks || d.flowOwner); };
       body.innerHTML = (editable ? '<button type="button" class="cf-btn cf-btn--primary" data-add style="margin-bottom:14px">' + icon('plus', 15) + 'Add</button>' : '')
-        + (entries.length ? entries.map(function (en) { return entryCard(en, editable); }).join('') : '<div class="cf-blank"><strong>No entries</strong></div>');
+        + (entries.length ? entries.map(function (en) { return entryCard(en, mayChange(en)); }).join('') : '<div class="cf-blank"><strong>No entries</strong></div>');
       Array.prototype.forEach.call(body.querySelectorAll('[data-view]'), function (v) {
         var en = entries.filter(function (x) { return String(x.id) === v.getAttribute('data-view'); })[0];
         R.view(v, s, en.data);
       });
+      drawFlows(body, entries);
       body.onclick = async function (e) {
         if (e.target.closest('[data-add]')) return editEntry(null);
         var ed = e.target.closest('[data-edit]');
@@ -532,8 +565,8 @@
         btn.textContent = 'Saving…';
         api(base + '/' + s.id + '/student/' + drawer.studentId, { entryId: entry ? entry.id : null, values: drawer.form.values(), termId: termId || undefined }).then(function (res) {
           var list = drawer.data.entries.filter(function (x) { return !entry || x.id !== entry.id; });
-          drawer.data.entries = [Object.assign({ savedBy: 'You', savedByType: 'staff' }, res.entry)].concat(list);
-          toast(s.once ? 'Submitted.' : 'Saved.');
+          drawer.data.entries = [Object.assign({ savedBy: 'You', savedByType: 'staff', flow: res.flow || null }, res.entry)].concat(list);
+          toast(res.notice || (s.once ? 'Submitted.' : 'Saved.'));
           refreshRow();
           if (s.multiple) drawStudent();
           else closeDrawer();
@@ -580,6 +613,12 @@
       // A fresh box each time, so showing another form leaves nothing of the last one behind.
       var box = document.createElement('div');
       el.innerHTML = '';
+      // What is waiting for this person to approve or acknowledge (feature form_flows): the classroom's Forms tab.
+      if (res.flows && base === '/common/forms' && !el.hasAttribute('data-only')) {
+        var asked = document.createElement('div');
+        el.appendChild(asked);
+        withFlow(function (F) { F.list(asked, { audience: 'staff' }); });
+      }
       el.appendChild(box);
       mount(box, { base: base, classId: classId, termId: term, sections: sections, emptyText: el.getAttribute('data-empty') || '', selected: { section: Number(params.get('section')) || null, student: Number(params.get('student')) || null } });
     }).catch(function (err) { el.innerHTML = '<div class="cf-blank">' + esc(err.message) + '</div>'; });

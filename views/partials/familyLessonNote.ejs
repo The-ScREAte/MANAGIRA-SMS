@@ -1,0 +1,35 @@
+<%# A lesson plan a teacher shared as a resource, read only, for a parent or a student (feature lesson_notes, utils/lessonNoteResources.js
+    familyNote). Locals: note ({ gone } or the note's words), fileBase (the route that opens a file of this note), q (the query string
+    those links carry). A reviewer's comment and the inspection status never get here. The note's formatted text was cleaned when it
+    was saved and is cleaned again when read; everything else is printed as text. Styles: public/css/lessonNotes.css. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/lessonNotes.css') %>" />
+<% if (note.gone) { %>
+<section class="ph-card ln-fam">
+  <% if (note.soon) { %><h2>Not available yet</h2><p class="ln-text">The teacher will share this lesson plan later, so there is nothing to open yet.</p>
+  <% } else { %><h2>No longer available</h2><p class="ln-text">The teacher has taken this lesson plan away, so there is nothing to open.</p><% } %>
+</section>
+<% } else { %>
+<section class="ph-card ln-fam">
+  <div class="ln-meta">
+    <span><%= note.span && note.span !== 'day' ? note.rangeLabel : new Date(note.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) %></span>
+    <span><%= note.subject || 'Lesson plan' %></span>
+  </div>
+  <% if (note.bodyHtml) { %><div class="ln-sec"><h3 class="ln-sec__title">What was taught</h3><div class="ln-rich"><%- note.bodyHtml %></div></div><% } %>
+  <% if (note.homework) { %><div class="ln-sec"><h3 class="ln-sec__title">Homework and resources</h3><p class="ln-text"><%= note.homework %></p></div><% } %>
+  <% if (!note.bodyHtml && !note.homework) { %><p class="ln-text">There is nothing here beyond the title.</p><% } %>
+  <% if (note.files.length) { %>
+  <div class="ln-sec">
+    <h3 class="ln-sec__title">Files</h3>
+    <div class="ln-files">
+      <% note.files.forEach((file) => { %>
+      <a class="ln-file" href="<%= fileBase %>/<%= file.id %>?<%= q %>" target="_blank" rel="noopener" data-no-spa>
+        <span class="ln-file__icon"><%- navIcon('docs', { size: 16 }) %></span>
+        <span class="ln-file__name"><%= file.name %></span>
+        <span class="ln-file__size"><%= file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB' %></span>
+      </a>
+      <% }) %>
+    </div>
+  </div>
+  <% } %>
+</section>
+<% } %>

@@ -20,7 +20,7 @@ let fx; // { yearId, termId, nextTermId, classA, classB, students: [..] }
 
 async function build(db) {
   const o = (await db.query(
-    `INSERT INTO organizations (organization_name, organization_address, proof_of_existence_1, email) VALUES ('ZE placements test', 'x', 'x', $1) RETURNING organization_id`,
+    `INSERT INTO organizations (organization_name, organization_address, proof_of_existence_1, email, password) VALUES ('ZE placements test', 'x', 'x', $1, 'x') RETURNING organization_id`,
     [`ze-placements-${Date.now()}@example.invalid`])).rows[0].organization_id;
   const yearId = (await db.query(`INSERT INTO school_years (year_label, current, organization_id) VALUES ('ZE year', TRUE, $1) RETURNING id`, [o])).rows[0].id;
   const term = async (name, from, to, current) => (await db.query(

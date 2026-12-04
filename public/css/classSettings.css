@@ -220,7 +220,7 @@ label.cset-row__label { cursor: pointer; }
 .cset-crow__name { flex: 1; min-width: 0; display: grid; }
 .cset-crow__name strong { font-size: 14px; font-weight: 500; }
 .cset-crow__name small { color: var(--cs-muted); font-size: 12px; }
-.cset-hcell { display: flex; flex: none; align-items: center; gap: 10px; width: 200px; }
+.cset-hcell { display: flex; flex: none; align-items: center; gap: 10px; width: 128px; } /* five class switches (with Discussions and Inspect lesson plans) still leave the class name room */
 .cset-hcell__label { flex: 1; margin: 0; font-size: 13px; font-weight: 500; color: var(--cs-muted); cursor: pointer; }
 .cset-crow__toggle { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: 0 0 0 6px; padding: 0; border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface); color: var(--cs-muted); cursor: pointer; }
 .cset-crow__toggle:hover { border-color: var(--cs-brand); color: var(--cs-brand); }
@@ -301,3 +301,15 @@ label.cset-row__label { cursor: pointer; }
 
 /* Attendance and Lunch rows follow the class's own switch for them (public/js/classSettings.js). */
 .cset [data-cs-needs][hidden], .cset-page [data-cs-needs][hidden] { display: none !important; }
+
+/* Class rows: the switches are named once, in the column headings, so every row lines up. */
+.cset-colheads { display: none; }
+@media (min-width: 901px) {
+  .cset-colheads { display: flex; align-items: flex-end; gap: 12px; padding: 8px 20px; border-top: 1px solid var(--cs-line); background: var(--cs-soft); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--cs-muted); }
+  .cset-colheads__name { flex: 1; min-width: 0; }
+  .cset-colheads .cset-hcell { align-items: flex-end; line-height: 1.25; }
+  .cset-colheads .cset-hcell__label { color: var(--cs-muted); font-size: 11.5px; font-weight: 700; cursor: default; }
+  .cset-colheads__end { flex: none; width: 36px; }
+  .cset-crow__head .cset-hcell__label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; flex: none; }
+  .cset-crow__head .cset-hcell { gap: 8px; }
+}

@@ -31,8 +31,9 @@ const PAGES = [
 
   // Management
   { label: "School years & terms", group: "School", url: management("school-year", "/common/manageRecords", "School years & terms"), words: "terms semester academic year register", show: (a) => a.management.schoolYears },
-  { label: "Classes & subjects", group: "School", url: management("graduation", "/common/manageClassSubjectAndGradYr", "Classes & subjects"), words: "grades add class add subject grad year", show: (a) => a.management.classes },
+  { label: "Classes & subjects / courses", group: "School", url: management("graduation", "/common/manageClassSubjectAndGradYr", "Classes & subjects / courses"), words: "grades add class add subject course courses grad year", show: (a) => a.management.classes },
   { label: "Class & notif. settings", group: "School", url: management("class-settings", "/common/class-settings", "Class & notif. settings"), words: "share with parents lunch attendance calendar weekly briefing email", show: (a, on) => a.management.classSettings && on("class_settings") },
+  { label: "Lesson plans", group: "Teaching", url: management("lesson-notes", "/common/lesson-notes/manage", "Lesson plans"), words: "lesson note notes inspect review teachers lessons taught objectives homework plans", show: (a, on) => a.management.lessonNotes && on("lesson_notes") },
   { label: "Enrollment", group: "School", url: management("enrollment", "/enrollment/manageEnrollment", "Enrollment"), words: "term roster put students in classes", show: (a) => a.management.enrollment },
   { label: "Promotion", group: "School", url: management("promotion", "/promotion/apply", "Promotion"), words: "next grade repeat promote students", show: (a) => a.management.promotion },
   { label: "Assessments", group: "Teaching", url: management("assessment-scores", "/common/manageAssessment", "Assessments"), words: "scores tests exams grades gradebook", show: (a) => a.management.assessments },
@@ -86,8 +87,14 @@ function paygiraPages(access) {
 }
 
 // A teacher's or supervisor's own classes, each a page: the class opens in its workspace.
-function classPages(classes) {
-  return (classes || []).slice(0, 60).map((c) => ({ label: String(c.name || `Class ${c.id}`), group: "Your classes", url: `/common/classDashboard/${Number(c.id)}`, words: "class workspace students" }));
+function classPages(classes, on) {
+  const list = (classes || []).slice(0, 60);
+  const pages = list.map((c) => ({ label: String(c.name || `Class ${c.id}`), group: "Your classes", url: `/common/classDashboard/${Number(c.id)}`, words: "class workspace students" }));
+  // The classroom's Lesson plans page (feature lesson_notes), one per class they lead: written and read there.
+  if (on("lesson_notes")) {
+    list.slice(0, 20).forEach((c) => pages.push({ label: `Lesson plans: ${String(c.name || `Class ${c.id}`)}`, group: "Your classes", url: `/common/classDashboard/${Number(c.id)}/lesson-plans`, words: "lesson plans plan notes teach homework objectives write" }));
+  }
+  return pages;
 }
 
 // ctx: { driver, perms (array of held permission keys), classes ([{id, name}]), twoStep }
@@ -98,7 +105,7 @@ function pagesFor(access, on, ctx = {}) {
   const list = PAGES.filter((page) => {
     try { return Boolean(page.show(access, safeOn, full)); } catch (error) { return false; }
   });
-  const out = list.concat(classPages(ctx.classes), paygiraPages(access));
+  const out = list.concat(classPages(ctx.classes, safeOn), paygiraPages(access));
   // One entry per address, so a page two rules reach is listed once.
   const seen = new Set();
   return out.filter((page) => (seen.has(page.url) ? false : (seen.add(page.url), true)))

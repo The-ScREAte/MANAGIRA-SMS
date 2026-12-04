@@ -31,6 +31,7 @@
 
   var canRecord = root.getAttribute('data-can-record') === '1';
   var canRemove = root.getAttribute('data-can-remove') === '1';
+  var canRefund = root.getAttribute('data-can-refund') === '1';
   var $ = function (id) { return document.getElementById(id); };
   // Pages strip <footer> tags, so the panel's button bar is a div.
   function footOf(panel, id) {
@@ -66,15 +67,27 @@
       body.innerHTML = '<tr><td colspan="6"><p class="fs-empty">' + (filtered ? 'No payment matches.' : 'No payments yet. They show here as families pay or you record them.') + '</p></td></tr>';
     } else {
       body.innerHTML = data.rows.map(function (r) {
-        var who = '<b>' + esc(r.student) + '</b>' + (r.payer ? '<small>Paid by ' + esc(r.payer) + '</small>' : '') + (r.reference ? '<small>Ref ' + esc(r.reference) + '</small>' : '');
-        var amt = (r.is_refund ? '−' : '') + FS.money(r.amount);
+        var who = '<b>' + esc(r.student) + '</b><small class="fp-sm-only">' + esc([r.bill_title, r.how].filter(Boolean).join(' · ')) + '</small>' + (r.payer ? '<small>Paid by ' + esc(r.payer) + '</small>' : '') + (r.reference ? '<small>' + (/^(pi|ch|py)_/.test(r.reference) ? 'Stripe ref ' : 'Ref ') + esc(r.reference) + '</small>' : '');
+        // A refund is a negative row, so its amount already carries the minus sign.
+        var amt = FS.money(r.amount);
         var acts = '<a class="fs-btn is-quiet" href="/account/settings/my-paygira/receipt/' + r.payment_id + '" target="_blank" rel="noopener">Receipt</a>';
-        if (canRemove) acts += '<button type="button" class="fs-btn is-quiet" data-del="' + r.payment_id + '" aria-label="Delete payment">Delete</button>';
-        return '<tr' + (r.is_refund ? ' class="is-refund"' : '') + '><td>' + esc(dateText(r.received_at)) + '</td><td class="fp-who">' + who + '</td><td>' + esc(r.bill_title || '') + '</td>' +
-          '<td>' + esc(r.how) + (r.is_refund ? ' <span class="fs-pill is-late">Refund</span>' : '') + '</td><td class="n' + (r.is_refund ? ' is-refund' : '') + '"><b data-fs-money>' + esc(amt) + '</b></td><td><div class="fp-act">' + acts + '</div></td></tr>';
+        // Where refunds are on, a payment Stripe took or one that has a refund is never deleted: it is refunded.
+        var deletable = canRemove && !r.is_refund && !(canRefund && (r.online || r.refunded > 0));
+        if (canRefund && !r.is_refund && r.refundable > 0.004) acts += '<button type="button" class="fs-btn is-quiet" data-refund="' + r.payment_id + '" aria-label="Refund payment">Refund</button>';
+        if (deletable) acts += '<button type="button" class="fs-btn is-quiet" data-del="' + r.payment_id + '" aria-label="Delete payment">Delete</button>';
+        var tag = r.is_refund ? ' <span class="fs-pill is-late">' + esc((r.reversal && r.reversal.label) || 'Refund') + '</span>'
+          : (r.refunded > 0.004 ? ' <span class="fs-pill is-part">' + (r.refundable > 0.004 ? 'Part refunded' : 'Refunded') + '</span>' : '');
+        var why = r.is_refund && r.reversal && r.reversal.reason ? '<small>' + esc(r.reversal.reason) + '</small>' : '';
+        return '<tr' + (r.is_refund ? ' class="is-refund"' : '') + '><td>' + esc(dateText(r.received_at)) + '</td><td class="fp-who">' + who + why + '</td><td>' + esc(r.bill_title || '') + '</td>' +
+          '<td>' + esc(r.how) + tag + '</td><td class="n' + (r.is_refund ? ' is-refund' : '') + '"><b data-fs-money>' + esc(amt) + '</b></td><td><div class="fp-act">' + acts + '</div></td></tr>';
       }).join('');
       body.querySelectorAll('[data-del]').forEach(function (b, i) {
         b.addEventListener('click', function () { openDelete(data.rows.filter(function (r) { return String(r.payment_id) === b.getAttribute('data-del'); })[0]); });
+      });
+      body.querySelectorAll('[data-refund]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (window.FSRefund) window.FSRefund.open(Number(b.getAttribute('data-refund')), { onDone: function () { load(); loadCollections(); } });
+        });
       });
     }
     if (pager) pager.show(data.total, state.page);
@@ -95,7 +108,10 @@
     if (!r) return;
     $('fpDetailTitle').textContent = 'Delete this payment?';
     $('fpDetailSub').textContent = r.student + ' · ' + FS.money(r.amount) + ' · ' + dateText(r.received_at);
-    $('fpDetailBody').innerHTML = '<p class="fp-conf-note">Use this for a payment recorded by mistake. The bill goes back to owing this amount.</p>' +
+    // Paid online through Stripe: deleting the record never gives the money back.
+    var online = /^(pi_|ch_)/.test(String(r.reference || ''));
+    $('fpDetailBody').innerHTML = '<p class="fp-conf-note">Use this for a payment recorded by mistake. The bill goes back to owing this amount. To give money back to a family, use Refund instead.</p>' +
+      (online ? '<p class="fs-flash is-bad">This was paid online through Stripe. Deleting it here does not return the money to the parent. Refund it in your Stripe account first, and delete it here only after that.</p>' : '') +
       '<div class="fs-field"><label for="fpDelNote">Why (optional)</label><input id="fpDelNote" maxlength="200" placeholder="e.g. Entered twice"></div>' +
       '<p class="fs-flash is-bad" id="fpDelErr" role="alert" hidden></p>';
     footOf($('fpDetail'), 'fpDetailFoot').innerHTML = '<button type="button" class="fs-btn" data-fs-close>Keep it</button><button type="button" class="fs-btn is-danger" id="fpDelGo">Delete payment</button>';
@@ -212,7 +228,7 @@
       $('fpBill').disabled = !bills.length;
       $('fpBillHint').textContent = bills.length ? '' : 'This student has no open bills.';
       if (bills.length) { $('fpAmount').value = Number(bills[0].owed).toFixed(2); }
-      $('fpPayer').innerHTML = '<option value="">Not saved</option>' + (d.parents || []).map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('');
+      $('fpPayer').innerHTML = '<option value="">Don’t say who paid</option>' + (d.parents || []).map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('');
     });
   }
   function resetRecord() {
@@ -220,7 +236,7 @@
     $('fpRecordForm').reset();
     $('fpStudent').hidden = false; $('fpStudentPicked').hidden = true; $('fpStudentList').hidden = true;
     $('fpBill').disabled = true; $('fpBill').innerHTML = '<option value="">Choose a student first</option>'; $('fpBillHint').textContent = '';
-    $('fpPayer').innerHTML = '<option value="">Not saved</option>';
+    $('fpPayer').innerHTML = '<option value="">Don’t say who paid</option>';
     $('fpRecordErr').hidden = true;
     $('fpDate').value = new Date().toISOString().slice(0, 10);
     $('fpDate').max = $('fpDate').value;
