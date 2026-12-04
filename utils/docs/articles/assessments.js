@@ -329,7 +329,7 @@ module.exports = [
         title: "Open the gradebook",
         steps: [
           ["Open the class, choose <strong>Gradebook</strong> in the Class Tools menu, then the subject. The number beside Gradebook is how many subjects you can open."],
-          ["The newest assessments are on the right, and the table opens scrolled to them.", "gradebook-main.webp", "The Social Studies gradebook."],
+          ["The newest assessments are on the right, and the table opens scrolled to them.", "gradebook-main.webp", "The English gradebook for Grade 6, with a Discussion column on the right."],
         ],
         list: [
           "<strong>+ Assessment</strong> adds a column. See " + link("create-a-test-or-assessment", "Create an assessment") + ".",
@@ -337,7 +337,7 @@ module.exports = [
           "<strong>Teachers</strong> shows who teaches this subject, and who is the main teacher.",
           "<strong>Save</strong> saves the scores you typed. <strong>Filters</strong> chooses what you see.",
         ],
-        images: [],
+        images: [["gradebook-legend-zoom.webp", "The key above the table: Posted, Ready to post, New online result and Suggested. Select one to see only those cells."]],
       },
       {
         title: "Read a column",
@@ -367,6 +367,15 @@ module.exports = [
           ["Gray", "Posted.", "The score."],
           ["Yellow", "Ready to post: you typed or changed it.", "The last posted score, or nothing if it is new."],
           ["Blue", "New online result: a student took the test.", "Nothing yet."],
+          ["Message icon", "A graded class discussion: the icon beside the score is filled with a count when the student has posted and quiet when not. A light, italic number in the box is the score their posts and replies suggest. It is not saved.", "Nothing."],
+        ],
+        subsections: [
+          { title: "The legend filters the sheet", list: [
+            "Under the toolbar, each dot in the legend is a button with a count (for example <strong>Ready to post 6</strong>). Select one to highlight those cells and dim the rest; select several, or <strong>Clear</strong>, to go back. Counts follow the columns and students you are showing.",
+            "<strong>Press ✓ Post to send new grades to families.</strong> The line beside the legend counts every grade waiting in the subject.",
+            "A column made from a graded discussion reads <em>Discussion · Weight 1</em> under its name, with the lock chip, a quiet <em>Discussion open</em> or <em>Discussion closed</em> (the discussion's own state, separate from the lock) and a small message icon, <strong>Open grading</strong>, that opens the full marking screen.",
+            "Select a student's message icon (or the empty part of their cell) to see that student's participation in a pop-up: their counts, the suggested score, the saved score and whether it is posted, and every post and reply with the post it answers, the time and the names of any files. <strong>Use suggested score</strong> fills the cell only; it is saved when you press <strong>Save</strong>. <strong>Open full grading screen</strong> goes on to the marking screen on that student. Press Esc or select outside to close. If the assessment is locked, the pop-up says so and Use suggested score is off. Typing in the score box still edits the score as usual.",
+          ] },
         ],
         note: "While any grade in a subject waits, families don't see the subject's totals (total, percentage and grade) either, so a total never includes a grade they can't see.",
       },
@@ -402,6 +411,10 @@ module.exports = [
         title: "What families see",
         text: "Parents see posted grades on their child's page, and students see them in their own portal. See " + link("parent-grades-and-report-cards", "Grades and report cards") + " for parents, " + link("parent-tests-and-results", "Tests and results") + " for online tests and " + link("student-results", "Results") + " for students.",
       },
+      {
+        title: "Graded class discussions",
+        text: "A class discussion can be an assessment on the gradebook. Its column shows like any other, and its grades wait for the ✓ the same way. Open <strong>Review Assessment</strong> to grade the students from their posts and replies. See " + "<a href=\"/legal/user-documentation/class-discussions\">Class discussions</a>.",
+      },
     ],
     faq: [
       ["I can't edit a score.", "The column says <strong>Closed</strong> and why: locked, turned off, not open yet, or past its due date. A manager can unlock or reopen it in Management › Assessments."],
@@ -410,7 +423,7 @@ module.exports = [
       ["Why is a subject missing from my Gradebook list?", "A teacher sees only the subjects they teach. Ask a manager to add you to the subject on your staff form."],
       ["What does the number on ✓ mean?", "How many grades in that column are waiting to be posted."],
     ],
-    related: ["create-a-test-or-assessment", "assessment-questions-and-online-tests", "review-and-mark-online-tests", "configure-dynamic-grading-and-remarks", "report-card"],
+    related: ["create-a-test-or-assessment", "assessment-questions-and-online-tests", "review-and-mark-online-tests", "configure-dynamic-grading-and-remarks", "report-card", "class-discussions"],
   },
 
   // ------------------------------------------------------------------ Grading scales and remarks

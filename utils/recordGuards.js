@@ -126,6 +126,7 @@ const SOURCES = {
     { table: "subject_term_students", column: "subject_id", label: ["pupil chosen for a term", "pupils chosen for a term"] },
     { table: "term_staff_history", column: "subject_id", label: ["teaching record", "teaching records"] },
     { table: "lesson_notes", column: "subject_id", label: ["lesson plan", "lesson plans"] },
+    { table: "class_discussion_grading", column: "subject_id", label: ["graded class discussion", "graded class discussions"] },
   ],
 };
 

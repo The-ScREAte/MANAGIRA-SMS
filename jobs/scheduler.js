@@ -81,6 +81,17 @@ if (shouldRunScheduler) {
     }
   });
 
+  // Files sent straight to storage for class discussions that no post ever used (utils/discussionUploads.js): removed after a day,
+  // a bounded batch each hour.
+  cron.schedule('15 * * * *', 'discussion-uploads-cleanup', async () => {
+    try {
+      const done = await require('../utils/discussionUploads').cleanup(require('../config/db'), { limit: 200 });
+      if (done.removed) console.log(`[Discussions] Removed ${done.removed} unused upload(s).`);
+    } catch (error) {
+      console.error('[Discussions] Upload clean-up failed:', error.message);
+    }
+  });
+
   // The staff history (utils/termStaff.js): brings each school's current-term log in line with who is
   // assigned today, for any change that didn't record itself. Nothing shown reads it.
   cron.schedule('40 1 * * *', 'term-staff-record', async () => {

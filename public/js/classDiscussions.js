@@ -10,7 +10,21 @@
   if (window.ManagiraDiscussions) return;
 
   var POLL_MS = 20000;
-  var ENDINGS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt'];
+  var ENDINGS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.mp4', '.m4v', '.mov', '.webm', '.ogv', '.mp3', '.m4a', '.wav', '.ogg', '.oga', '.weba', '.aac', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.csv', '.rtf'];
+  // The file helper (pictures made smaller, direct uploads) loads the first time someone adds a file.
+  var uploaderScript = document.currentScript && document.currentScript.src ? document.currentScript.src.replace('classDiscussions.js', 'discussionUploads.js') : '/js/discussionUploads.js';
+  var emojiScript = document.currentScript && document.currentScript.src ? document.currentScript.src.replace('classDiscussions.js', 'discussionEmoji.js') : '/js/discussionEmoji.js';
+  var uploaderReady = null;
+  function loadUploader() {
+    if (window.ManagiraDiscussionUploads) return Promise.resolve(window.ManagiraDiscussionUploads);
+    if (!uploaderReady) uploaderReady = new Promise(function (resolve, reject) {
+      var tag = document.createElement('script'); tag.src = uploaderScript; tag.async = true;
+      tag.onload = function () { resolve(window.ManagiraDiscussionUploads); };
+      tag.onerror = function () { uploaderReady = null; reject(new Error("Files couldn't be prepared right now. Reload the page and try again.")); };
+      document.head.appendChild(tag);
+    });
+    return uploaderReady;
+  }
   var IMAGE_ENDINGS = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
 
   var ICONS = {
@@ -32,7 +46,20 @@
     more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
     down: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
     alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
-    check: '<path d="M20 6 9 17l-5-5"/>'
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+    audio: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
+    userMinus: '<path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="M22 19h-6"/>',
+    userPlus: '<path d="M2 21a8 8 0 0 1 10.434-7.62"/><circle cx="10" cy="8" r="5"/><path d="M19 16v6"/><path d="M22 19h-6"/>',
+    unlock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+    undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    grade: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>'
   };
   function icon(name, size) {
     var s = size || 18;
@@ -89,6 +116,35 @@
     return (Math.round(bytes / 104857.6) / 10) + ' MB';
   }
   function extOf(name) { var m = /\.[A-Za-z0-9]+$/.exec(String(name || '')); return m ? m[0].toLowerCase() : ''; }
+  // Length as a person counts it: an emoji is one character, not two (JavaScript strings count UTF-16 units). The server counts the same way.
+  function chars(text) { var n = 0; for (var i = 0; i < text.length; i++) { var c = text.charCodeAt(i); if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) i++; n++; } return n; }
+  // The first `max` characters, never cutting an emoji in half.
+  function clipChars(text, max) {
+    if (text.length <= max) return text;
+    var n = 0, i = 0;
+    for (; i < text.length && n < max; i++) { var c = text.charCodeAt(i); if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) i++; n++; }
+    return text.slice(0, i);
+  }
+  var IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '');
+  // An icon button: the icon, its name for screen readers (kept as text so it is also what a test or a tooltip reads), a tooltip.
+  function iconAction(name, label, onclick, cls, extra) {
+    var b = h('button', Object.assign({ type: 'button', class: cls || 'cd-iconbtn', title: label, onclick: onclick }, extra || {}));
+    b.insertAdjacentHTML('afterbegin', icon(name, (extra && extra.iconSize) || 18));
+    b.appendChild(h('span', { class: 'cd-sr', text: label }));
+    return b;
+  }
+  // A small (i) beside a label: the help sits in a tooltip (hover, focus or tap) instead of a paragraph.
+  var tipOpen = null;
+  document.addEventListener('click', function (e) { if (tipOpen && !tipOpen.contains(e.target)) { tipOpen.classList.remove('is-open'); tipOpen = null; } });
+  function tip(text) {
+    var id = 'cd-tip-' + Math.random().toString(36).slice(2, 8);
+    var btn = h('button', { type: 'button', class: 'cd-tip', 'aria-label': 'More about this', 'aria-describedby': id });
+    btn.insertAdjacentHTML('afterbegin', icon('info', 14));
+    var wrap = h('span', { class: 'cd-tipwrap' }, [btn, h('span', { class: 'cd-tip__pop', role: 'tooltip', id: id, text: text })]);
+    btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var on = !wrap.classList.contains('is-open'); if (tipOpen) tipOpen.classList.remove('is-open'); wrap.classList.toggle('is-open', on); tipOpen = on ? wrap : null; });
+    wrap.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wrap.classList.contains('is-open')) { e.stopPropagation(); wrap.classList.remove('is-open'); tipOpen = null; btn.focus(); } });
+    return wrap;
+  }
 
   // Plain text with its links made clickable. Only http and https; never embedded, never HTML.
   var URL_RE = /\bhttps?:\/\/[^\s<>"']+/gi;
@@ -184,7 +240,19 @@
       setTimeout(function () { t.classList.add('is-out'); setTimeout(function () { t.remove(); }, 300); }, kind === 'error' ? 6000 : 3200);
     }
     function say(text) { el.status.textContent = text; }
-    function setView(v) { S.view = v; el.shell.setAttribute('data-view', v); }
+    // On a phone or tablet one pane shows at a time; the conversation takes the visible window (the keyboard included) under the app header.
+    var narrowMQ = window.matchMedia('(max-width: 860px)');
+    function fitView() {
+      if (!root.isConnected) return;
+      var vv = window.visualViewport;
+      if (vv && narrowMQ.matches) root.style.setProperty('--cd-vvh', Math.round(vv.height) + 'px'); else root.style.removeProperty('--cd-vvh');
+    }
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fitView);
+    window.addEventListener('resize', fitView);
+    function setView(v) {
+      S.view = v; el.shell.setAttribute('data-view', v); fitView();
+      if (v === 'conv' && narrowMQ.matches) requestAnimationFrame(function () { try { el.shell.scrollIntoView({ block: 'start' }); } catch (e) { /* older browsers keep the place */ } });
+    }
 
     /* ----- the list ----- */
     function drawListShell() {
@@ -195,7 +263,7 @@
       el.search.addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { S.q = el.search.value.trim(); loadList(); }, 250); });
       var head = h('div', { class: 'cd-list__head' }, [h('div', { class: 'cd-search' }, [h('span', { class: 'cd-search__icon', icon: 'search', iconSize: 16 }), el.search])]);
       if (staff) {
-        el.newBtn = h('button', { type: 'button', class: 'cd-btn cd-btn--primary', onclick: openCreate, hidden: !S.canCreate, icon: 'plus', iconSize: 16, 'aria-label': 'New discussion' }, ['New']);
+        el.newBtn = h('button', { type: 'button', class: 'cd-btn cd-btn--primary cd-new', onclick: openCreate, hidden: !S.canCreate, icon: 'plus', iconSize: 16, title: 'New discussion', 'aria-label': 'New discussion' }, [h('span', { class: 'cd-new__label', text: 'New' })]);
         head.appendChild(el.newBtn);
       }
       var tools = h('div', { class: 'cd-list__tools' });
@@ -217,17 +285,11 @@
     }
     function emptyList() {
       var searching = S.q || (staff && S.filter !== 'all');
-      var box = h('div', { class: 'cd-empty' }, [h('span', { class: 'cd-empty__icon', icon: 'chat', iconSize: 26 })]);
-      if (searching) {
-        box.appendChild(h('p', { class: 'cd-empty__title', text: 'No discussions match.' }));
-        box.appendChild(h('p', { class: 'cd-empty__text', text: 'Try different words or another filter.' }));
-      } else if (staff) {
-        box.appendChild(h('p', { class: 'cd-empty__title', text: 'No discussions yet. Start one for your class.' }));
-        box.appendChild(h('p', { class: 'cd-empty__text', text: 'Invite the whole class or a few students, and their parents if you like. Everyone invited can post, share pictures and files, and you can hide a post or close the discussion at any time.' }));
-        if (S.canCreate) box.appendChild(h('button', { type: 'button', class: 'cd-btn cd-btn--primary', onclick: openCreate, icon: 'plus', iconSize: 16 }, ['Start a discussion']));
-      } else {
+      var box = h('div', { class: 'cd-empty' }, [h('span', { class: 'cd-empty__icon', icon: 'chat', iconSize: 24 })]);
+      if (searching) box.appendChild(h('p', { class: 'cd-empty__title', text: 'No discussions match.' }));
+      else {
         box.appendChild(h('p', { class: 'cd-empty__title', text: 'No discussions yet.' }));
-        box.appendChild(h('p', { class: 'cd-empty__text', text: student ? 'When a teacher invites you to a discussion it shows here.' : 'When a teacher includes you in a discussion for your child’s class, it shows here.' }));
+        if (staff && S.canCreate) box.appendChild(h('button', { type: 'button', class: 'cd-btn cd-btn--primary', onclick: openCreate, icon: 'plus', iconSize: 16 }, ['Start a discussion']));
       }
       return box;
     }
@@ -237,10 +299,10 @@
       S.list.forEach(function (d) {
         var active = S.cur && S.cur.id === d.id;
         var meta = [];
-        if (d.status === 'closed') meta.push('Closed');
+        if (d.status === 'closed') meta.push(d.reopenedForMe ? 'Closed, reopened for you' : (d.reopenedCount ? 'Closed, reopened for ' + d.reopenedCount : 'Closed'));
         if (parent && d.forChildren && d.forChildren.length) meta.push('For ' + d.forChildren.join(', '));
         meta.push(d.postCount ? plural(d.postCount, 'post') : 'No posts yet');
-        meta.push(d.postCount ? 'last ' + ago(d.lastPostAt) : ago(d.createdAt));
+        meta.push(d.postCount ? ago(d.lastPostAt) : ago(d.createdAt));
         var badges = h('span', { class: 'cd-item__badges' });
         if (d.unread) badges.appendChild(h('span', { class: 'cd-badge', text: d.unread > 99 ? '99+' : String(d.unread), 'aria-label': plural(d.unread, 'new post') }));
         if (staff && d.openReports) badges.appendChild(h('span', { class: 'cd-pill cd-pill--warn', text: d.openReports + ' reported' }));
@@ -260,14 +322,14 @@
       return request('GET', listUrl({ q: S.q, status: staff && S.filter !== 'all' ? S.filter : '' })).then(function (res) {
         S.list = res.discussions || [];
         S.listLoaded = true;
-        if (staff) { S.canCreate = !!res.canCreate; if (el.newBtn) el.newBtn.hidden = !S.canCreate; }
+        if (staff) { S.canCreate = !!res.canCreate; S.visibilityOffered = res.visibilityReady !== false; if (el.newBtn) el.newBtn.hidden = !S.canCreate; }
         drawItems();
         say(plural(S.list.length, 'discussion') + '.');
         if (pending.open) { var id = pending.open; pending.open = 0; openDiscussion(id); }
         else if (!S.cur && window.matchMedia('(min-width: 861px)').matches && S.list.length && !S.autoOpened) { S.autoOpened = true; openDiscussion(S.list[0].id, true); }
       }).catch(function (err) {
         el.items.textContent = '';
-        var box = h('div', { class: 'cd-empty' }, [h('span', { class: 'cd-empty__icon', icon: 'alert', iconSize: 26 }), h('p', { class: 'cd-empty__title', text: err.code === 'off' ? 'Discussions are off for this class.' : "Discussions couldn't load." }), h('p', { class: 'cd-empty__text', text: err.message })]);
+        var box = h('div', { class: 'cd-empty' }, [h('span', { class: 'cd-empty__icon', icon: 'alert', iconSize: 24 }), h('p', { class: 'cd-empty__title', text: err.code === 'off' ? 'Discussions are off for this class.' : "Discussions couldn't load." }), err.code === 'off' ? null : h('p', { class: 'cd-empty__text', text: err.message })]);
         if (err.code !== 'off') box.appendChild(h('button', { type: 'button', class: 'cd-btn', onclick: function () { S.listLoaded = false; loadList(); }, text: 'Try again' }));
         el.items.appendChild(box);
       });
@@ -278,7 +340,7 @@
       stopPolling();
       S.cur = null;
       el.conv.textContent = '';
-      el.conv.appendChild(h('div', { class: 'cd-empty cd-empty--conv' }, [h('span', { class: 'cd-empty__icon', icon: 'chat', iconSize: 28 }), h('p', { class: 'cd-empty__title', text: 'Choose a discussion' }), h('p', { class: 'cd-empty__text', text: staff ? 'Pick one from the list, or start a new one.' : 'Pick one from the list to read and join in.' })]));
+      el.conv.appendChild(h('div', { class: 'cd-empty cd-empty--conv' }, [h('span', { class: 'cd-empty__icon', icon: 'chat', iconSize: 24 }), h('p', { class: 'cd-empty__title', text: 'Pick a discussion' })]));
     }
     function openDiscussion(id, quiet) {
       stopPolling();
@@ -297,6 +359,9 @@
         S.cur = res[0].discussion;
         S.attention = res[0].attention || null;
         S.posts = res[1].posts; S.more = res[1].more; S.since = res[1].now;
+        // What arrived since this person last read it is marked "New" (their own posts never are).
+        S.lastRead = typeof res[1].lastRead === 'number' ? res[1].lastRead : null; S.newShown = false;
+        if (S.lastRead !== null) S.posts.forEach(function (p) { p._new = !p.mine && p.id > S.lastRead; });
         S.newest = S.posts.length ? S.posts[S.posts.length - 1].id : 0;
         drawConv();
         scrollToEnd();
@@ -306,49 +371,95 @@
         if (row) { row.unread = 0; drawItems(); }
       }).catch(function (err) {
         el.conv.textContent = '';
-        el.conv.appendChild(h('div', { class: 'cd-empty cd-empty--conv' }, [h('span', { class: 'cd-empty__icon', icon: 'alert', iconSize: 28 }), h('p', { class: 'cd-empty__title', text: "That discussion isn't available." }), h('p', { class: 'cd-empty__text', text: err.message }), h('button', { type: 'button', class: 'cd-btn', onclick: function () { S.cur = null; setView('list'); loadList(); }, text: 'Back to the list' })]));
+        el.conv.appendChild(h('div', { class: 'cd-empty cd-empty--conv' }, [h('span', { class: 'cd-empty__icon', icon: 'alert', iconSize: 24 }), h('p', { class: 'cd-empty__title', text: "That discussion isn't available." }), h('p', { class: 'cd-empty__text', text: err.message }), h('button', { type: 'button', class: 'cd-btn', onclick: function () { S.cur = null; setView('list'); loadList(); }, text: 'Back to the list' })]));
         S.cur = null;
       });
+    }
+
+    // A small pop-up under a button: opens on press, closes on an outside press, Escape or a pick; arrow keys move between its items.
+    function popMenu(trigger, pop, wrapClass) {
+      var wrap = h('div', { class: wrapClass || 'cd-menu' });
+      var outside = function (e) { if (!wrap.contains(e.target)) closeMenu(); };
+      var closeMenu = function () { pop.hidden = true; trigger.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', outside, true); };
+      trigger.setAttribute('aria-haspopup', 'true'); trigger.setAttribute('aria-expanded', 'false');
+      trigger.addEventListener('click', function () {
+        var open = pop.hidden; pop.hidden = !open; trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) { document.addEventListener('click', outside, true); var first = pop.querySelector('button'); if (first) first.focus(); } else closeMenu();
+      });
+      pop.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); trigger.focus(); return; }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          var items = [].slice.call(pop.querySelectorAll('button')), at = items.indexOf(document.activeElement);
+          if (!items.length) return; e.preventDefault();
+          items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1) + items.length) % items.length].focus();
+        }
+      });
+      wrap.appendChild(trigger); wrap.appendChild(pop);
+      return { el: wrap, close: closeMenu };
+    }
+    function menuItem(pop, close, label, fn, danger) { pop.appendChild(h('button', { type: 'button', role: 'menuitem', class: 'cd-menu__item' + (danger ? ' is-danger' : ''), text: label, onclick: function () { close(); fn(); } })); }
+    // Reopen on a closed discussion: one press where there is nothing to choose, a small menu where a teacher can pick people.
+    function reopenControl(asButton) {
+      var d = S.cur, r = d.reopened || {};
+      var trigger = asButton ? h('button', { type: 'button', class: 'cd-btn cd-btn--sm', icon: 'unlock', iconSize: 15 }, ['Reopen']) : iconAction('unlock', 'Reopen discussion', null);
+      if (!r.canChoose && !r.count) { trigger.addEventListener('click', function () { act('status', { status: 'open' }, 'Discussion reopened for everyone.'); }); return trigger; }
+      var pop = h('div', { class: 'cd-menu__pop', role: 'menu', hidden: true });
+      var pm = popMenu(trigger, pop, 'cd-pop cd-pop--reopen');
+      menuItem(pop, pm.close, 'Reopen for everyone', function () { act('status', { status: 'open' }, 'Discussion reopened for everyone.'); });
+      if (r.canChoose) menuItem(pop, pm.close, 'Reopen for chosen people', openReopen);
+      if (r.count) menuItem(pop, pm.close, 'Close it again for everyone', function () { act('reopen', { clearAll: true }, 'Closed again for everyone.'); }, true);
+      return pm.el;
     }
 
     function drawConv() {
       var d = S.cur;
       el.conv.textContent = '';
-      var back = h('button', { type: 'button', class: 'cd-back', onclick: function () { stopPolling(); S.cur = null; setView('list'); loadList(); }, icon: 'back', iconSize: 18, 'aria-label': 'Back to discussions' }, ['Discussions']);
+      var back = iconAction('back', 'Back to discussions', function () { stopPolling(); S.cur = null; setView('list'); loadList(); }, 'cd-iconbtn cd-back');
       var tools = h('div', { class: 'cd-ch__tools' });
       if (staff && d.canModerate) {
-        tools.appendChild(h('button', { type: 'button', class: 'cd-btn cd-btn--sm', onclick: openMembers, icon: 'users', iconSize: 15 }, ['People']));
-        var menu = h('div', { class: 'cd-menu' });
+        if (d.grading) tools.appendChild(iconAction('grade', 'Grade students', function () { openGrading(S.cur.id); }));
+        tools.appendChild(iconAction('users', 'People', openMembers));
+        if (d.status === 'open') tools.appendChild(iconAction('lock', 'Close discussion', confirmClose));
+        else tools.appendChild(reopenControl(false));
+      }
+      // Details: who is in, who sees what, who opened it. Kept behind one small button so the header stays one line.
+      var sub = [];
+      sub.push(d.audience === 'class' ? 'Whole class' : 'Chosen students');
+      if (d.parentsJoin) sub.push('Parents included');
+      if (staff && d.visibility && d.visibility.studentsSee !== 'always') sub.push({ after_post: 'Classmates’ posts show after a student posts', after_grade: 'Classmates’ posts show after grades are posted', from_date: 'Classmates’ posts show from ' + (d.visibility.studentsSeeFrom ? new Date(d.visibility.studentsSeeFrom).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'a set time'), never: 'Students see only their own posts' }[d.visibility.studentsSee]);
+      if (staff && d.visibility && d.visibility.parentsSee === 'own_child' && d.parentsJoin) sub.push('Parents see only their child’s posts');
+      if (d.createdBy) sub.push('Opened by ' + d.createdBy);
+      if (d.status === 'closed' && d.closedBy && staff) sub.push('Closed by ' + d.closedBy);
+      var infoPop = h('div', { class: 'cd-menu__pop cd-info', hidden: true, role: 'group', 'aria-label': 'Details' }, [h('ul', {}, sub.map(function (t) { return h('li', { text: t }); }))]);
+      var infoBtn = iconAction('info', 'Details', null);
+      var info = popMenu(infoBtn, infoPop, 'cd-pop cd-pop--info');
+      infoBtn.setAttribute('aria-haspopup', 'true');
+      tools.appendChild(info.el);
+      if (staff && d.canModerate) {
         var trigger = h('button', { type: 'button', class: 'cd-iconbtn', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': 'More for this discussion', title: 'More' });
         trigger.insertAdjacentHTML('afterbegin', icon('more'));
         var pop = h('div', { class: 'cd-menu__pop', role: 'menu', hidden: true });
-        function item(label, fn, danger) { pop.appendChild(h('button', { type: 'button', role: 'menuitem', class: 'cd-menu__item' + (danger ? ' is-danger' : ''), text: label, onclick: function () { closeMenu(); fn(); } })); }
-        item('Edit details', openEdit);
-        item(d.pinned ? 'Unpin from the top' : 'Pin to the top', function () { act('pin', { pinned: !d.pinned }, d.pinned ? 'Unpinned.' : 'Pinned to the top.'); });
-        item(d.status === 'open' ? 'Close discussion' : 'Reopen discussion', function () { if (d.status === 'open') confirmClose(); else act('status', { status: 'open' }, 'Discussion reopened.'); }, d.status === 'open');
-        var closeMenu = function () { pop.hidden = true; trigger.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', outside, true); };
-        var outside = function (e) { if (!menu.contains(e.target)) closeMenu(); };
-        trigger.addEventListener('click', function () { var open = pop.hidden; pop.hidden = !open; trigger.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { document.addEventListener('click', outside, true); var first = pop.querySelector('button'); if (first) first.focus(); } else closeMenu(); });
-        pop.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); trigger.focus(); } });
-        menu.appendChild(trigger); menu.appendChild(pop);
-        tools.appendChild(menu);
+        var pm = popMenu(trigger, pop, 'cd-menu');
+        menuItem(pop, pm.close, 'Edit details', openEdit);
+        menuItem(pop, pm.close, d.pinned ? 'Unpin from the top' : 'Pin to the top', function () { act('pin', { pinned: !d.pinned }, d.pinned ? 'Unpinned.' : 'Pinned to the top.'); });
+        if (d.status === 'open') menuItem(pop, pm.close, 'Close discussion', confirmClose, true);
+        else {
+          menuItem(pop, pm.close, 'Reopen for everyone', function () { act('status', { status: 'open' }, 'Discussion reopened for everyone.'); });
+          if (d.reopened && d.reopened.canChoose) menuItem(pop, pm.close, 'Reopen for chosen people', openReopen);
+          if (d.reopened && d.reopened.count) menuItem(pop, pm.close, 'Close it again for everyone', function () { act('reopen', { clearAll: true }, 'Closed again for everyone.'); }, true);
+        }
+        tools.appendChild(pm.el);
       }
-      var sub = [];
-      if (d.audience === 'class') sub.push('Whole class');
-      if (staff && d.parentsJoin) sub.push('Parents included');
-      if (d.createdBy) sub.push('Opened by ' + d.createdBy);
       var head = h('header', { class: 'cd-ch' }, [
         back,
-        h('div', { class: 'cd-ch__row' }, [
-          h('div', { class: 'cd-ch__text' }, [
-            h('h2', { class: 'cd-ch__title' }, [h('span', { text: d.title }), d.status === 'closed' ? h('span', { class: 'cd-pill', text: 'Closed' }) : null, d.pinned ? h('span', { class: 'cd-pill cd-pill--soft', text: 'Pinned' }) : null]),
-            d.description ? h('p', { class: 'cd-ch__desc', text: d.description }) : null,
-            sub.length ? h('p', { class: 'cd-ch__meta', text: sub.join(' · ') }) : null
-          ]),
-          tools
-        ])
+        h('div', { class: 'cd-ch__text' }, [
+          h('h2', { class: 'cd-ch__title' }, [h('span', { class: 'cd-ch__name', text: d.title, title: d.title }), el.pills = h('span', { class: 'cd-ch__pills' })]),
+          d.description ? h('p', { class: 'cd-ch__desc', text: d.description, title: d.description }) : null
+        ]),
+        tools
       ]);
       el.conv.appendChild(head);
+      drawPills();
       el.banners = h('div', { class: 'cd-banners' });
       el.conv.appendChild(el.banners);
       drawBanners();
@@ -357,29 +468,121 @@
         S.stuck = el.thread.scrollHeight - el.thread.scrollTop - el.thread.clientHeight < 140;
         if (S.stuck && S.unseen) { S.unseen = 0; drawNewPill(); }
       }, { passive: true });
-      el.conv.appendChild(el.thread);
       el.pill = h('button', { type: 'button', class: 'cd-newpill', hidden: true, onclick: function () { scrollToEnd(true); }, icon: 'down', iconSize: 14 }, ['New posts']);
-      el.conv.appendChild(el.pill);
+      // The pill sits over the bottom of the thread, wherever the message box ends up.
+      el.conv.appendChild(h('div', { class: 'cd-threadwrap' }, [el.thread, el.pill]));
       drawThread();
       drawComposer();
       setTimeout(function () { el.thread.setAttribute('aria-live', 'polite'); el.thread.setAttribute('aria-relevant', 'additions'); }, 400);
     }
 
+    // "Closed", "Reopened for 3" (or "for you"), "Pinned" beside the title.
+    function drawPills() {
+      if (!el.pills) return;
+      var d = S.cur, r = d.reopened || { count: 0, forMe: false };
+      el.pills.textContent = '';
+      if (d.status === 'closed') el.pills.appendChild(h('span', { class: 'cd-pill', text: 'Closed' }));
+      if (d.status === 'closed' && (r.count || r.forMe)) el.pills.appendChild(h('span', { class: 'cd-pill cd-pill--ok', text: member && r.forMe ? 'Reopened for you' : 'Reopened for ' + Math.max(r.count, 1) }));
+      if (d.pinned) el.pills.appendChild(h('span', { class: 'cd-pill cd-pill--soft', text: 'Pinned' }));
+    }
     function drawBanners() {
       var d = S.cur;
+      drawPills();
       el.banners.textContent = '';
-      if (d.status === 'closed') {
-        el.banners.appendChild(h('div', { class: 'cd-banner', role: 'status', icon: 'lock', iconSize: 18 }, [h('span', { text: (staff ? 'This discussion is closed. Nobody can post until you reopen it.' : 'This discussion is closed. You can read it, but nobody can post.') + (d.closedBy && staff ? ' Closed by ' + d.closedBy + '.' : '') })]));
-      } else if (member && d.muted) {
-        el.banners.appendChild(h('div', { class: 'cd-banner cd-banner--warn', role: 'status', icon: 'alert', iconSize: 18 }, [h('span', { text: 'A teacher has paused your posting in this discussion. You can still read it.' })]));
-      } else if (member && !d.allowReplies) {
-        el.banners.appendChild(h('div', { class: 'cd-banner', role: 'status', icon: 'eye', iconSize: 18 }, [h('span', { text: 'Only teachers post in this discussion. You can read it.' })]));
+      var reopened = d.reopened || { forMe: false, count: 0 };
+      // Closed: staff get the status and the way to reopen; everyone else reads the reason beside the (hidden) message box.
+      if (d.status === 'closed' && staff) {
+        var closedBanner = h('div', { class: 'cd-banner', role: 'status', icon: 'lock', iconSize: 16 }, [h('span', { class: 'cd-banner__text', text: reopened.count ? 'Closed. Reopened for ' + plural(reopened.count, 'person', 'people') + '.' : 'Closed. Nobody can post.' })]);
+        if (d.canModerate) closedBanner.appendChild(reopenControl(true));
+        el.banners.appendChild(closedBanner);
+      } else if (d.status === 'closed' && reopened.forMe) {
+        el.banners.appendChild(h('div', { class: 'cd-banner cd-banner--ok', role: 'status', icon: 'check', iconSize: 16 }, [h('span', { class: 'cd-banner__text', text: 'A teacher reopened it for you.' })]));
       }
+      // Why other people's posts aren't all shown (students and parents), in plain words.
+      if (member && d.view && d.view.note) {
+        var vnote = d.view.note;
+        if (d.view.mode === 'from_date' && !d.view.others && d.view.from && d.view.parentsSee !== 'own_child') vnote = "Classmates' posts show on " + new Intl.DateTimeFormat(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' }).format(new Date(d.view.from)) + '.';
+        el.banners.appendChild(h('div', { class: 'cd-banner cd-banner--view', role: 'status', icon: 'eyeOff', iconSize: 16 }, [h('span', { class: 'cd-banner__text', text: vnote })]));
+      }
+      // A graded discussion (feature discussion_grading): staff see how many are graded; a student sees only their own progress.
+      if (staff && d.grading) el.banners.appendChild(gradingStrip(d.grading));
+      if (student && d.progress) el.banners.appendChild(progressStrip(d.progress));
       // A quiet reminder of who else is here, so nobody is surprised.
-      if (member && d.parentsJoin) el.banners.appendChild(h('div', { class: 'cd-banner cd-banner--quiet', role: 'note', icon: 'users', iconSize: 16 }, [h('span', { text: student ? 'Parents are in this discussion.' : 'Students and teachers are in this discussion and can read what you write.' })]));
+      if (member && d.parentsJoin) el.banners.appendChild(h('div', { class: 'cd-banner cd-banner--quiet', role: 'note', icon: 'users', iconSize: 14 }, [h('span', { text: student ? 'Parents are in this discussion.' : 'Students and teachers can read what you write.' })]));
       if (staff && S.attention && (S.attention.reported.length || S.attention.hidden.length)) el.banners.appendChild(attentionStrip());
     }
 
+    /* ----- graded discussions (feature discussion_grading) ----- */
+    function gradingStrip(g) {
+      var text = g.enabled ? g.name + ' · ' + g.graded + ' of ' + g.total + ' graded' : 'Grading is off. Existing grades stay.';
+      return h('div', { class: 'cd-banner cd-banner--grade', role: 'status', icon: 'check', iconSize: 16, title: g.enabled ? 'Graded in ' + (g.subject || 'the gradebook') + ', out of ' + g.outOf : '' }, [h('span', { class: 'cd-banner__text' }, [h('strong', { text: 'Graded: ' }), text])]);
+    }
+    function progressStrip(p) {
+      var parts = [];
+      if (p.postsNeeded > 0) parts.push(p.posts + ' of ' + p.postsNeeded + (p.postsNeeded === 1 ? ' post' : ' posts'));
+      if (p.repliesNeeded > 0) parts.push(p.replies + ' of ' + p.repliesNeeded + (p.repliesNeeded === 1 ? ' reply' : ' replies'));
+      var done = (p.postsNeeded <= p.posts) && (p.repliesNeeded <= p.replies);
+      return h('div', { class: 'cd-banner cd-banner--grade' + (done ? ' is-done' : ''), role: 'status', icon: done ? 'check' : 'flag', iconSize: 16, title: p.summary || '' }, [h('span', { class: 'cd-banner__text' }, [h('strong', { text: 'Graded: ' }), parts.join(' · ') + (done ? ' · Done' : '')])]);
+    }
+    function openGrading(id) {
+      var url = '/common/discussions/grading/' + id + '?embed=workspace';
+      if (window.AssessmentFlow && window.AssessmentFlow.drawer) {
+        window.AssessmentFlow.drawer({ title: 'Grade discussion', subtitle: S.cur ? S.cur.title : '', src: url, wide: true, keepOnEscape: true, scrimClose: false, onClose: function () { if (S.cur && S.cur.id === id) refreshAttention(); } });
+      } else window.open(url, '_blank', 'noopener');
+    }
+    // The "Grade this discussion" part of the create and edit dialogs. `opts` come from grading-options.json; `existing` is the saved set-up.
+    function gradingSection(opts, existing, defaultTitle) {
+      var d0 = opts.defaults, r0 = existing ? existing.rules : d0.rules;
+      var locked = Boolean(existing && existing.scored > 0);
+      var wrap = h('div', { class: 'cd-grade' });
+      var sw = toggleRow('Grade this discussion', 'Adds an assessment to the gradebook. Posts and replies are counted for you; you set the score.', Boolean(existing && existing.enabled));
+      var body = h('div', { class: 'cd-grade__body', hidden: !(existing && existing.enabled) });
+      sw.input.addEventListener('change', function () { body.hidden = !sw.input.checked; preview(); });
+      var subject = h('select', { class: 'cd-input', 'aria-label': 'Subject or course' });
+      subject.appendChild(h('option', { value: '', text: 'Choose a subject' }));
+      opts.subjects.forEach(function (s) { var o = h('option', { value: String(s.id), text: s.name }); if (existing && existing.subjectId === s.id) o.selected = true; subject.appendChild(o); });
+      var name = h('input', { type: 'text', class: 'cd-input', maxlength: '120', placeholder: defaultTitle || 'The discussion title', 'aria-label': 'Assessment name' }); name.value = existing ? existing.name : '';
+      var outOf = h('input', { type: 'number', class: 'cd-input', min: '1', max: '999', step: '0.5', 'aria-label': 'Out of' }); outOf.value = String(existing ? existing.outOf : d0.outOf);
+      var category = h('select', { class: 'cd-input', 'aria-label': 'Category' });
+      opts.categories.forEach(function (c) { var o = h('option', { value: c, text: c }); if ((existing ? existing.category : d0.category) === c) o.selected = true; category.appendChild(o); });
+      if (locked) [subject, name, outOf, category].forEach(function (c) { c.disabled = true; });
+      function num(value, min, max, label) { return h('input', { type: 'number', class: 'cd-input cd-input--sm', min: String(min), max: String(max), step: '1', value: String(value), 'aria-label': label }); }
+      var postsN = num(r0.postsNeeded, 0, 20, 'Posts needed'), postsS = num(r0.postsShare, 0, 100, 'Posts, percent of the grade'), repN = num(r0.repliesNeeded, 0, 50, 'Replies needed'), repS = num(r0.repliesShare, 0, 100, 'Replies, percent of the grade'), qualS = num(r0.qualityShare, 0, 100, 'Quality, percent of the grade');
+      var untilSw = toggleRow('Stop counting at a set time', 'Posts after this time don’t count, and reopening the discussion won’t change that. Off: counting stops when the discussion is closed. Saved grades never change.', Boolean(existing && existing.countsUntil));
+      var until = h('input', { type: 'datetime-local', class: 'cd-input', 'aria-label': 'Counts until', hidden: !(existing && existing.countsUntil) });
+      untilSw.input.addEventListener('change', function () { until.hidden = !untilSw.input.checked; });
+      if (existing && existing.countsUntil) { var dt = new Date(existing.countsUntil); until.value = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+      var line = h('p', { class: 'cd-grade__preview', role: 'status', 'aria-live': 'polite' });
+      function rules() { return { postsNeeded: Number(postsN.value), postsShare: Number(postsS.value), repliesNeeded: Number(repN.value), repliesShare: Number(repS.value), qualityShare: Number(qualS.value) }; }
+      function preview() {
+        var r = rules(), total = r.postsShare + r.repliesShare + r.qualityShare, out = Number(outOf.value) || 0;
+        line.classList.toggle('is-bad', total !== 100);
+        if (total !== 100) { line.textContent = 'The shares add up to ' + total + '%. They must add up to 100%.'; return; }
+        var needs = [];
+        if (r.postsShare > 0) needs.push(plural(r.postsNeeded, 'post'));
+        if (r.repliesShare > 0) needs.push(plural(r.repliesNeeded, 'reply', 'replies'));
+        var pts = [[r.postsShare, 'posts'], [r.repliesShare, 'replies'], [r.qualityShare, 'quality (you mark it)']].filter(function (x) { return x[0] > 0; }).map(function (x, i) { return (Math.round(out * x[0]) / 100) + (i === 0 ? ' points' : '') + ' for ' + x[1]; });
+        line.textContent = (needs.length ? 'Needs ' + needs.join(' and ') + '. ' : '') + pts.join(', ') + '.';
+      }
+      [postsN, postsS, repN, repS, qualS, outOf].forEach(function (c) { c.addEventListener('input', preview); });
+      function row(label, a, b) { return h('div', { class: 'cd-rules__row' }, [h('span', { class: 'cd-rules__label', text: label }), a || h('span', { class: 'cd-rules__none', text: '—' }), b]); }
+      body.appendChild(h('div', { class: 'cd-grid2' }, [field('Subject or course', subject), field('Assessment name', name), field('Out of', outOf), field('Category', category)]));
+      if (locked) body.appendChild(h('p', { class: 'cd-field__hint', text: 'Grades are already entered, so the subject, name, out of and category are fixed.' }));
+      body.appendChild(h('div', { class: 'cd-rules', role: 'group', 'aria-label': 'How it is graded' }, [
+        h('div', { class: 'cd-rules__row cd-rules__head' }, [h('span', { text: 'How it is graded' }), h('span', { text: 'Needed' }), h('span', { text: '% of grade' })]),
+        row('Original posts', postsN, postsS), row('Replies to classmates', repN, repS), row('Quality (you mark it)', null, qualS)]));
+      body.appendChild(line);
+      body.appendChild(untilSw.row); body.appendChild(until);
+      wrap.appendChild(sw.row); wrap.appendChild(body);
+      preview();
+      return {
+        el: wrap,
+        value: function () {
+          if (!sw.input.checked) return existing ? { on: false } : undefined;
+          return { on: true, subjectId: subject.value ? Number(subject.value) : null, name: name.value, outOf: outOf.value, category: category.value, rules: rules(), countsUntil: untilSw.input.checked && until.value ? new Date(until.value).toISOString() : null };
+        }
+      };
+    }
     // Staff: reported and hidden posts, and what to do with each.
     function attentionStrip() {
       var a = S.attention;
@@ -419,9 +622,22 @@
     function refreshAttention() {
       return request('GET', itemUrl(S.cur.id, 'state.json')).then(function (res) { S.cur = res.discussion; S.attention = res.attention; drawBanners(); });
     }
-    function jumpTo(id) {
+    function jumpTo(id, tries) {
       var node = el.thread.querySelector('[data-post="' + id + '"]');
-      if (!node) { toast('That post is further back. Load earlier posts to see it.'); return; }
+      if (!node) {
+        // Further back than what is showing: load earlier posts (up to a few pages) until it appears.
+        if (!S.more || (tries || 0) >= 8) { toast('That post is no longer in this discussion.'); return; }
+        var oldest = S.posts.length ? S.posts[0].id : 0, cur = S.cur && S.cur.id;
+        request('GET', itemUrl(cur, 'posts.json', { before: oldest })).then(function (res) {
+          if (!S.cur || S.cur.id !== cur) return;
+          var before = el.thread.scrollHeight - el.thread.scrollTop;
+          S.posts = res.posts.concat(S.posts); S.more = res.more;
+          drawThread();
+          el.thread.scrollTop = el.thread.scrollHeight - before;
+          jumpTo(id, (tries || 0) + 1);
+        }).catch(function (err) { toast(err.message, 'error'); });
+        return;
+      }
       node.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       node.classList.add('is-flash'); setTimeout(function () { node.classList.remove('is-flash'); }, 1800);
     }
@@ -431,12 +647,15 @@
       el.thread.textContent = '';
       if (S.more) el.thread.appendChild(earlierButton());
       var lastDay = '';
-      if (!S.posts.length) el.thread.appendChild(h('div', { class: 'cd-empty cd-empty--thread' }, [h('p', { class: 'cd-empty__title', text: 'No posts yet.' }), h('p', { class: 'cd-empty__text', text: S.cur.canPost ? 'Say hello to get things started.' : 'Nothing has been posted yet.' })]));
+      if (!S.posts.length) el.thread.appendChild(h('div', { class: 'cd-empty cd-empty--thread' }, [h('p', { class: 'cd-empty__title', text: S.cur.canPost ? 'No posts yet. Say hello.' : 'No posts yet.' })]));
+      var newMarked = false;
       S.posts.forEach(function (p) {
         var k = dayKey(new Date(p.at));
         if (k !== lastDay) { el.thread.appendChild(h('div', { class: 'cd-day', role: 'separator' }, [h('span', { text: dayLabel(p.at) })])); lastDay = k; }
+        if (p._new && !newMarked) { newMarked = true; el.thread.appendChild(h('div', { class: 'cd-day cd-day--new', role: 'separator', 'data-new-line': '1' }, [h('span', { text: 'New' })])); }
         el.thread.appendChild(postNode(p));
       });
+      S.newShown = newMarked;
       S.lastDay = lastDay;
     }
     function earlierButton() {
@@ -455,42 +674,48 @@
 
     function postNode(p) {
       var d = S.cur;
-      var hiddenForMe = p.hidden && !(staff && p.hiddenInfo !== undefined);
-      var cls = 'cd-post' + (p.mine ? ' is-mine' : '') + (p.hidden ? (staff ? ' is-hidden-staff' : ' is-hidden') : '') + (p.reports ? ' is-reported' : '');
+      var cls = 'cd-post' + (p.deleted ? ' is-deleted' : '') + (p.mine ? ' is-mine' : '') + (p._new ? ' is-new' : '') + (p.hidden ? (staff ? ' is-hidden-staff' : ' is-hidden') : '') + (p.reports ? ' is-reported' : '');
       var node = h('article', { class: cls, 'data-post': p.id, tabindex: '-1' });
       if (p.hidden && !staff) {
         node.appendChild(avatar(p));
         node.appendChild(h('div', { class: 'cd-post__main' }, [
           h('div', { class: 'cd-post__head' }, [h('strong', { class: 'cd-post__name', text: p.author }), h('time', { datetime: p.at, text: clock(p.at) })]),
-          h('p', { class: 'cd-hiddenline', icon: 'eyeOff', iconSize: 15 }, ['This post was hidden by a teacher.'])
+          h('p', { class: 'cd-hiddenline', icon: 'eyeOff', iconSize: 14 }, ['Hidden by a teacher.'])
         ]));
         return node;
       }
-      void hiddenForMe;
       var head = h('div', { class: 'cd-post__head' }, [
         h('strong', { class: 'cd-post__name', text: p.author }),
         p.authorRole === 'staff' ? h('span', { class: 'cd-role', text: 'Teacher' }) : null,
         p.authorNote ? h('span', { class: 'cd-note', text: p.authorNote }) : null,
         h('time', { datetime: p.at, title: new Date(p.at).toLocaleString(), text: clock(p.at) }),
+        p._new ? h('span', { class: 'cd-newtag', text: 'New' }) : null,
+        p.audience ? h('span', { class: 'cd-pill cd-pill--soft cd-audtag', icon: 'lock', iconSize: 11, text: staff ? 'Only ' + p.audience.name : 'Just for you' }) : null,
         staff && p.reports ? h('span', { class: 'cd-pill cd-pill--warn', text: p.reports > 1 ? p.reports + ' reports' : 'Reported' }) : null
       ]);
       var main = h('div', { class: 'cd-post__main' }, [head]);
+      if (p.deleted && staff) main.appendChild(h('p', { class: 'cd-hiddenline cd-hiddenline--staff', icon: 'trash', iconSize: 14 }, ['Deleted by the author. Only staff see it.']));
       if (p.hidden && staff) {
         var info = p.hiddenInfo || {};
-        main.appendChild(h('p', { class: 'cd-hiddenline cd-hiddenline--staff', icon: 'eyeOff', iconSize: 15 }, ['Hidden by ' + (info.by || 'a teacher') + (info.at ? ' · ' + ago(info.at) : '') + (info.reason ? '. Reason: ' + info.reason : '') + '. Students and parents see only that it was hidden.']));
+        main.appendChild(h('p', { class: 'cd-hiddenline cd-hiddenline--staff', icon: 'eyeOff', iconSize: 14, title: 'Students and parents see only that it was hidden.' }, ['Hidden by ' + (info.by || 'a teacher') + (info.at ? ' · ' + ago(info.at) : '') + (info.reason ? '. Reason: ' + info.reason : '') + '.']));
       }
       if (p.replyTo) {
-        main.appendChild(h('blockquote', { class: 'cd-quote', 'data-jump': p.replyTo.id, onclick: function () { jumpTo(p.replyTo.id); } }, [h('strong', { text: p.replyTo.author }), h('span', { text: p.replyTo.hidden && !staff ? 'This post was hidden.' : (p.replyTo.text || 'A file') })]));
+        var jump = function () { jumpTo(p.replyTo.id); };
+        main.appendChild(h('blockquote', { class: 'cd-quote', 'data-jump': p.replyTo.id, role: 'link', tabindex: '0', 'aria-label': 'In reply to ' + p.replyTo.author + '. Go to that post.', onclick: jump, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jump(); } } }, [
+          h('span', { class: 'cd-quote__who', icon: 'reply', iconSize: 12 }, [p.replyTo.restricted ? 'In reply to a post' : 'In reply to ' + p.replyTo.author]),
+          h('span', { class: 'cd-quote__text' + (p.replyTo.restricted ? ' is-restricted' : ''), text: p.replyTo.restricted ? p.replyTo.restricted : (p.replyTo.hidden && !staff ? 'This post was hidden.' : (p.replyTo.text || 'A file')) })
+        ]));
       }
       if (p.body) { var body = h('div', { class: 'cd-post__body' }); body.appendChild(linkified(p.body)); main.appendChild(body); }
       if (p.files && p.files.length) main.appendChild(filesNode(p.files));
       var acts = h('div', { class: 'cd-post__acts' });
-      if (d.canPost && !p.hidden && (staff || d.allowReplies)) acts.appendChild(h('button', { type: 'button', class: 'cd-act', icon: 'reply', iconSize: 14, onclick: function () { setReply(p); } }, ['Reply']));
-      if (member && !p.mine && !p.hidden) acts.appendChild(h('button', { type: 'button', class: 'cd-act', icon: 'flag', iconSize: 14, 'data-report': p.id, onclick: function () { openReport(p); } }, ['Report']));
+      if (d.canPost && !p.hidden && !p.deleted && (staff || d.allowReplies)) acts.appendChild(iconAction('reply', 'Reply', function () { setReply(p); }, 'cd-act cd-act--reply', { 'aria-label': 'Reply to ' + p.author, iconSize: 15 }));
+      if (p.canDelete) acts.appendChild(iconAction('trash', 'Delete', function () { confirmDelete(p); }, 'cd-act', { 'aria-label': 'Delete your post', iconSize: 15 }));
+      if (member && !p.mine && !p.hidden) acts.appendChild(iconAction('flag', 'Report', function () { openReport(p); }, 'cd-act', { 'data-report': p.id, iconSize: 15 }));
       if (staff && d.canModerate) {
-        if (p.hidden) acts.appendChild(h('button', { type: 'button', class: 'cd-act', icon: 'eye', iconSize: 14, onclick: function () { hidePost(p.id, false); } }, ['Show again']));
-        else acts.appendChild(h('button', { type: 'button', class: 'cd-act cd-act--danger', icon: 'eyeOff', iconSize: 14, onclick: function () { openHide(p.id); } }, ['Hide']));
-        if (p.reports && !p.hidden) acts.appendChild(h('button', { type: 'button', class: 'cd-act', icon: 'check', iconSize: 14, onclick: function () { act('dismiss', { postId: p.id }, 'Kept. The report is cleared.', function () { return refreshAttention().then(function () { return pollNow(); }); }); } }, ['Keep it']));
+        if (p.hidden) acts.appendChild(iconAction('eye', 'Show again', function () { hidePost(p.id, false); }, 'cd-act', { iconSize: 15 }));
+        else acts.appendChild(iconAction('eyeOff', 'Hide', function () { openHide(p.id); }, 'cd-act cd-act--danger', { iconSize: 15 }));
+        if (p.reports && !p.hidden) acts.appendChild(iconAction('check', 'Keep it', function () { act('dismiss', { postId: p.id }, 'Kept. The report is cleared.', function () { return refreshAttention().then(function () { return pollNow(); }); }); }, 'cd-act', { iconSize: 15 }));
       }
       if (acts.children.length) main.appendChild(acts);
       node.appendChild(avatar(p));
@@ -498,14 +723,44 @@
       return node;
     }
 
+    // A link to a video or recording works for a few minutes (a signed address). If playback stops after that, ask for a fresh one and carry on
+    // from the same second, once per minute at most.
+    function renewOnExpiry(media, url) {
+      var last = 0;
+      media.addEventListener('error', function () {
+        if (Date.now() - last < 60000) return;
+        last = Date.now();
+        var at = media.currentTime || 0, wasPlaying = !media.paused;
+        media.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now();
+        media.addEventListener('loadedmetadata', function () { try { media.currentTime = at; } catch (e) { /* not seekable yet */ } if (wasPlaying) { var p = media.play(); if (p && p.catch) p.catch(function () {}); } }, { once: true });
+        media.load();
+      });
+    }
+    // Pictures keep their shape before they load (width and height known from the server), so the thread never jumps when one arrives.
+    var PIC_W = 260, PIC_H = 200;
+    function picBox(f) {
+      var w = Number(f.width) || 0, hh = Number(f.height) || 0;
+      if (!w || !hh) return { w: 220, h: 165 };
+      var scale = Math.min(1, PIC_W / w, PIC_H / hh);
+      return { w: Math.max(40, Math.round(w * scale)), h: Math.max(40, Math.round(hh * scale)) };
+    }
     function filesNode(list) {
       var wrap = h('div', { class: 'cd-files' });
       list.forEach(function (f) {
         if (f.kind === 'image' && f.thumb) {
-          var a = h('a', { class: 'cd-img', href: f.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Open picture ' + f.name }, [h('img', { src: f.thumb, alt: f.name, loading: 'lazy', width: f.width && f.height ? String(Math.min(f.width, 240)) : null })]);
-          wrap.appendChild(a);
+          var box = picBox(f);
+          wrap.appendChild(h('a', { class: 'cd-img', href: f.url, target: '_blank', rel: 'noopener noreferrer', title: f.name, 'aria-label': 'Open picture ' + f.name, style: 'width:' + box.w + 'px;aspect-ratio:' + box.w + '/' + box.h }, [h('img', { src: f.thumb, alt: f.name, loading: 'lazy', decoding: 'async', width: String(box.w), height: String(box.h) })]));
+        } else if (f.kind === 'video') {
+          // Nothing is fetched until play is pressed (preload none); the poster is a small picture.
+          var video = h('video', { class: 'cd-video', controls: true, preload: 'none', playsinline: true, poster: f.thumb || null, 'aria-label': 'Video ' + f.name }, [h('source', { src: f.url, type: f.type || 'video/mp4' })]);
+          renewOnExpiry(video, f.url);
+          wrap.appendChild(h('figure', { class: 'cd-media' }, [video, h('figcaption', {}, [h('span', { class: 'cd-file__name', text: f.name }), h('span', { class: 'cd-file__size', text: ' · ' + size(f.size) })])]));
+        } else if (f.kind === 'audio') {
+          var audio = h('audio', { class: 'cd-audio', controls: true, preload: 'none', 'aria-label': 'Recording ' + f.name }, [h('source', { src: f.url, type: f.type || 'audio/mpeg' })]);
+          renewOnExpiry(audio, f.url);
+          wrap.appendChild(h('figure', { class: 'cd-media cd-media--audio' }, [audio, h('figcaption', {}, [h('span', { class: 'cd-file__name', text: f.name }), h('span', { class: 'cd-file__size', text: ' · ' + size(f.size) })])]));
         } else {
-          wrap.appendChild(h('a', { class: 'cd-file', href: f.url, target: '_blank', rel: 'noopener noreferrer', download: f.name }, [
+          wrap.appendChild(h('a', { class: 'cd-file', href: f.url, target: '_blank', rel: 'noopener noreferrer', download: f.name, title: f.name }, [
             h('span', { class: 'cd-file__icon', icon: 'file', iconSize: 18 }),
             h('span', { class: 'cd-file__text' }, [h('span', { class: 'cd-file__name', text: f.name }), h('span', { class: 'cd-file__size', text: extOf(f.name).slice(1).toUpperCase() + ' · ' + size(f.size) })])
           ]));
@@ -529,10 +784,17 @@
       if (!S.cur) return;
       var changed = false, added = 0;
       res.posts.forEach(function (p) {
+        // A post its author deleted: gone for everyone but staff (who see it greyed, replaced in place below).
+        if (p.deleted && !staff && p.author === undefined) {
+          for (var k = S.posts.length - 1; k >= 0; k--) { if (S.posts[k].id === p.id) { S.posts.splice(k, 1); break; } }
+          var gone = el.thread.querySelector('[data-post="' + p.id + '"]'); if (gone) { gone.remove(); changed = true; }
+          return;
+        }
         var at = -1;
         for (var i = S.posts.length - 1; i >= 0; i--) { if (S.posts[i].id === p.id) { at = i; break; } }
-        if (at >= 0) { S.posts[at] = p; var old = el.thread.querySelector('[data-post="' + p.id + '"]'); if (old) old.replaceWith(postNode(p)); changed = true; }
+        if (at >= 0) { p._new = S.posts[at]._new; S.posts[at] = p; var old = el.thread.querySelector('[data-post="' + p.id + '"]'); if (old) old.replaceWith(postNode(p)); changed = true; }
         else if (p.id > S.newest) {
+          p._new = !p.mine;
           S.posts.push(p); S.newest = p.id; added++;
           if (S.posts.length === 1) drawThread(); else appendPost(p);
           changed = true;
@@ -551,6 +813,7 @@
       var k = dayKey(new Date(p.at));
       var empty = el.thread.querySelector('.cd-empty--thread'); if (empty) empty.remove();
       if (k !== S.lastDay) { el.thread.appendChild(h('div', { class: 'cd-day', role: 'separator' }, [h('span', { text: dayLabel(p.at) })])); S.lastDay = k; }
+      if (p._new && !S.newShown) { S.newShown = true; el.thread.appendChild(h('div', { class: 'cd-day cd-day--new', role: 'separator', 'data-new-line': '1' }, [h('span', { text: 'New' })])); }
       el.thread.appendChild(postNode(p));
     }
 
@@ -566,10 +829,21 @@
       return request('GET', itemUrl(id, 'posts.json', { after: S.newest, since: S.since })).then(function (res) {
         if (!S.cur || S.cur.id !== id) return;
         S.since = res.now;
-        var was = S.cur.status + '|' + S.cur.canPost + '|' + S.cur.muted;
+        var was = S.cur.status + '|' + S.cur.canPost + '|' + S.cur.muted + '|' + JSON.stringify(S.cur.reopened || null);
         S.cur.status = res.state.status; S.cur.canPost = res.state.canPost; S.cur.muted = res.state.muted;
+        if (res.state.reopened) S.cur.reopened = Object.assign({}, S.cur.reopened, res.state.reopened);
+        if (student && res.state.progress !== undefined) {
+          var progressChanged = JSON.stringify(S.cur.progress || null) !== JSON.stringify(res.state.progress || null);
+          S.cur.progress = res.state.progress;
+          if (progressChanged) drawBanners();
+        }
+        // What this person may see of other posts changed (they posted, grades were posted, the time came, a teacher changed it): start the thread again.
+        var viewKey = function (v) { return v ? [v.others, v.mode, v.from, v.parentsSee].join('|') : ''; };
+        var viewChanged = res.view && viewKey(res.view) !== viewKey(S.cur.view);
+        if (res.view) S.cur.view = Object.assign({}, S.cur.view, res.view);
+        if (viewChanged) { drawBanners(); return reloadThread(); }
         applyPosts(res, false);
-        if (was !== S.cur.status + '|' + S.cur.canPost + '|' + S.cur.muted) { drawBanners(); drawComposer(); }
+        if (was !== S.cur.status + '|' + S.cur.canPost + '|' + S.cur.muted + '|' + JSON.stringify(S.cur.reopened || null)) { drawBanners(); drawComposer(); }
         S.polls += 1;
         if (staff && S.polls % 3 === 0) return refreshAttention();
         if (res.more) { S.polling = false; return pollNow(); }
@@ -577,12 +851,33 @@
         if (err.status === 404 || err.status === 403) { stopPolling(); toast(err.message || "That discussion isn't available any more.", 'error'); S.cur = null; setView('list'); loadList(); }
       }).then(function () { S.polling = false; });
     }
+    function reloadThread() {
+      var id = S.cur.id;
+      return request('GET', itemUrl(id, 'posts.json')).then(function (res) {
+        if (!S.cur || S.cur.id !== id) return;
+        S.posts = res.posts; S.more = res.more; S.since = res.now; S.lastRead = null;
+        S.newest = S.posts.length ? S.posts[S.posts.length - 1].id : 0;
+        S.posts.forEach(function (p) { p._new = false; });
+        drawThread(); scrollToEnd();
+        S.cur.view = res.view || S.cur.view; drawBanners();
+      });
+    }
     function onVisible() { if (!document.hidden && S.cur && root.isConnected) pollNow(); }
     document.addEventListener('visibilitychange', onVisible);
 
     /* ----- the composer ----- */
-    function clearPicked() { S.pickedFiles.forEach(function (f) { if (f.preview) URL.revokeObjectURL(f.preview); }); S.pickedFiles = []; }
-    function setReply(p) { S.replyTo = { id: p.id, author: p.author, text: (p.body || (p.files && p.files.length ? 'A file' : '')).slice(0, 100) }; drawReply(); if (el.text) el.text.focus(); }
+    // Files not sent yet are cancelled (their upload stopped and removed), whatever state they were in.
+    function clearPicked(keepSent) {
+      S.pickedFiles.forEach(function (f) { if (f.preview) URL.revokeObjectURL(f.preview); if (!keepSent && f.job) f.job.cancel(); });
+      S.pickedFiles = [];
+    }
+    function setReply(p) {
+      S.replyTo = { id: p.id, author: p.author, text: (p.body || (p.files && p.files.length ? 'A file' : '')).slice(0, 100) };
+      // Where students don't see each other's posts, a teacher's reply to a student goes to that student only (change it in the box).
+      S.replyAudience = false;
+      if (staff && el.audience && S.cur.visibility && S.cur.visibility.studentsSee !== 'always' && p.authorRole === 'student' && p.authorId) { el.audience.value = String(p.authorId); S.audienceChoice = el.audience.value; S.replyAudience = true; }
+      drawReply(); if (el.text) el.text.focus();
+    }
     function drawReply() {
       if (!el.replyBox) return;
       el.replyBox.textContent = '';
@@ -594,103 +889,186 @@
     }
     function drawComposer() {
       var old = el.conv.querySelector('.cd-composer'); if (old) old.remove();
-      var kept = el.text && el.text.isConnected === false ? el.text.value : (el.text ? el.text.value : '');
+      if (el.emojiApi) { el.emojiApi.close(false); el.emojiApi = null; }
+      var kept = el.text ? el.text.value : '';
       var d = S.cur;
       var box = h('div', { class: 'cd-composer' });
       if (!d.canPost) {
-        var why = d.status === 'closed' ? 'This discussion is closed.' : (member && d.muted ? 'Your posting is paused.' : (member && !d.allowReplies ? 'Only teachers can post here.' : "You can't post here."));
+        // One quiet line saying why: the message box is not drawn.
+        var r = d.reopened || {};
+        var why = d.status === 'closed' ? (staff ? 'Closed. Reopen it to post.' : (r.count ? 'Closed for you. Reopened for ' + plural(r.count, 'person', 'people') + '.' : 'Closed. You can read it.')) : (member && d.muted ? 'Your posting is paused.' : (member && !d.allowReplies ? 'Only teachers post here.' : "You can't post here."));
         box.classList.add('is-off');
-        box.appendChild(h('p', { class: 'cd-composer__off', text: why }));
+        box.appendChild(h('p', { class: 'cd-composer__off', role: 'status', icon: 'lock', iconSize: 14 }, [why]));
         el.conv.appendChild(box);
+        el.text = null; el.sendBtn = null; el.replyBox = null; el.picks = null; el.err = null;
         return;
       }
       el.replyBox = h('div', { class: 'cd-replying', hidden: true });
       el.picks = h('div', { class: 'cd-picks', hidden: true });
       el.fileInput = h('input', { type: 'file', class: 'cd-sr', multiple: true, accept: ENDINGS.join(','), tabindex: '-1', 'aria-hidden': 'true' });
+      el.audience = null;
       el.fileInput.addEventListener('change', function () { addFiles([].slice.call(el.fileInput.files)); el.fileInput.value = ''; });
-      el.text = h('textarea', { class: 'cd-text', rows: '1', maxlength: String(d.limits.chars), placeholder: member ? 'Write a message' : 'Write a message to the discussion', 'aria-label': 'Message' });
+      // At least two lines, growing to eight; the limit is counted in characters (an emoji is one), so there is no maxlength.
+      el.text = h('textarea', { class: 'cd-text', rows: '2', placeholder: member ? 'Write a message' : 'Write a message to the discussion', 'aria-label': 'Message', enterkeyhint: 'enter', autocapitalize: 'sentences' });
       el.count = h('span', { class: 'cd-count', 'aria-live': 'off' });
       el.err = h('p', { class: 'cd-composer__err', role: 'alert', hidden: true });
       el.progress = h('div', { class: 'cd-progress', hidden: true, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, [h('span')]);
-      el.sendBtn = h('button', { type: 'button', class: 'cd-btn cd-btn--primary cd-send', disabled: true, onclick: send, icon: 'send', iconSize: 16 }, [h('span', { class: 'cd-send__label', text: 'Send' })]);
-      el.attachBtn = d.allowFiles ? h('button', { type: 'button', class: 'cd-iconbtn cd-attachbtn', 'aria-label': 'Add pictures or files', title: 'Add pictures or files', onclick: function () { el.fileInput.click(); } }) : null;
-      if (el.attachBtn) el.attachBtn.insertAdjacentHTML('afterbegin', icon('clip'));
+      el.sendBtn = h('button', { type: 'button', class: 'cd-btn cd-btn--primary cd-send', disabled: true, onclick: send, icon: 'send', iconSize: 16, title: 'Send (' + (IS_MAC ? '⌘ Enter' : 'Ctrl+Enter') + ')', 'aria-keyshortcuts': 'Control+Enter Meta+Enter' }, [h('span', { class: 'cd-send__label', text: 'Send' })]);
+      el.attachBtn = d.allowFiles ? iconAction('clip', 'Add pictures, videos or files', function () { el.fileInput.click(); }, 'cd-iconbtn cd-attachbtn') : null;
+      el.emojiBtn = iconAction('smile', 'Add an emoji', null, 'cd-iconbtn cd-emojibtn');
       el.asChild = null;
       if (parent && d.children && d.children.length > 1) {
         el.asChild = h('select', { class: 'cd-select', 'aria-label': 'Post as' });
         d.children.forEach(function (c) { var o = h('option', { value: String(c.id), text: 'Parent of ' + c.name }); if (c.id === d.childId) o.selected = true; el.asChild.appendChild(o); });
       } else if (parent && d.children && d.children.length === 1) {
-        el.asChild = h('span', { class: 'cd-asline', text: 'Posting as Parent of ' + d.children[0].name });
+        el.asChild = h('span', { class: 'cd-asline', text: 'Parent of ' + d.children[0].name, title: 'Posting as Parent of ' + d.children[0].name });
       }
-      var foot = h('div', { class: 'cd-composer__foot' }, [el.attachBtn, el.asChild, el.count, h('span', { class: 'cd-hint', text: 'Ctrl+Enter to send' }), el.sendBtn]);
-      [el.replyBox, el.picks, el.progress, el.text, el.err, foot, el.fileInput].forEach(function (n) { box.appendChild(n); });
+      // A teacher's post is for everyone, or only for one student (with their parents and staff).
+      if (staff && d.visibilityReady) {
+        el.audience = h('select', { class: 'cd-select cd-audience', 'aria-label': 'Who can see this post' }, [h('option', { value: '', text: 'Visible to everyone' })]);
+        loadAudience();
+        el.audience.addEventListener('change', function () { S.audienceChoice = el.audience.value; });
+      }
+      var foot = h('div', { class: 'cd-composer__foot' }, [
+        h('div', { class: 'cd-composer__tools' }, [el.attachBtn, el.emojiBtn, el.asChild, el.audience]),
+        h('div', { class: 'cd-composer__send' }, [el.count, h('span', { class: 'cd-hint', text: IS_MAC ? '⌘ Enter' : 'Ctrl+Enter' }), el.sendBtn])
+      ]);
+      el.compose = h('div', { class: 'cd-compose' }, [el.text, foot]);
+      [el.replyBox, el.picks, el.progress, el.compose, el.err, el.fileInput].forEach(function (n) { box.appendChild(n); });
       el.conv.appendChild(box);
-      var resize = function () { el.text.style.height = 'auto'; el.text.style.height = Math.min(el.text.scrollHeight, 168) + 'px'; };
-      el.text.addEventListener('input', function () {
-        resize(); update();
-        var left = d.limits.chars - el.text.value.length;
+      var resize = function () { el.text.style.height = 'auto'; el.text.style.height = Math.min(el.text.scrollHeight + 2, el.text.__max || 400) + 'px'; };
+      // The text area's own limits, in pixels, from its eight-line cap: read once it is on the page.
+      var lineCap = function () { var cs = getComputedStyle(el.text); var line = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.5); el.text.__max = Math.round(line * 8 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2); };
+      lineCap();
+      var enforce = function () {
+        var v = el.text.value;
+        if (v.length > d.limits.chars && chars(v) > d.limits.chars) { el.text.value = clipChars(v, d.limits.chars); try { el.text.setSelectionRange(el.text.value.length, el.text.value.length); } catch (e) { /* not focused */ } }
+        var left = d.limits.chars - chars(el.text.value);
         el.count.textContent = left < 400 ? left + ' left' : '';
-      });
+      };
+      var composing = false;
+      el.text.addEventListener('compositionstart', function () { composing = true; });
+      el.text.addEventListener('compositionend', function () { composing = false; enforce(); resize(); update(); });
+      el.text.addEventListener('input', function () { if (!composing) enforce(); resize(); update(); });
       el.text.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
         else if (e.key === 'Escape' && S.replyTo) { S.replyTo = null; drawReply(); }
       });
+      // The emoji picker is a small separate file, fetched the first time the button is pressed (nothing loads while the page is idle).
+      var firstPress = function () {
+        el.emojiBtn.removeEventListener('click', firstPress);
+        loadEmoji().then(function (E) {
+          if (!el.emojiBtn.isConnected) return;
+          el.emojiApi = E.attach({ button: el.emojiBtn, area: el.text, host: el.compose });
+          el.emojiApi.open();
+        }).catch(function (err) { el.emojiBtn.addEventListener('click', firstPress); setErr(err.message); });
+      };
+      el.emojiBtn.addEventListener('click', firstPress);
+      // Drop files anywhere on the conversation.
+      if (d.allowFiles) {
+        var over = 0;
+        el.conv.ondragenter = function (e) { if (e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { over++; el.conv.classList.add('is-drop'); } };
+        el.conv.ondragover = function (e) { if (el.conv.classList.contains('is-drop')) e.preventDefault(); };
+        el.conv.ondragleave = function () { over = Math.max(0, over - 1); if (!over) el.conv.classList.remove('is-drop'); };
+        el.conv.ondrop = function (e) { over = 0; el.conv.classList.remove('is-drop'); if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) { e.preventDefault(); addFiles([].slice.call(e.dataTransfer.files)); } };
+      }
       el.text.addEventListener('paste', function (e) {
         var items = (e.clipboardData && e.clipboardData.files) ? [].slice.call(e.clipboardData.files) : [];
         if (items.length && d.allowFiles) { e.preventDefault(); addFiles(items); }
       });
-      if (kept) { el.text.value = kept; resize(); }
+      if (kept) { el.text.value = kept; enforce(); resize(); }
       drawReply(); drawPicks(); update();
     }
-    function update() { if (el.sendBtn) el.sendBtn.disabled = S.sending || !(el.text.value.trim() || S.pickedFiles.length); }
+    var emojiReady = null;
+    function loadEmoji() {
+      if (window.ManagiraDiscussionEmoji) return Promise.resolve(window.ManagiraDiscussionEmoji);
+      if (!emojiReady) emojiReady = new Promise(function (resolve, reject) {
+        var tag = document.createElement('script'); tag.src = emojiScript; tag.async = true;
+        tag.onload = function () { resolve(window.ManagiraDiscussionEmoji); };
+        tag.onerror = function () { emojiReady = null; reject(new Error("Emoji couldn't load. Reload the page and try again.")); };
+        document.head.appendChild(tag);
+      });
+      return emojiReady;
+    }
+    // Send waits only for files still travelling; typing and everything else carry on meanwhile.
+    function busyFiles() { return S.pickedFiles.some(function (f) { return f.status === 'preparing' || f.status === 'uploading' || f.status === 'checking'; }); }
+    function readyFiles() { return S.pickedFiles.filter(function (f) { return f.status === 'ready'; }); }
+    function update() {
+      if (!el.sendBtn || !el.text) return;
+      var hasWords = !!el.text.value.trim(), ready = readyFiles().length;
+      el.sendBtn.disabled = S.sending || busyFiles() || !(hasWords || ready);
+      var label = el.sendBtn.querySelector('.cd-send__label');
+      if (label && !S.sending) label.textContent = busyFiles() ? 'Uploading…' : 'Send';
+    }
     function setErr(text) { if (!el.err) return; el.err.hidden = !text; el.err.textContent = text || ''; }
+    var nextFileId = 1;
     function addFiles(list) {
       var d = S.cur, lim = d.limits, problems = [];
-      list.forEach(function (f) {
-        var ext = extOf(f.name);
-        if (S.pickedFiles.length >= lim.files) { problems.push('Add up to ' + lim.files + ' files to one post.'); return; }
-        if (ENDINGS.indexOf(ext) < 0) { problems.push(f.name + ': only pictures, PDF, Word, Excel, PowerPoint and text files can be sent.'); return; }
-        if (f.size > lim.fileMb * 1048576) { problems.push(f.name + ': it is over ' + lim.fileMb + ' MB.'); return; }
-        if (!f.size) { problems.push(f.name + ': it is empty.'); return; }
-        var total = S.pickedFiles.reduce(function (n, x) { return n + x.file.size; }, 0) + f.size;
-        if (total > lim.postMb * 1048576) { problems.push('Files on one post can be up to ' + lim.postMb + ' MB together.'); return; }
-        var isImg = IMAGE_ENDINGS.indexOf(ext) >= 0;
-        S.pickedFiles.push({ file: f, preview: isImg ? URL.createObjectURL(f) : null });
-      });
-      setErr(problems.slice(0, 2).join(' '));
-      drawPicks(); update();
+      loadUploader().then(function (U) {
+        list.forEach(function (f) {
+          if (S.pickedFiles.length >= lim.files) { problems.push('Add up to ' + lim.files + ' files to one post.'); return; }
+          var bad = U.problem(f);
+          if (bad) { problems.push(bad); return; }
+          var item = { id: nextFileId++, file: f, name: f.name, size: f.size, kind: U.kindOf(f.name), status: 'preparing', progress: 0, preview: null };
+          item.job = U.send(item, {
+            start: itemUrl(S.cur.id, 'uploads/start'),
+            complete: function (id) { return itemUrl(S.cur.id, 'uploads/' + id + '/complete'); },
+            poster: function (id) { return itemUrl(S.cur.id, 'uploads/' + id + '/poster'); },
+            cancel: function (id) { return itemUrl(S.cur.id, 'uploads/' + id + '/cancel'); }
+          }, function () { drawPicks(); update(); });
+          item.job.promise.catch(function (err) {
+            if (err && err.cancelled) return;
+            item.status = 'error'; item.error = err.message; drawPicks(); update();
+          });
+          S.pickedFiles.push(item);
+        });
+        setErr(problems.slice(0, 2).join(' '));
+        drawPicks(); update();
+      }).catch(function (err) { setErr(err.message); });
     }
+    function removeFile(item) {
+      if (item.job) item.job.cancel();
+      if (item.preview) URL.revokeObjectURL(item.preview);
+      var at = S.pickedFiles.indexOf(item); if (at >= 0) S.pickedFiles.splice(at, 1);
+      drawPicks(); update(); setErr('');
+    }
+    function fileGlyph(kind) { return kind === 'video' ? 'play' : kind === 'audio' ? 'audio' : 'file'; }
     function drawPicks() {
-      if (!el.picks) return;
+      if (!el.picks || !el.picks.isConnected) return;
       el.picks.textContent = '';
       el.picks.hidden = !S.pickedFiles.length;
-      S.pickedFiles.forEach(function (it, i) {
-        var chip = h('div', { class: 'cd-pick' }, [
-          it.preview ? h('img', { src: it.preview, alt: '' }) : h('span', { class: 'cd-pick__icon', icon: 'file', iconSize: 20 }),
-          h('span', { class: 'cd-pick__text' }, [h('span', { class: 'cd-pick__name', text: it.file.name }), h('span', { class: 'cd-pick__size', text: size(it.file.size) })]),
-          svgBtn('x', 'Remove ' + it.file.name, function () { if (it.preview) URL.revokeObjectURL(it.preview); S.pickedFiles.splice(i, 1); drawPicks(); update(); setErr(''); }, 'cd-iconbtn cd-iconbtn--sm')
-        ]);
-        el.picks.appendChild(chip);
+      S.pickedFiles.forEach(function (it) {
+        var state = it.status === 'error' ? it.error : it.status === 'ready' ? size(it.size) : it.status === 'preparing' ? 'Getting ready…' : it.status === 'checking' ? 'Checking…' : Math.round((it.progress || 0) * 100) + '%';
+        var thumb = it.preview ? h('img', { src: it.preview, alt: '' }) : h('span', { class: 'cd-pick__icon', icon: fileGlyph(it.kind), iconSize: 20 });
+        var bar = h('span', { class: 'cd-pick__bar', role: 'progressbar', 'aria-label': 'Sending ' + it.name, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round((it.progress || 0) * 100)), hidden: it.status === 'ready' || it.status === 'error' }, [h('span', { style: 'width:' + Math.max(3, Math.round((it.progress || 0) * 100)) + '%' })]);
+        el.picks.appendChild(h('div', { class: 'cd-pick is-' + it.status }, [
+          thumb,
+          h('span', { class: 'cd-pick__text' }, [h('span', { class: 'cd-pick__name', text: it.name }), h('span', { class: 'cd-pick__size', text: state }), bar]),
+          svgBtn('x', (it.status === 'ready' || it.status === 'error' ? 'Remove ' : 'Cancel ') + it.name, function () { removeFile(it); }, 'cd-iconbtn cd-iconbtn--sm')
+        ]));
       });
     }
     function send() {
       if (S.sending || !S.cur) return;
       var text = el.text.value.trim();
-      if (!text && !S.pickedFiles.length) return;
+      var ready = readyFiles();
+      if ((!text && !ready.length) || busyFiles()) return;
       var form = new FormData();
       form.append('body', text);
       if (S.replyTo) form.append('replyTo', String(S.replyTo.id));
       if (parent && el.asChild) form.append('childId', el.asChild.value || String(S.cur.childId || ''));
-      S.pickedFiles.forEach(function (it) { form.append('files', it.file, it.file.name); });
+      if (el.audience && el.audience.value) form.append('audienceStudentId', el.audience.value);
+      ready.forEach(function (it) { form.append('uploadIds', String(it.uploadId)); });
       S.sending = true; setErr(''); update();
       var label = el.sendBtn.querySelector('.cd-send__label');
-      label.textContent = S.pickedFiles.length ? 'Sending…' : 'Sending…';
+      label.textContent = 'Sending…';
       el.text.readOnly = true;
-      if (S.pickedFiles.length) { el.progress.hidden = false; el.progress.firstChild.style.width = '4%'; }
       var id = S.cur.id;
-      request('POST', itemUrl(id, 'post'), { form: form, timeout: 180000, onProgress: function (f) { el.progress.firstChild.style.width = Math.max(4, Math.round(f * 100)) + '%'; el.progress.setAttribute('aria-valuenow', String(Math.round(f * 100))); label.textContent = f < 1 ? 'Sending ' + Math.round(f * 100) + '%' : 'Almost done…'; } }).then(function () {
+      request('POST', itemUrl(id, 'post'), { form: form, timeout: 60000 }).then(function () {
         el.text.value = ''; el.text.style.height = ''; el.count.textContent = '';
-        clearPicked(); drawPicks(); S.replyTo = null; drawReply();
+        // The files that were sent belong to the post now; any that failed stay to be removed.
+        S.pickedFiles = S.pickedFiles.filter(function (f) { if (f.status === 'ready') { if (f.preview) URL.revokeObjectURL(f.preview); return false; } return true; });
+        drawPicks(); S.replyTo = null; drawReply(); if (el.audience && !S.replyAudience) { el.audience.value = ''; S.audienceChoice = ''; }
         var row = S.list.filter(function (d) { return d.id === id; })[0];
         if (row) { row.postCount += 1; row.lastPostAt = new Date().toISOString(); drawItems(); }
         return pollNow().then(function () { scrollToEnd(true); });
@@ -699,10 +1077,22 @@
         if (err.code === 'closed') { pollNow(); }
       }).then(function () {
         S.sending = false; if (el.text) { el.text.readOnly = false; el.text.focus(); }
-        if (el.progress) el.progress.hidden = true;
-        if (label) label.textContent = 'Send';
         update();
       });
+    }
+
+    // Staff: the students a post can be sent to alone (loaded once, only where "who sees what" exists).
+    function loadAudience() {
+      var fill = function (list) {
+        list.forEach(function (st) { el.audience.appendChild(h('option', { value: String(st.id), text: 'Only ' + st.name })); });
+        if (S.audienceChoice) el.audience.value = S.audienceChoice;
+      };
+      if (S.audienceList && S.audienceFor === S.cur.id) { fill(S.audienceList); return; }
+      request('GET', itemUrl(S.cur.id, 'members.json')).then(function (res) {
+        S.audienceFor = S.cur.id;
+        S.audienceList = (res.students || []).filter(function (st) { return st.state !== 'removed'; });
+        if (el.audience && el.audience.isConnected) fill(S.audienceList);
+      }).catch(function () {});
     }
 
     /* ----- moderation ----- */
@@ -775,12 +1165,23 @@
     function field(label, control, hint) {
       var id = 'cd-f-' + Math.random().toString(36).slice(2, 8);
       if (control.setAttribute) control.setAttribute('id', id);
-      return h('div', { class: 'cd-field' }, [h('label', { for: id, text: label }), control, hint ? h('p', { class: 'cd-field__hint', text: hint }) : null]);
+      return h('div', { class: 'cd-field' }, [h('div', { class: 'cd-field__head' }, [h('label', { for: id, text: label }), hint ? tip(hint) : null]), control]);
     }
+    // A heading with the same (i) tip, for a group of controls that has no single input to point at.
+    function groupHead(label, hint) { return h('div', { class: 'cd-field__head' }, [h('span', { class: 'cd-field__label', text: label }), hint ? tip(hint) : null]); }
     function toggleRow(label, hint, checked) {
-      var input = h('input', { type: 'checkbox', role: 'switch', checked: checked });
-      var row = h('label', { class: 'cd-toggle' }, [h('span', { class: 'cd-toggle__text' }, [h('strong', { text: label }), hint ? h('span', { text: hint }) : null]), h('span', { class: 'cd-switch' }, [input, h('span', { class: 'cd-switch__track', 'aria-hidden': 'true' })])]);
+      var id = 'cd-t-' + Math.random().toString(36).slice(2, 8);
+      var input = h('input', { type: 'checkbox', role: 'switch', id: id, checked: checked });
+      var row = h('div', { class: 'cd-toggle' }, [h('span', { class: 'cd-toggle__text' }, [h('label', { for: id, class: 'cd-toggle__label', text: label }), hint ? tip(hint) : null]), h('span', { class: 'cd-switch' }, [input, h('span', { class: 'cd-switch__track', 'aria-hidden': 'true' })])]);
       return { row: row, input: input };
+    }
+    // "More options": the settings most people never change stay folded until asked for (or until they are already in use).
+    function disclose(label, content, open) {
+      var id = 'cd-m-' + Math.random().toString(36).slice(2, 8);
+      var btn = h('button', { type: 'button', class: 'cd-more__btn', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': id }, [h('span', { text: label }), h('span', { class: 'cd-more__chev', icon: 'chevronDown', iconSize: 16 })]);
+      content.id = id; content.hidden = !open;
+      btn.addEventListener('click', function () { var on = content.hidden; content.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); });
+      return { el: h('div', { class: 'cd-more' }, [btn, content]), open: function () { content.hidden = false; btn.setAttribute('aria-expanded', 'true'); } };
     }
     function btnRow(foot, cancelText, okText, onOk) {
       var cancel = h('button', { type: 'button', class: 'cd-btn', text: cancelText || 'Cancel', onclick: closeDialog });
@@ -790,6 +1191,7 @@
       return ok;
     }
     function dialogError(body) { var p = h('p', { class: 'cd-composer__err', role: 'alert', hidden: true }); body.appendChild(p); return function (t) { p.hidden = !t; p.textContent = t || ''; }; }
+    function initials(name) { return (String(name).match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase(); }
 
     // A searchable list of people with tick boxes; `kind` students or staff.
     function picker(opts) {
@@ -814,7 +1216,7 @@
         shown.forEach(function (p) {
           var cb = h('input', { type: 'checkbox', checked: chosen.has(p.id), disabled: p.disabled });
           cb.addEventListener('change', function () { if (cb.checked) chosen.add(p.id); else chosen.delete(p.id); note(); });
-          list.appendChild(h('label', { class: 'cd-pick-row' + (p.disabled ? ' is-off' : '') }, [cb, h('span', { class: 'cd-avatar cd-avatar--sm', 'aria-hidden': 'true', text: (p.name.match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase() }), h('span', { class: 'cd-pick-row__name', text: p.name }), p.note ? h('span', { class: 'cd-pick-row__note', text: p.note }) : null]));
+          list.appendChild(h('label', { class: 'cd-pick-row' + (p.disabled ? ' is-off' : '') }, [cb, h('span', { class: 'cd-avatar cd-avatar--sm', 'aria-hidden': 'true', text: initials(p.name) }), h('span', { class: 'cd-pick-row__name', text: p.name }), p.note ? h('span', { class: 'cd-pick-row__note', text: p.note }) : null]));
         });
       }
       search.addEventListener('input', draw);
@@ -823,48 +1225,97 @@
       return { el: box, chosen: chosen, set: function (people) { all = people; draw(); note(); }, add: function (ids) { ids.forEach(function (id) { chosen.add(id); }); draw(); note(); } };
     }
 
+    // "Who sees what" in the create and edit pop-ups. `existing` is the saved choice; `graded()` says whether grading is on;
+    // `parentsOn()` whether parents are included. Staff always see everything.
+    function visibilitySection(existing, graded, parentsOn) {
+      var cur = existing || { studentsSee: 'always', studentsSeeFrom: null, parentsSee: 'all' };
+      var wrap = h('div', { class: 'cd-field cd-vis' });
+      var mode = cur.studentsSee;
+      var sel = h('select', { class: 'cd-input', 'aria-label': 'When students see other posts' });
+      [['always', 'Everyone sees every post'], ['after_post', 'Only after they post first'], ['after_grade', 'Only after their grade is posted'], ['from_date', 'From a date and time'], ['never', 'Never: only their own posts and yours']].forEach(function (o) {
+        var opt = h('option', { value: o[0], text: o[1] }); if (o[0] === mode) opt.selected = true; sel.appendChild(opt);
+      });
+      var date = h('input', { type: 'datetime-local', class: 'cd-input cd-vis__date', 'aria-label': 'Show other posts from', hidden: mode !== 'from_date' });
+      if (cur.studentsSeeFrom) { var dt = new Date(cur.studentsSeeFrom); date.value = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+      sel.addEventListener('change', function () { mode = sel.value; date.hidden = mode !== 'from_date'; });
+      var parentsSel = h('select', { class: 'cd-input', 'aria-label': 'What parents see' }, [
+        h('option', { value: 'all', text: 'Parents see every post their child may see' }), h('option', { value: 'own_child', text: 'Parents see only their child’s posts' })]);
+      parentsSel.value = cur.parentsSee || 'all';
+      var parentsRow = h('div', { class: 'cd-vis__parents' }, [parentsSel]);
+      wrap.appendChild(groupHead('Who sees what', 'When students see other students’ posts. You and the other staff always see everything. You can change this later; it applies from then on.'));
+      wrap.appendChild(sel); wrap.appendChild(date); wrap.appendChild(parentsRow);
+      function sync() {
+        var ok = graded();
+        var gradeOpt = sel.querySelector('option[value="after_grade"]');
+        gradeOpt.disabled = !ok;
+        if (!ok && mode === 'after_grade') { mode = 'always'; sel.value = 'always'; date.hidden = true; }
+        parentsRow.hidden = !parentsOn();
+      }
+      sync();
+      return {
+        el: wrap, sync: sync, changed: function () { return mode !== 'always' || (parentsOn() && parentsSel.value !== 'all'); },
+        value: function () { return { studentsSee: mode, studentsSeeFrom: mode === 'from_date' && date.value ? new Date(date.value).toISOString() : null, parentsSee: parentsOn() ? parentsSel.value : (cur.parentsSee || 'all') }; }
+      };
+    }
+
     function openCreate() {
       var dlg = openDialog({ title: 'New discussion', size: 'lg' });
       var title = h('input', { type: 'text', class: 'cd-input', maxlength: '120', placeholder: 'For example, Chapter 4 questions', autocomplete: 'off' });
-      var desc = h('textarea', { class: 'cd-input cd-input--area', maxlength: '600', rows: '2', placeholder: 'What is this discussion for? (optional)' });
+      var desc = h('textarea', { class: 'cd-input cd-input--area', maxlength: '600', rows: '2', placeholder: 'What is it for? (optional)' });
       var who = 'class';
-      var radios = h('div', { class: 'cd-radios', role: 'radiogroup', 'aria-label': 'Who is invited' });
+      var seg = h('div', { class: 'cd-seg', role: 'radiogroup', 'aria-label': 'Who can join' });
       var pickWrap = h('div', { class: 'cd-pick-wrap', hidden: true });
-      function radio(value, label, hint) {
+      function radio(value, label, iconName) {
         var input = h('input', { type: 'radio', name: 'cd-who', value: value, checked: value === who });
         input.addEventListener('change', function () { who = value; pickWrap.hidden = value === 'class'; });
-        radios.appendChild(h('label', { class: 'cd-radio' }, [input, h('span', {}, [h('strong', { text: label }), h('span', { text: hint })])]));
+        seg.appendChild(h('label', { class: 'cd-seg__opt' }, [input, h('span', { class: 'cd-seg__face', icon: iconName, iconSize: 16 }, [label])]));
       }
-      radio('class', 'The whole class', 'Every student in this class, including students who join later.');
-      radio('chosen', 'Chosen students', 'Only the students you tick.');
+      radio('class', 'Whole class', 'users');
+      radio('chosen', 'Chosen students', 'userPlus');
       var students = picker({ label: 'Students', placeholder: 'Search students', noun: 'student', nouns: 'students', none: 'There are no students in this class yet.' });
       pickWrap.appendChild(students.el);
       var staffPick = null;
       var staffWrap = h('div', { class: 'cd-staffpick' });
-      var files = toggleRow('Allow files', 'Pictures, PDF, Word, Excel, PowerPoint and text, up to 10 MB each.', true);
+      var files = toggleRow('Allow files', 'Pictures, videos, recordings and documents. Pictures up to 15 MB, documents 25 MB, recordings 50 MB, videos 250 MB.', true);
       var replies = toggleRow('Everyone invited can post', 'Off: only teachers post and everyone else reads.', true);
-      var parentsToggle = toggleRow('Include their parents', 'Parents of the invited students can read and post. They show as “Parent of Maya J.”, and students are told parents are in. Off by default.', false);
+      var parentsToggle = toggleRow('Include parents', 'Parents of the invited students can read and post. They show as “Parent of Maya J.”, and students are told parents are in.', false);
       dlg.body.appendChild(field('Title', title));
-      dlg.body.appendChild(field('Description', desc));
-      dlg.body.appendChild(h('div', { class: 'cd-field' }, [h('label', { text: 'Who can join: students' }), radios]));
+      dlg.body.appendChild(h('div', { class: 'cd-field' }, [groupHead('Who can join', 'Whole class includes students who join later. Choose students to invite only the ones you tick.'), seg]));
       dlg.body.appendChild(pickWrap);
       dlg.body.appendChild(parentsToggle.row);
-      dlg.body.appendChild(h('div', { class: 'cd-field' }, [h('label', { text: 'Who can join: other staff (optional)' }), h('p', { class: 'cd-field__hint', text: 'Teachers who can open this class can see every discussion in it. Add colleagues here to let them know and list them as taking part.' }), staffWrap]));
-      dlg.body.appendChild(files.row); dlg.body.appendChild(replies.row);
-      dlg.body.appendChild(h('p', { class: 'cd-safety', icon: 'lock', iconSize: 15 }, ['Only the people you include can take part, nobody can message anyone privately, and you can hide a post, pause someone’s posting or close the discussion at any time.']));
+      // Everything else is folded: description, files, who can post, colleagues, who sees what, grading.
+      var more = h('div', { class: 'cd-more__body' });
+      more.appendChild(field('Description', desc));
+      more.appendChild(h('div', { class: 'cd-grid2 cd-grid2--toggles' }, [files.row, replies.row]));
+      var colleagues = disclose('Add colleagues', h('div', { class: 'cd-colleagues' }, [h('p', { class: 'cd-field__hint', text: 'Teachers who can open this class already see it. Add colleagues to tell them and list them as taking part.' }), staffWrap]), false);
+      more.appendChild(colleagues.el);
+      var gradeHost = h('div', { class: 'cd-grade-host' }), gradeSection = null;
+      var seeSection = null;
+      if (S.visibilityOffered !== false) {
+        seeSection = visibilitySection(null, function () { return Boolean(gradeSection && gradeSection.value() && gradeSection.value().on); }, function () { return parentsToggle.input.checked; });
+        more.appendChild(seeSection.el);
+        parentsToggle.input.addEventListener('change', seeSection.sync);
+        dlg.body.addEventListener('change', function () { seeSection.sync(); });
+      }
+      more.appendChild(gradeHost);
+      var moreBox = disclose('More options', more, false);
+      dlg.body.appendChild(moreBox.el);
       var showErr = dialogError(dlg.body);
-      var ok = btnRow(dlg.foot, 'Cancel', 'Create discussion', function (btn) {
+      btnRow(dlg.foot, 'Cancel', 'Start', function (btn) {
         showErr('');
         if (!title.value.trim()) { showErr('Give the discussion a title.'); title.focus(); return; }
         if (who === 'chosen' && !students.chosen.size) { showErr('Choose at least one student, or invite the whole class.'); return; }
-        btn.disabled = true; btn.textContent = 'Creating…';
-        request('POST', base + '/class/' + classId + '/create', { json: { title: title.value, description: desc.value, audience: who, studentIds: [].concat(Array.from(students.chosen)), staffIds: staffPick ? Array.from(staffPick.chosen) : [], allowFiles: files.input.checked, allowReplies: replies.input.checked, parentsJoin: parentsToggle.input.checked } }).then(function (res) {
-          closeDialog(); toast('Discussion created.');
+        btn.disabled = true; btn.textContent = 'Starting…';
+        request('POST', base + '/class/' + classId + '/create', { json: { title: title.value, description: desc.value, audience: who, studentIds: [].concat(Array.from(students.chosen)), staffIds: staffPick ? Array.from(staffPick.chosen) : [], allowFiles: files.input.checked, allowReplies: replies.input.checked, parentsJoin: parentsToggle.input.checked, grading: gradeSection ? gradeSection.value() : undefined, studentsSee: seeSection ? seeSection.value().studentsSee : undefined, studentsSeeFrom: seeSection ? seeSection.value().studentsSeeFrom : undefined, parentsSee: seeSection ? seeSection.value().parentsSee : undefined } }).then(function (res) {
+          closeDialog(); toast('Discussion started.');
           S.autoOpened = true;
           return loadList().then(function () { return openDiscussion(res.id); });
-        }).catch(function (err) { showErr(err.message); btn.disabled = false; btn.textContent = 'Create discussion'; });
+        }).catch(function (err) { if (gradeSection || err.message) { moreBox.open(); } showErr(err.message); btn.disabled = false; btn.textContent = 'Start'; });
       });
-      void ok;
+      // "Grade this discussion" shows only for people who may make assessments for this class (the server decides).
+      request('GET', base + '/class/' + classId + '/grading-options.json').then(function (opts) {
+        if (opts.available) { gradeSection = gradingSection(opts, null, title.value); gradeHost.appendChild(gradeSection.el); }
+      }).catch(function () {});
       request('GET', base + '/class/' + classId + '/people.json').then(function (res) {
         students.set(res.students);
         var sameClass = res.staff.filter(function (s) { return s.inClass; }).map(function (s) { return s.id; });
@@ -879,69 +1330,167 @@
 
     function openEdit() {
       var d = S.cur;
-      var dlg = openDialog({ title: 'Edit discussion', size: 'md' });
+      var dlg = openDialog({ title: 'Edit discussion', size: 'lg' });
       var title = h('input', { type: 'text', class: 'cd-input', maxlength: '120', value: d.title });
-      var desc = h('textarea', { class: 'cd-input cd-input--area', maxlength: '600', rows: '3' }); desc.value = d.description || '';
-      var files = toggleRow('Allow files', 'Pictures, PDF, Word, Excel, PowerPoint and text.', d.allowFiles);
+      var desc = h('textarea', { class: 'cd-input cd-input--area', maxlength: '600', rows: '2' }); desc.value = d.description || '';
+      var files = toggleRow('Allow files', 'Pictures, videos, recordings and documents.', d.allowFiles);
       var replies = toggleRow('Everyone invited can post', 'Off: only teachers post and everyone else reads.', d.allowReplies);
       var parentsToggle = toggleRow('Include parents', 'Parents of the invited students can read and post. Turning it on invites them.', d.parentsJoin);
-      dlg.body.appendChild(field('Title', title)); dlg.body.appendChild(field('Description', desc)); dlg.body.appendChild(files.row); dlg.body.appendChild(replies.row); dlg.body.appendChild(parentsToggle.row);
+      dlg.body.appendChild(field('Title', title)); dlg.body.appendChild(field('Description', desc)); dlg.body.appendChild(parentsToggle.row);
+      var more = h('div', { class: 'cd-more__body' });
+      more.appendChild(h('div', { class: 'cd-grid2 cd-grid2--toggles' }, [files.row, replies.row]));
+      var gradeHost = h('div', { class: 'cd-grade-host' }), gradeSection = null;
+      var seeSection = null;
+      if (d.visibilityReady) {
+        seeSection = visibilitySection(d.visibility, function () { var g = gradeSection ? gradeSection.value() : null; return g ? Boolean(g.on) : Boolean(d.grading && d.grading.enabled); }, function () { return parentsToggle.input.checked; });
+        more.appendChild(seeSection.el);
+        parentsToggle.input.addEventListener('change', seeSection.sync);
+        dlg.body.addEventListener('change', function () { seeSection.sync(); });
+      }
+      more.appendChild(gradeHost);
+      // Open already when something in it is in use, so nothing active is hidden.
+      var inUse = !d.allowFiles || !d.allowReplies || Boolean(d.grading && d.grading.enabled) || Boolean(seeSection && seeSection.changed());
+      var moreBox = disclose('More options', more, inUse);
+      dlg.body.appendChild(moreBox.el);
+      request('GET', itemUrl(d.id, 'grading-options.json')).then(function (opts) {
+        if (opts.available) { gradeSection = gradingSection(opts, opts.grading, d.title); gradeHost.appendChild(gradeSection.el); if (seeSection) seeSection.sync(); }
+      }).catch(function () {});
       var showErr = dialogError(dlg.body);
       btnRow(dlg.foot, 'Cancel', 'Save', function (btn) {
         btn.disabled = true;
-        request('POST', itemUrl(d.id, 'update'), { json: { title: title.value, description: desc.value, allowFiles: files.input.checked, allowReplies: replies.input.checked, parentsJoin: parentsToggle.input.checked } }).then(function () {
+        var see = seeSection ? seeSection.value() : {};
+        request('POST', itemUrl(d.id, 'update'), { json: { title: title.value, description: desc.value, allowFiles: files.input.checked, allowReplies: replies.input.checked, parentsJoin: parentsToggle.input.checked, grading: gradeSection ? gradeSection.value() : undefined, studentsSee: seeSection ? see.studentsSee : undefined, studentsSeeFrom: seeSection ? see.studentsSeeFrom : undefined, parentsSee: seeSection ? see.parentsSee : undefined } }).then(function () {
           closeDialog(); toast('Saved.');
           return request('GET', itemUrl(d.id, 'state.json')).then(function (res) { S.cur = res.discussion; S.attention = res.attention; drawConvHeaderOnly(); });
-        }).catch(function (err) { showErr(err.message); btn.disabled = false; });
+        }).catch(function (err) { moreBox.open(); showErr(err.message); btn.disabled = false; });
       });
       title.focus();
     }
+    // Refresh what the header, banner and composer show after the people who may post changed.
+    function refreshState() {
+      return request('GET', itemUrl(S.cur.id, 'state.json')).then(function (res) { S.cur = res.discussion; S.attention = res.attention; drawConvHeaderOnly(); });
+    }
+    // "Reopen for chosen people": tick students, parents and invited colleagues from the discussion's own list; only they can post.
+    function openReopen() {
+      var d = S.cur;
+      var dlg = openDialog({ title: 'Reopen for chosen people', size: 'lg' });
+      dlg.body.appendChild(h('p', { class: 'cd-field__hint', text: 'Everyone else can still only read it.' }));
+      var holder = h('div', { class: 'cd-reopen' }, [h('p', { class: 'cd-loading', text: 'Loading…' })]);
+      dlg.body.appendChild(holder);
+      var showErr = dialogError(dlg.body);
+      var pickers = {};
+      var ok = btnRow(dlg.foot, 'Cancel', 'Reopen', function (btn) {
+        var body = { studentIds: Array.from(pickers.students ? pickers.students.chosen : []), guardianIds: Array.from(pickers.parents ? pickers.parents.chosen : []), staffIds: Array.from(pickers.staff ? pickers.staff.chosen : []) };
+        showErr('');
+        btn.disabled = true; btn.textContent = 'Reopening…';
+        request('POST', itemUrl(d.id, 'reopen'), { json: body }).then(function (res) {
+          closeDialog(); toast(plural(res.changed, 'person', 'people') + ' can post again.');
+          return refreshState();
+        }).catch(function (err) { showErr(err.message); btn.disabled = false; sync(); });
+      });
+      ok.disabled = true;
+      function sync() {
+        var n = ['students', 'parents', 'staff'].reduce(function (t, k) { return t + (pickers[k] ? pickers[k].chosen.size : 0); }, 0);
+        ok.disabled = !n; ok.textContent = n ? 'Reopen for ' + plural(n, 'person', 'people') : 'Reopen';
+      }
+      request('GET', itemUrl(d.id, 'members.json')).then(function (data) {
+        holder.textContent = '';
+        function group(key, title, rows, noun, nouns) {
+          if (!rows.length) return;
+          holder.appendChild(h('h4', { class: 'cd-sub', text: title + ' (' + rows.length + ')' }));
+          var pk = picker({ label: title, placeholder: 'Search ' + title.toLowerCase(), noun: noun, nouns: nouns, onChange: sync });
+          pk.set(rows.map(function (r) {
+            var note = r.reopened ? 'Can post now' : (r.state === 'muted' ? 'Posting paused' : (r.state === 'removed' ? 'Removed' : (r.children ? 'Parent of ' + r.children.join(', ') : (r.role || ''))));
+            return { id: r.id, name: r.name, note: note, disabled: r.reopened || r.state === 'muted' || r.state === 'removed' };
+          }));
+          pickers[key] = pk;
+          holder.appendChild(pk.el);
+        }
+        group('students', 'Students', data.students, 'student', 'students');
+        if (data.parentsJoin) group('parents', 'Parents', data.parents, 'parent', 'parents');
+        group('staff', 'Colleagues', data.staff, 'colleague', 'colleagues');
+        if (!holder.children.length) holder.appendChild(h('p', { class: 'cd-empty__text', text: 'Nobody is in this discussion yet.' }));
+        sync();
+      }).catch(function (err) { holder.textContent = err.message; });
+    }
+    function confirmDelete(p) {
+      var dlg = openDialog({ title: 'Delete this post?', size: 'sm' });
+      dlg.body.appendChild(h('p', { text: 'Only your teacher can still see it. You can delete a post for two hours, until someone replies.' }));
+      var showErr = dialogError(dlg.body);
+      var ok = btnRow(dlg.foot, 'Cancel', 'Delete post', function (btn) {
+        btn.disabled = true;
+        request('POST', itemUrl(S.cur.id, 'delete'), { json: { postId: p.id } }).then(function () {
+          closeDialog(); toast('Post deleted.');
+          var node = el.thread.querySelector('[data-post="' + p.id + '"]'); if (node) node.remove();
+          S.posts = S.posts.filter(function (x) { return x.id !== p.id; });
+          var row = S.list.filter(function (d) { return d.id === S.cur.id; })[0]; if (row && row.postCount) { row.postCount -= 1; drawItems(); }
+          if (!S.posts.length) drawThread();
+        }).catch(function (err) { showErr(err.message); btn.disabled = false; if (err.code === 'replied' || err.code === 'late') { closeDialog(); toast(err.message, 'error'); pollNow(); } });
+      });
+      void ok;
+    }
     function confirmClose() {
       var dlg = openDialog({ title: 'Close this discussion?', size: 'sm' });
-      dlg.body.appendChild(h('p', { text: 'Nobody can post while it is closed, and everything stays. You can reopen it whenever you like.' }));
+      dlg.body.appendChild(h('p', { text: 'Nobody can post while it is closed. Everything stays, and you can reopen it any time.' }));
       btnRow(dlg.foot, 'Cancel', 'Close discussion', function (btn) { btn.disabled = true; closeDialog(); act('status', { status: 'closed' }, 'Discussion closed.'); });
     }
     function openHide(postId) {
       var dlg = openDialog({ title: 'Hide this post?', size: 'sm' });
-      dlg.body.appendChild(h('p', { text: 'Students and parents will see that a teacher hid it, not what it said. You can still read it, and you can show it again.' }));
-      var reason = h('textarea', { class: 'cd-input cd-input--area', rows: '2', maxlength: '300', placeholder: 'Why? (optional, kept in the activity log)' });
-      dlg.body.appendChild(field('Reason', reason));
+      dlg.body.appendChild(h('p', { text: 'Students and parents will see only that a teacher hid it. You can still read it and show it again.' }));
+      var reason = h('textarea', { class: 'cd-input cd-input--area', rows: '2', maxlength: '300', placeholder: 'Reason (optional, kept in the activity log)', 'aria-label': 'Reason' });
+      dlg.body.appendChild(reason);
       btnRow(dlg.foot, 'Cancel', 'Hide post', function (btn) { btn.disabled = true; closeDialog(); hidePost(postId, true, reason.value); });
       reason.focus();
     }
     function openReport(p) {
       var dlg = openDialog({ title: 'Report this post', size: 'sm' });
-      dlg.body.appendChild(h('p', { text: 'Your teacher will be told and will take a look. They will not say who reported it.' }));
-      var reason = h('textarea', { class: 'cd-input cd-input--area', rows: '3', maxlength: '300', placeholder: 'What is wrong? (optional)' });
-      dlg.body.appendChild(field('Tell your teacher more', reason));
+      dlg.body.appendChild(h('p', { text: 'Your teacher will take a look. They won’t be told who reported it.' }));
+      var reason = h('textarea', { class: 'cd-input cd-input--area', rows: '3', maxlength: '300', placeholder: 'What is wrong? (optional)', 'aria-label': 'What is wrong' });
+      dlg.body.appendChild(reason);
       var showErr = dialogError(dlg.body);
       btnRow(dlg.foot, 'Cancel', 'Report', function (btn) {
         btn.disabled = true;
         request('POST', itemUrl(S.cur.id, 'report'), { json: { postId: p.id, reason: reason.value } }).then(function () {
           closeDialog(); toast('Thank you. Your teacher has been told.');
-          var b = el.thread.querySelector('[data-report="' + p.id + '"]'); if (b) { b.disabled = true; b.lastChild.textContent = 'Reported'; }
+          var b = el.thread.querySelector('[data-report="' + p.id + '"]'); if (b) { b.disabled = true; b.title = 'Reported'; b.lastChild.textContent = 'Reported'; }
         }).catch(function (err) { showErr(err.message); btn.disabled = false; });
       });
       reason.focus();
     }
     function openMembers() {
       var d = S.cur;
-      var dlg = openDialog({ title: 'People in this discussion', size: 'lg' });
+      var dlg = openDialog({ title: 'People', size: 'lg' });
       dlg.body.appendChild(h('p', { class: 'cd-loading', text: 'Loading…' }));
       var render = function (data) {
+        var closed = S.cur && S.cur.status === 'closed' && S.cur.reopened && S.cur.reopened.canChoose;
+        // One person at a time on a closed discussion: let them post again, or take it back.
+        var reopenBtn = function (key, person) {
+          if (!closed || person.state !== 'active') return null;
+          var type = key;
+          return iconAction(person.reopened ? 'lock' : 'unlock', person.reopened ? 'Close it again for them' : 'Let them post again', function () {
+            var body = { undo: !!person.reopened }; body[type] = [person.id];
+            request('POST', itemUrl(d.id, 'reopen'), { json: body }).then(function () { return Promise.all([request('GET', itemUrl(d.id, 'members.json')).then(render), refreshState()]); }).catch(function (err) { toast(err.message, 'error'); });
+          }, 'cd-iconbtn cd-iconbtn--sm');
+        };
+        var canPill = function (person) { return closed && person.reopened ? h('span', { class: 'cd-pill cd-pill--ok', text: 'Can post' }) : null; };
+        var statePill = function (person) { return person.state !== 'active' ? h('span', { class: 'cd-pill' + (person.state === 'removed' ? ' cd-pill--warn' : ''), text: person.state === 'muted' ? 'Paused' : 'Removed' }) : null; };
+        // Row actions are small icon buttons: pause or allow posting, remove or add back.
+        var actions = function (person, bodyKey, reopenKey) {
+          var acts = h('span', { class: 'dlg-row__actions cd-people__acts' });
+          var change = function (action) { return function () { var body = { action: action }; body[bodyKey] = person.id; request('POST', itemUrl(d.id, 'members'), { json: body }).then(function () { return request('GET', itemUrl(d.id, 'members.json')); }).then(render).catch(function (err) { toast(err.message, 'error'); }); }; };
+          if (person.state === 'removed') acts.appendChild(iconAction('undo', 'Add back', change('restore'), 'cd-iconbtn cd-iconbtn--sm'));
+          else {
+            var rb = reopenBtn(reopenKey, person); if (rb) acts.appendChild(rb);
+            acts.appendChild(iconAction(person.state === 'muted' ? 'play' : 'pause', person.state === 'muted' ? 'Allow posting' : 'Pause posting', change(person.state === 'muted' ? 'unmute' : 'mute'), 'cd-iconbtn cd-iconbtn--sm'));
+            acts.appendChild(iconAction('userMinus', 'Remove', change('remove'), 'cd-iconbtn cd-iconbtn--sm cd-iconbtn--danger'));
+          }
+          return acts;
+        };
         dlg.body.textContent = '';
-        dlg.body.appendChild(h('p', { class: 'cd-field__hint', text: (d.audience === 'class' ? 'The whole class is invited. ' : 'Only these students are invited. ') + 'You can pause anyone’s posting or remove them from this discussion.' }));
         var ul = h('ul', { class: 'dlg-list cd-people' });
         if (!data.students.length) ul.appendChild(h('li', { text: 'No students.' }));
         data.students.forEach(function (s) {
-          var acts = h('span', { class: 'dlg-row__actions' });
-          var change = function (action) { return function () { request('POST', itemUrl(d.id, 'members'), { json: { action: action, studentId: s.id } }).then(function () { return request('GET', itemUrl(d.id, 'members.json')); }).then(render).catch(function (err) { toast(err.message, 'error'); }); }; };
-          if (s.state === 'removed') acts.appendChild(h('button', { type: 'button', text: 'Add back', onclick: change('restore') }));
-          else {
-            acts.appendChild(h('button', { type: 'button', text: s.state === 'muted' ? 'Allow posting' : 'Pause posting', onclick: change(s.state === 'muted' ? 'unmute' : 'mute') }));
-            acts.appendChild(h('button', { type: 'button', class: 'dlg-danger', text: 'Remove', onclick: change('remove') }));
-          }
-          ul.appendChild(h('li', {}, [h('span', { class: 'cd-avatar cd-avatar--sm', 'aria-hidden': 'true', text: (s.name.match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase() }), h('span', { class: 'cd-people__name', text: s.name }), s.state !== 'active' ? h('span', { class: 'cd-pill' + (s.state === 'removed' ? ' cd-pill--warn' : ''), text: s.state === 'muted' ? 'Posting paused' : 'Removed' }) : null, acts]));
+          ul.appendChild(h('li', {}, [h('span', { class: 'cd-avatar cd-avatar--sm', 'aria-hidden': 'true', text: initials(s.name) }), h('span', { class: 'cd-people__name', text: s.name }), canPill(s), statePill(s), actions(s, 'studentId', 'studentIds')]));
         });
         dlg.body.appendChild(h('h4', { class: 'cd-sub', text: 'Students (' + data.students.length + ')' }));
         dlg.body.appendChild(ul);
@@ -949,21 +1498,14 @@
           var pl = h('ul', { class: 'dlg-list cd-people' });
           if (!data.parents.length) pl.appendChild(h('li', { text: 'No parents are linked to the invited students.' }));
           data.parents.forEach(function (g) {
-            var pacts = h('span', { class: 'dlg-row__actions' });
-            var pchange = function (action) { return function () { request('POST', itemUrl(d.id, 'members'), { json: { action: action, guardianId: g.id } }).then(function () { return request('GET', itemUrl(d.id, 'members.json')); }).then(render).catch(function (err) { toast(err.message, 'error'); }); }; };
-            if (g.state === 'removed') pacts.appendChild(h('button', { type: 'button', text: 'Add back', onclick: pchange('restore') }));
-            else {
-              pacts.appendChild(h('button', { type: 'button', text: g.state === 'muted' ? 'Allow posting' : 'Pause posting', onclick: pchange(g.state === 'muted' ? 'unmute' : 'mute') }));
-              pacts.appendChild(h('button', { type: 'button', class: 'dlg-danger', text: 'Remove', onclick: pchange('remove') }));
-            }
-            pl.appendChild(h('li', {}, [h('span', { class: 'cd-avatar cd-avatar--sm', 'aria-hidden': 'true', text: (g.name.match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase() }), h('span', { class: 'cd-people__name' }, [g.name, h('small', { class: 'cd-people__sub', text: 'Parent of ' + g.children.join(', ') })]), g.state !== 'active' ? h('span', { class: 'cd-pill' + (g.state === 'removed' ? ' cd-pill--warn' : ''), text: g.state === 'muted' ? 'Posting paused' : 'Removed' }) : null, pacts]));
+            pl.appendChild(h('li', {}, [h('span', { class: 'cd-avatar cd-avatar--sm', 'aria-hidden': 'true', text: initials(g.name) }), h('span', { class: 'cd-people__name' }, [g.name, h('small', { class: 'cd-people__sub', text: 'Parent of ' + g.children.join(', ') })]), canPill(g), statePill(g), actions(g, 'guardianId', 'guardianIds')]));
           });
           dlg.body.appendChild(h('h4', { class: 'cd-sub', text: 'Parents (' + data.parents.length + ')' }));
           dlg.body.appendChild(pl);
         }
         if (data.staff.length) {
-          dlg.body.appendChild(h('h4', { class: 'cd-sub', text: 'Colleagues invited' }));
-          dlg.body.appendChild(h('ul', { class: 'dlg-list cd-people' }, data.staff.map(function (s) { return h('li', {}, [h('span', { class: 'cd-avatar cd-avatar--sm is-staff', 'aria-hidden': 'true', text: (s.name.match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase() }), h('span', { class: 'cd-people__name', text: s.name }), h('span', { class: 'cd-pill cd-pill--soft', text: s.role })]); })));
+          dlg.body.appendChild(h('h4', { class: 'cd-sub', text: 'Colleagues (' + data.staff.length + ')' }));
+          dlg.body.appendChild(h('ul', { class: 'dlg-list cd-people' }, data.staff.map(function (s) { s.state = 'active'; return h('li', {}, [h('span', { class: 'cd-avatar cd-avatar--sm is-staff', 'aria-hidden': 'true', text: initials(s.name) }), h('span', { class: 'cd-people__name', text: s.name }), h('span', { class: 'cd-pill cd-pill--soft', text: s.role }), canPill(s), h('span', { class: 'dlg-row__actions cd-people__acts' }, [reopenBtn('staffIds', s)])]); })));
         }
         dlg.foot.textContent = '';
         dlg.foot.appendChild(h('button', { type: 'button', class: 'cd-btn', text: 'Add people', onclick: openAdd }));

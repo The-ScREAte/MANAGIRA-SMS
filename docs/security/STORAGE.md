@@ -26,7 +26,7 @@ original bucket (`oneplaces3`, Ireland, eu-west-1) to a private bucket in the Un
   that isn't HTTPS.
 - **No access control lists.** The bucket owner owns every file (`BucketOwnerEnforced`), and the
   public access block refuses ACLs, so a file can't be made public one at a time.
-- **Browsers may only read**, and only from managira.com and its school sites (CORS).
+- **Browsers may only read**, and only from managira.com and its school sites (CORS), with one exception: a file may be sent (PUT) from those sites to an address Managira signed for that one file, size and type (class discussion uploads, `utils/discussionUploads.js`). The address works for 15 minutes, lands under `discussions/<school>/<discussion>/pending/`, and the file is checked (size, first bytes, macros, scripts) and moved before anyone can open it. To apply the extra CORS rule to the live bucket, run `scripts/s3PrivateFolders.js --apply` again.
 - **Versioned** (the new bucket): a deleted or overwritten file can be recovered for 30 days.
 - **File names can't be guessed.** New uploads carry a random part; sign-up documents have a
   private folder of their own (`school-signup/`).

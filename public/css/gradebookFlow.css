@@ -138,3 +138,63 @@ thead tr:hover .gb-sum-btn, .gb-sum-btn:focus-visible, .gb-sum-btn[aria-expanded
 .gb-count[hidden] { display: none; }
 /* Weight under the assessment's name: muted, never a percentage. */
 .gb-weight { font-weight: 500; opacity: .7; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+
+/* ---------- the legend as a filter, and graded discussions in the gradebook ---------- */
+.gb-legend { gap: 6px 8px; }
+.gb-legend .gb-legend__item {
+  display: inline-flex; align-items: center; gap: 6px; width: auto; height: 28px; margin: 0; padding: 0 10px; border: 1px solid transparent; border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; box-shadow: none; transition: none;
+}
+.gb-legend .gb-legend__item:hover { background: #f1f5f9; border-color: #e2e8f0; }
+.gb-legend .gb-legend__item[aria-pressed="true"] { background: color-mix(in srgb, var(--primary, #01535b) 10%, #fff); border-color: color-mix(in srgb, var(--primary, #01535b) 40%, #e2e8f0); color: #0f172a; }
+.gb-legend .gb-legend__item:focus-visible, .gb-legend .gb-legend__clear:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 2px; }
+.gb-legend__n { min-width: 18px; padding: 0 5px; border-radius: 999px; background: #eef2f7; color: #475569; font-size: .7rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.gb-legend__item[aria-pressed="true"] .gb-legend__n { background: var(--primary, #01535b); color: #fff; }
+.gb-legend__n:empty { display: none; }
+.gb-legend .gb-legend__clear { width: auto; height: 28px; margin: 0; padding: 0 8px; border: 0; background: transparent; color: var(--primary, #01535b); font: inherit; font-size: .76rem; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; box-shadow: none; }
+.gb-legend .gb-legend__clear[hidden] { display: none; }
+.gb-dot--suggested { background: #fff; box-shadow: inset 0 0 0 1.5px #64748b, 0 0 0 2px #fff; }
+.gb-legend .gb-dot--suggested { box-shadow: inset 0 0 0 1.5px #64748b; }
+button.gb-dot--btn { appearance: none; -webkit-appearance: none; padding: 0; margin: 0; border: 0; cursor: pointer; }
+button.gb-dot--btn::after { content: ""; position: absolute; inset: -9px; }
+button.gb-dot--btn:hover { transform: scale(1.25); }
+button.gb-dot--btn:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 2px; }
+input.gb-suggested::placeholder { color: #94a3b8; font-style: italic; opacity: 1; }
+td.gb-cell--disc { cursor: default; }
+.gb-disc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; margin: 4px 0 2px; }
+.gb-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary, #01535b) 10%, #fff); color: var(--primary, #01535b); font-size: .68rem; font-weight: 700; letter-spacing: .01em; }
+.gb-open-grading { width: auto; height: 20px; margin: 0; padding: 0 2px; border: 0; background: transparent; color: var(--primary, #01535b); font: inherit; font-size: .72rem; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; box-shadow: none; }
+/* Choosing an item in the legend dims every other cell. */
+table.gb-focus td.gb-cell { transition: opacity .12s ease; }
+table.gb-focus td.gb-cell:not(.gb-hit) { opacity: .28; }
+table.gb-focus td.gb-cell.gb-hit { background: color-mix(in srgb, var(--primary, #01535b) 7%, transparent); }
+@media (max-width: 640px) {
+  .gb-legend .gb-legend__item { height: 30px; padding: 0 8px; font-size: .72rem; }
+  .gb-legend__hint { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { table.gb-focus td.gb-cell { transition: none; } }
+td.gb-cell button.gb-dot--btn { width: 8px; height: 8px; min-width: 0; min-height: 0; max-width: 8px; max-height: 8px; line-height: 0; font-size: 0; border-radius: 50%; }
+td.gb-cell button.gb-dot--suggested { background: #fff; }
+
+/* ---------- graded discussion columns, round 6: one simple header and a message icon in each cell ---------- */
+.gb-th__row { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; vertical-align: middle; }
+.gb-disc-state { color: #64748b; font-size: .68rem; font-weight: 600; white-space: nowrap; }
+.gb-disc-state.is-closed { color: #475569; }
+.gb-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 1px solid #e2e8f0; border-radius: 7px; background: #fff; color: var(--primary, #01535b); cursor: pointer; box-shadow: none; }
+.gb-iconbtn:hover { background: color-mix(in srgb, var(--primary, #01535b) 8%, #fff); border-color: color-mix(in srgb, var(--primary, #01535b) 40%, #e2e8f0); }
+.gb-iconbtn:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 2px; }
+th.gb-col:has(.gb-open-grading) { min-width: 210px; }
+/* A message icon beside the score box: filled with a count when the student has posts, quiet and hollow when not. */
+td.gb-cell button.gb-msg { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; cursor: pointer; line-height: 1; }
+td.gb-cell button.gb-msg--has { color: var(--primary, #01535b); }
+td.gb-cell button.gb-msg--none { color: #94a3b8; }
+td.gb-cell button.gb-msg:hover { background: color-mix(in srgb, var(--primary, #01535b) 10%, transparent); }
+td.gb-cell button.gb-msg:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 1px; }
+.gb-msg__n { position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 999px; background: var(--primary, #01535b); color: #fff; font-size: .62rem; font-weight: 700; line-height: 15px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+.gb-legend__msg { color: var(--primary, #01535b); flex: none; }
+td.gb-cell--disc input[type="number"] { margin-right: 28px; }
+td.gb-cell--disc .gb-dot { left: 8px; right: auto; }
+@media (max-width: 640px) {
+  .gb-th__row { flex-wrap: wrap; max-width: 100%; row-gap: 3px; }
+  th.gb-col:has(.gb-open-grading) { min-width: 0; }
+}

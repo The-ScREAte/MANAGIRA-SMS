@@ -43,6 +43,7 @@ const { PAYGIRA_FEATURE_NAMES } = require("../utils/paygiraAccess");
 const { libraryPickLists, librarySubjectName, listTermDefinitions, renameTermDefinition } = require("../utils/academicLibrary");
 const { savedRecords, savedRecordsMessage, clearTermSetup } = require("../utils/recordGuards");
 const assessmentEntry = require("../utils/assessmentEntry");
+const assessmentCreate = require("../utils/assessmentCreate");
 const permissionBasics = require("../utils/permissionBasics");
 const assessmentSimple = require("../utils/assessmentSimple");
 const assessmentApproval = require("../utils/assessmentApproval");
@@ -4323,15 +4324,15 @@ const commonController = {
         const seesAll = ["organization", "admin", "mini admin", "manager", "supervisor", "superviser"].includes(role) || held.includes("publish_events_announcements");
         const from = new Date().toISOString().slice(0, 10);
         const to = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10);
-        const { listActivities } = require("../utils/classActivities");
+        const { listActivities, groupBatches } = require("../utils/classActivities");
         if (seesAll) {
           canAddActivity = true;
-          return listActivities(db, Number(organizationId), { from, to });
+          return groupBatches(await listActivities(db, Number(organizationId), { from, to }));
         }
         const actorId = resolveWorkspaceActor(req).id;
         const mine = actorId ? (await db.query("SELECT class_id FROM user_classes WHERE user_id = $1", [actorId])).rows.map((row) => Number(row.class_id)) : [];
         canAddActivity = mine.length > 0;
-        return listActivities(db, Number(organizationId), { classIds: mine, from, to });
+        return groupBatches(await listActivities(db, Number(organizationId), { classIds: mine, from, to }));
       })().catch((err) => {
         console.error("[orgDashboard] activities failed:", err.message);
         return null;
@@ -11576,7 +11577,7 @@ const commonController = {
       // Fetch assessments for the class, subject, and term
       const assessmentsResult = await db.query(
         `
-                SELECT assessment_id, group_id, title, weight, max_score, category,
+                SELECT assessment_id, group_id, title, weight, max_score, category, (to_jsonb(assessments)->>'source') AS source,
                        COALESCE(entry_mode, 'score') AS entry_mode, choice_options, ${assessmentEntry.bandsSql("assessments")},
                        COALESCE(scale_base, 100) AS scale_base,
                       COALESCE(open_book, FALSE) AS open_book,
@@ -11792,6 +11793,20 @@ const commonController = {
         if (row.pending_since) counts.set(Number(row.assessment_id), (counts.get(Number(row.assessment_id)) || 0) + 1);
       });
       assessments.forEach((row) => { row.waiting_count = counts.get(Number(row.assessment_id)) || 0; });
+      // Graded discussions in this gradebook: an empty cell shows what the posts suggest (display only), in one batched read.
+      const gradedAssessmentIds = assessments.filter((row) => row.source === "discussion").map((row) => Number(row.assessment_id));
+      let discussionView = { discussions: new Map(), suggestions: new Map(), info: new Map() };
+      if (gradedAssessmentIds.length) {
+        discussionView = await require("../utils/discussionGrading").gradebookView(db, organizationId, gradedAssessmentIds, students.map((st) => Number(st.student_id))).catch((error) => { console.error("[Gradebook] discussion suggestions:", error.message); return discussionView; });
+        assessments.forEach((row) => { row.discussion_id = discussionView.discussions.get(Number(row.assessment_id)) || null; row.discussion_info = discussionView.info.get(Number(row.assessment_id)) || null; });
+        students.forEach((st) => {
+          st.suggested = {};
+          for (const [assessmentId, byStudent] of discussionView.suggestions) {
+            const hint = byStudent.get(Number(st.student_id));
+            if (hint) st.suggested[assessmentId] = hint;
+          }
+        });
+      }
       const saved = await require("../utils/uiPreferences").getPreference(req.session, "gradebook-view").catch(() => null);
       if (saved && typeof saved === "object") {
         const lastN = Number(saved.lastN);
@@ -14545,7 +14560,12 @@ NUMBERING:
         PERMISSIONS.MANAGE_ASSESSMENTS
       ).catch(() => false);
       const reviewRequired = await require("../utils/assessmentReview").required(db, organizationId).catch(() => false);
+      // Review also lists the graded class discussions that still have students to grade (feature discussion_grading).
+      const gradedDiscussions = toMarkOnly && scopedClassId
+        ? await require("../utils/discussionGrading").reviewList(db, req, scopedClassId, termId).catch(() => [])
+        : [];
       return res.render("common/allClassAssessmentExams", {
+        gradedDiscussions,
         title: "All Class Assessment Questions",
         reviewRequired,
         rubricAvailable: await require("../utils/rubric").whenChecked().catch(() => false),
@@ -17143,18 +17163,15 @@ NUMBERING:
       }
       for (const test of tests) {
         if (!test || typeof test !== "object") return res.status(400).json({ error: "Add at least one test." });
-        test.testName = String(test.testName || "").trim().replace(/\s+/g, " ");
+        test.testName = assessmentCreate.cleanName(test.testName);
         if (!test.testName) return res.status(400).json({ error: "Every test needs a name." });
-        // Only the three categories the form offers: anything else would be missing from the report card's columns.
-        if (!["Class Assessment", "Exams Assessment", "Other"].includes(test.category)) test.category = "Class Assessment";
+        test.category = assessmentCreate.normalizeCategory(test.category);
       }
       for (const test of tests || []) {
         test.entryMode = assessmentEntry.normalizeMode(test.entryMode);
         if (test.entryMode !== "choice") {
-          const weight = Number(test.testWeight);
-          const outOf = Number(test.maxScore);
-          if (!Number.isFinite(weight) || weight <= 0) return res.status(400).json({ error: `"${test.testName}": enter a weight above 0.` });
-          if (!Number.isFinite(outOf) || outOf <= 0) return res.status(400).json({ error: `"${test.testName}": enter the score it is out of.` });
+          const problem = assessmentCreate.scoreProblem({ weight: test.testWeight, outOf: test.maxScore }, test.testName);
+          if (problem) return res.status(400).json({ error: problem });
         }
         const typedChoices = test.choiceOptions;
         test.choiceOptions = null;
@@ -17185,36 +17202,13 @@ NUMBERING:
         test.choiceBands = bands.bands;
       }
 
-      // Every term, class and subject named must be this school's: ids are numbered across all
-      // schools, and an assessment row for another school's class would block its own.
+      // Every term, class and subject named must be this school's, and a teacher's own (utils/assessmentCreate.js).
       {
         const idsOf = (values) => [...new Set((values || []).map((v) => Number.parseInt(v, 10)))];
         const classIds = idsOf((tests || []).flatMap((t) => t.classes || []));
         const pairs = (tests || []).flatMap((t) => (t.subjects || []).map((v) => String(v).split("-").map((n) => Number.parseInt(n, 10))));
-        const subjectIds = [...new Set(pairs.map((p) => p[1]))];
-        const bad = (ids) => ids.some((id) => !Number.isInteger(id) || id <= 0);
-        const termOk = (await client.query("SELECT 1 FROM terms t JOIN school_years sy ON sy.id = t.school_year_id WHERE t.term_id = $1 AND sy.organization_id = $2", [Number.parseInt(formTermId, 10) || 0, organizationId])).rowCount > 0;
-        const classesOk = !bad(classIds) && (await client.query("SELECT COUNT(*)::int AS n FROM classes WHERE class_id = ANY($1::int[]) AND organization_id = $2", [classIds, organizationId])).rows[0].n === classIds.length;
-        const subjectRows = bad(subjectIds) || pairs.some((p) => p.length !== 2) ? null
-          : (await client.query("SELECT subject_id, class_id FROM subjects WHERE subject_id = ANY($1::int[]) AND organization_id = $2", [subjectIds, organizationId])).rows;
-        const subjectClass = new Map((subjectRows || []).map((r) => [Number(r.subject_id), Number(r.class_id)]));
-        const subjectsOk = Boolean(subjectRows) && pairs.every(([cls, subj]) => subjectClass.has(subj) && (!subjectClass.get(subj) || subjectClass.get(subj) === cls));
-        if (!termOk || !classesOk || !subjectsOk) {
-          return res.status(400).json({ error: "Choose the term, classes and subjects from your own school." });
-        }
-        // A teacher may add assessments only to a class and subject they teach.
-        const classScope = require("../utils/classScope");
-        const teacherOnly = await classScope.teacherScope(client, req);
-        if (teacherOnly) {
-          for (const [cls, subj] of pairs) {
-            if (!(await classScope.withinScope(client, organizationId, teacherOnly, { classId: cls, subjectId: subj }))) {
-              return res.status(403).json({ error: "You can only add assessments to the classes and subjects you teach." });
-            }
-          }
-          if (classIds.some((id) => !teacherOnly.classes.has(id))) {
-            return res.status(403).json({ error: "You can only add assessments to the classes and subjects you teach." });
-          }
-        }
+        const refused = await assessmentCreate.schoolProblem(client, req, { organizationId, termId: formTermId, classIds, pairs });
+        if (refused) return res.status(refused.status).json({ error: refused.error });
       }
 
       await client.query("BEGIN"); // Start a transaction
@@ -17227,14 +17221,7 @@ NUMBERING:
 
       for (const test of tests) {
         // One spelling per assessment name in a school ("EXAMS " is "Exams").
-        test.testName = String(test.testName || "").trim().replace(/\s+/g, " ");
-        const existingName = await client.query(
-          `SELECT title FROM assessments
-            WHERE organization_id = $1 AND LOWER(REGEXP_REPLACE(TRIM(title), '\\s+', ' ', 'g')) = LOWER($2)
-            ORDER BY assessment_id DESC LIMIT 1`,
-          [organizationId, test.testName]
-        );
-        if (existingName.rows.length) test.testName = existingName.rows[0].title.trim();
+        test.testName = await assessmentCreate.uniqueName(client, organizationId, assessmentCreate.cleanName(test.testName));
         const selectedClasses = test.classes;
         const selectedSubjects = test.subjects;
         const locked = parseBooleanValue(test.isLocked, false);
@@ -17275,36 +17262,12 @@ NUMBERING:
 
             // Insert the test while allowing duplicate names for different subjects or terms
             const parsedScaleBase = parseInt(test.scaleBase) > 0 ? parseInt(test.scaleBase) : 100;
-            const insertAssessmentQuery = `
-                        INSERT INTO assessments (
-                    group_id, title, weight, max_score, category, subject_id, organization_id, term_id, class_id,
-                is_locked, is_active, edit_window_start, edit_window_end, scale_base, show_question_set_on_dashboard,
-                entry_mode, choice_options
-                        ) VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb
-                        )
-                        ON CONFLICT (class_id, subject_id, title, term_id) DO NOTHING
-                        RETURNING assessment_id, class_id, subject_id, title
-                    `;
-            const insertedAssessment = await client.query(insertAssessmentQuery, [
-              newGroupId,
-              test.testName,
-              test.testWeight,
-              test.maxScore,
-              test.category,
-              subj,
-              organizationId,
-              formTermId,
-              cls,
-              locked,
-              active,
-              parsedWindowStart,
-              parsedWindowEnd,
-              parsedScaleBase,
-              showQuestionSetFlag,
-              test.entryMode,
-              test.choiceOptions ? JSON.stringify(test.choiceOptions) : null,
-            ]);
+            const insertedAssessment = { rows: await assessmentCreate.insertAssessment(client, {
+              groupId: newGroupId, title: test.testName, weight: test.testWeight, maxScore: test.maxScore, category: test.category,
+              subjectId: subj, organizationId, termId: formTermId, classId: cls, locked, active,
+              editWindowStart: parsedWindowStart, editWindowEnd: parsedWindowEnd, scaleBase: parsedScaleBase,
+              showQuestionSet: showQuestionSetFlag, entryMode: test.entryMode, choiceOptions: test.choiceOptions,
+            }) };
             // The test's question settings, when the teacher chose them (empty keeps today's defaults).
             if (insertedAssessment.rows.length) {
               const minutes = Number.parseInt(test.timeLimitMinutes, 10);
@@ -18124,7 +18087,18 @@ NUMBERING:
       const toReviewBySubject = canAccessAssessmentQuestions
         ? await require("./markByQuestionController").countsBySubject(db, req, classId, currentTerm && currentTerm.term_id).catch(() => new Map())
         : new Map();
+      // Graded discussions still waiting for grades count beside Review Assessment too, and keep Review on the menu for a school with
+      // no written-answer reviews (feature discussion_grading).
+      const gradedDiscussionsReview = await (async () => {
+        const grading = require("../utils/discussionGrading");
+        if (!grading.featureOn(req.session.organizationId)) return false;
+        const list = await grading.reviewList(db, req, Number(classId), currentTerm && currentTerm.term_id, { all: true }).catch(() => []);
+        if (!list.length) return false;
+        list.filter((item) => item.graded < item.total).forEach((item) => toReviewBySubject.set(item.subjectId, (toReviewBySubject.get(item.subjectId) || 0) + 1));
+        return true;
+      })();
       res.render("common/classDashboard", {
+        gradedDiscussionsReview,
         hideGlobalFooter: true, // the classroom uses the whole screen: no site footer under it
         classServices,
         toReviewBySubject: Object.fromEntries(toReviewBySubject),

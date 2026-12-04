@@ -384,6 +384,8 @@
    * opts: { type, canPublish, hasWebsite, start: Date, end: Date, allDay, event (for editing), onSaved }
    */
   function open(opts = {}) {
+    // The one Create pop-up (feature unified_create) when the page loaded it.
+    if (window.ManagiraCreate && !opts.classic) return window.ManagiraCreate.open(opts);
     if (!dialog) buildDialog();
     current = { ...opts };
     const form = dialog.querySelector('form');

@@ -5,6 +5,12 @@
     const W = window.Workspace;
     const canPublish = root.dataset.canPublish === '1';
     const hasWebsite = root.dataset.hasWebsite === '1';
+    // The one Create pop-up (feature unified_create): its tabs follow what this person may do.
+    const createOn = root.dataset.create === '1' && Boolean(window.ManagiraCreate);
+    const createOpts = (extra) => Object.assign({
+      canPublish, canEvent: canPublish, canAnnounce: root.dataset.canAnnounce === '1', canActivity: root.dataset.canActivity === '1',
+      hasWebsite, viewer: root.dataset.viewer || '', onSaved: refresh,
+    }, extra || {});
     const peek = document.querySelector('[data-cal-peek]');
     // Calendars the person has switched off in the sidebar (remembered in this browser).
     const HIDDEN_KEY = 'cal:hidden-layers';
@@ -19,12 +25,15 @@
     let outsideFromCache = false;
     const COLOR = { teal: '#0f766e', blue: '#2563eb', violet: '#7c3aed', amber: '#d97706', rose: '#e11d48', green: '#16a34a', slate: '#475569' };
     const PALETTE = ['#0ea5e9', '#f97316', '#84cc16', '#ec4899', '#14b8a6', '#a855f7'];
-    const KIND_LABEL = { activity: 'Activity', event: 'School event', personal: 'Personal event', announcement: 'Announcement', task: 'Task', lesson: 'Class', trip: 'Bus run', birthday: 'Birthday', external: 'Connected calendar' };
+    const D = window.ManagiraDue || null;   // public/js/dueMark.js (feature due_markers)
+    const SOURCE_LABEL = { assessment: 'Test or work', form: 'Form', discussion: 'Discussion' };
+    const KIND_LABEL = { deadline: 'Deadline', activity: 'Activity', event: 'School event', personal: 'Personal event', announcement: 'Announcement', task: 'Task', lesson: 'Class', trip: 'Bus run', birthday: 'Birthday', external: 'Connected calendar' };
     const VIS_LABEL = { org: 'Staff only', both: hasWebsite ? 'Staff, parents & website' : 'Staff & parents', public: 'Website only', personal: 'Only you and people you tag' };
     const layerColor = {};
     const colorOf = (ev) => {
       const p = ev.extendedProps;
       if (layerColor[p.layer]) return layerColor[p.layer];
+      if (p.kind === 'deadline') return '#d92d20';
       if (p.kind === 'announcement') return '#9333ea';
       if (p.kind === 'task') return p.priority === 'high' ? '#dc2626' : '#0369a1';
       if (p.kind === 'lesson') return '#b45309';
@@ -34,6 +43,8 @@
     const fmtWhen = (ev) => {
       const opts = { weekday: 'short', month: 'short', day: 'numeric' };
       const t = { hour: 'numeric', minute: '2-digit' };
+      // A deadline says "Due 3:00 PM", the same words as everywhere else.
+      if (D && ev.extendedProps && D.has(ev.extendedProps)) return `${ev.start.toLocaleDateString(undefined, opts)} · ${D.text(ev.extendedProps)}`;
       if (ev.allDay) {
         const s = ev.start.toLocaleDateString(undefined, opts);
         if (ev.end) {
@@ -176,12 +187,18 @@
       eventsSet: () => { renderSide(); renderDay(); },
       eventDidMount: (info) => {
         const p = info.event.extendedProps;
+        // A deadline shows a small "Due" tag in front of its title.
+        if (D && p.kind === 'deadline') {
+          const title = info.el.querySelector('.fc-event-title') || info.el.querySelector('.fc-list-event-title a') || info.el.querySelector('.fc-list-event-title');
+          if (title && !title.querySelector('.cal-due-tag')) title.insertAdjacentHTML('afterbegin', `<span class="cal-due-tag">${D.flag(10)}Due</span>`);
+        }
         if (layerColor[p.layer]) info.el.style.setProperty('--c', layerColor[p.layer]);
         info.el.setAttribute('title', (p.owner ? p.owner + ' · ' : '') + info.event.title);
       },
       select: (info) => {
         hidePeek();
-        W.open({ type: 'event', canPublish, hasWebsite, start: info.start, end: info.end, allDay: info.allDay, onSaved: refresh });
+        if (createOn) W.open(createOpts({ start: info.start, end: info.end, allDay: info.allDay }));
+        else W.open({ type: 'event', canPublish, hasWebsite, start: info.start, end: info.end, allDay: info.allDay, onSaved: refresh });
         calendar.unselect();
       },
       eventClick: (info) => {
@@ -196,7 +213,11 @@
     (window.__spaCleanup = window.__spaCleanup || []).push(function () { try { calendar.destroy(); } catch (e) { /* already gone */ } });
     requestAnimationFrame(fitToWindow);
 
-    function refresh() { calendar.refetchEvents(); }
+    function refresh() {
+      // A change just made must show: the copy kept for this tab is dropped first.
+      try { Object.keys(sessionStorage).filter((k) => k.indexOf(KEPT_PREFIX) === 0).forEach((k) => sessionStorage.removeItem(k)); } catch (_e) { /* nothing kept */ }
+      calendar.refetchEvents();
+    }
 
     async function moveEvent(info) {
       const ev = info.event;
@@ -229,10 +250,21 @@
     function showPeek(ev, anchor) {
       const p = ev.extendedProps;
       const rows = [];
-      rows.push(`<div class="ws-peek__row"><i class="fa-regular fa-clock"></i><span>${W.esc(fmtWhen(ev))}</span></div>`);
+      if (D && p.kind === 'deadline') {
+        const when = ev.start.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+        const st = D.state(p);
+        rows.push(`<div class="ws-peek__row ws-peek__due"><span class="due due--${st === 'past' ? 'later' : st}">${D.flag(14)}${W.esc(D.text(p))}</span><span>${W.esc(when)}</span></div>`);
+      } else {
+        rows.push(`<div class="ws-peek__row"><i class="fa-regular fa-clock"></i><span>${W.esc(fmtWhen(ev))}</span></div>`);
+      }
       if (p.owner) rows.push(`<div class="ws-peek__row"><i class="fa-regular fa-user"></i><span>${W.esc(p.owner)}'s calendar</span></div>`);
       if (p.kind === 'external') rows.push(`<div class="ws-peek__row"><i class="fa-solid fa-link"></i><span>From ${W.esc(p.source)}${p.link ? ` · <a href="${W.esc(p.link)}" target="_blank" rel="noopener">Open</a>` : ''}</span></div>`);
       if (p.location) rows.push(`<div class="ws-peek__row"><i class="fa-solid fa-location-dot"></i><span>${W.esc(p.location)}</span></div>`);
+      if (p.kind === 'activity') {
+        const forWho = p.studentId ? `For ${p.studentName || 'one student'}` : (p.classes && p.classes.length ? p.classes.map((c) => c.name).join(', ') : 'Whole school');
+        rows.push(`<div class="ws-peek__row"><i class="fa-solid fa-users"></i><span>${W.esc(forWho)}</span></div>`);
+        if (p.remind) rows.push('<div class="ws-peek__row"><i class="fa-regular fa-envelope"></i><span>Families get a reminder the day before</span></div>');
+      }
       if (p.kind === 'task') {
         rows.push(`<div class="ws-peek__row"><i class="fa-regular fa-user"></i><span>From ${W.esc(p.from || 'a colleague')} · ${W.esc(p.progress)}</span></div>`);
         if (p.priority === 'high') rows.push(`<div class="ws-peek__row"><i class="fa-solid fa-flag"></i><span>High priority</span></div>`);
@@ -243,12 +275,15 @@
       const actions = [];
       const canEdit = (p.kind === 'event' && canPublish) || (p.kind === 'personal' && ev.startEditable !== false && !p.owner);
       if (canEdit) actions.push('<button type="button" class="ws-btn" data-peek-edit><i class="fa-regular fa-pen-to-square"></i> Edit</button>');
+      // An activity: Edit appears once we know it is one this person may change (the server checks again).
+      const activityEdit = createOn && p.kind === 'activity';
       if (p.kind === 'task') actions.push(`<a class="ws-btn" href="/common/orgDashboard#task-${p.recordId}"><i class="fa-regular fa-comments"></i> Open task</a>`);
+      if (p.kind === 'deadline' && p.link) actions.push(`<a class="ws-btn" href="${W.esc(p.link)}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open</a>`);
       if (p.kind === 'lesson') actions.push(`<a class="ws-btn" href="/common/classDashboard/${p.classId}"><i class="fa-solid fa-chalkboard"></i> Open class</a>`);
       peek.innerHTML = `
         <div class="ws-peek__top">
           <span class="ws-peek__bar" style="--c:${colorOf(ev)}"></span>
-          <div style="flex:1;min-width:0;"><div class="ws-peek__kind">${KIND_LABEL[p.kind] || ''}</div><h3 class="ws-peek__title">${W.esc(ev.title)}</h3></div>
+          <div style="flex:1;min-width:0;"><div class="ws-peek__kind">${p.kind === 'deadline' ? (SOURCE_LABEL[p.source] || 'Deadline') : (KIND_LABEL[p.kind] || '')}</div><h3 class="ws-peek__title">${W.esc(p.kind === 'activity' && p.activityTitle ? p.activityTitle : ev.title)}</h3></div>
           <button type="button" class="ws-close" data-peek-close aria-label="Close">×</button>
         </div>
         <div class="ws-peek__rows">${rows.join('')}</div>
@@ -265,13 +300,32 @@
       peek.style.left = `${Math.round(left)}px`;
       peek.style.top = `${Math.round(Math.max(12, top))}px`;
       peek.querySelector('[data-peek-close]').addEventListener('click', hidePeek);
+      if (activityEdit) {
+        window.ManagiraCreate.places().then((pl) => {
+          const mine = new Set((pl.classes || []).map((c) => c.id));
+          const allowed = !p.studentId && (p.wholeSchool ? pl.wholeSchool : (pl.wholeSchool || (p.classIds || []).every((id) => mine.has(id))))
+            || (p.studentId && pl.wholeSchool);
+          if (!allowed || peek.hidden || !peek.querySelector('[data-peek-close]') || peek.querySelector('[data-peek-edit]')) return;
+          const holder = peek.querySelector('.ws-peek__actions') || (() => { const d = document.createElement('div'); d.className = 'ws-peek__actions'; peek.appendChild(d); return d; })();
+          holder.insertAdjacentHTML('afterbegin', '<button type="button" class="ws-btn" data-peek-edit-activity><i class="fa-regular fa-pen-to-square"></i> Edit</button>');
+          holder.querySelector('[data-peek-edit-activity]').addEventListener('click', () => {
+            hidePeek();
+            W.open(createOpts({
+              activity: {
+                id: p.ids && p.ids[0] ? p.ids[0] : p.recordId, title: p.activityTitle || ev.title, details: p.details, location: p.location,
+                date: p.date, endDate: p.endDate, startTime: p.startTime, endTime: p.endTime, remind: p.remind,
+                classes: p.classes || [], classIds: p.classIds || [], wholeSchool: p.wholeSchool, studentId: p.studentId, studentName: p.studentName,
+              },
+            }));
+          });
+        }).catch(() => {});
+      }
       const edit = peek.querySelector('[data-peek-edit]');
       if (edit) edit.addEventListener('click', () => {
         hidePeek();
-        W.open({
-          canPublish, hasWebsite, onSaved: refresh,
+        W.open(createOpts({
           event: { id: p.recordId, kind: p.kind, title: ev.title, details: p.details, location: p.location, date: p.date, endDate: p.endDate, startTime: p.startTime, endTime: p.endTime, visibility: p.visibility, color: p.color, tags: p.tags },
-        });
+        }));
       });
     }
     document.addEventListener('mousedown', (e) => {
@@ -295,15 +349,15 @@
       const shown = evs.slice(0, 40);
       const label = day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
       const canAdd = !!root.querySelector('[data-cal-create]');
-      dayBox.innerHTML = `<div class="cal-day__head"><h2>${W.esc(label)}</h2><span>${evs.length ? `${evs.length} ${evs.length === 1 ? 'item' : 'items'}` : ''}</span>${canAdd ? '<button type="button" class="ws-btn cal-day__add" data-day-add aria-label="Add event on this day" title="Add event on this day"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>' : ''}</div>`
+      dayBox.innerHTML = `<div class="cal-day__head"><h2>${W.esc(label)}</h2><span>${evs.length ? `${evs.length} ${evs.length === 1 ? 'item' : 'items'}` : ''}</span>${canAdd ? `<button type="button" class="ws-btn cal-day__add" data-day-add aria-label="${createOn ? 'Create on this day' : 'Add event on this day'}" title="${createOn ? 'Create on this day' : 'Add event on this day'}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>` : ''}</div>`
         + (shown.length
-          ? `<ul class="cal-day__list">${shown.map((e) => `<li><button type="button" data-day-ev="${W.esc(e.id)}"><span class="cal-up__dot" style="background:${colorOf(e)}"></span><span class="cal-day__title">${W.esc(e.title)}</span><span class="cal-day__when">${e.allDay ? 'All day' : W.esc(e.start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</span></button></li>`).join('')}</ul>${evs.length > shown.length ? `<p class="cal-empty">+${evs.length - shown.length} more not shown</p>` : ''}`
+          ? `<ul class="cal-day__list">${shown.map((e) => `<li><button type="button" data-day-ev="${W.esc(e.id)}"><span class="cal-up__dot" style="background:${colorOf(e)}"></span><span class="cal-day__title">${e.extendedProps.kind === 'deadline' ? `<span class="cal-due-tag">${D ? D.flag(10) : ''}Due</span>` : ''}${W.esc(e.title)}</span><span class="cal-day__when">${D && e.extendedProps.kind === 'deadline' ? W.esc(D.text(e.extendedProps)) : e.allDay ? 'All day' : W.esc(e.start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</span></button></li>`).join('')}</ul>${evs.length > shown.length ? `<p class="cal-empty">+${evs.length - shown.length} more not shown</p>` : ''}`
           : '<p class="cal-empty">Nothing on this day.</p>');
       dayBox.hidden = false;
     }
     if (dayBox) dayBox.addEventListener('click', (e) => {
       const add = e.target.closest('[data-day-add]');
-      if (add && selectedDay) { const [y, m, d] = selectedDay.split('-').map(Number); W.open({ type: 'event', canPublish, hasWebsite, start: new Date(y, m - 1, d), allDay: true, onSaved: refresh }); return; }
+      if (add && selectedDay) { const [y, m, d] = selectedDay.split('-').map(Number); W.open(createOn ? createOpts({ start: new Date(y, m - 1, d), allDay: true }) : { type: 'event', canPublish, hasWebsite, start: new Date(y, m - 1, d), allDay: true, onSaved: refresh }); return; }
       const btn = e.target.closest('[data-day-ev]');
       const ev = btn && calendar.getEventById(btn.dataset.dayEv);
       if (ev) showPeek(ev, btn);
@@ -328,7 +382,7 @@
     function renderSide() {
       const all = feedCache.items.concat(outsideCache.items); // counts include calendars that are switched off
       const visible = calendar.getEvents();
-      ['event', 'personal', 'task', 'lesson', 'trip', 'birthday'].forEach((k) => {
+      ['event', 'activity', 'personal', 'task', 'lesson', 'trip', 'birthday', 'deadline'].forEach((k) => {
         const el = root.querySelector(`[data-cal-count="${k}"]`);
         if (el) el.textContent = all.filter((e) => e.extendedProps.layer === k).length || '';
       });
@@ -392,10 +446,10 @@
 
     const createBtn = root.querySelector('[data-cal-create]');
     if (createBtn) createBtn.addEventListener('click', () => {
-      W.open({ type: 'event', canPublish, hasWebsite, start: calendar.getDate(), allDay: true, onSaved: refresh });
+      W.open(createOn ? createOpts({ start: calendar.getDate(), allDay: true }) : { type: 'event', canPublish, hasWebsite, start: calendar.getDate(), allDay: true, onSaved: refresh });
     });
     if (root.dataset.initialCompose && createBtn) {
-      W.open({ type: root.dataset.initialCompose, canPublish, hasWebsite, onSaved: refresh });
+      W.open(createOn ? createOpts({ type: root.dataset.initialCompose }) : { type: root.dataset.initialCompose, canPublish, hasWebsite, onSaved: refresh });
     }
 
     // ---------- Calendar sync (Google Calendar and Outlook) ----------

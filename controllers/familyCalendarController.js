@@ -8,6 +8,7 @@ const { childrenOf, openWorkFor } = require("./parentHubController");
 
 const { BoundedMap } = require("../utils/boundedMap");
 const classAgenda = require("../utils/classAgenda");
+const deadlines = require("../utils/deadlines");
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -65,7 +66,8 @@ async function workForChildren(db, organizationId, children, from, to) {
   perChild.forEach(({ child, work }) => work.filter((row) => row.due).forEach((row) => {
     const date = new Date(row.due).toISOString().slice(0, 10);
     if (date < from || date >= to) return;
-    out.push({ id: `work-${row.setId}-${child.id}`, kind: "work", title: row.title, date, details: row.subject, link: `/guardian/child/work/${row.setId}?studentId=${child.id}`, studentIds: [child.id] });
+    // A test closes at a moment (feature due_markers): `due` carries it, and the calendar shows the same flag as every other deadline.
+    out.push({ id: `work-${row.setId}-${child.id}`, kind: "work", title: row.title, date, details: row.subject, link: `/guardian/child/work/${row.setId}?studentId=${child.id}`, studentIds: [child.id], ...(deadlines.featureOn(organizationId) ? { due: deadlines.atInstant(row.due) } : {}) });
   }));
   return out;
 }
@@ -82,6 +84,7 @@ async function workForStudent(db, organizationId, studentId, classId, termId, fr
     details: row.subject_name || "",
     link: `/student/testing-room/${row.assessment_id}`,
     studentIds: [studentId],
+    ...(deadlines.featureOn(organizationId) ? { due: deadlines.atInstant(row.edit_window_end) } : {}),
   })).filter((row) => row.date >= from && row.date < to);
 }
 

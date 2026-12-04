@@ -153,7 +153,7 @@ module.exports = {
     // Discussions the parent is in (feature class_discussions): a tile with the new posts, only when there is one.
     const classDiscussions = require("../utils/classDiscussions");
     const discussionsTile = classDiscussions.featureOn(req.session.organizationId) && req.session.guardianId
-      ? await classDiscussions.guardianTile(db, Number(req.session.organizationId), Number(req.session.guardianId))
+      ? await classDiscussions.guardianTile(db, Number(req.session.organizationId), Number(req.session.guardianId), child.id)
       : { show: false };
     res.render("guardian/childHub", {
       discussionsTile,

@@ -689,6 +689,10 @@ const googlePoints = (maxScore) => {
   return points > 0 ? Math.ceil(points) : 0;
 };
 
+// An assessment made from a graded class discussion (feature discussion_grading) never goes to Google Classroom, in either direction.
+// Read through to_jsonb so this works before assessments.source exists.
+const NOT_FROM_DISCUSSION_SQL = "COALESCE(to_jsonb(a)->>'source', '') <> 'discussion'";
+
 async function assessmentsForGoogle(dbClient, organizationId, { termId, assessmentId = null, includeExisting = true, coursework, limit = 500 }) {
   if (coursework === "none") return [];
   const { rows } = await dbClient.query(
@@ -706,6 +710,7 @@ async function assessmentsForGoogle(dbClient, organizationId, { termId, assessme
         AND ($4::boolean OR a.google_coursework_id IS NULL)
         AND a.obsolete_at IS NULL AND COALESCE(a.is_active, TRUE)
         AND ($5::boolean OR NOT ${ONLINE_TEST_SQL})
+        AND ${NOT_FROM_DISCUSSION_SQL}
       ORDER BY a.assessment_id
       LIMIT $6`,
     [organizationId, termId || null, assessmentId || null, Boolean(includeExisting), coursework === "all", Number(limit) || 500]
@@ -844,7 +849,8 @@ async function exchangeGradesForOrganization(organizationId, options = {}) {
         AND TRIM(COALESCE(a.google_coursework_id, '')) <> ''
         AND a.obsolete_at IS NULL
         AND (t.current = TRUE OR t.end_date >= CURRENT_DATE - 30)
-        AND ($2::boolean OR NOT ${ONLINE_TEST_SQL})`,
+        AND ($2::boolean OR NOT ${ONLINE_TEST_SQL})
+        AND ${NOT_FROM_DISCUSSION_SQL}`,
     [organizationId, choices.coursework === "all"]
   );
   if (!assessments.length) return out;
@@ -1079,6 +1085,7 @@ module.exports = {
   syncQueuedGoogleClassroomOrganizations,
   pushPendingAssessmentsForOrganization,
   pushAssessmentsForOrganization,
+  assessmentsForGoogle,
   exchangeGradesForOrganization,
   pullGradesFromGoogleClassroom,
   createGoogleOauthClient,

@@ -73,7 +73,20 @@
       });
     }
 
-    function openForm(item) {
+    function openForm(item, presetDate, onSaved) {
+      // The one Create pop-up (feature unified_create), on this page's own classes.
+      if (window.ManagiraCreate) {
+        window.ManagiraCreate.open({
+          type: 'activity', tabs: ['activity'], canActivity: true, classId: classId || undefined, date: presetDate || undefined,
+          activity: item ? {
+            id: item.id, title: item.title, details: item.details, location: item.location, date: item.date, endDate: item.endDate,
+            startTime: item.startTime, endTime: item.endTime, remind: item.remind, classes: item.classes || [], classIds: item.classIds || [],
+            wholeSchool: !item.studentId && !(item.classes && item.classes.length), studentId: item.studentId, studentName: item.studentName
+          } : undefined,
+          onSaved: function () { if (onSaved) { try { onSaved(); } catch (_e) { /* the caller refreshes itself */ } } load(); }
+        });
+        return;
+      }
       var box = document.createElement('div');
       box.className = 'act-modal';
       box.setAttribute('role', 'dialog');
@@ -91,7 +104,7 @@
         + '<div class="act-body">'
         + '<label class="act-field"><span>Title</span><input name="title" maxlength="200" required value="' + esc(item ? item.title : '') + '" /></label>'
         + picker
-        + '<div class="act-grid"><label class="act-field"><span>Date</span><input type="date" name="date" required value="' + esc(item ? item.date : today()) + '" /></label>'
+        + '<div class="act-grid"><label class="act-field"><span>Date</span><input type="date" name="date" required value="' + esc(item ? item.date : (presetDate || today())) + '" /></label>'
         + '<label class="act-field"><span>Location</span><input name="location" maxlength="200" value="' + esc(item ? item.location : '') + '" /></label>'
         + '<label class="act-field"><span>Starts</span><input type="time" name="startTime" value="' + esc(item ? item.startTime || '' : '') + '" /></label>'
         + '<label class="act-field"><span>Ends</span><input type="time" name="endTime" value="' + esc(item ? item.endTime || '' : '') + '" /></label></div>'
@@ -147,7 +160,7 @@
           details: form.elements.details.value,
           studentId: form.elements.studentId ? form.elements.studentId.value : '',
           remind: form.elements.remind ? form.elements.remind.checked : false
-        }).then(function () { box.remove(); return load(); }).catch(function (err) { save.disabled = false; fail(err.message); });
+        }).then(function () { box.remove(); if (onSaved) { try { onSaved(); } catch (_e) { /* the caller refreshes itself */ } } return load(); }).catch(function (err) { save.disabled = false; fail(err.message); });
       });
     }
 
@@ -159,6 +172,8 @@
         openForm(items.filter(function (item) { return item.id === id; })[0] || null);
       }
     });
+    // The classroom's Agenda opens this same form from its + Add menu (feature class_agenda).
+    root.__managiraAdd = function (date, done) { openForm(null, date, done); };
     load();
   }
 

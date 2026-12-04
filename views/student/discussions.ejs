@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="<%= assetUrl('/css/classDiscussions.css') %>" />
 <div class="ph">
   <%- include('../partials/flash') %>
-  <%- include('../partials/portalHead', { title: 'Discussions', icon: 'discussions', sub: 'Talk with your class. Be kind, and think before you post.' }) %>
+  <%- include('../partials/portalHead', { title: 'Discussions', icon: 'discussions', sub: 'Talk with your class.' }) %>
   <div id="discussionsApp" data-discussions data-autostart="true" data-mode="student" data-base="/student/discussions" data-open="<%= openId || 0 %>"></div>
   <noscript><p>Discussions need JavaScript. Turn it on in your browser to read and post.</p></noscript>
 </div>

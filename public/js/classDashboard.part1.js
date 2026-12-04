@@ -754,6 +754,22 @@
             '</div>'
           : (!canEdit ? '<div class="schedule-inline-note">This schedule is view only for your role.</div>' : ''));
 
+      // Print and Edit sit at the far right of the "Last updated" line, in the same row.
+      var toolbar = document.getElementById('classScheduleToolbar');
+      var pane = container.closest('[data-cc-pane="schedule"]');
+      if (pane) pane.classList.remove('has-meta-row');
+      if (schedule && toolbar && toolbar.innerHTML) {
+        var row = document.createElement('div');
+        row.className = 'schedule-meta-row';
+        var note = container.querySelector('.schedule-updated-note');
+        if (note) { note.parentNode.replaceChild(row, note); row.appendChild(note); } else container.insertBefore(row, container.firstChild);
+        var actions = document.createElement('div');
+        actions.className = 'schedule-meta-actions';
+        actions.innerHTML = toolbar.innerHTML;
+        row.appendChild(actions);
+        toolbar.innerHTML = '';
+        if (pane) pane.classList.add('has-meta-row');
+      }
       bindScheduleEditorInputs();
     }
 
@@ -1054,17 +1070,14 @@
         });
     }
 
+    // The printed timetable: one clean landscape page (logo, school, "Class schedule · class · term · year", the table with strong borders,
+    // the ownership notice as a small last line). The font shrinks with the number of periods so nine fit across.
     function printClassSchedule() {
       var rows = collectScheduleRows();
       var weekdays = getScheduleWeekdays();
       var slots = getDraftSlots();
-      var orgPrimaryColor = classScheduleContext.orgPrimaryColor || '#01535b';
-      var orgPrimaryHover = classScheduleContext.orgPrimaryHover || orgPrimaryColor;
-      var orgTintColor = toAlphaColor(orgPrimaryColor, 0.08);
       var schoolName = classScheduleContext.schoolName || 'School';
-      var printedAt = new Date().toLocaleString();
       var ownershipNotice = 'This class schedule is the property of ' + schoolName + '. Any unauthorized use, reproduction, distribution, or alteration of this document may be addressed by the said organization or institution. ' + schoolName + ' reserves the right to take appropriate action regarding misuse.';
-
       var printWeekdays = weekdays.filter(function(day) {
         return slots.some(function(slot) {
           var dr = getCellDraftRow(day.value, slot);
@@ -1072,33 +1085,60 @@
         });
       });
       if (!printWeekdays.length) printWeekdays = weekdays;
-
-      var content = '<table style="width:100%;border-collapse:collapse;table-layout:fixed;background:#ffffff;border-radius:18px;overflow:hidden;">' +
-        '<thead><tr><th style="border:1px solid #d7dee8;padding:12px 10px;background:' + esc(orgTintColor) + ';color:' + esc(orgPrimaryColor) + ';font-size:11px;text-transform:uppercase;letter-spacing:0.06em;">Day</th>' +
-        slots.map(function(slot, index) {
-          return '<th style="border:1px solid #d7dee8;padding:12px 10px;background:' + esc(orgTintColor) + ';"><div style="font-size:11px;color:' + esc(orgPrimaryColor) + ';font-weight:800;text-transform:uppercase;letter-spacing:0.06em;">Period ' + (index + 1) + '</div><div style="margin-top:4px;color:#0f172a;font-weight:700;">' + esc(formatScheduleTime(slot.startTime)) + ' - ' + esc(formatScheduleTime(slot.endTime)) + '</div></th>';
-        }).join('') +
-        '</tr></thead><tbody>' +
-        printWeekdays.map(function(day) {
-          return '<tr><th style="border:1px solid #d7dee8;padding:12px 10px;background:' + esc(orgTintColor) + ';color:#0f172a;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;">' + esc(day.label) + '</th>' +
-            slots.map(function(slot) {
-              var row = rows.find(function(entry) {
-                return Number(entry.dayOfWeek) === Number(day.value) && buildSlotKey(entry.startTime, entry.endTime) === buildSlotKey(slot.startTime, slot.endTime);
-              });
-              var isCustomEntry = Boolean(row && row.customLabel);
-              var cellLabel = (row && row.customLabel) ? row.customLabel : (resolveSubjectName(row && row.subjectId) || '');
-              return '<td style="border:1px solid #d7dee8;padding:14px 10px;text-align:center;vertical-align:middle;min-height:60px;background:rgba(255,255,255,0.92);font-weight:' + (isCustomEntry ? '700' : '600') + ';color:' + (isCustomEntry ? '#c77700' : (cellLabel ? '#0f172a' : '#94a3b8')) + ';">' + esc(cellLabel || 'Empty') + '</td>';
-            }).join('') +
-          '</tr>';
-        }).join('') +
-        '</tbody></table>';
-
+      var n = slots.length;
+      var size = n <= 4 ? 15 : n <= 6 ? 13 : n <= 8 ? 11.5 : 10;
+      function shortTime(t) { return formatScheduleTime(t).replace(/\s*(AM|PM)$/i, function(m, ap) { return ' ' + ap.toUpperCase(); }); }
+      var head = '<th class="day">Day</th>' + slots.map(function(slot, index) {
+        return '<th><span class="pn">Period ' + (index + 1) + '</span><span class="pt">' + esc(shortTime(slot.startTime)) + '</span><span class="pt">' + esc(shortTime(slot.endTime)) + '</span></th>';
+      }).join('');
+      var body = printWeekdays.map(function(day) {
+        return '<tr><th class="day">' + esc(day.label) + '</th>' + slots.map(function(slot) {
+          var row = rows.find(function(entry) {
+            return Number(entry.dayOfWeek) === Number(day.value) && buildSlotKey(entry.startTime, entry.endTime) === buildSlotKey(slot.startTime, slot.endTime);
+          });
+          var custom = Boolean(row && row.customLabel);
+          var label = custom ? row.customLabel : (resolveSubjectName(row && row.subjectId) || '');
+          var soft = custom && /^(home\s?room|lunch|break|recess|snack|study hall|free period|assembly|registration|advisory|chapel|dismissal)/i.test(label);
+          return '<td' + (soft ? ' class="soft"' : (label ? '' : ' class="none"')) + '>' + esc(label || '–') + '</td>';
+        }).join('') + '</tr>';
+      }).join('');
+      var color = classScheduleContext.orgPrimaryColor || '#01535b';
+      var logo = classScheduleContext.logoUrl ? '<img class="logo" id="spLogo" src="' + esc(classScheduleContext.logoUrl) + '" alt="" />' : '';
+      var title = 'Class schedule · ' + [classScheduleContext.className, classScheduleContext.termName, classScheduleContext.schoolYearLabel].filter(Boolean).join(' · ');
+      var css = '@page{size:landscape;margin:10mm;}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}'
+        + 'html,body{margin:0;padding:0;background:#fff;color:#0f172a;font-family:' + esc(getComputedStyle(document.body).fontFamily || 'Arial, sans-serif') + ';}'
+        + '.sheet{display:flex;flex-direction:column;min-height:calc(100vh - 2px);}'
+        + '.top{display:flex;align-items:center;gap:14px;padding-bottom:10px;border-bottom:3px solid ' + esc(color) + ';margin-bottom:12px;}'
+        + '.logo{width:56px;height:56px;object-fit:contain;flex:none;}'
+        + '.school{margin:0;font-size:22px;line-height:1.15;font-weight:800;color:#0f172a;}'
+        + '.title{margin:3px 0 0;font-size:14px;font-weight:600;color:#1e293b;}'
+        + 'table{width:100%;border-collapse:collapse;table-layout:fixed;}'
+        + 'th,td{border:1.5px solid #334155;text-align:center;vertical-align:middle;padding:9px 4px;overflow-wrap:anywhere;line-height:1.25;}'
+        + 'th{background:#e8eef3;color:#0f172a;font-size:11px;font-weight:700;}'
+        + 'th.day{width:104px;text-align:left;padding-left:10px;text-transform:uppercase;letter-spacing:.03em;font-size:10.5px;}'
+        + 'th .pn{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#334155;}'
+        + 'th .pt{display:block;font-size:10.5px;font-weight:600;white-space:nowrap;color:#0f172a;}'
+        + 'td{font-size:' + size + 'px;font-weight:600;color:#0f172a;height:' + (n > 6 ? 62 : 78) + 'px;}'
+        + 'td.soft{color:#64748b;font-weight:500;font-style:italic;background:#f6f8fa;}'
+        + 'td.none{color:#94a3b8;font-weight:400;}'
+        + '.notice{margin-top:auto;padding-top:10px;font-size:8.5px;line-height:1.4;color:#475569;text-align:center;}'
+        + 'tr,table,.top{break-inside:avoid;page-break-inside:avoid;}';
+      var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body><div class="sheet">'
+        + '<div class="top">' + logo + '<div><h1 class="school">' + esc(schoolName) + '</h1><p class="title">' + esc(title) + '</p></div></div>'
+        + '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>'
+        + '<div class="notice">' + esc(ownershipNotice) + '</div></div></body></html>';
       var printWindow = window.open('', '_blank');
       if (!printWindow) return;
-      printWindow.document.write('<html><head><title>Class Schedule</title><style>@page{size:landscape;margin:12mm;} body{font-family:' + esc(getComputedStyle(document.body).fontFamily || 'Arial, sans-serif') + ';margin:0;color:#0f172a;background:#f4f7fb;} .schedule-print{position:relative;min-height:100vh;padding:20px;background:linear-gradient(180deg,#ffffff 0%,#f8fbff 100%);display:flex;flex-direction:column;} .schedule-print::after{content:"";position:fixed;inset:0;background-image:' + (classScheduleContext.logoUrl ? 'url("' + esc(classScheduleContext.logoUrl) + '")' : 'none') + ';background-repeat:no-repeat;background-position:center;background-size:360px 360px;opacity:0.06;pointer-events:none;z-index:2;} .schedule-print > *{position:relative;z-index:1;} .schedule-print-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 22px;border-radius:24px;background:linear-gradient(135deg,' + esc(orgPrimaryColor) + ' 0%,' + esc(orgPrimaryHover) + ' 100%);color:#ffffff;box-shadow:0 18px 40px rgba(15,23,42,0.14);} .schedule-print-brand{display:flex;align-items:center;gap:16px;} .schedule-print-logo{width:64px;height:64px;border-radius:18px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.3);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto;} .schedule-print-logo img{width:100%;height:100%;object-fit:contain;} .schedule-print-kicker{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,255,255,0.78);} .schedule-print-school{margin:0;font-size:28px;line-height:1.1;font-weight:800;} .schedule-print-title{margin:6px 0 0;font-size:15px;line-height:1.5;color:rgba(255,255,255,0.9);} .schedule-print-header-side{display:flex;flex-direction:column;align-items:flex-end;gap:10px;min-width:220px;} .schedule-print-pill{display:inline-flex;align-items:center;padding:10px 14px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.26);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;} .schedule-print-header-meta{display:grid;gap:6px;text-align:right;} .schedule-print-header-meta-row{font-size:13px;line-height:1.4;color:rgba(255,255,255,0.92);} .schedule-print-header-meta-label{font-weight:700;color:rgba(255,255,255,0.72);text-transform:uppercase;letter-spacing:0.08em;font-size:10px;margin-right:6px;} .schedule-print-table{margin-top:18px;border-radius:20px;overflow:hidden;border:1px solid #d7dee8;box-shadow:0 10px 28px rgba(15,23,42,0.06);} .schedule-print-disclaimer{max-width:760px;margin:28px auto 0;padding:18px 22px;text-align:center;color:#475569;font-size:13px;line-height:1.75;} .schedule-print-disclaimer strong{display:block;margin-bottom:8px;color:' + esc(orgPrimaryColor) + ';font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;} .schedule-print-footer{margin-top:auto;padding-top:18px;display:flex;justify-content:center;color:#64748b;font-size:12px;font-weight:600;} table{width:100%;border-collapse:collapse;table-layout:fixed;background:#ffffff;} @media print{body{background:#ffffff;} .schedule-print{padding:0;background:#ffffff;} .schedule-print-header{box-shadow:none;} .schedule-print-table{box-shadow:none;}}</style></head><body><div class="schedule-print"><div class="schedule-print-header"><div class="schedule-print-brand">' + (classScheduleContext.logoUrl ? '<div class="schedule-print-logo"><img src="' + esc(classScheduleContext.logoUrl) + '" alt="School logo" /></div>' : '') + '<div><p class="schedule-print-kicker">Class Timetable</p><h1 class="schedule-print-school">' + esc(schoolName) + '</h1><p class="schedule-print-title">' + esc(classScheduleContext.className) + ' Class Schedule</p></div></div><div class="schedule-print-header-side"><div class="schedule-print-pill">' + esc(classScheduleContext.termName) + '</div><div class="schedule-print-header-meta"><div class="schedule-print-header-meta-row"><span class="schedule-print-header-meta-label">Class</span>' + esc(classScheduleContext.className) + '</div><div class="schedule-print-header-meta-row"><span class="schedule-print-header-meta-label">School Year</span>' + esc(classScheduleContext.schoolYearLabel) + '</div></div></div></div><div class="schedule-print-table">' + content + '</div><div class="schedule-print-disclaimer"><strong>Ownership Notice</strong><span>' + esc(ownershipNotice) + '</span></div><div class="schedule-print-footer">Printed on ' + esc(printedAt) + '</div></div></body></html>');
+      printWindow.document.write(html);
       printWindow.document.close();
       printWindow.focus();
-      printWindow.print();
+      // The logo is a real picture: wait for it (at most two seconds) so it is on the paper.
+      var go = function() { try { printWindow.print(); } catch (_e) { /* the window was closed */ } };
+      var img = printWindow.document.getElementById('spLogo');
+      if (!img || img.complete) { setTimeout(go, 50); return; }
+      var done = false;
+      var once = function() { if (done) return; done = true; go(); };
+      img.onload = once; img.onerror = once; setTimeout(once, 2000);
     }
 
     function toAlphaColor(color, alpha) {

@@ -6,6 +6,10 @@
 <link rel="stylesheet" href="<%= assetUrl('/css/workspace.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/calendar.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/calendarPhone.css') %>" />
+<% const _createOn = Boolean(locals.featureOn && featureOn('unified_create')); %>
+<% if (_createOn) { %><link rel="stylesheet" href="<%= assetUrl('/css/createDialog.css') %>" /><% } %>
+<% const _dueOn = Boolean(locals.featureOn && featureOn('due_markers')) && !(typeof req !== 'undefined' && req.session && req.session.accountType === 'Driver'); %>
+<% if (_dueOn) { %><link rel="stylesheet" href="<%= assetUrl('/css/dueMark.css') %>" /><% } %>
 <div class="cal-flash"><%- include('../partials/flash') %></div>
 <script nonce="<%= locals.cspNonce || '' %>">
   // Ask for the first month's items now, while the calendar library is still
@@ -30,6 +34,9 @@
 <div class="cal-page" data-cal
   data-viewer="<%= [(typeof session !== 'undefined' && session) ? (session.userId || (session.user && session.user.user_id) || '') : '', (typeof session !== 'undefined' && session) ? (session.organizationId || '') : ''].join('-') %>"
   data-can-publish="<%= _canPublish ? '1' : '0' %>"
+  data-can-announce="<%= (typeof canAnnounce !== 'undefined' && canAnnounce) ? '1' : '0' %>"
+  data-can-activity="<%= (typeof canActivity !== 'undefined' && canActivity) ? '1' : '0' %>"
+  data-create="<%= _createOn ? '1' : '0' %>"
   data-has-website="<%= _hasWebsite ? '1' : '0' %>"
   data-initial-date="<%= typeof initialDate !== 'undefined' ? initialDate : '' %>"
   data-initial-compose="<%= typeof initialCompose !== 'undefined' ? initialCompose : '' %>"
@@ -42,7 +49,7 @@
     <% if (_isMember) { %>
     <div class="cal-side__actions">
       <button type="button" class="ws-btn ws-btn--primary cal-create" data-cal-create>
-        <i class="fa-solid fa-plus" aria-hidden="true"></i> <span class="cal-lbl-wide">Create</span><span class="cal-lbl-phone">Add event</span>
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> <span class="cal-lbl-wide">Create</span><span class="cal-lbl-phone"><%= _createOn ? "Create" : "Add event" %></span>
       </button>
       <div class="cal-side__pair">
         <button type="button" class="ws-btn cal-sync" data-cal-sync aria-label="Sync calendar" title="Send your Managira calendar to Google Calendar or Outlook">
@@ -58,13 +65,15 @@
     <% } %>
 
     <div class="cal-conn-notice" data-cal-conn-notice hidden></div>
-    <div class="cal-card" data-cal-filters>
+    <div class="cal-card" <%- _dueOn ? 'data-cal-show-card' : '' %> data-cal-filters>
       <h2 class="cal-card__title">My calendars</h2>
       <label class="cal-layer" style="--dot:#0f766e"><input type="checkbox" data-cal-layer="event" checked><span class="cal-layer__box"></span>School events<small data-cal-count="event"></small></label>
-      <label class="cal-layer" style="--dot:#475569"><input type="checkbox" data-cal-layer="personal" checked><span class="cal-layer__box"></span>Personal<small data-cal-count="personal"></small></label>
+      <label class="cal-layer" style="--dot:#16a34a"><input type="checkbox" data-cal-layer="activity" checked><span class="cal-layer__box"></span>Activities<small data-cal-count="activity"></small></label>
+      <label class="cal-layer" style="--dot:#475569"><input type="checkbox" data-cal-layer="personal" checked><span class="cal-layer__box"></span>My events<small data-cal-count="personal"></small></label>
       <label class="cal-layer" style="--dot:#0369a1"><input type="checkbox" data-cal-layer="task" checked><span class="cal-layer__box"></span>My tasks<small data-cal-count="task"></small></label>
       <% if (typeof req !== 'undefined' && req.session && req.session.accountType === 'Driver') { %><label class="cal-layer" style="--dot:#0369a1"><input type="checkbox" data-cal-layer="trip" checked><span class="cal-layer__box"></span>My bus runs<small data-cal-count="trip"></small></label>
-      <% } else { %><label class="cal-layer" style="--dot:#b45309"><input type="checkbox" data-cal-layer="lesson" checked><span class="cal-layer__box"></span>My classes<small data-cal-count="lesson"></small></label><% } %>
+      <% } else { %><label class="cal-layer" style="--dot:#b45309"><input type="checkbox" data-cal-layer="lesson" checked><span class="cal-layer__box"></span>Class lessons<small data-cal-count="lesson"></small></label><% } %>
+      <% if (_dueOn) { %><label class="cal-layer" style="--dot:#d92d20"><input type="checkbox" data-cal-layer="deadline" checked><span class="cal-layer__box"></span>Tests and deadlines<small data-cal-count="deadline"></small></label><% } %>
       <label class="cal-layer" style="--dot:#db2777"><input type="checkbox" data-cal-layer="birthday" checked><span class="cal-layer__box"></span>Birthdays<small data-cal-count="birthday"></small></label>
       <div data-cal-dynamic="ext"></div>
     </div>
@@ -128,4 +137,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script src="<%= assetUrl('/js/workspace.js') %>"></script>
+<% if (_createOn) { %><script src="<%= assetUrl('/js/createDialog.js') %>"></script><% } %>
+<% if (_dueOn) { %><script src="<%= assetUrl('/js/dueMark.js') %>"></script><% } %>
 <script src="<%= locals.assetUrl ? assetUrl('/js/calendarPage.js') : '/js/calendarPage.js' %>"></script>
+<% if (_dueOn) { %><script src="<%= assetUrl('/js/calendarShow.js') %>"></script><% } %>

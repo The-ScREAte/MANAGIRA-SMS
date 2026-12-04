@@ -17,6 +17,8 @@ const { classLessonItems, closedDays } = require("./lessonCalendar");
 const { listActivities } = require("./classActivities");
 const { isElevated, dayIn } = require("./birthdayCalendar");
 const { BoundedMap } = require("./boundedMap");
+const deadlines = require("./deadlines");
+const { alreadyThere } = require("./schemaHas");
 
 const FEATURE = "class_agenda";
 const MAX_RANGE_DAYS = 60; // a week and its neighbours; never a term at once
@@ -74,6 +76,10 @@ async function ready(db) {
     throw error;
   }
 }
+
+// The optional "Due time" of a to-do (feature due_markers, migration 2027-02-27_agenda_due_time.sql): read through the row as JSON, so
+// everything works before the column exists; written only once it does.
+const dueTimeThere = (db) => alreadyThere(db, { columns: [["class_agenda_items", "due_time"]] });
 
 const roleOf = (req) => String(req.session?.userRole || req.session?.user?.account_type || req.session?.accountType || "").trim().toLowerCase();
 const userIdOf = (req) => Number(req.session?.userId || req.session?.user?.user_id || 0) || 0;
@@ -152,9 +158,12 @@ const subtitleFor = (ids, subjects, className) => {
   return names.length ? names.join(", ") : className;
 };
 
-function agendaItem(row, { subjects, className, canEdit, done, progress, canTick }) {
+function agendaItem(row, { subjects, className, canEdit, done, progress, canTick, dueOn = false }) {
   const ids = (row.subject_ids || []).map(Number);
+  const todo = row.kind === "todo";
   return item({
+    // A to-do is due on its day (and at its time, when the teacher gave one); a note has no deadline.
+    ...(dueOn && todo ? { due: deadlines.onDay(dateKey(row.day), row.due_time) } : {}),
     id: `agenda-${row.id}`, recordId: Number(row.id), layer: "agenda", kind: row.kind === "todo" ? "todo" : "note",
     title: row.title, note: row.note || "", date: dateKey(row.day), endDate: dateKey(row.day),
     subtitle: subtitleFor(ids, subjects, className), tone: ids.length ? toneOf(ids[0]) : "teal",
@@ -180,7 +189,8 @@ async function agendaRows(db, { organizationId, classId, start, end, subjectIds 
     filter += ` AND (cardinality(i.subject_ids) = 0 OR EXISTS (SELECT 1 FROM unnest(i.subject_ids) AS ag_s(ag_sid) WHERE ${takes}))`;
   }
   const { rows } = await db.query(
-    `SELECT i.id, i.title, i.note, i.kind, i.subject_ids, i.created_by, i.created_by_name, to_char(i.item_date, 'YYYY-MM-DD') AS day
+    `SELECT i.id, i.title, i.note, i.kind, i.subject_ids, i.created_by, i.created_by_name, to_char(i.item_date, 'YYYY-MM-DD') AS day,
+            to_jsonb(i)->>'due_time' AS due_time
        FROM class_agenda_items i
       WHERE i.organization_id = $1 AND i.class_id = $2 AND i.item_date >= $3::date AND i.item_date < $4::date ${filter}
       ORDER BY i.item_date, i.id
@@ -205,26 +215,26 @@ async function schoolEvents(db, { organizationId, start, end, audience }) {
   return rows.map((row) => {
     const timed = !row.all_day && row.start_time;
     return item({
-      id: `event-${row.id}`, recordId: Number(row.id), layer: "event", kind: "event", title: row.name, subtitle: "School event", tone: "teal",
-      note: [row.location, row.details].filter(Boolean).join(" · "), date: row.day, endDate: row.end_day,
+      id: `event-${row.id}`, recordId: Number(row.id), layer: "event", kind: "event", title: row.name, subtitle: "", tone: "teal",
+      note: row.details || "", location: row.location || "", date: row.day, endDate: row.end_day,
       allDay: !timed, startTime: timed ? hhmm(row.start_time) : "", endTime: timed ? hhmm(row.end_time) : "",
     });
   });
 }
 
-async function activityItems(db, { organizationId, classId, start, end, studentId = null }) {
+async function activityItems(db, { organizationId, classId, start, end, studentId = null, staff = false }) {
   const list = await listActivities(db, organizationId, { classIds: [classId], studentIds: studentId ? [studentId] : null, from: start, to: end });
   return list.map((a) => item({
     id: `activity-${a.id}`, recordId: a.id, layer: "event", kind: "activity", title: a.studentName ? `${a.title} (${a.studentName})` : a.title,
-    subtitle: a.classId !== null || a.studentId ? "Class activity" : "Whole school", tone: "green",
-    note: [a.location, a.details].filter(Boolean).join(" · "), date: a.date, endDate: a.endDate || a.date,
-    allDay: !a.startTime, startTime: a.startTime || "", endTime: a.endTime || "",
+    subtitle: a.studentName ? "For this student" : (a.classId === null && !a.studentId ? "Whole school" : ""), tone: "green",
+    note: a.details || "", location: a.location || "", date: a.date, endDate: a.endDate || a.date,
+    allDay: !a.startTime, startTime: a.startTime || "", endTime: a.endTime || "", openable: staff,
   }));
 }
 
 // A test or assessment is on the agenda on the day it closes. Families get online tests only (an approved
 // question set): the closing time of a gradebook-only assessment is the teacher's own entry window.
-async function assessmentItems(db, { organizationId, classId, start, end, subjectIds = null, student = null, subjects }) {
+async function assessmentItems(db, { organizationId, classId, start, end, subjectIds = null, student = null, subjects, dueOn = false }) {
   if (Array.isArray(subjectIds) && !subjectIds.length) return [];
   const params = [organizationId, classId, start, end, Array.isArray(subjectIds) ? subjectIds : null];
   let family = "";
@@ -254,6 +264,7 @@ async function assessmentItems(db, { organizationId, classId, start, end, subjec
       id: `assessment-${row.assessment_id}`, recordId: Number(row.assessment_id), layer: "assessment", kind: "assessment",
       title: row.title, subtitle: [subject && subject.name, row.category].filter(Boolean).join(" · ") || "Test", tone: toneOf(row.subject_id) === "teal" ? "violet" : toneOf(row.subject_id),
       date: closes.toISOString().slice(0, 10), endDate: closes.toISOString().slice(0, 10), allDay: false, closes: closes.toISOString(), openable: true,
+      ...(dueOn ? { due: deadlines.atInstant(closes) } : {}),
       subjectIds: row.subject_id ? [Number(row.subject_id)] : [],
     });
   });
@@ -344,7 +355,7 @@ async function birthdayItemsFor(db, { organizationId, classId, userId, role, sta
 }
 
 // The viewer's own tasks (to-dos with a due day), ticked off with the tasks routes.
-async function taskItems(db, { organizationId, userId, start, end }) {
+async function taskItems(db, { organizationId, userId, start, end, dueOn = false }) {
   if (!userId) return [];
   const { rows } = await db.query(
     `SELECT t.task_id, t.title, t.details, to_char(t.due_date, 'YYYY-MM-DD') AS day, t.due_time, t.priority,
@@ -363,6 +374,7 @@ async function taskItems(db, { organizationId, userId, start, end }) {
     id: `task-${t.task_id}`, recordId: Number(t.task_id), layer: "task", kind: "task", title: t.title, note: t.details || "",
     subtitle: "My task", tone: t.priority === "high" ? "rose" : "blue", date: t.day, endDate: t.day,
     allDay: !t.due_time, startTime: hhmm(t.due_time), done: t.assignees > 0 ? t.done === t.assignees : t.my_status === "done", canTick: true,
+    ...(dueOn ? { due: deadlines.onDay(t.day, hhmm(t.due_time)) } : {}),
   }));
 }
 
@@ -399,7 +411,10 @@ async function feed(db, scope, { start, end, fresh = false }) {
     console.error(`[ClassAgenda] ${name} failed:`, error.message);
     return [];
   });
+  const dueOn = deadlines.featureOn(scope.organizationId);
   const subjects = await subjectNames(db, scope.organizationId, scope.classId);
+  const classNames = new Map([[scope.classId, scope.className]]);
+  const openIn = (classId, tab) => `/common/classDashboard/${Number(classId)}/${tab}`;
   const agenda = (async () => {
     if (!(await ready(db))) return [];
     const rows = await agendaRows(db, { ...common, subjectIds });
@@ -408,22 +423,27 @@ async function feed(db, scope, { start, end, fresh = false }) {
     return rows.map((row) => agendaItem(row, {
       subjects, className: scope.className, canEdit: canEditFor(scope), done: ticks.mine,
       progress: studentsShare && row.kind === "todo" ? new Map([[Number(row.id), { done: ticks.progress.get(Number(row.id)) || 0 }]]) : null,
-      canTick: scope.member,
+      canTick: scope.member, dueOn,
     }));
   })();
   const lists = await Promise.all([
     guard("agenda", agenda),
     guard("events", schoolEvents(db, { ...common, audience: "staff" })),
-    guard("activities", activityItems(db, common)),
-    guard("assessments", assessmentItems(db, { ...common, subjectIds, subjects })),
+    guard("activities", activityItems(db, { ...common, staff: true })),
+    guard("assessments", assessmentItems(db, { ...common, subjectIds, subjects, dueOn })),
     guard("lessons", lessonItemsFor(db, { ...common, subjectIds, subjects, className: scope.className })),
     guard("days off", dayOffItems(db, common)),
     guard("birthdays", birthdayItemsFor(db, { ...common, userId: scope.userId, role: scope.role })),
-    guard("tasks", taskItems(db, { organizationId: scope.organizationId, userId: scope.member ? scope.userId : 0, start: from, end: to })),
+    guard("tasks", taskItems(db, { organizationId: scope.organizationId, userId: scope.member ? scope.userId : 0, start: from, end: to, dueOn })),
     // Posted lesson plans (feature lesson_notes, utils/lessonNotes.js): plain items that open the note.
     guard("lesson plans", require("./lessonNotes").agendaItems(db, scope, { start: from, end: to })),
+    // Deadlines of other kinds (feature due_markers): the class's forms families still fill in, and graded discussions closing.
+    dueOn ? guard("deadline forms", deadlines.staffFormItems(db, { organizationId: scope.organizationId, classIds: [scope.classId], from, to, classNames, openIn })) : [],
+    dueOn ? guard("deadline discussions", deadlines.staffDiscussionItems(db, { organizationId: scope.organizationId, classIds: [scope.classId], from, to, classNames, openIn, subjectsOf: () => (scope.whole ? null : scope.subjectIds || []) })) : [],
   ]);
   const items = withSubjects(lists.flat(), subjects);
+  // A lesson plan's homework is due on its day.
+  if (dueOn) items.forEach((i) => { if (i.layer === "homework" && !i.due) i.due = deadlines.onDay(i.date); });
   // The homework to-dos of lesson plans: how many students ticked each (one statement), shown when students can see the agenda.
   const homework = items.filter((i) => i.layer === "homework");
   if (homework.length && (await studentsSeeAgenda(db, scope.organizationId, scope.classId))) {
@@ -472,6 +492,9 @@ async function metaFor(db, scope) {
     studentsShare: await studentsSeeAgenda(db, scope.organizationId, scope.classId),
     // The Lesson plans button in the Agenda's header (feature lesson_notes).
     lessonNotes: await require("./lessonNotes").ready(db).then((ok) => ok && require("./lessonNotes").featureOn(scope.organizationId)).catch(() => false),
+    // Deadlines (feature due_markers): the Add pop-up asks for an optional Due time once the column is there.
+    dueMarkers: deadlines.featureOn(scope.organizationId),
+    dueTime: deadlines.featureOn(scope.organizationId) && (await dueTimeThere(db)),
   };
 }
 
@@ -494,6 +517,10 @@ async function save(db, scope, req, body = {}) {
   const date = dayOf(body.date);
   const note = text(body.note, 2000);
   const kind = body.kind === "todo" ? "todo" : "note";
+  // The optional "Due time" belongs to a to-do (feature due_markers), and is kept only once the column exists.
+  const dueTime = kind === "todo" && deadlines.featureOn(scope.organizationId) ? deadlines.cleanTime(body.dueTime) : "";
+  const withDueTime = (body.dueTime !== undefined || dueTime) && deadlines.featureOn(scope.organizationId) && (await dueTimeThere(db));
+  if (body.dueTime && !dueTime && kind === "todo" && deadlines.featureOn(scope.organizationId)) throw new AgendaError("Pick a time of day, or leave it empty.");
   if (!title) throw new AgendaError("Give the item a title.");
   if (!date) throw new AgendaError("Pick a day.");
   // Subjects: the ones named must be this class's; someone who teaches only some subjects writes only for those.
@@ -519,6 +546,9 @@ async function save(db, scope, req, body = {}) {
         WHERE id = $1 AND organization_id = $2 AND class_id = $3`,
       [id, scope.organizationId, scope.classId, title, note || null, kind, date, subjectIds, termId]
     );
+    if (withDueTime || (kind !== "todo" && (await dueTimeThere(db)))) {
+      await db.query("UPDATE class_agenda_items SET due_time = $4::time WHERE id = $1 AND organization_id = $2 AND class_id = $3", [id, scope.organizationId, scope.classId, dueTime || null]);
+    }
     return { id, copies: 0 };
   }
   // Copies: only to classes this person may write whole-class items for, and only for a whole-class item.
@@ -538,6 +568,9 @@ async function save(db, scope, req, body = {}) {
      RETURNING id`,
     [scope.organizationId, classIds, termId, date, title, note || null, kind, subjectIds, scope.userId || null, actor]
   );
+  if (dueTime && (await dueTimeThere(db))) {
+    await db.query("UPDATE class_agenda_items SET due_time = $2::time WHERE id = ANY($1::int[]) AND organization_id = $3", [made.rows.map((r) => Number(r.id)), dueTime, scope.organizationId]);
+  }
   forget(scope.organizationId);
   return { id: Number(made.rows[0].id), copies: made.rows.length - 1 };
 }
@@ -584,25 +617,27 @@ function forget(organizationId) {
 //     only when `withWork` says the person's school has the Testing Room.
 // `only` limits the work to some layers (the family calendar has its own events, activities, lessons and work).
 const TICKERS = { students: "student", parents: "guardian" };
-async function workItems(db, { organizationId, student, audience, from, to }) {
+async function workItems(db, { organizationId, student, audience, from, to, dueOn = false }) {
   const within = (date) => date >= from && date < to;
   const rows = [];
   if (audience === "parents") {
     const work = await require("../controllers/parentHubController").openWorkFor(db, organizationId, { id: student.id, classId: student.classId, termId: student.termId });
     work.filter((w) => w.due).forEach((w) => rows.push({
-      id: Number(w.setId), title: w.title, subject: w.subject, category: w.category, date: new Date(w.due).toISOString().slice(0, 10),
+      id: Number(w.setId), title: w.title, subject: w.subject, category: w.category, date: new Date(w.due).toISOString().slice(0, 10), at: w.due,
       link: `/guardian/child/work/${Number(w.setId)}?studentId=${student.id}`,
     }));
   } else {
     const open = student.classId && student.termId ? await require("../controllers/studentController").getOpenAssessments(db, organizationId, student.id, student.classId, student.termId) : [];
     open.filter((w) => w.edit_window_end).forEach((w) => rows.push({
-      id: Number(w.assessment_id), title: w.title, subject: w.subject_name, category: w.category, date: new Date(w.edit_window_end).toISOString().slice(0, 10),
+      id: Number(w.assessment_id), title: w.title, subject: w.subject_name, category: w.category, date: new Date(w.edit_window_end).toISOString().slice(0, 10), at: w.edit_window_end,
       link: `/student/testing-room/${Number(w.assessment_id)}`,
     }));
   }
   return rows.filter((r) => within(r.date)).map((r) => item({
     id: `assessment-${r.id}`, recordId: r.id, layer: "assessment", kind: "assessment", title: r.title,
     subtitle: [r.category || "Assessment", r.subject].filter(Boolean).join(" · "), subject: r.subject || "", tone: "violet", date: r.date, endDate: r.date, link: r.link,
+    // A test closes at a moment: the viewer's own clock decides the day and the hour it shows (the Agenda and the calendars).
+    ...(dueOn ? { closes: new Date(r.at).toISOString(), due: deadlines.atInstant(r.at) } : {}),
   }));
 }
 
@@ -625,6 +660,7 @@ async function familyFeed(db, { organizationId, student, audience, start, end, v
   const common = { organizationId, classId: student.classId, start: from, end: to };
   const guard = (name, work) => work.catch((error) => { console.error(`[ClassAgenda] ${name} (family) failed:`, error.message); return []; });
   const me = viewer || { kind: TICKERS[audience], id: student.id };
+  const dueOn = deadlines.featureOn(organizationId);
   // Lesson plans (and their homework) first: one statement, and the ticks below cover both kinds of to-do.
   const notes = want("lessonnote") || want("homework")
     ? (notesShared ? await guard("lesson plans", require("./lessonNotes").familyItems(db, { organizationId, classId: student.classId, start: from, end: to, student, audience })) : [])
@@ -652,14 +688,16 @@ async function familyFeed(db, { organizationId, student, audience, start, end, v
     if (by) { it.canUntick = by.kind === me.kind && Number(by.id) === Number(me.id); it.doneBy = by.kind; }
     return it;
   };
-  const agendaItems = rows.map((row) => withTick(agendaItem(row, { subjects, className, canEdit: () => false, done: new Set(), progress: null, canTick: true })));
+  const agendaItems = rows.map((row) => withTick(agendaItem(row, { subjects, className, canEdit: () => false, done: new Set(), progress: null, canTick: true, dueOn })));
   const noteItems = notes.filter((n) => (n.layer === "homework" ? want("homework") : want("lessonnote"))).map(withTick);
+  // A lesson plan's homework is due on its day, and opens the plan like the plan's own line does.
+  if (dueOn) noteItems.forEach((n) => { if (n.layer === "homework") { n.due = deadlines.onDay(n.date); } });
   const lists = await Promise.all([
     agendaItems,
     noteItems,
     want("events") && agendaShared ? guard("events", schoolEvents(db, { ...common, audience: "family" })) : [],
     want("activities") && agendaShared ? guard("activities", activityItems(db, { ...common, studentId: student.id })) : [],
-    want("assessments") && agendaShared && withWork ? guard("assessments", workItems(db, { organizationId, student, audience, from, to })) : [],
+    want("assessments") && agendaShared && withWork ? guard("assessments", workItems(db, { organizationId, student, audience, from, to, dueOn })) : [],
     want("lessons") && agendaShared ? guard("lessons", lessonItemsFor(db, { ...common, subjects, className })) : [],
     want("dayoff") && agendaShared ? guard("days off", dayOffItems(db, common)) : [],
   ]);
@@ -672,6 +710,10 @@ async function familyFeed(db, { organizationId, student, audience, start, end, v
 async function familyCalendarItems(db, { organizationId, people, audience, from, to, viewer }) {
   if (!featureOn(organizationId)) return [];
   const out = [];
+  // Forms, graded discussions and (parents) bills with a deadline: one batched read for all the children (feature due_markers).
+  const extras = deadlines.featureOn(organizationId)
+    ? await deadlines.familyExtras(db, { organizationId, people: (people || []).filter((p) => p && p.classId), audience, from, to, viewer })
+    : [];
   const lists = await Promise.all((people || []).filter((p) => p && p.classId).map(async (person) => {
     const result = await familyFeed(db, { organizationId, student: person, audience, start: from, end: to, viewer, only: ["agenda", "lessonnote", "homework"] }).catch((error) => {
       console.error("[ClassAgenda] calendar items failed:", error.message);
@@ -689,11 +731,17 @@ async function familyCalendarItems(db, { organizationId, people, audience, from,
       id: `${it.layer}-${it.recordId}-${it.date}-${person.id}`, kind: "agenda",
       title: it.title, date: it.date, endDate: it.endDate || it.date, startTime: null, endTime: null, location: "",
       details: it.note || "", studentIds: [person.id],
+      ...(it.due ? { due: it.due } : {}),
       agenda: {
         type: it.layer, noteId: it.layer === "lessonnote" ? it.recordId : undefined, subtitle: it.subtitle || "", todo: it.kind === "todo", done: Boolean(it.done), tickKey: it.tickKey || null,
         canTick: it.kind === "todo" && it.canTick === true, canUntick: it.canUntick === true, doneBy: it.doneBy || null,
       },
     });
+  }));
+  extras.forEach((it) => out.push({
+    id: `${it.layer}-${it.recordId}-${it.studentId}`, kind: "agenda", title: it.title, date: it.date, endDate: it.endDate || it.date, startTime: null, endTime: null, location: "",
+    details: "", studentIds: [it.studentId], due: it.due, link: it.link,
+    agenda: { type: it.layer, subtitle: it.subtitle || "", todo: false, done: false, tickKey: null, canTick: false, canUntick: false, doneBy: null },
   }));
   return out;
 }

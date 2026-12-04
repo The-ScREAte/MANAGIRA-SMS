@@ -19,9 +19,10 @@ module.exports = [
         steps: [
           "Sign in. Your dashboard lists your classes: a teacher sees the classes they are assigned to, managers and supervisors see every class.",
           "Select the class. The workspace opens on <strong>Class Room</strong>. The header names the class, the school year, the term and the term's dates.",
-          ["<strong>Class Tools</strong> is the list on the left. Select an item to open it as a tab above the page; select <strong>×</strong> on a tab to close it.", "classroom-overview.webp", "6th Grade: the Class Room tab, with Class Tools on the left."],
+          ["<strong>Class Tools</strong> is the list on the left. Select an item to open it as a tab above the page; select <strong>×</strong> on a tab to close it.", "classroom-overview.webp", "Grade 6: the Class Room tab, with Class Tools on the left."],
         ],
         note: "On a phone, select <strong>Class Tools</strong> at the top to open the list.",
+        images: [["gradebook-menu-zoom.webp", "Gradebook opens into Review Assessment, Set Questions and one line for each subject or course you teach."]],
       },
       {
         title: "Put the tools in your order",
@@ -38,15 +39,16 @@ module.exports = [
       {
         title: "Every item in Class Tools",
         text: "Some items appear only when your school uses the feature or you hold the permission.",
+        images: [["class-schedule.webp", "Schedule: the class timetable by day and period, with Print and Edit."]],
         table: [
           ["Item", "What it's for"],
           ["<strong>Class Room</strong>", "The overview described above."],
           ["<strong>Parent Messages</strong>", "Messages from the class's parents and your replies, in one place. A number shows unread conversations."],
           ["<strong>Weekly briefing</strong>", "Appears only where the school has no Class settings tab and the weekly briefing is on, for managers. See <a href=\"/legal/user-documentation/weekly-briefing\">Weekly briefing</a>."],
-          ["<strong>Class Schedule</strong>", "The class timetable by day and period. The main teacher edits it. Where your school has the class Agenda, this item is named <strong>Agenda &amp; schedule</strong> and has a <strong>Schedule | Agenda</strong> switch at the top. See <a href=\"/legal/user-documentation/staff-calendar-and-tasks\">Your calendar and tasks</a>."],
+          ["<strong>Class Schedule</strong>", "The class timetable by day and period. <strong>Print</strong> and <strong>Edit</strong> sit at the right of <em>Last updated</em>, and Print gives one clean landscape page. The main teacher edits it. Where your school has the class Agenda, this item is named <strong>Agenda &amp; schedule</strong> and has a <strong>Schedule | Agenda</strong> switch at the top (the picture shows the Schedule side). See <a href=\"/legal/user-documentation/staff-calendar-and-tasks\">Your calendar and tasks</a>."],
           ["<strong>Pickup list</strong>", "Who may collect each student, from the details your school shares with teachers. See <a href=\"/legal/user-documentation/emergency-and-pickup-details\">Emergency &amp; pickup details</a>."],
           ["<strong>Transportation</strong>", "Which students ride which bus, the live bus, and bus reports. Only while transportation is on. See <a href=\"/legal/user-documentation/set-up-transportation\">Set up transportation</a>."],
-          ["<strong>Activities</strong>", "Field trips, clubs and events for the class or one student. See <a href=\"/legal/user-documentation/activities\">Activities</a>."],
+          ["<strong>Activities</strong>", "Field trips, clubs and events for the class, for more classes at once, or for one student. See <a href=\"/legal/user-documentation/activities\">Activities</a>."],
           ["<strong>Forms</strong>", "The forms your school built for this class. A form with its own place, such as a seating chart, gets its own item. See <a href=\"/legal/user-documentation/custom-editor\">Custom editor</a>."],
           ["<strong>Discussions</strong>", "Boards where invited students, and their parents if you include them, talk and share pictures and files, and you hide posts or close a discussion. Switch it off for a class in Class settings. See <a href=\"/legal/user-documentation/class-discussions\">Class discussions</a>."],
           ["<strong>Finance (PayGira)</strong>", "Bills you collect cash for: pick the bill, tap <strong>Paid</strong>, then sign off to the office. See <a href=\"/legal/user-documentation/paygira-class-collection\">Collect fees in your class</a>."],

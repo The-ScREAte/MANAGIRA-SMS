@@ -231,7 +231,9 @@
         "add_to_my_calendar"
       ],
       "features": [
-        "class_agenda"
+        "class_agenda",
+        "due_markers",
+        "unified_create"
       ]
     },
     "announcements": {
@@ -405,6 +407,7 @@
       "features": [
         "class_settings",
         "class_discussions",
+        "discussion_grading",
         "lesson_notes"
       ]
     },

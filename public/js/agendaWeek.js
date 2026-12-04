@@ -13,16 +13,21 @@
     { key: 'assessment', label: 'Tests and work' },
     { key: 'lesson', label: 'Schedule' },
     { key: 'event', label: 'Events' },
+    { key: 'form', label: 'Forms', optional: true },
+    { key: 'discussion', label: 'Discussions', optional: true },
+    { key: 'bill', label: 'Bills', optional: true },
     { key: 'dayoff', label: 'Holidays' },
     { key: 'birthday', label: 'Birthdays', staff: true },
     { key: 'task', label: 'My tasks', staff: true },
   ];
-  var RANK = { dayoff: 0, event: 1, assessment: 2, homework: 3, agenda: 3, task: 3, lessonnote: 4, lesson: 5, birthday: 9 };
+  var RANK = { dayoff: 0, event: 1, assessment: 2, homework: 3, agenda: 3, task: 3, form: 3, discussion: 3, bill: 3, lessonnote: 4, lesson: 5, birthday: 9 };
+  var D = window.ManagiraDue || null;   // public/js/dueMark.js: the one "Due" marker (absent: nothing changes)
 
   // Where an item comes from, said plainly on its row.
   function sourceOf(it) {
     if (it.layer === 'agenda' || it.layer === 'homework' || it.layer === 'task') return it.kind === 'note' ? 'Note' : 'To-do';
-    return { lessonnote: 'Lesson plan', assessment: 'Assessment', event: 'Event', dayoff: 'Holiday' }[it.layer] || '';
+    if (it.layer === 'event' && it.kind === 'activity') return 'Activity';
+    return { lessonnote: 'Lesson plan', assessment: 'Assessment', event: 'Event', dayoff: 'Holiday', form: 'Form', discussion: 'Discussion' }[it.layer] || '';
   }
   function pad(n) { return n < 10 ? '0' + n : String(n); }
   function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -95,6 +100,7 @@
     var hidden = new Set();
     try { var kept = read(KEY_HIDDEN); if (kept !== null) hidden = new Set(JSON.parse(kept || '[]')); } catch (_e) { hidden = new Set(); }
     var state = { week: mondayOf(new Date()), windows: [], inflight: {}, items: [], meta: {}, canTick: false, shared: true };
+    var dueOnly = false;   // the header's Due soon chip: only what has a deadline
     var studentSel = Number(options.initialStudent) || 0;   // a parent with several children: 0 is all of them
     var hiddenSubjects = new Set();
     var expanded = new Set();   // days whose long list is open
@@ -109,6 +115,12 @@
     var range = el('span', 'ag-heading__range');
     range.setAttribute('aria-live', 'polite');
     headLine.appendChild(range);
+    // "3 due soon": a quiet count of what is due within two days or overdue; a click shows only the deadlines.
+    var dueChip = el('button', 'ag-duechip');
+    dueChip.type = 'button';
+    dueChip.hidden = true;
+    dueChip.setAttribute('aria-pressed', 'false');
+    headLine.appendChild(dueChip);
     heading.appendChild(headLine);
     if (options.hint) heading.appendChild(el('p', 'ag-hint', options.hint));
     var nav = el('div', 'ag-nav');
@@ -120,6 +132,7 @@
     var tools = el('div', 'ag-tools');
     var filterWrap = el('div', 'ag-filterwrap');
     var filterBtn = iconButton('filter', 'Choose what to show');
+    filterBtn.appendChild(el('span', 'ag-showtxt', 'Show'));
     filterBtn.setAttribute('aria-haspopup', 'true');
     filterBtn.setAttribute('aria-expanded', 'false');
     var dot = el('span', 'ag-filterdot');
@@ -134,7 +147,7 @@
       pop.textContent = '';
       function group(title) { var h = el('div', 'ag-filter__title', title); pop.appendChild(h); }
       var kids = (state.meta && state.meta.children) || [];
-      if (kids.length > 1) {
+      if (kids.length > 1 && !root.classList.contains('ag--pro')) {
         group('Student');
         [{ id: 0, name: 'All students' }].concat(kids).forEach(function (k) {
           var label = el('label', 'ag-filter__row');
@@ -146,6 +159,8 @@
       }
       group('Show');
       types.forEach(function (t) {
+        // Forms, discussions and bills are listed only when this view has some.
+        if (t.optional && !state.items.some(function (it) { return it.layer === t.key; })) return;
         var label = el('label', 'ag-filter__row');
         var box = el('input');
         box.type = 'checkbox';
@@ -227,13 +242,32 @@
     paintActions();
     tools.appendChild(filterWrap); tools.appendChild(download); tools.appendChild(print);
     var controls = el('div', 'ag-controls');
-    controls.appendChild(nav); controls.appendChild(tools);
+    // A parent with several children: one compact switch, by first name (feature due_markers).
+    var seg = el('div', 'ag-seg');
+    seg.hidden = true;
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Child');
+    controls.appendChild(seg); controls.appendChild(nav); controls.appendChild(tools);
     bar.appendChild(heading); bar.appendChild(controls);
     var status = el('p', 'ag-status');
     status.setAttribute('role', 'status');
     var days = el('div', 'ag-days');
     root.appendChild(bar); root.appendChild(status); root.appendChild(days);
 
+    function paintSeg() {
+      var kids = (state.meta && state.meta.children) || [];
+      var on = mode === 'parent' && kids.length > 1 && root.classList.contains('ag--pro');
+      seg.hidden = !on;
+      if (!on) return;
+      seg.textContent = '';
+      [{ id: 0, name: 'All' }].concat(kids).forEach(function (k) {
+        var b = el('button', 'ag-seg__opt' + (studentSel === k.id ? ' is-on' : ''), k.id ? String(k.name).split(' ')[0] : 'All');
+        b.type = 'button';
+        b.setAttribute('aria-pressed', studentSel === k.id ? 'true' : 'false');
+        b.addEventListener('click', function () { studentSel = k.id; paintSeg(); markFilter(); render(); });
+        seg.appendChild(b);
+      });
+    }
     function markFilter() { dot.hidden = !(types.some(function (t) { return hidden.has(t.key); }) || hiddenSubjects.size || studentSel); }
     markFilter();
 
@@ -241,16 +275,23 @@
       if (hidden.has(it.layer)) return false;
       if (it.subject && hiddenSubjects.has(it.subject)) return false;
       if (studentSel && (it.studentIds || []).indexOf(studentSel) === -1) return false;
+      if (dueOnly && !(D && D.has(it))) return false;
       return true;
     }
-    // A test belongs to the day it closes in the viewer's own time.
-    function startOf(it) { return it.closes ? key(new Date(it.closes)) : it.date; }
-    function endOf(it) { return it.closes ? key(new Date(it.closes)) : (it.endDate || it.date); }
+    // A test belongs to the day it closes in the viewer's own time (so does anything else due at a moment).
+    function startOf(it) { return D && D.has(it) ? D.dayOf(it) : (it.closes ? key(new Date(it.closes)) : it.date); }
+    function endOf(it) { return D && D.has(it) ? D.dayOf(it) : (it.closes ? key(new Date(it.closes)) : (it.endDate || it.date)); }
     function itemsOn(dayKey) {
       return state.items.filter(function (it) { return visible(it) && startOf(it) <= dayKey && endOf(it) >= dayKey; })
         .sort(function (a, b) {
           var ra = RANK[a.layer] === undefined ? 6 : RANK[a.layer];
           var rb = RANK[b.layer] === undefined ? 6 : RANK[b.layer];
+          // A holiday heads its day; then what has a deadline (by its time, a day with no time last); then the rest.
+          if ((ra === 0 || rb === 0) && ra !== rb) return ra - rb;
+          var da = Boolean(D && D.has(a));
+          var db = Boolean(D && D.has(b));
+          if (da !== db) return da ? -1 : 1;
+          if (da && db) { var oa = D.order(a); var ob = D.order(b); if (oa !== ob) return oa - ob; }
           if (ra !== rb) return ra - rb;
           var ta = a.startTime || (a.closes ? new Date(a.closes).toTimeString().slice(0, 5) : '');
           var tb = b.startTime || (b.closes ? new Date(b.closes).toTimeString().slice(0, 5) : '');
@@ -258,6 +299,7 @@
         });
     }
     function timeOf(it) {
+      if (D && D.has(it)) return '';   // the Due marker already says when
       if (it.startTime) return clock(it.startTime) + (it.endTime ? ' – ' + clock(it.endTime) : '');
       if (it.closes) return 'Closes ' + new Date(it.closes).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
       return '';
@@ -267,7 +309,18 @@
     function schedule(periods) {
       var SHOW = 4;
       var box = el('div', 'ag-sched');
-      box.appendChild(el('div', 'ag-sched__head', 'Schedule'));
+      var head = el('div', 'ag-sched__head', 'Schedule');
+      // A tidy page keeps the timetable folded under a quiet "Schedule  Show" line (print always lists it).
+      var fold = root.classList.contains('ag--pro');
+      if (fold) {
+        box.classList.add('is-collapsed');
+        var tog = el('button', 'ag-sched__toggle', periods.length + (periods.length === 1 ? ' class' : ' classes'));
+        tog.type = 'button';
+        tog.setAttribute('aria-expanded', 'false');
+        tog.addEventListener('click', function () { var open = box.classList.toggle('is-collapsed') === false; tog.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+        head.appendChild(tog);
+      }
+      box.appendChild(head);
       var ul = el('ul', 'ag-sched__list');
       periods.forEach(function (p, i) {
         var li = el('li', 'ag-sched__row' + (i >= SHOW ? ' is-extra' : ''));
@@ -291,9 +344,16 @@
       return box;
     }
 
-    function row(it, dayKey) {
+    // The class's own name says nothing a person on that class's agenda doesn't know.
+    function isClassName(text) {
+      var m = state.meta || {};
+      return Boolean(text) && (text === m.className || (m.classNames || []).indexOf(text) !== -1);
+    }
+    // `late`: a to-do from an earlier week, kept in view on today's card until it is ticked.
+    function row(it, dayKey, late) {
       var li = el('li', 'ag-row ag-row--' + (it.kind === 'todo' || it.kind === 'task' ? 'todo' : 'plain') + ' tone-' + (it.tone || 'teal'));
       var isTodo = it.kind === 'todo' || it.kind === 'task';
+      if (late) li.classList.add('ag-row--late');
       if (isTodo) {
         var box = el('button', 'ag-check' + (it.done ? ' is-on' : ''));
         box.type = 'button';
@@ -329,15 +389,23 @@
       // A child's name on a row only while the page shows several children together.
       var who = !studentSel && ((state.meta && state.meta.children) || []).length > 1 && it.studentName ? it.studentName : '';
       var source = sourceOf(it);
-      if (sub.length || it.subtitle || who || source) {
+      var due = D && D.has(it);
+      if (due && source === 'To-do') source = '';   // the tick box and the flag already say it
+      if (sub.length || it.subtitle || who || source || due || it.location) {
         var line = el('div', 'ag-sub');
+        // The deadline comes first: a flag and "Due 3:00 PM" (quiet red-amber only when overdue or due today).
+        if (due) {
+          var tail = late ? parse(D.dayOf(it)).toLocaleDateString(undefined, { weekday: 'short' }) : '';
+          line.appendChild(D.marker(it, { extra: tail }));
+        }
         if (source) line.appendChild(el('span', 'ag-src', source));
         if (who) line.appendChild(el('span', 'ag-who', who));
         if (sub.length) line.appendChild(el('span', 'ag-time', sub[0]));
+        if (it.location) line.appendChild(el('span', 'ag-place', it.location));
         // The source is already said once, in front.
         var subtitle = String(it.subtitle || '');
         if (source && subtitle.indexOf(source) === 0) subtitle = subtitle.slice(source.length).replace(/^\s*·\s*/, '');
-        if (subtitle) line.appendChild(el('span', 'ag-sub__text', subtitle));
+        if (subtitle && !isClassName(subtitle)) line.appendChild(el('span', 'ag-sub__text', subtitle));
         body.appendChild(line);
       }
       if (it.note) body.appendChild(noteBlock(it.note));
@@ -381,6 +449,40 @@
       status.hidden = !message;
     }
 
+    // What is still to do and already late, from before this week: kept in view on today's card until it is ticked (a test or a
+    // discussion that has closed is never "overdue").
+    function lateBefore(weekStart) {
+      if (!D) return [];
+      var now = new Date();
+      return state.items.filter(function (it) {
+        if (!visible(it) || !D.has(it) || it.done) return false;
+        if (!(it.kind === 'todo' || it.kind === 'task' || (mode !== 'staff' && (it.layer === 'form' || it.layer === 'bill')))) return false;
+        return D.dayOf(it) < weekStart && D.state(it, now) === 'overdue';
+      }).sort(function (a, b) { return D.moment(a) - D.moment(b); });
+    }
+    // The header chip: how many open things are overdue or due within two days (the whole loaded window, not just this week).
+    function paintChip() {
+      if (!D) { dueChip.hidden = true; return; }
+      var now = new Date();
+      var n = 0;
+      var saved = dueOnly;
+      dueOnly = false;
+      state.items.forEach(function (it) {
+        if (!visible(it) || !D.has(it)) return;
+        var s = D.state(it, now);
+        if (s === 'done' || s === 'past') return;
+        if (s === 'overdue' || D.daysAway(it, now) <= 2) n += 1;
+      });
+      dueOnly = saved;
+      dueChip.hidden = !n && !dueOnly;
+      dueChip.textContent = '';
+      dueChip.appendChild(D.flagNode(13));
+      dueChip.appendChild(document.createTextNode(n + ' due soon'));
+      dueChip.classList.toggle('is-on', dueOnly);
+      dueChip.setAttribute('aria-pressed', dueOnly ? 'true' : 'false');
+      dueChip.title = dueOnly ? 'Show everything again' : 'Show only what has a deadline';
+    }
+
     function render() {
       days.textContent = '';
       var last = addDays(state.week, 6);
@@ -418,27 +520,31 @@
           head.appendChild(add);
         }
         card.appendChild(head);
-        if (list.length) {
+        var late = dk === todayKey ? lateBefore(state.week) : [];
+        if (late.length) shown += late.length;
+        if (list.length || late.length) {
           var ul = el('ul', 'ag-list');
           var CAP = 5;
           var open = expanded.has(dk);
-          list.forEach(function (it, i) { var r = row(it, dk); if (i >= CAP && !open) r.classList.add('is-extra'); ul.appendChild(r); });
+          var rows = late.map(function (it) { return { it: it, late: true }; }).concat(list.map(function (it) { return { it: it, late: false }; }));
+          rows.forEach(function (x, i) { var r = row(x.it, dk, x.late); if (i >= CAP && !open) r.classList.add('is-extra'); ul.appendChild(r); });
           card.appendChild(ul);
-          if (list.length > CAP) {
-            var more = el('button', 'ag-more', open ? 'Show fewer' : 'Show ' + (list.length - CAP) + ' more');
+          if (rows.length > CAP) {
+            var more = el('button', 'ag-more', open ? 'Show fewer' : 'Show ' + (rows.length - CAP) + ' more');
             more.type = 'button';
             more.setAttribute('aria-expanded', open ? 'true' : 'false');
             more.addEventListener('click', (function (day) { return function () { if (expanded.has(day)) expanded.delete(day); else expanded.add(day); render(); }; })(dk));
             card.appendChild(more);
           }
         } else if (!periods.length) {
-          card.appendChild(el('p', 'ag-day__empty', 'Nothing planned'));
+          card.appendChild(el('p', 'ag-day__empty', dueOnly ? 'Nothing due' : 'Nothing planned'));
         }
         if (periods.length) card.appendChild(schedule(periods));
         days.appendChild(card);
       }
-      if (!shown) say(state.shared === false ? 'Your school isn’t sharing the agenda yet.' : (options.emptyText || 'Nothing on the agenda this week.'), false);
+      if (!shown) say(state.shared === false ? 'Your school isn’t sharing the agenda yet.' : (dueOnly ? 'Nothing due this week.' : (options.emptyText || 'Nothing on the agenda this week.')), false);
       else say('', false);
+      paintChip();
     }
 
     // ---- data: three weeks at a time, kept, refreshed quietly ----
@@ -463,9 +569,13 @@
         })
         .then(function (d) {
           state.meta = d.meta || state.meta;
+          root.classList.toggle('ag--pro', Boolean(state.meta && state.meta.dueMarkers));
+          paintSeg();
           state.canTick = d.canTick === true;
           state.shared = d.shared !== false;
           state.windows = state.windows.filter(function (x) { return x.from !== w.from || x.to !== w.to; });
+          // Staff only watch a form that families fill in: it is never "overdue" for them.
+          if (mode === 'staff') (d.items || []).forEach(function (it) { if (it.layer === 'form') it.watch = true; });
           state.windows.push({ from: w.from, to: w.to, at: Date.now(), items: d.items || [] });
           if (state.windows.length > 4) state.windows.shift();
           if (options.onMeta) options.onMeta(state.meta);
@@ -511,6 +621,7 @@
     prev.addEventListener('click', function () { go(addDays(state.week, -7)); });
     next.addEventListener('click', function () { go(addDays(state.week, 7)); });
     today.addEventListener('click', function () { go(mondayOf(new Date())); });
+    dueChip.addEventListener('click', function () { dueOnly = !dueOnly; render(); });
     filterBtn.addEventListener('click', function () {
       if (pop.hidden) buildFilter();
       pop.hidden = !pop.hidden;
@@ -547,13 +658,13 @@
       return '"' + v.replace(/"/g, '""') + '"';
     }
     function csv() {
-      var lines = [['Date', 'Day', 'Type', 'Title', 'For', 'Time', 'Note', 'Done'].map(safeCell).join(',')];
+      var lines = [['Date', 'Day', 'Type', 'Title', 'For', 'Time', 'Due', 'Note', 'Done'].map(safeCell).join(',')];
       for (var i = 0; i < 7; i++) {
         var dk = addDays(state.week, i);
         itemsOn(dk).forEach(function (it) {
-          var type = { agenda: it.kind === 'todo' ? 'To do' : 'Note', homework: 'Homework', assessment: 'Test or work', lesson: 'Schedule', lessonnote: 'Lesson plan', event: 'Event', dayoff: 'Holiday', birthday: 'Birthday', task: 'Task' }[it.layer] || it.layer;
+          var type = { agenda: it.kind === 'todo' ? 'To do' : 'Note', activity: 'Activity', homework: 'Homework', assessment: 'Test or work', lesson: 'Schedule', lessonnote: 'Lesson plan', event: it.kind === 'activity' ? 'Activity' : 'Event', dayoff: 'Holiday', birthday: 'Birthday', task: 'Task', form: 'Form', discussion: 'Discussion', bill: 'Bill' }[it.layer] || it.layer;
           var done = it.kind === 'todo' || it.kind === 'task' ? (it.done ? 'Yes' : 'No') : '';
-          lines.push([dk, parse(dk).toLocaleDateString('en-US', { weekday: 'long' }), type, it.title, [it.studentName, it.subtitle].filter(Boolean).join(' · '), timeOf(it), String(it.note || '').replace(/\n/g, ' '), done].map(safeCell).join(','));
+          lines.push([dk, parse(dk).toLocaleDateString('en-US', { weekday: 'long' }), type, it.title, [it.studentName, it.subtitle, it.location].filter(Boolean).join(' · '), timeOf(it), D && D.has(it) ? D.text(it) : '', String(it.note || '').replace(/\n/g, ' '), done].map(safeCell).join(','));
         });
       }
       return lines.join('\r\n');
@@ -587,6 +698,7 @@
       // A lesson plan's title is a button on screen; on paper it is plain text.
       Array.prototype.forEach.call(copy.querySelectorAll('.ag-row__link'), function (b) { var d = document.createElement('div'); d.className = 'ag-row__title'; d.textContent = b.textContent; b.replaceWith(d); });
       Array.prototype.forEach.call(copy.querySelectorAll('.ag-extra, .is-extra'), function (n) { n.classList.remove('is-extra'); });
+      Array.prototype.forEach.call(copy.querySelectorAll('.is-collapsed'), function (n) { n.classList.remove('is-collapsed'); });
       Array.prototype.forEach.call(copy.querySelectorAll('button'), function (b) { if (!b.classList.contains('ag-check')) b.remove(); else { b.removeAttribute('aria-label'); } });
       sheet.appendChild(copy);
       document.body.appendChild(sheet);

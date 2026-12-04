@@ -1,0 +1,10 @@
+<%# The marking screen for a graded class discussion (feature discussion_grading): opened from Gradebook › Review Assessment, inside the
+    Review drawer. Students on the left with their counts and suggested score, the selected student's whole contribution on the right,
+    and the score to save. public/js/discussionGrading.js draws it; utils/discussionGrading.js decides everything. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/discussionGrading.css') %>" />
+<div id="dgApp" class="dg" data-discussion-id="<%= discussionId %>" data-base="/common/discussions/<%= discussionId %>/grading">
+  <p class="dg-loading" role="status">Loading…</p>
+</div>
+<noscript><p>Grading needs JavaScript. Turn it on in your browser.</p></noscript>
+<script src="<%= assetUrl('/js/discussionContribution.js') %>" defer></script>
+<script src="<%= assetUrl('/js/discussionGrading.js') %>" defer></script>

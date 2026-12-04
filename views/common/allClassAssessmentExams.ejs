@@ -3135,7 +3135,11 @@
         return { relative: 'Updated ' + full, full };
       }
     %>
-    <% if (!questionSets || !questionSets.length) { %>
+    <%# Graded class discussions that still have students to grade (feature discussion_grading): one list with the written answers below. %>
+    <% if (locals.gradedDiscussions && gradedDiscussions.length) { %>
+      <%- include('../partials/gradedDiscussionList', { gradedDiscussions: gradedDiscussions }) %>
+    <% } %>
+    <% if ((!questionSets || !questionSets.length) && !(locals.gradedDiscussions && gradedDiscussions.length)) { %>
       <div class="empty-state"><%= typeof toMarkOnly !== "undefined" && toMarkOnly ? "Marked automatically. Nothing to review." : "No question sets are available for this term." %><% if (typeof toMarkOnly !== "undefined" && toMarkOnly && locals.toMarkSummary) { %><br><span class="dr-muted">Average <%= toMarkSummary.average %> / <%= toMarkSummary.outOf %> · <%= toMarkSummary.submitted %> submitted</span><% } %></div>
     <% } else { %>
       <% const classSetMap = new Map(); %>

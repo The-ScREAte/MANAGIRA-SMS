@@ -1,0 +1,51 @@
+/* The "Due" marker (public/js/dueMark.js, feature due_markers): a small flag and "Due 3:00 PM". Muted by default; amber when due today, red
+   when overdue. Used by the Agenda pages and the staff, parent and student calendars, so it is written once, here. */
+.due { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; line-height: 1.3; color: #64748b; white-space: nowrap; }
+.due svg { flex: none; }
+.due--today { color: #b45309; }
+.due--overdue { color: #b42318; }
+.due--done { color: #94a3b8; font-weight: 500; }
+
+/* The Agenda header's "3 due soon": a quiet count; pressed, only the deadlines show. */
+html body .ag .ag-duechip {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 10px; border: 1px solid #fde1c4; border-radius: 999px;
+  background: #fff7ed; color: #b45309; font-size: 12px; font-weight: 700; line-height: 1;
+}
+html body .ag .ag-duechip[hidden] { display: none; }
+html body .ag .ag-duechip:hover { background: #ffedd5; }
+html body .ag .ag-duechip.is-on { background: #b45309; border-color: #b45309; color: #fff; }
+html body .ag .ag-duechip:focus-visible { outline: 2px solid #b45309; outline-offset: 2px; }
+
+/* An earlier day's open to-do kept on today's card. */
+.ag-row--late .ag-row__title { color: var(--ag-ink); }
+
+/* Calendars: a small "Due" tag in front of a deadline's title (cells, lists and the phone's day list). */
+.cal-due-tag { display: inline-flex; align-items: center; gap: 3px; margin-right: 5px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, #b42318 12%, #fff); color: #b42318; font-size: .66rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; vertical-align: 1px; }
+.cal-due-tag svg { width: 10px; height: 10px; }
+.cal-due-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#calendar .fc-event.cal-ev--due, .fc .cal-ev.cal-ev--due, .ws-peek .cal-ev--due { --c: #d92d20; }
+.ws-peek__due { display: flex; align-items: center; gap: 8px; }
+
+/* The calendars' "Show" control: a button in the sidebar head; the layer checklist opens under it (a phone keeps the page's own filter
+   button and shows the same card in the page). */
+.cal-show { position: relative; margin-left: auto; }
+.cal-show__btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.cal-show__dot { width: 7px; height: 7px; border-radius: 50%; background: #0f766e; }
+.cal-show__dot[hidden] { display: none; }
+.cal-card[data-cal-show-card] .cal-card__title { display: flex; align-items: center; justify-content: space-between; }
+.cal-show__tools { display: inline-flex; gap: 10px; text-transform: none; letter-spacing: 0; }
+.cal-show__tools button { all: unset; cursor: pointer; font-size: 12px; font-weight: 600; color: #0f766e; }
+.cal-show__tools button:hover { text-decoration: underline; }
+.cal-card .cal-layer small:empty { display: none; }
+@media (min-width: 641px) {
+  .cal-card[data-cal-show-card] { display: none; position: absolute; z-index: 40; top: 38px; right: 0; width: 236px; box-shadow: 0 12px 32px rgba(15, 23, 42, .16); }
+  .cal-show.is-open .cal-card[data-cal-show-card] { display: block; }
+  .cal-side__head { display: flex; align-items: center; }
+}
+@media (max-width: 640px) {
+  .cal-show { display: contents; }
+  .cal-page .cal-show__btn { display: none !important; }
+}
+.ws-peek__child { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 0; font-size: 13px; }
+.ws-peek__actions--col { flex-direction: column; align-items: stretch; }
+.due__flag { display: inline-flex; }

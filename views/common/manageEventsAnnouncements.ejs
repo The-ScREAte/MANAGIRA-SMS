@@ -450,6 +450,7 @@
       <link rel="stylesheet" href="<%= assetUrl('/css/activities.css') %>" />
       <p class="ea-tab-note">For the whole school, a class or one student. Families see them on their calendar.</p>
       <div data-activities data-classes="<%= JSON.stringify(activityClasses) %>"></div>
+      <% if (locals.featureOn && featureOn('unified_create')) { %><link rel="stylesheet" href="<%= assetUrl('/css/createDialog.css') %>" /><script src="<%= assetUrl('/js/createDialog.js') %>" defer></script><% } %>
       <script src="<%= assetUrl('/js/activities.js') %>" defer></script>
     </div>
     <% } %>

@@ -96,11 +96,12 @@
       storageKey: viewer, title: 'Agenda', printTitle: className + ' agenda', fileName: 'agenda-' + className.replace(/[^\w]+/g, '-').toLowerCase(),
       canAdd: function () { return state.meta.canAdd && state.meta.ready !== false; },
       onAdd: function (day) { openDialog({ date: day }); },
-      hint: 'Built from your lesson plans and assessments. Add your own with + Add.',
+      hint: '',
       addItems: [
-        { label: 'Add a to-do', hint: 'Homework or a task, with a tick box', onClick: function (day) { openDialog({ date: day, kind: 'todo' }); } },
-        { label: 'Add a note', hint: 'A plain line, no tick box', onClick: function (day) { openDialog({ date: day, kind: 'note' }); } },
-        { label: 'Write a lesson plan', hint: 'What you teach, with homework and files', show: function () { return Boolean(state.meta.lessonNotes) && Boolean(window.ManagiraLessonNotes); }, onClick: function (day) { window.ManagiraLessonNotes.write(day); } },
+        { label: 'Add a to-do', hint: 'Homework or a task', onClick: function (day) { openDialog({ date: day, kind: 'todo' }); } },
+        { label: 'Add a note', hint: 'A plain line', onClick: function (day) { openDialog({ date: day, kind: 'note' }); } },
+        { label: 'Add an activity', hint: 'Trip, event, practice', show: function () { return Boolean(state.meta.canAddActivity) && Boolean(document.querySelector('#panel-activities [data-activities]')); }, onClick: function (day) { var r = document.querySelector('#panel-activities [data-activities]'); if (r && r.__managiraAdd) r.__managiraAdd(day, function () { if (state.agenda) state.agenda.refresh(); }); } },
+        { label: 'Write a lesson plan', hint: 'Notes, homework, files', show: function () { return Boolean(state.meta.lessonNotes) && Boolean(window.ManagiraLessonNotes); }, onClick: function (day) { window.ManagiraLessonNotes.write(day); } },
       ],
       onEdit: function (item) { openDialog({ item: item }); },
       onTick: function (item, done) {
@@ -112,6 +113,9 @@
       actions: [{ label: 'Lesson plans', icon: 'notes', show: function () { return Boolean(state.meta.lessonNotes) && Boolean(window.ManagiraLessonNotes); }, onClick: function () { window.ManagiraLessonNotes.openList(); } }],
       onOpen: function (item) {
         // A test opens in the classroom's Gradebook (its subject); a lesson plan, or the homework written on one, opens the note read only.
+        // A form families fill in, or a discussion that is closing, opens its own tab of this classroom.
+        if ((item.layer === 'form' || item.layer === 'discussion') && typeof window.openWorkspaceTabByKey === 'function') { window.openWorkspaceTabByKey(item.layer === 'form' ? 'forms' : 'discussions'); return; }
+        if (item.layer === 'event' && item.kind === 'activity' && typeof window.openWorkspaceTabByKey === 'function') { window.openWorkspaceTabByKey('activities'); return; }
         if (item.layer === 'assessment') {
           if (item.subjectIds && item.subjectIds.length && typeof window.openSubjectWorkspaceTab === 'function') window.openSubjectWorkspaceTab(item.subjectIds[0]);
           else if (typeof window.openWorkspaceTabByKey === 'function') window.openWorkspaceTabByKey('subjects');
@@ -145,6 +149,7 @@
       + '<label class="cc-radio"><input type="radio" name="applies" value="subjects"> <span>Chosen subjects</span></label>'
       + '<div data-cc-subjects-wrap hidden><input class="cc-input cc-input--sm" type="search" placeholder="Search subjects" aria-label="Search subjects" data-cc-subject-search autocomplete="off"><div class="cc-ticks cc-ticks--list" data-cc-subjects></div></div>'
       + '</div></div></div>'
+      + '<div class="cc-duerow" data-cc-duerow hidden><label class="cc-label" for="ccDueTime">Due time <span class="cc-opt">(optional)</span></label><input class="cc-input cc-input--time" type="time" id="ccDueTime" name="dueTime" step="300"></div>'
       + '<label class="cc-label" for="ccNote">Note <span class="cc-opt">(optional)</span></label><textarea class="cc-input" id="ccNote" name="note" rows="2" maxlength="2000" placeholder="A line or two. Start lines with - for a short list."></textarea>'
       + '<details class="cc-more" data-cc-also hidden><summary>More options</summary><fieldset class="cc-group"><legend class="cc-label">Also add to other classes</legend><div class="cc-ticks" data-cc-also-list></div></fieldset></details>'
       + '<p class="cc-error" data-cc-form-error role="alert"></p>'
@@ -184,7 +189,7 @@
   function appliesNow() { return dialog.querySelector('input[name="applies"]:checked').value; }
   function syncDialog() {
     var kind = kindNow();
-    var hint = kind === 'todo' ? 'Shows with a tick box. Students tick their own.' : 'A plain line, no tick box.';
+    var hint = kind === 'todo' ? 'Students tick it off.' : 'A plain line.';
     dialog.querySelector('[data-cc-hint]').textContent = hint;
     var chosen = appliesNow() === 'subjects';
     dialog.querySelector('[data-cc-subjects-wrap]').hidden = !chosen;
@@ -194,6 +199,8 @@
     var editing = dialog.getAttribute('data-editing') === '1';
     dialog.querySelector('[data-cc-also]').hidden = chosen || editing || !state.meta.alsoClasses.length;
     dialog.querySelector('[data-cc-save]').textContent = editing ? 'Save' : 'Add';
+    // A to-do may have a time (feature due_markers): empty means the end of the day, shown as just "Due".
+    dialog.querySelector('[data-cc-duerow]').hidden = !(state.meta.dueTime && kind === 'todo');
   }
   function openDialog(opts) {
     if (!state.meta.canAdd) return;
@@ -221,6 +228,7 @@
     form.date.value = item ? item.date : (opts.date || dayKey(new Date()));
     form.title.value = item ? item.title : '';
     form.note.value = item ? (item.note || '') : '';
+    form.dueTime.value = item && item.due && item.due.time ? item.due.time : '';
     form.querySelector('input[name="kind"][value="' + (item ? (item.kind === 'note' ? 'note' : 'todo') : (opts.kind === 'note' ? 'note' : 'todo')) + '"]').checked = true;
     var chosen = (item && item.subjectIds && item.subjectIds.length) || onlySubjects;
     form.querySelector('input[name="applies"][value="' + (chosen ? 'subjects' : 'class') + '"]').checked = true;
@@ -263,6 +271,7 @@
     var also = subjectIds.length ? [] : Array.prototype.map.call(form.querySelectorAll('input[name="also"]:checked'), function (b) { return Number(b.value); });
     var id = dialog.getAttribute('data-item');
     var body = { classId: classId, id: id ? Number(id) : undefined, title: title, date: date, note: form.note.value.trim(), kind: kindNow(), subjectIds: subjectIds, alsoClassIds: dialog.getAttribute('data-editing') === '1' ? [] : also };
+    if (state.meta.dueTime && kindNow() === 'todo') body.dueTime = form.dueTime.value || '';
     button.disabled = true;
     var label = button.textContent;
     button.textContent = 'Saving…';

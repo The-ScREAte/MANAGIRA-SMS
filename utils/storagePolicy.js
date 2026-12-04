@@ -12,7 +12,7 @@
 // - Every request must use HTTPS.
 // - Access control lists are switched off (the bucket owner owns every file).
 // - Files are encrypted at rest (AES-256), and SSE-C is refused.
-// - Browsers may only read, and only from Managira's own sites.
+// - Browsers may only read, and only from Managira's own sites, except that a file may be sent (PUT) to an address Managira signed for it.
 
 const { PUBLIC_PREFIXES, PUBLIC_EXTENSIONS, isPublicKey, isSafeKey } = require("./storedFiles");
 
@@ -90,6 +90,9 @@ const ENCRYPTION = Object.freeze({
 
 const CORS_RULES = Object.freeze([
   { AllowedMethods: ["GET", "HEAD"], AllowedOrigins: [...SITE_ORIGINS], AllowedHeaders: ["*"], MaxAgeSeconds: 3000 },
+  // Files sent straight from the browser to a signed address (class discussions: videos, recordings, big documents; utils/discussionUploads.js).
+  // Only a PUT to an address Managira signed for one file, size and type is accepted: the bucket policy refuses everything else.
+  { AllowedMethods: ["PUT"], AllowedOrigins: [...SITE_ORIGINS], AllowedHeaders: ["content-type", "content-length"], ExposeHeaders: ["ETag"], MaxAgeSeconds: 600 },
 ]);
 
 // Versioning keeps a deleted or overwritten file for 30 days, then removes the old copy.

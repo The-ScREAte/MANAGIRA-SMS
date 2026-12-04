@@ -275,3 +275,53 @@ html body .cc-dialog .cc-for__btn:focus-visible { outline: 2px solid var(--org-p
   .ag-sheet .ag-sched__head { font-size: 8.5px; }
 }
 .ag-day__head + .ag-sched { border-top: 0; margin-top: 0; padding-top: 8px; }
+
+/* The optional Due time of a to-do (feature due_markers). */
+.cc-dialog .cc-duerow[hidden] { display: none; }
+.cc-dialog .cc-duerow .cc-input--time { width: 160px; max-width: 100%; }
+
+/* ---- The family and classroom Agenda, tidied (feature due_markers: the page sets .ag--pro) ---- */
+.ag-showtxt { display: none; }
+.ag--pro .ag-days { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); grid-auto-rows: auto; align-items: start; }
+@media (min-width: 1700px) { .ag--pro .ag-days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ag--pro .ag-day { min-height: 0; }
+.ag--pro .ag-day__empty { margin: 8px 0 6px; font-size: 12.5px; }
+html body .ag--pro .ag-tools .ag-iconbtn:has(.ag-showtxt) { width: auto; padding: 0 12px; gap: 6px; }
+.ag--pro .ag-showtxt { display: inline; font-size: 13px; font-weight: 600; }
+.ag-place::before { content: "·"; margin-right: 8px; color: #cbd5e1; }
+.ag-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #eef2f6; max-width: 100%; overflow-x: auto; }
+.ag-seg[hidden] { display: none; }
+html body .ag .ag-seg__opt { all: unset; box-sizing: border-box; cursor: pointer; padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #475569; white-space: nowrap; }
+html body .ag .ag-seg__opt.is-on { background: #fff; color: var(--ag-ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .14); }
+html body .ag .ag-seg__opt:focus-visible { outline: 2px solid var(--ag-brand); outline-offset: 1px; }
+@media (max-width: 640px) { .ag-seg { width: 100%; } html body .ag .ag-seg__opt { flex: 1 1 0; text-align: center; } }
+
+.ag-sched__head { display: flex; align-items: center; justify-content: space-between; }
+html body .ag .ag-sched__toggle { all: unset; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ag-muted); padding: 2px 0; }
+html body .ag .ag-sched__toggle::after { content: " ▾"; }
+html body .ag .ag-sched__toggle[aria-expanded="true"]::after { content: " ▴"; }
+html body .ag .ag-sched__toggle:hover { color: var(--ag-brand); }
+.ag-sched.is-collapsed .ag-sched__list, .ag-sched.is-collapsed .ag-more { display: none; }
+.ag-sched.is-collapsed { padding-bottom: 6px; }
+
+/* Print: one landscape page for the whole week (four cards across, only as tall as their rows), deadlines and schedule lines included. */
+@media print {
+  html.ag-printing .ag-sheet .ag-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; align-items: start; gap: 5px; }
+  html.ag-printing .ag-sheet .ag-day { padding: 1px 7px 3px; }
+  html.ag-printing .ag-sheet .ag-day__head { min-height: 20px; }
+  html.ag-printing .ag-sheet .ag-row { padding: 3px 0; gap: 6px; }
+  html.ag-printing .ag-sheet .ag-row__title { font-size: 10px; line-height: 1.25; }
+  html.ag-printing .ag-sheet .ag-sub, html.ag-printing .ag-sheet .ag-src, html.ag-printing .ag-sheet .due { font-size: 8.5px; }
+  html.ag-printing .ag-sheet .ag-note { display: none; }
+  html.ag-printing .ag-sheet .ag-sched { margin: 2px 0 0; padding-top: 3px; }
+  html.ag-printing .ag-sheet .ag-sched__row { padding: 1px 0; font-size: 8.5px; gap: 6px; }
+  html.ag-printing .ag-sheet .ag-sched__time { min-width: 84px; }
+  html.ag-printing .ag-sheet .ag-sched__toggle { display: none; }
+  html.ag-printing .ag-sheet .ag-sched__list { display: block !important; }
+  html.ag-printing .ag-sheet .ag-sheet__head { font-size: 12px; margin-bottom: 5px; }
+  html.ag-printing .ag-sheet .ag-sched__time, html.ag-printing .ag-sheet .ag-sched__name { font-size: 8.5px; }
+  html body.ag-printing .ag-sheet .ag-day__title, html.ag-printing body .ag-sheet .ag-day__title { font-size: 11px; }
+  html.ag-printing body .ag-sheet .ag-check { width: 11px; height: 11px; border-width: 1.5px; border-radius: 3px; }
+  html.ag-printing body .ag-sheet .ag-dot { width: 6px; height: 6px; margin: 4px 4px 0 3px; }
+  @page { size: landscape; margin: 8mm; }
+}

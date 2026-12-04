@@ -25,7 +25,9 @@
   // Events, announcements and activities are managed in the Management workspace's right-hand panel.
   // These links open Management in-app: it reads which panel to open from the address.
   const _eventsPanel = (tab) => '/common/management?panel=announcements-events&page=' + encodeURIComponent('/common/manageEventsAnnouncements' + (tab ? '?tab=' + tab : '')) + '&label=' + encodeURIComponent('Events, announcements & activities');
-  if (_wsMember) _addAction('new-task', '/common/calendar?new=task', 'task', 'New task', 'task');
+  // One Create pop-up (feature unified_create): Event, Announcement, Activity and Task, whichever this person may use.
+  const _createOn = Boolean(locals.featureOn && featureOn('unified_create'));
+  if (_wsMember) _addAction('new-task', '/common/calendar?new=task', 'task', _createOn ? 'Create' : 'New task', _createOn ? 'last' : 'task');
   _addAction('calendar', '/common/calendar', 'calendar', 'Calendar');
   if (_perm('manage_students')) { _addAction('add-student', '/common/addStudent', 'addStudent', 'Add student'); _addAction('students', '/common/allStudents', 'students', 'All students'); }
   // Held only while the school has transportation switched on.
@@ -668,7 +670,9 @@
   };
 %>
 <link rel="stylesheet" href="<%= assetUrl('/css/workspace.css') %>" />
+<% if (_createOn) { %><link rel="stylesheet" href="<%= assetUrl('/css/createDialog.css') %>" /><% } %>
 <script src="<%= assetUrl('/js/workspace.js') %>"></script>
+<% if (_createOn) { %><script src="<%= assetUrl('/js/createDialog.js') %>"></script><% } %>
 <%# Only for people who manage service accounts: anyone else would be sent back to this page, drawing it twice. %>
 <% if (_perm('settings_service_accounts')) { %>
 <div id="apiUsageDashBanner" hidden></div>
@@ -920,7 +924,7 @@
         <section class="od-card" data-od-section="events" data-od-label="Events" aria-label="Events">
           <div class="od-card__head">
             <h2 class="od-card__title"><%- navIcon('calendar') %> Events <span class="od-count"><%= _allEvents.length %></span></h2>
-            <% if (_canPublish) { %><span class="od-card__links"><a class="od-link" href="<%= _eventsPanel() %>">Manage</a></span><% } %>
+            <% if (_canPublish) { %><span class="od-card__links"><a class="od-link" href="<%= _eventsPanel() %>" title="Events, announcements &amp; activities" aria-label="Manage events, announcements and activities">Manage</a></span><% } %>
           </div>
           <% if (_upcomingAll.length) { %>
             <h3 class="od-sublabel">Upcoming</h3>
@@ -972,7 +976,8 @@
         <section class="od-card od-activity-card" data-od-section="announcements" data-od-label="Activity & announcements" aria-label="Activity and announcements" data-od-feed data-od-me="<%= _me %>">
           <div class="od-card__head">
             <h2 class="od-card__title"><%- navIcon('bolt') %> Activity &amp; announcements</h2>
-            <% if (_wsMember) { %><button type="button" class="od-link od-newtask" data-ws-compose="task"><i class="fa-solid fa-plus" aria-hidden="true"></i> New task</button><% } %>
+            <% if (_wsMember && _createOn) { %><button type="button" class="od-link od-newtask" data-ws-compose="last"><i class="fa-solid fa-plus" aria-hidden="true"></i> Create</button>
+            <% } else if (_wsMember) { %><button type="button" class="od-link od-newtask" data-ws-compose="task"><i class="fa-solid fa-plus" aria-hidden="true"></i> New task</button><% } %>
           </div>
           <%
             // Upcoming activities this person should know about (whole school for those who look
@@ -992,7 +997,7 @@
           <% if (_acts) { %>
           <div class="od-tabpane" data-od-pane="act" hidden>
             <% if (!_acts.length) { %>
-              <p class="od-empty">No activities coming up.</p>
+              <p class="od-empty">No activities coming up.<% if (_createOn && typeof canAddActivity !== 'undefined' && canAddActivity) { %> <button type="button" class="od-link" data-ws-compose="activity">Create one</button><% } %></p>
             <% } else { %>
               <ul class="od-list">
                 <% _acts.forEach(function (a, index) {
@@ -1158,7 +1163,7 @@
             <% } else { %>
               <p class="od-empty">No announcements yet.</p>
             <% } %>
-            <% if (_canPublish) { %><a class="od-link od-ann-manage" href="<%= _eventsPanel('announcements') %>">Manage announcements</a><% } %>
+            <% if (_canPublish) { %><a class="od-link od-ann-manage" href="<%= _eventsPanel('announcements') %>" title="Events, announcements &amp; activities">Manage announcements</a><% } %>
           </div>
         </section>
       </div>
@@ -1327,6 +1332,9 @@
     const canPublishFlag = <%= _perm('publish_events_announcements') ? 'true' : 'false' %>;
     const hasWebsiteFlag = <%= _hasWebsite ? 'true' : 'false' %>;
     const canActivityFlag = <%= (typeof canAddActivity !== 'undefined' && canAddActivity) ? 'true' : 'false' %>;
+    const canEventFlag = <%= _perm('events_events') ? 'true' : 'false' %>;
+    const canAnnounceFlag = <%= _perm('events_announcements') ? 'true' : 'false' %>;
+    const createViewer = <%- JSON.stringify(_viewerKey) %>;
     const escText = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const postJson = (url, body) => fetch(url, {
       method: 'POST', credentials: 'same-origin',
@@ -1444,8 +1452,10 @@
       if (!trigger || !document.body.contains(root) || !window.Workspace) return;
       e.preventDefault();
       closeAll();
+      const wanted = trigger.dataset.wsCompose === 'last' ? undefined : trigger.dataset.wsCompose;
       window.Workspace.open({
-        type: trigger.dataset.wsCompose, canPublish: canPublishFlag, hasWebsite: hasWebsiteFlag, canActivity: canActivityFlag,
+        type: wanted, canPublish: canPublishFlag, hasWebsite: hasWebsiteFlag, canActivity: canActivityFlag,
+        canEvent: canEventFlag, canAnnounce: canAnnounceFlag, viewer: createViewer,
         onSaved: function () { window.location.reload(); },
       });
     });

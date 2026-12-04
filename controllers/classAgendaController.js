@@ -4,6 +4,7 @@
 // and the parent's and the student's own pages and feeds. Every one checks the feature, then who is asking.
 const db = require("../config/db");
 const agenda = require("../utils/classAgenda");
+const deadlines = require("../utils/deadlines");
 
 const MARK = "[ClassAgenda]";
 const allowsQuestions = (list) => (list || []).some((name) => /set assessment questions|assessment questions/i.test(String(name)));
@@ -35,7 +36,11 @@ async function staff(req, res, work, classId) {
 module.exports = {
   feed: (req, res) => staff(req, res, async (scope) => ({
     items: await agenda.feed(db, scope, { start: String(req.query.start || "").slice(0, 10), end: String(req.query.end || "").slice(0, 10), fresh: req.query.fresh === "1" }),
-    meta: await agenda.metaFor(db, scope),
+    meta: {
+      ...(await agenda.metaFor(db, scope)),
+      // "Add an activity" in the + Add menu: the Activities panel's own rule (managers, Events & Announcements, or a teacher of this class).
+      canAddActivity: Boolean(scope.manager || (res.locals.userPermissions || []).includes("publish_events_announcements") || (scope.wholeClasses && scope.wholeClasses.has(scope.classId))),
+    },
   }), req.query.classId),
 
   save: (req, res) => staff(req, res, async (scope) => agenda.save(db, scope, req, req.body || {}), (req.body || {}).classId),
@@ -100,8 +105,18 @@ module.exports = {
         shared = shared || result.shared;
         (result.items || []).forEach((it) => items.push({ ...it, studentIds: [people[i].id], studentName: people[i].name }));
       });
+      // Forms with a deadline, graded discussions closing and the parent's own bills: one batched read for all the children.
+      if (deadlines.featureOn(organizationId)) {
+        const name = new Map(people.map((p) => [p.id, p.name]));
+        const extras = await deadlines.familyExtras(db, {
+          organizationId, people: people.filter((p) => p.classId), audience: "parents", from: deadlines.dayText(start) || start, to: deadlines.dayText(end) || end,
+          viewer: { kind: "guardian", id: Number(req.session.guardianId) },
+        });
+        extras.forEach((it) => items.push({ ...it, studentIds: [it.studentId], studentName: name.get(it.studentId) || "" }));
+        shared = shared || extras.length > 0;
+      }
       res.set("Cache-Control", "private, no-store");
-      return res.json({ success: true, items, shared, canTick: shared, meta: { children: people.filter((p) => p.classId).map((p) => ({ id: p.id, name: p.name })) } });
+      return res.json({ success: true, items, shared, canTick: shared, meta: { children: people.filter((p) => p.classId).map((p) => ({ id: p.id, name: p.name })), classNames: [...new Set(results.map((r) => r.className).filter(Boolean))], dueMarkers: deadlines.featureOn(organizationId) } });
     } catch (error) {
       return failure(res, error);
     }
@@ -142,8 +157,14 @@ module.exports = {
         organizationId: orgOf(req), student: me, audience: "students", start: String(req.query.start || "").slice(0, 10), end: String(req.query.end || "").slice(0, 10),
         viewer: { kind: "student", id: me.id }, withWork: allowsTestingRoom(req.session.allowedFeatures),
       });
+      if (deadlines.featureOn(orgOf(req)) && me.classId) {
+        const extras = await deadlines.familyExtras(db, {
+          organizationId: orgOf(req), people: [me], audience: "students", from: String(req.query.start || "").slice(0, 10), to: String(req.query.end || "").slice(0, 10),
+        });
+        if (extras.length) result.items = [...(result.items || []), ...extras];
+      }
       res.set("Cache-Control", "private, no-store");
-      return res.json({ success: true, ...result, meta: { className: result.className || "", studentName: me.firstName } });
+      return res.json({ success: true, ...result, meta: { className: result.className || "", studentName: me.firstName, dueMarkers: deadlines.featureOn(orgOf(req)) } });
     } catch (error) {
       return failure(res, error);
     }

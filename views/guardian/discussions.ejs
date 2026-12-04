@@ -1,5 +1,5 @@
-<%# A parent's Discussions page (feature class_discussions): the class discussions a teacher included parents in, across their children
-    (one entry for each, even with several children in it). Parents read, post and report like students do and appear as
+<%# A parent's Discussions page (feature class_discussions), for one child: the class discussions a teacher included parents in
+    where that child is in it (a parent with two children sees on each child's page only that child's). Parents read, post and report like students do and appear as
     "Parent of <child>"; the class's Share with › Discussions › Parents switch can take parents out of every discussion. %>
 <link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="<%= assetUrl('/css/classDiscussions.css') %>" />
 <div class="ph">
   <%- include('../partials/flash') %>
-  <%- include('../partials/portalHead', { title: 'Discussions', icon: 'discussions', sub: 'Class discussions your child’s teacher included you in. Be kind: students can read what you write.', back: child ? { href: '/guardian/child?studentId=' + child.id, label: child.name } : { href: '/guardian/dashboard', label: 'My children' } }) %>
+  <%- include('../partials/portalHead', { title: 'Discussions', icon: 'discussions', sub: child ? 'For ' + child.name + '.' : 'Discussions you are included in.', back: child ? { href: '/guardian/child?studentId=' + child.id, label: child.name } : { href: '/guardian/dashboard', label: 'My children' } }) %>
   <div id="discussionsApp" data-discussions data-autostart="true" data-mode="parent" data-base="/guardian/child/discussions"<% if (child) { %> data-child-id="<%= child.id %>"<% } %> data-open="<%= openId || 0 %>"></div>
   <noscript><p>Discussions need JavaScript. Turn it on in your browser to read and post.</p></noscript>
 </div>

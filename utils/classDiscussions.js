@@ -15,6 +15,11 @@ const features = require("./shards/features");
 const classSettings = require("./classSettings");
 const { alreadyThere } = require("./schemaHas");
 const files = require("./discussionFiles");
+const vis = require("./discussionVisibility");
+
+// What the gradebook shows for graded discussions (utils/discussionGrading.js gradebookView) is kept a few seconds; anything that changes
+// what counts (hiding, deleting, closing, reopening, pausing or removing someone) drops it.
+const dropGradebookView = (orgId) => { try { require("./discussionGrading").forgetView(Number(orgId)); } catch (_) { /* the gradebook asks again */ } };
 
 const FEATURE = "class_discussions";
 const LIMITS = Object.freeze({
@@ -34,6 +39,7 @@ const UNAVAILABLE = "That discussion isn't available.";
 
 const featureOn = (organizationId) => features.isOn(FEATURE, { organizationId: Number(organizationId) });
 // Both migrations (2027-02-15 and 2027-02-17, which adds parents) must have run: until then nothing shows.
+const reopenReady = (db) => alreadyThere(db, { columns: [["class_discussion_members", "reopened_at"]] });
 const ready = (db) => alreadyThere(db, { tables: TABLES, columns: [["class_discussions", "parents_join"], ["class_discussion_posts", "author_child_id"]] });
 const toId = (value) => {
   const raw = String(Array.isArray(value) ? value[0] : (value ?? "")).trim();
@@ -44,8 +50,18 @@ const toId = (value) => {
 const ids = (list) => [...new Set([].concat(list || []).map(toId).filter(Boolean))];
 
 // Plain text only: control characters out, spaces tidied, never HTML (everything is drawn with textContent).
-const cleanLine = (value, max) => String(value ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
-const cleanText = (value, max) => String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, max);
+// Emoji are text like any other: they are four bytes in UTF-8 and two units in a JavaScript string, so length is counted in characters
+// (code points) and a cut never lands inside one (a half emoji would turn into a replacement mark). The zero-width joiner stays, because
+// it is what holds a family or a profession emoji together; zero-width spaces, direction marks and other invisible controls go.
+const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+const wellFormed = (value) => String(value ?? "").replace(LONE_SURROGATE, "");
+// Characters (code points) in a text: what "4,000 characters" means to a person.
+const countChars = (value) => { const text = String(value ?? ""); let n = 0; for (const _ of text) n += 1; return n; }; // eslint-disable-line no-unused-vars
+// The first `max` characters, never cutting an emoji in half.
+const clip = (value, max) => { const text = String(value ?? ""); if (text.length <= max) return text; return Array.from(text).slice(0, max).join(""); };
+const cleanLine = (value, max) => clip(wellFormed(value).replace(INVISIBLE, "").replace(/\s+/g, " ").trim(), max);
+const cleanText = (value, max) => clip(wellFormed(value).replace(/\r\n?/g, "\n").replace(INVISIBLE, "").replace(/[ \t]+\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim(), max);
 
 // "Ann R." — what a student or parent sees of another child; staff see the full name.
 const shortName = (first, last) => {
@@ -54,7 +70,7 @@ const shortName = (first, last) => {
   return l ? `${f} ${l.charAt(0).toUpperCase()}.`.trim() : f;
 };
 const fullName = (first, last) => [cleanLine(first, 60), cleanLine(last, 60)].filter(Boolean).join(" ");
-const initialsOf = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("") || "?";
+const initialsOf = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => (Array.from(part)[0] || "").toUpperCase()).join("") || "?";
 
 // ── Who is asking ──────────────────────────────────────────────────────────────────────────────
 const sessionRole = require("./sessionRole");
@@ -157,7 +173,7 @@ async function loadDiscussion(db, orgId, discussionId, studentId = null) {
   const id = toId(discussionId);
   if (!id) return null;
   const { rows } = await db.query(
-    `SELECT d.*, m.state AS member_state FROM class_discussions d
+    `SELECT d.*, m.state AS member_state, ((to_jsonb(m)->>'reopened_at') IS NOT NULL) AS member_reopened FROM class_discussions d
        LEFT JOIN class_discussion_members m ON m.discussion_id = d.discussion_id AND m.person_type = 'student' AND m.person_id = $3
       WHERE d.discussion_id = $1 AND d.organization_id = $2`, [id, orgId, studentId || 0]);
   return rows[0] || null;
@@ -165,6 +181,18 @@ async function loadDiscussion(db, orgId, discussionId, studentId = null) {
 async function memberState(db, discussionId, type, personId) {
   const { rows } = await db.query("SELECT state FROM class_discussion_members WHERE discussion_id = $1 AND person_type = $2 AND person_id = $3", [discussionId, type, personId]);
   return rows[0] ? rows[0].state : null;
+}
+// Whether a closed discussion was reopened for this person (a mark on their member row; read through to_jsonb so code runs before
+// the migration adds the column).
+async function reopenedFor(db, discussionId, type, personId) {
+  const { rows } = await db.query(
+    "SELECT ((to_jsonb(m)->>'reopened_at') IS NOT NULL AND m.state <> 'removed') AS yes FROM class_discussion_members m WHERE m.discussion_id = $1 AND m.person_type = $2 AND m.person_id = $3", [discussionId, type, personId]);
+  return Boolean(rows[0] && rows[0].yes);
+}
+// How many people a closed discussion is reopened for (active members with the mark).
+async function reopenedCount(db, discussionId) {
+  const { rows } = await db.query("SELECT COUNT(*)::int AS n FROM class_discussion_members m WHERE m.discussion_id = $1 AND m.state = 'active' AND (to_jsonb(m)->>'reopened_at') IS NOT NULL", [discussionId]);
+  return rows[0].n;
 }
 // Whether a student may read a discussion (their class, invited or class-wide, not removed). Returns their state or null.
 async function studentState(db, student, discussion) {
@@ -193,14 +221,17 @@ async function accessFor(db, req, discussionId, kind, { studentId = null } = {})
     if (!person) refuse(403, UNAVAILABLE);
     if (!reaches(await staffReach(db, req, person), discussion.class_id)) refuse(404, UNAVAILABLE);
     if (!(await classSettings.discussionsOn(db, orgId, discussion.class_id, "staff"))) refuse(404, UNAVAILABLE, "off");
-    return { role: "moderator", discussion, person, canModerate: true, canPost: open && person.canPost };
+    // Closed: a colleague invited to it posts only if it was reopened for them (the school's own account and managers reopen it for everyone).
+    const reopened = !open && person.authorType === "staff" ? await reopenedFor(db, discussion.discussion_id, "staff", person.id) : false;
+    return { role: "moderator", discussion, person, canModerate: true, reopened, canPost: (open || reopened) && person.canPost };
   }
   if (kind === "student") {
     const person = await studentPrincipal(db, req);
     const state = person && await studentState(db, person, discussion);
     if (!state) refuse(404, UNAVAILABLE);
     if (!(await classSettings.discussionsOn(db, orgId, discussion.class_id, "students"))) refuse(404, UNAVAILABLE, "off");
-    return { role: "student", discussion, person, canModerate: false, canPost: open && discussion.allow_replies && state !== "muted", muted: state === "muted" };
+    const reopened = !open && Boolean(discussion.member_reopened);
+    return { role: "student", discussion, person, canModerate: false, reopened, canPost: (open || reopened) && discussion.allow_replies && state !== "muted", muted: state === "muted" };
   }
   if (kind === "parent") {
     // A parent takes part only where the teacher included parents, through a child of theirs who is in it.
@@ -208,12 +239,16 @@ async function accessFor(db, req, discussionId, kind, { studentId = null } = {})
     const found = await parentChildren(db, req, discussion);
     if (!found || !found.children.length || found.state === "removed") refuse(404, UNAVAILABLE);
     if (!(await classSettings.discussionsOn(db, orgId, discussion.class_id, "parents"))) refuse(404, UNAVAILABLE, "off");
-    const child = found.children.find((c) => c.id === toId(studentId)) || found.children[0];
+    // A child named in the address must be one who is in this discussion (the child's own page lists only theirs).
+    const wanted = toId(studentId);
+    const child = found.children.find((c) => c.id === wanted) || (wanted ? null : found.children[0]);
+    if (!child) refuse(404, UNAVAILABLE);
     const muted = found.state === "muted";
+    const reopened = !open && found.reopened;
     return {
-      role: "parent", discussion, canModerate: false, muted,
+      role: "parent", discussion, canModerate: false, muted, reopened,
       person: { kind: "guardian", orgId, id: found.guardianId, children: found.children, child, name: `Parent of ${child.name}` },
-      canPost: open && discussion.allow_replies && !muted,
+      canPost: (open || reopened) && discussion.allow_replies && !muted,
     };
   }
   return refuse(403, UNAVAILABLE);
@@ -228,56 +263,67 @@ async function parentChildren(db, req, discussion) {
   if (!orgId || !guardianId || s.userRole !== "Guardian" || Number(discussion.organization_id) !== orgId) return null;
   const { rows } = await db.query(
     `SELECT st.student_id, st.first_name, st.last_name, m.state AS student_state,
-            (SELECT g.state FROM class_discussion_members g WHERE g.discussion_id = $4 AND g.person_type = 'guardian' AND g.person_id = $1) AS guardian_state
+            (SELECT g.state FROM class_discussion_members g WHERE g.discussion_id = $4 AND g.person_type = 'guardian' AND g.person_id = $1) AS guardian_state,
+            (SELECT (to_jsonb(g)->>'reopened_at') IS NOT NULL FROM class_discussion_members g WHERE g.discussion_id = $4 AND g.person_type = 'guardian' AND g.person_id = $1) AS guardian_reopened
        FROM guardian_students gs JOIN students st ON st.student_id = gs.student_id AND st.organization_id = $2
        LEFT JOIN class_discussion_members m ON m.discussion_id = $4 AND m.person_type = 'student' AND m.person_id = st.student_id
       WHERE gs.guardian_id = $1 AND st.class_id = $3 AND NOT COALESCE(st.graduated, FALSE)
       ORDER BY LOWER(st.first_name), st.student_id`, [guardianId, orgId, discussion.class_id, discussion.discussion_id]);
   const children = rows.filter((r) => (discussion.audience === "class" ? r.student_state !== "removed" : r.student_state === "active" || r.student_state === "muted"))
     .map((r) => ({ id: Number(r.student_id), name: shortName(r.first_name, r.last_name), fullName: fullName(r.first_name, r.last_name) }));
-  return { guardianId, children, state: rows[0] ? rows[0].guardian_state : null };
+  return { guardianId, children, state: rows[0] ? rows[0].guardian_state : null, reopened: Boolean(rows[0] && rows[0].guardian_reopened) };
 }
 
 // The discussions a parent is in, across their children (one entry each, even with several children in the class).
-async function listForGuardian(db, orgId, guardianId, { q = "" } = {}) {
+// `childId` limits it to one child of theirs (the child's page lists only that child's discussions).
+async function listForGuardian(db, orgId, guardianId, { q = "", childId = null } = {}) {
   if (!featureOn(orgId) || !(await ready(db))) return [];
+  const only = toId(childId);
   const kids = (await db.query(
-    "SELECT DISTINCT st.class_id FROM guardian_students gs JOIN students st ON st.student_id = gs.student_id AND st.organization_id = $2 WHERE gs.guardian_id = $1 AND st.class_id IS NOT NULL AND NOT COALESCE(st.graduated, FALSE)",
-    [guardianId, orgId])).rows.map((r) => Number(r.class_id));
+    "SELECT DISTINCT st.class_id FROM guardian_students gs JOIN students st ON st.student_id = gs.student_id AND st.organization_id = $2 WHERE gs.guardian_id = $1 AND st.class_id IS NOT NULL AND NOT COALESCE(st.graduated, FALSE) AND ($3::int IS NULL OR st.student_id = $3)",
+    [guardianId, orgId, only])).rows.map((r) => Number(r.class_id));
   const on = await classSettings.discussionsOnFor(db, orgId, kids, "parents");
   const classes = kids.filter((id) => on.get(id));
   if (!classes.length) return [];
+  const f = await vis.flags(db);
+  const pred = vis.postPredicate(f, { role: "parent", studentId: "ch.child_id", guardianId: vis.int(guardianId), parentsSee: "all" }, { perDiscussion: true });
   const { rows } = await db.query(
     `WITH kids AS (
        SELECT st.student_id, st.class_id, st.first_name, st.last_name FROM guardian_students gs
          JOIN students st ON st.student_id = gs.student_id AND st.organization_id = $1
-        WHERE gs.guardian_id = $2 AND st.class_id = ANY($3::int[]) AND NOT COALESCE(st.graduated, FALSE)),
+        WHERE gs.guardian_id = $2 AND st.class_id = ANY($3::int[]) AND NOT COALESCE(st.graduated, FALSE) AND ($5::int IS NULL OR st.student_id = $5)),
      mine AS (
-       SELECT d.discussion_id, k.first_name, k.last_name FROM class_discussions d JOIN kids k ON k.class_id = d.class_id
+       SELECT d.discussion_id, k.student_id, k.first_name, k.last_name FROM class_discussions d JOIN kids k ON k.class_id = d.class_id
          LEFT JOIN class_discussion_members m ON m.discussion_id = d.discussion_id AND m.person_type = 'student' AND m.person_id = k.student_id
         WHERE d.organization_id = $1 AND d.parents_join
           AND ((d.audience = 'class' AND COALESCE(m.state, 'active') <> 'removed') OR (d.audience = 'chosen' AND m.state IN ('active', 'muted'))))
      SELECT d.*, (SELECT array_agg(DISTINCT x.first_name ORDER BY x.first_name) FROM mine x WHERE x.discussion_id = d.discussion_id) AS for_children,
-            (SELECT COUNT(*) FROM class_discussion_posts p WHERE p.discussion_id = d.discussion_id AND p.post_id > COALESCE(r.last_post_id, 0) AND p.hidden_at IS NULL
-                AND NOT (p.author_type = 'guardian' AND p.author_id = $2))::int AS unread,
+            v.n AS vis_count, v.last_at AS vis_last_at, v.unread AS unread,
             CASE WHEN d.audience = 'class'
                  THEN (SELECT COUNT(*) FROM students st WHERE st.organization_id = d.organization_id AND st.class_id = d.class_id AND NOT COALESCE(st.graduated, FALSE)
                           AND NOT EXISTS (SELECT 1 FROM class_discussion_members mr WHERE mr.discussion_id = d.discussion_id AND mr.person_type = 'student' AND mr.person_id = st.student_id AND mr.state = 'removed'))
-                 ELSE (SELECT COUNT(*) FROM class_discussion_members mm WHERE mm.discussion_id = d.discussion_id AND mm.person_type = 'student' AND mm.state <> 'removed') END::int AS member_count
+                 ELSE (SELECT COUNT(*) FROM class_discussion_members mm WHERE mm.discussion_id = d.discussion_id AND mm.person_type = 'student' AND mm.state <> 'removed') END::int AS member_count,
+            (SELECT COUNT(*) FROM class_discussion_members rm WHERE rm.discussion_id = d.discussion_id AND d.status = 'closed' AND rm.state = 'active' AND (to_jsonb(rm)->>'reopened_at') IS NOT NULL)::int AS reopened_count,
+            (d.status = 'closed' AND (to_jsonb(gm)->>'reopened_at') IS NOT NULL AND gm.state = 'active') AS reopened_me
        FROM class_discussions d
        LEFT JOIN class_discussion_members gm ON gm.discussion_id = d.discussion_id AND gm.person_type = 'guardian' AND gm.person_id = $2
        LEFT JOIN class_discussion_reads r ON r.discussion_id = d.discussion_id AND r.person_type = 'guardian' AND r.person_id = $2
+       LEFT JOIN LATERAL (SELECT MIN(x.student_id) AS child_id FROM mine x WHERE x.discussion_id = d.discussion_id) ch ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::int AS n, MAX(p.created_at) AS last_at,
+                COUNT(*) FILTER (WHERE p.post_id > COALESCE(r.last_post_id, 0) AND p.hidden_at IS NULL AND NOT (p.author_type = 'guardian' AND p.author_id = $2))::int AS unread
+           FROM class_discussion_posts p WHERE p.discussion_id = d.discussion_id AND ${pred}) v ON TRUE
       WHERE d.discussion_id IN (SELECT discussion_id FROM mine) AND COALESCE(gm.state, 'active') <> 'removed'
         AND ($4::text = '%%' OR d.title ILIKE $4 ESCAPE '\\' OR d.description ILIKE $4 ESCAPE '\\')
-      ORDER BY d.pinned DESC, (d.status = 'open') DESC, COALESCE(d.last_post_at, d.created_at) DESC, d.discussion_id DESC
-      LIMIT ${LIMITS.LIST}`, [orgId, guardianId, classes, q ? likeOf(q) : "%%"]);
+      ORDER BY d.pinned DESC, (d.status = 'open') DESC, COALESCE(v.last_at, d.created_at) DESC, d.discussion_id DESC
+      LIMIT ${LIMITS.LIST}`, [orgId, guardianId, classes, q ? likeOf(q) : "%%", only]);
   return rows.map((row) => ({ ...listRow(row, "student"), forChildren: row.for_children || [] }));
 }
 
 // The tile on a parent's pages: how many discussions they are in and how many posts are new (never throws).
-async function guardianTile(db, orgId, guardianId) {
+async function guardianTile(db, orgId, guardianId, childId = null) {
   try {
-    const list = await listForGuardian(db, orgId, guardianId);
+    const list = await listForGuardian(db, orgId, guardianId, { childId });
     return { show: list.length > 0, count: list.length, unread: list.reduce((n, d) => n + d.unread, 0) };
   } catch (error) {
     console.error("[Discussions] parent tile:", error.message);
@@ -301,15 +347,16 @@ async function classAccess(db, req, classId) {
 }
 
 // ── Lists ─────────────────────────────────────────────────────────────────────────────────────
-const likeOf = (q) => `%${String(q || "").replace(/[\\%_]/g, (m) => `\\${m}`).trim().slice(0, 60)}%`;
+const likeOf = (q) => `%${clip(wellFormed(q).trim(), 60).replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 
 function listRow(row, role) {
   const out = {
     id: Number(row.discussion_id), classId: Number(row.class_id), title: row.title, description: row.description || "",
     status: row.status, pinned: Boolean(row.pinned), audience: row.audience, allowFiles: Boolean(row.allow_files), allowReplies: Boolean(row.allow_replies), parentsJoin: Boolean(row.parents_join),
-    createdBy: row.created_by_name || "", createdAt: row.created_at, lastPostAt: row.last_post_at || row.created_at,
-    postCount: Number(row.post_count) || 0, unread: Number(row.unread) || 0, members: Number(row.member_count) || 0,
+    createdBy: row.created_by_name || "", createdAt: row.created_at, lastPostAt: (row.vis_count !== undefined ? row.vis_last_at : row.last_post_at) || row.created_at,
+    postCount: Number(row.vis_count !== undefined ? row.vis_count : row.post_count) || 0, unread: Number(row.unread) || 0, members: Number(row.member_count) || 0,
     closedAt: row.closed_at || null, closedBy: row.closed_by_name || null,
+    reopenedCount: Number(row.reopened_count) || 0, reopenedForMe: Boolean(row.reopened_me),
   };
   if (role === "moderator") { out.openReports = Number(row.open_reports) || 0; out.hiddenPosts = Number(row.hidden_posts) || 0; out.className = row.class_name || undefined; }
   return out;
@@ -319,11 +366,13 @@ function listRow(row, role) {
 async function listForStaff(db, access, { q = "", status = "" } = {}) {
   const { person } = access;
   const readerType = person.authorType === "school" ? "school" : "staff";
+  const f = await vis.flags(db);
   const { rows } = await db.query(
     `SELECT d.*,
-            (SELECT COUNT(*) FROM class_discussion_posts p WHERE p.discussion_id = d.discussion_id AND p.post_id > COALESCE(r.last_post_id, 0)
+            (SELECT COUNT(*) FROM class_discussion_posts p WHERE p.discussion_id = d.discussion_id AND p.post_id > COALESCE(r.last_post_id, 0)${f.del ? " AND p.deleted_at IS NULL" : ""}
                 AND NOT (p.author_type = $4 AND p.author_id = $5))::int AS unread,
             (SELECT COUNT(*) FROM class_discussion_reports rp WHERE rp.discussion_id = d.discussion_id AND rp.resolved_at IS NULL)::int AS open_reports,
+            (SELECT COUNT(*) FROM class_discussion_members rm WHERE rm.discussion_id = d.discussion_id AND d.status = 'closed' AND rm.state = 'active' AND (to_jsonb(rm)->>'reopened_at') IS NOT NULL)::int AS reopened_count,
             (SELECT COUNT(*) FROM class_discussion_posts hp WHERE hp.discussion_id = d.discussion_id AND hp.hidden_at IS NOT NULL)::int AS hidden_posts,
             CASE WHEN d.audience = 'class'
                  THEN (SELECT COUNT(*) FROM students st WHERE st.organization_id = d.organization_id AND st.class_id = d.class_id AND NOT COALESCE(st.graduated, FALSE)
@@ -348,18 +397,25 @@ async function listForStudent(db, student, { q = "", readerType = "student", rea
                  THEN (SELECT COUNT(*) FROM students st WHERE st.organization_id = d.organization_id AND st.class_id = d.class_id AND NOT COALESCE(st.graduated, FALSE)
                           AND NOT EXISTS (SELECT 1 FROM class_discussion_members mr WHERE mr.discussion_id = d.discussion_id AND mr.person_type = 'student' AND mr.person_id = st.student_id AND mr.state = 'removed'))
                  ELSE (SELECT COUNT(*) FROM class_discussion_members mm WHERE mm.discussion_id = d.discussion_id AND mm.person_type = 'student' AND mm.state <> 'removed') END`;
+  const f = await vis.flags(db);
+  const pred = vis.postPredicate(f, { role: "student", studentId: vis.int(student.id) });
   const { rows } = await db.query(
     `SELECT d.*,
-            (SELECT COUNT(*) FROM class_discussion_posts p WHERE p.discussion_id = d.discussion_id AND p.post_id > COALESCE(r.last_post_id, 0) AND p.hidden_at IS NULL
-                AND NOT (p.author_type = 'student' AND p.author_id = $3 AND $6::boolean))::int AS unread,
-            ${memberCount}::int AS member_count
+            v.n AS vis_count, v.last_at AS vis_last_at, v.unread AS unread,
+            ${memberCount}::int AS member_count,
+            (SELECT COUNT(*) FROM class_discussion_members rm WHERE rm.discussion_id = d.discussion_id AND d.status = 'closed' AND rm.state = 'active' AND (to_jsonb(rm)->>'reopened_at') IS NOT NULL)::int AS reopened_count,
+            (d.status = 'closed' AND (to_jsonb(m)->>'reopened_at') IS NOT NULL AND m.state = 'active') AS reopened_me
        FROM class_discussions d
        LEFT JOIN class_discussion_members m ON m.discussion_id = d.discussion_id AND m.person_type = 'student' AND m.person_id = $3
        LEFT JOIN class_discussion_reads r ON r.discussion_id = d.discussion_id AND r.person_type = $4 AND r.person_id = $5
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::int AS n, MAX(p.created_at) AS last_at,
+                COUNT(*) FILTER (WHERE p.post_id > COALESCE(r.last_post_id, 0) AND p.hidden_at IS NULL AND NOT (p.author_type = 'student' AND p.author_id = $3 AND $6::boolean))::int AS unread
+           FROM class_discussion_posts p WHERE p.discussion_id = d.discussion_id AND ${pred}) v ON TRUE
       WHERE d.organization_id = $1 AND d.class_id = $2
         AND ((d.audience = 'class' AND COALESCE(m.state, 'active') <> 'removed') OR (d.audience = 'chosen' AND m.state IN ('active', 'muted')))
         AND ($7::text = '%%' OR d.title ILIKE $7 ESCAPE '\\' OR d.description ILIKE $7 ESCAPE '\\')
-      ORDER BY d.pinned DESC, (d.status = 'open') DESC, COALESCE(d.last_post_at, d.created_at) DESC, d.discussion_id DESC
+      ORDER BY d.pinned DESC, (d.status = 'open') DESC, COALESCE(v.last_at, d.created_at) DESC, d.discussion_id DESC
       LIMIT ${LIMITS.LIST}`,
     [student.orgId, student.classId, student.id, readerType, readerId || student.id, viewerIsStudent, q ? likeOf(q) : "%%"]
   );
@@ -385,12 +441,19 @@ async function bellItemsForStudent(db, orgId, studentId) {
     if (!featureOn(orgId) || !(await ready(db))) return [];
     const student = await studentRow(db, orgId, studentId);
     if (!student || !(await classSettings.discussionsOn(db, orgId, student.classId, "students"))) return [];
-    const list = (await listForStudent(db, student)).filter((d) => d.status === "open" && Date.now() - new Date(d.createdAt).getTime() < 14 * 86400000);
-    return list.slice(0, 5).map((d) => ({
+    const all = await listForStudent(db, student);
+    const list = all.filter((d) => d.status === "open" && Date.now() - new Date(d.createdAt).getTime() < 14 * 86400000);
+    const invited = list.slice(0, 5).map((d) => ({
       id: `student-discussion-${d.id}`, type: "discussion_invited", title: `You're invited: ${d.title}`,
       body: `${d.createdBy ? `From ${d.createdBy}` : "From your class"} · open Discussions to join in.`,
       link: `/student/discussions?open=${d.id}`, created_at: new Date(d.createdAt).toISOString(),
     }));
+    // A closed discussion a teacher reopened just for this student (their own mark; closing it again ends it).
+    const reopened = all.filter((d) => d.status === "closed" && d.reopenedForMe).slice(0, 5).map((d) => ({
+      id: `student-discussion-reopened-${d.id}`, type: "discussion_reopened", title: `Reopened for you: ${d.title}`,
+      body: "You can post in this discussion again.", link: `/student/discussions?open=${d.id}`, created_at: new Date(d.lastPostAt || d.createdAt).toISOString(),
+    }));
+    return [...reopened, ...invited];
   } catch (error) {
     console.error("[Discussions] student bell:", error.message);
     return [];
@@ -402,19 +465,31 @@ const excerpt = (text) => cleanLine(text, 140);
 
 // The posts of one discussion as the viewer may see them. A hidden post never carries its words or files to a student or
 // parent; staff get both, with who hid it and why. `urlFor(attachment, thumb)` builds the file's address for this viewer.
-async function presentPosts(db, access, rows, { urlFor }) {
+async function presentPosts(db, access, rows, { urlFor, view = null } = {}) {
   if (!rows.length) return [];
   const staff = access.role === "moderator";
-  const postIds = rows.map((r) => Number(r.post_id));
-  const replyIds = [...new Set(rows.map((r) => Number(r.reply_to)).filter(Boolean))];
-  const [attachments, replied, school] = await Promise.all([
-    db.query("SELECT * FROM class_discussion_attachments WHERE post_id = ANY($1::int[]) AND discussion_id = $2 ORDER BY attachment_id", [postIds, access.discussion.discussion_id]),
+  const f = await vis.flags(db);
+  const vview = vis.viewerOf(access);
+  const pred = vis.postPredicate(f, vview, { others: view ? view.others : null });
+  // A post its author deleted: staff read it greyed; everyone else only learns it is gone (a poll's note), never its words.
+  const gone = (r) => f.del && r.deleted_at;
+  const postIds = rows.filter((r) => staff || !gone(r)).map((r) => Number(r.post_id));
+  const replyIds = [...new Set(rows.filter((r) => staff || !gone(r)).map((r) => Number(r.reply_to)).filter(Boolean))];
+  const mineIds = rows.filter((r) => !gone(r) && r.in_window && r.author_type === (vview.role === "student" ? "student" : vview.role === "parent" ? "guardian" : access.person.authorType) && Number(r.author_id) === Number(access.person.id)).map((r) => Number(r.post_id));
+  const audienceIds = staff ? [...new Set(rows.map((r) => Number(r.audience_student_id)).filter(Boolean))] : [];
+  const [attachments, replied, school, repliedTo, audienceNames] = await Promise.all([
+    postIds.length ? db.query("SELECT * FROM class_discussion_attachments WHERE post_id = ANY($1::int[]) AND discussion_id = $2 ORDER BY attachment_id", [postIds, access.discussion.discussion_id]) : Promise.resolve({ rows: [] }),
     replyIds.length
       ? db.query(
-        `${POST_SELECT} WHERE p.post_id = ANY($1::int[]) AND p.discussion_id = $2`, [replyIds, access.discussion.discussion_id])
+        `${POST_SELECT} WHERE p.post_id = ANY($1::int[]) AND p.discussion_id = $2 AND ${pred}`, [replyIds, access.discussion.discussion_id])
       : Promise.resolve({ rows: [] }),
     rows.some((r) => r.author_type === "school") ? db.query("SELECT organization_name FROM organizations WHERE organization_id = $1", [access.discussion.organization_id]) : Promise.resolve({ rows: [] }),
+    // Which of the viewer's own recent posts already have a reply (a post with one can't be deleted).
+    mineIds.length ? db.query("SELECT DISTINCT reply_to FROM class_discussion_posts WHERE reply_to = ANY($1::int[])" + (f.del ? " AND deleted_at IS NULL" : ""), [mineIds]) : Promise.resolve({ rows: [] }),
+    audienceIds.length ? db.query("SELECT student_id, first_name, last_name FROM students WHERE student_id = ANY($1::int[]) AND organization_id = $2", [audienceIds, access.discussion.organization_id]) : Promise.resolve({ rows: [] }),
   ]);
+  const hasReply = new Set(repliedTo.rows.map((r) => Number(r.reply_to)));
+  const audienceName = new Map(audienceNames.rows.map((r) => [Number(r.student_id), fullName(r.first_name, r.last_name)]));
   const schoolName = cleanLine((school.rows[0] && school.rows[0].organization_name) || "The school", 160);
   const filesBy = new Map();
   attachments.rows.forEach((a) => { if (!filesBy.has(a.post_id)) filesBy.set(a.post_id, []); filesBy.get(a.post_id).push(a); });
@@ -429,16 +504,26 @@ async function presentPosts(db, access, rows, { urlFor }) {
   const quoteBy = new Map(replied.rows.map((r) => [Number(r.post_id), {
     id: Number(r.post_id), author: nameOf(r), text: r.hidden_at && !staff ? "" : excerpt(r.body), hidden: Boolean(r.hidden_at) && !staff ? true : Boolean(r.hidden_at),
   }]));
+  // A reply to a post this viewer can't see (not yet, by this discussion's rules) shows why instead of the words.
+  const restricted = { id: 0, author: "", text: "", hidden: true, restricted: view ? vis.quoteReason(view) : "Not shown to you" };
   const viewer = access.role === "student" ? { type: "student", id: access.person.id } : access.role === "moderator" ? { type: access.person.authorType, id: access.person.id } : access.role === "parent" ? { type: "guardian", id: access.person.id } : { type: "none", id: 0 };
   return rows.map((r) => {
     const name = nameOf(r);
+    if (gone(r) && !staff) return { id: Number(r.post_id), deleted: true };
     const base = {
       id: Number(r.post_id), at: r.created_at, author: name, authorRole: r.author_type === "student" ? "student" : r.author_type === "guardian" ? "parent" : "staff",
       authorNote: staff && r.author_type === "guardian" ? `Parent of ${fullName(r.c_first, r.c_last) || "a student"}` : undefined,
       initials: r.author_type === "guardian" ? `${(shortName(r.c_first, r.c_last) || "?").charAt(0).toUpperCase()}P` : initialsOf(name),
       mine: r.author_type === viewer.type && Number(r.author_id) === Number(viewer.id),
-      replyTo: r.reply_to ? (quoteBy.get(Number(r.reply_to)) || null) : null,
+      authorId: staff && r.author_type === "student" ? Number(r.author_id) : undefined,
+      replyTo: r.reply_to ? (quoteBy.get(Number(r.reply_to)) || (staff ? null : { ...restricted, id: Number(r.reply_to) })) : null,
     };
+    if (!gone(r) && mineIds.includes(Number(r.post_id)) && !hasReply.has(Number(r.post_id))) base.canDelete = true;
+    if (r.audience_student_id) {
+      if (staff) { base.audience = { studentId: Number(r.audience_student_id), name: audienceName.get(Number(r.audience_student_id)) || "a student" }; }
+      else base.audience = { studentId: Number(r.audience_student_id), name: "you" };
+    }
+    if (gone(r)) base.deleted = true;
     if (r.hidden_at && !staff) return { ...base, hidden: true, body: "", files: [], replyTo: null };
     const out = {
       ...base, hidden: Boolean(r.hidden_at), body: r.body || "",
@@ -455,7 +540,7 @@ async function presentPosts(db, access, rows, { urlFor }) {
   });
 }
 
-const POST_SELECT = `SELECT p.*, s.first_name AS s_first, s.last_name AS s_last, u.first_name AS u_first, u.last_name AS u_last,
+const POST_SELECT = `SELECT p.*, (p.created_at > NOW() - INTERVAL '2 hours') AS in_window, s.first_name AS s_first, s.last_name AS s_last, u.first_name AS u_first, u.last_name AS u_last,
             g.first_name AS g_first, g.last_name AS g_last, c.first_name AS c_first, c.last_name AS c_last
      FROM class_discussion_posts p
      LEFT JOIN students s ON p.author_type = 'student' AND s.student_id = p.author_id AND s.organization_id = p.organization_id
@@ -468,28 +553,43 @@ const POST_SELECT = `SELECT p.*, s.first_name AS s_first, s.last_name AS s_last,
 async function postsPage(db, access, { before = null, after = null, since = null, limit = LIMITS.PAGE, urlFor, markRead = true } = {}) {
   const id = access.discussion.discussion_id;
   const take = Math.max(1, Math.min(Number(limit) || LIMITS.PAGE, 100));
+  const f = await vis.flags(db);
+  const viewer = vis.viewerOf(access);
+  // What this person may see of other people's posts right now (one small query only when it depends on their own posts or grade).
+  const view = viewer.role === "moderator" ? null : await vis.viewState(db, f, access);
+  const pred = vis.postPredicate(f, viewer, { others: view ? view.others : null });
+  const predGone = vis.postPredicate(f, viewer, { others: view ? view.others : null, withDeleted: true });
   let rows;
   let more = false;
   if (after !== null) {
     const sinceDate = since ? new Date(Number(since)) : null;
     const valid = sinceDate && Number.isFinite(sinceDate.getTime());
     ({ rows } = await db.query(
-      `${POST_SELECT} WHERE p.discussion_id = $1 AND (p.post_id > $2 ${valid ? "OR p.updated_at > $3" : ""}) ORDER BY p.post_id ASC LIMIT 101`,
+      `${POST_SELECT} WHERE p.discussion_id = $1 AND (p.post_id > $2 ${valid ? "OR p.updated_at > $3" : ""}) AND ${valid ? predGone : pred} ORDER BY p.post_id ASC LIMIT 101`,
       valid ? [id, after, sinceDate] : [id, after]));
     more = rows.length > 100;
     rows = rows.slice(0, 100);
   } else {
     ({ rows } = await db.query(
-      `${POST_SELECT} WHERE p.discussion_id = $1 ${before ? "AND p.post_id < $3" : ""} ORDER BY p.post_id DESC LIMIT $2`,
+      `${POST_SELECT} WHERE p.discussion_id = $1 ${before ? "AND p.post_id < $3" : ""} AND ${pred} ORDER BY p.post_id DESC LIMIT $2`,
       before ? [id, take + 1, before] : [id, take + 1]));
     more = rows.length > take;
     rows = rows.slice(0, take).reverse();
   }
-  const posts = await presentPosts(db, access, rows, { urlFor });
-  const newest = rows.length ? Math.max(...rows.map((r) => Number(r.post_id))) : 0;
+  const posts = await presentPosts(db, access, rows, { urlFor, view });
+  const newest = rows.length ? Math.max(...rows.filter((r) => !(f.del && r.deleted_at)).map((r) => Number(r.post_id)), 0) : 0;
+  // On opening: what this person had read before now, so the page can mark what is new ("New" beside those posts).
+  let lastRead;
+  if (markRead && before === null && after === null) {
+    const reader = readerOf(access);
+    const seen = reader.id ? await db.query("SELECT last_post_id FROM class_discussion_reads WHERE discussion_id = $1 AND person_type = $2 AND person_id = $3", [id, reader.type, reader.id]) : { rows: [] };
+    lastRead = seen.rows[0] ? Number(seen.rows[0].last_post_id) : 0;
+  }
   if (markRead && before === null && newest) await markReadFor(db, access, newest);
   const { rows: clock } = await db.query("SELECT (extract(epoch FROM now()) * 1000)::bigint AS now");
-  return { posts, more, now: Number(clock[0].now) };
+  const out = { posts, more, now: Number(clock[0].now), lastRead };
+  if (view) out.view = { others: view.others, mode: view.mode, from: view.from, parentsSee: view.parentsSee, note: vis.reasonText(view, access.role) };
+  return out;
 }
 
 function readerOf(access) {
@@ -519,11 +619,30 @@ async function detail(db, access, extra = {}) {
     createdBy: d.created_by_name || "", createdAt: d.created_at, closedAt: d.closed_at, closedBy: d.closed_by_name || null,
     canPost: Boolean(access.canPost), canModerate: Boolean(access.canModerate), role: access.role, muted: Boolean(access.muted),
     canReport: access.role === "student" || access.role === "parent",
+    reopened: { forMe: Boolean(access.reopened), count: 0, canChoose: false },
     children: access.role === "parent" ? access.person.children.map((c) => ({ id: c.id, name: c.name })) : undefined,
     childId: access.role === "parent" ? access.person.child.id : undefined,
     limits: { chars: LIMITS.POST_CHARS, files: files.MAX_FILES, fileMb: files.MAX_FILE_MB, postMb: Math.round(files.MAX_POST_BYTES / 1048576), endings: files.ALLOWED_ENDINGS },
     ...extra,
   };
+  // A graded discussion (feature discussion_grading): staff see how many are graded; a student sees only their own progress.
+  const grading = require("./discussionGrading");
+  if (access.role === "moderator") base.grading = await grading.headerFor(db, access).catch(() => null);
+  else if (access.role === "student") base.progress = await grading.progressFor(db, d, access.person.id).catch(() => null);
+  // Who sees what: staff get the choices; a student or parent gets what applies to them now and the words for it.
+  const f = await vis.flags(db);
+  base.deleteMinutes = 120;
+  base.visibilityReady = Boolean(f.vis);
+  if (access.role === "moderator") {
+    base.visibility = { studentsSee: f.vis && d.students_see ? d.students_see : "always", studentsSeeFrom: d.students_see_from || null, parentsSee: f.vis && d.parents_see ? d.parents_see : "all" };
+  } else {
+    const view = await vis.viewState(db, f, access);
+    base.view = { others: view.others, mode: view.mode, from: view.from, parentsSee: view.parentsSee, note: vis.reasonText(view, access.role) };
+  }
+  if (d.status === "closed") {
+    base.reopened.count = await reopenedCount(db, d.discussion_id);
+    if (access.canModerate) base.reopened.canChoose = await reopenReady(db);
+  }
   if (access.canModerate) {
     const counts = await db.query(
       `SELECT (SELECT COUNT(*) FROM class_discussion_reports WHERE discussion_id = $1 AND resolved_at IS NULL)::int AS reports,
@@ -570,15 +689,21 @@ async function withClient(db, fn) {
 }
 
 // A new post: text and/or files (already read by multer: { originalname, buffer }).
-async function addPost(db, access, { body = "", replyTo = null, uploads = [], childId = null } = {}) {
+async function addPost(db, access, { body = "", replyTo = null, uploads = [], uploadIds = [], childId = null, audienceStudentId = null } = {}) {
   const d = access.discussion;
-  if (d.status !== "open") refuse(409, "This discussion is closed.", "closed");
+  const direct = require("./discussionUploads");
+  const f = await vis.flags(db);
+  if (d.status !== "open" && !access.reopened) refuse(409, "This discussion is closed.", "closed");
   if (!access.canPost) refuse(403, access.muted ? "A teacher has paused your posting in this discussion." : "You can't post in this discussion.", "cannot-post");
   const text = cleanText(body, LIMITS.POST_CHARS);
   const list = (uploads || []).filter(Boolean);
-  if (!text && !list.length) refuse(400, "Write something or add a file.", "empty");
-  if (String(body || "").length > LIMITS.POST_CHARS * 2) refuse(400, `Posts can be up to ${LIMITS.POST_CHARS} characters.`, "long");
-  if (list.length && !d.allow_files) refuse(400, "Files aren't allowed in this discussion.", "no-files");
+  const wanted = [...new Set([].concat(uploadIds || []).map(toId).filter(Boolean))];
+  const chosen = wanted.length ? await direct.weigh(db, access, wanted) : { count: 0, bytes: 0 };
+  if (!text && !list.length && !chosen.count) refuse(400, "Write something or add a file.", "empty");
+  if (countChars(body) > LIMITS.POST_CHARS * 2) refuse(400, `Posts can be up to ${LIMITS.POST_CHARS} characters.`, "long");
+  if ((list.length || chosen.count) && !d.allow_files) refuse(400, "Files aren't allowed in this discussion.", "no-files");
+  if (chosen.bytes > direct.LIMITS.POST_BYTES) refuse(400, `Files on one post can be up to ${Math.round(direct.LIMITS.POST_BYTES / 1048576)} MB together.`, "too-big");
+  if (list.length + chosen.count > files.MAX_FILES) refuse(400, `Add up to ${files.MAX_FILES} files to one post.`, "too-many-files");
   if (list.length > files.MAX_FILES) refuse(400, `Add up to ${files.MAX_FILES} files to one post.`, "too-many-files");
   if (list.reduce((n, f) => n + (f.size || (f.buffer && f.buffer.length) || 0), 0) > files.MAX_POST_BYTES) refuse(400, `Files on one post can be up to ${Math.round(files.MAX_POST_BYTES / 1048576)} MB together.`, "too-big");
   const author = authorOf(access);
@@ -593,8 +718,26 @@ async function addPost(db, access, { body = "", replyTo = null, uploads = [], ch
   if (replyTo !== null && replyTo !== undefined && replyTo !== "") {
     reply = toId(replyTo);
     if (!reply) refuse(400, "That post can't be replied to.");
-    const { rows } = await db.query("SELECT hidden_at FROM class_discussion_posts WHERE post_id = $1 AND discussion_id = $2", [reply, d.discussion_id]);
-    if (!rows[0] || (rows[0].hidden_at && access.role !== "moderator")) refuse(400, "That post can't be replied to.");
+    // A post this person can't see, a hidden one or one its author deleted is never replied to (a teacher can show a hidden one again first).
+    const viewer = vis.viewerOf(access);
+    const view = viewer.role === "moderator" ? null : await vis.viewState(db, f, access);
+    const pred = viewer.role === "moderator" ? (f.del ? "p.deleted_at IS NULL" : "TRUE") : vis.postPredicate(f, viewer, { others: view.others });
+    const { rows } = await db.query(`SELECT p.hidden_at FROM class_discussion_posts p WHERE p.post_id = $1 AND p.discussion_id = $2 AND ${pred}`, [reply, d.discussion_id]);
+    if (!rows[0] || rows[0].hidden_at) refuse(400, "That post can't be replied to.", "reply-hidden");
+  }
+  // A teacher's post is for everyone, or only for one student (their parents and staff see it too).
+  let audience = null;
+  if (audienceStudentId !== null && audienceStudentId !== undefined && audienceStudentId !== "") {
+    if (access.role !== "moderator") refuse(403, "You can't send a post to one person.");
+    if (!f.vis) refuse(409, "Posts to one student aren't available yet.", "not-ready");
+    audience = toId(audienceStudentId);
+    if (!audience) refuse(400, "Choose a student.");
+    const ok = await db.query(
+      `SELECT 1 FROM students st LEFT JOIN class_discussion_members m ON m.discussion_id = $1 AND m.person_type = 'student' AND m.person_id = st.student_id
+        WHERE st.student_id = $2 AND st.organization_id = $3 AND st.class_id = $4 AND NOT COALESCE(st.graduated, FALSE)
+          AND (($5::text = 'class' AND COALESCE(m.state, 'active') <> 'removed') OR ($5::text = 'chosen' AND m.state IN ('active', 'muted')))`,
+      [d.discussion_id, audience, d.organization_id, d.class_id, d.audience]);
+    if (!ok.rows[0]) refuse(400, "That student isn't in this discussion.");
   }
   // A cheap look first so a person over the limit doesn't have their pictures drawn for nothing.
   await assertRate(db, d.organization_id, author);
@@ -614,7 +757,14 @@ async function addPost(db, access, { body = "", replyTo = null, uploads = [], ch
         await assertRate(client, d.organization_id, author);
         // Closed or removed while the files were on their way: re-read under the lock.
         const fresh = await client.query("SELECT status, parents_join FROM class_discussions WHERE discussion_id = $1 FOR SHARE", [d.discussion_id]);
-        if (!fresh.rows[0] || fresh.rows[0].status !== "open") refuse(409, "This discussion is closed.", "closed");
+        if (!fresh.rows[0]) refuse(409, "This discussion is closed.", "closed");
+        if (fresh.rows[0].status !== "open") {
+          // Closed: only someone it was reopened for may post, checked here so a close that lands while files were on their way holds.
+          const memberType = access.role === "student" ? "student" : access.role === "parent" ? "guardian" : "staff";
+          const mine = await client.query(
+            "SELECT state, ((to_jsonb(m)->>'reopened_at') IS NOT NULL) AS reopened FROM class_discussion_members m WHERE discussion_id = $1 AND person_type = $2 AND person_id = $3", [d.discussion_id, memberType, author.id]);
+          if (author.type === "school" || !mine.rows[0] || !mine.rows[0].reopened || mine.rows[0].state === "removed") refuse(409, "This discussion is closed.", "closed");
+        }
         if (access.role === "parent") {
           const still = await client.query("SELECT state FROM class_discussion_members WHERE discussion_id = $1 AND person_type = 'guardian' AND person_id = $2", [d.discussion_id, author.id]);
           const state = still.rows[0] ? still.rows[0].state : null;
@@ -625,10 +775,18 @@ async function addPost(db, access, { body = "", replyTo = null, uploads = [], ch
           const state = still.rows[0] ? still.rows[0].state : null;
           if (state === "muted" || state === "removed" || (d.audience === "chosen" && state !== "active")) refuse(403, "A teacher has paused your posting in this discussion.", "cannot-post");
         }
+        // The post being answered: held for sharing, so a delete of it that lands at the same moment waits and then sees this reply
+        // (a reply arriving first wins; a delete that already happened refuses the reply).
+        if (reply) {
+          const target = await client.query(`SELECT hidden_at${f.del ? ", deleted_at" : ""} FROM class_discussion_posts WHERE post_id = $1 AND discussion_id = $2 FOR SHARE`, [reply, d.discussion_id]);
+          if (!target.rows[0] || target.rows[0].hidden_at || target.rows[0].deleted_at) refuse(400, "That post can't be replied to.", "reply-hidden");
+        }
         const inserted = await client.query(
-          `INSERT INTO class_discussion_posts (discussion_id, organization_id, author_type, author_id, author_child_id, body, reply_to) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING post_id, created_at`,
-          [d.discussion_id, d.organization_id, author.type, author.id, postingFor ? postingFor.id : null, text, reply]);
+          `INSERT INTO class_discussion_posts (discussion_id, organization_id, author_type, author_id, author_child_id, body, reply_to${audience ? ", audience_student_id" : ""}) VALUES ($1, $2, $3, $4, $5, $6, $7${audience ? ", $8" : ""}) RETURNING post_id, created_at`,
+          audience ? [d.discussion_id, d.organization_id, author.type, author.id, postingFor ? postingFor.id : null, text, reply, audience]
+            : [d.discussion_id, d.organization_id, author.type, author.id, postingFor ? postingFor.id : null, text, reply]);
         const postId = inserted.rows[0].post_id;
+        if (wanted.length) await direct.attach(client, access, postId, wanted);
         if (stored.length) {
           await client.query(
             `INSERT INTO class_discussion_attachments (post_id, discussion_id, organization_id, kind, file_name, content_type, size_bytes, storage_key, thumb_key, width, height)
@@ -676,12 +834,51 @@ function record(db, req, access, { action, description, recordLabel, changed = [
 async function postOf(db, access, postId) {
   const id = toId(postId);
   if (!id) refuse(400, "Choose a post.");
-  const { rows } = await db.query(`${POST_SELECT} WHERE p.post_id = $1 AND p.discussion_id = $2`, [id, access.discussion.discussion_id]);
+  const f = await vis.flags(db);
+  const viewer = vis.viewerOf(access);
+  const pred = viewer.role === "moderator" ? "TRUE" : vis.postPredicate(f, viewer, { others: (await vis.viewState(db, f, access)).others });
+  const { rows } = await db.query(`${POST_SELECT} WHERE p.post_id = $1 AND p.discussion_id = $2 AND ${pred}`, [id, access.discussion.discussion_id]);
   if (!rows[0]) refuse(404, "That post wasn't found.");
   return rows[0];
 }
 const postAuthorName = (row) => (row.author_type === "student" ? fullName(row.s_first, row.s_last) : row.author_type === "staff" ? fullName(row.u_first, row.u_last)
   : row.author_type === "guardian" ? `${fullName(row.g_first, row.g_last) || "a parent"} (parent of ${fullName(row.c_first, row.c_last) || "a student"})` : "the school") || "someone";
+
+// A person deletes their own post: only while it has no replies and is under two hours old. Soft: the row stays (staff read it greyed),
+// everyone else sees nothing, counts and grading leave it out. Race-safe: the post is locked for update, and a reply being saved at the
+// same moment holds it for sharing, so a reply that gets there first wins and a delete that got there first refuses the reply.
+async function deletePost(db, req, access, postId) {
+  const f = await vis.flags(db);
+  if (!f.del) refuse(409, "Deleting posts isn't available yet.", "not-ready");
+  const id = toId(postId);
+  if (!id) refuse(400, "Choose a post.");
+  if (!access.canPost) refuse(403, "You can't change this discussion right now.", "cannot-post");
+  const me = authorOf(access);
+  const deleted = await withClient(db, async (client) => {
+    await client.query("BEGIN");
+    try {
+      const { rows } = await client.query(
+        "SELECT post_id, author_type, author_id, deleted_at, (created_at > NOW() - INTERVAL '2 hours') AS in_window FROM class_discussion_posts WHERE post_id = $1 AND discussion_id = $2 FOR UPDATE", [id, access.discussion.discussion_id]);
+      const row = rows[0];
+      if (!row || row.deleted_at) refuse(404, "That post wasn't found.");
+      if (row.author_type !== me.type || Number(row.author_id) !== Number(me.id)) refuse(403, "You can only delete your own posts.", "not-yours");
+      if (!row.in_window) refuse(409, "A post can be deleted for 2 hours after it is posted.", "late");
+      const replies = await client.query("SELECT 1 FROM class_discussion_posts WHERE reply_to = $1 AND deleted_at IS NULL LIMIT 1", [id]);
+      if (replies.rows[0]) refuse(409, "Someone replied to this post, so it can't be deleted.", "replied");
+      await client.query("UPDATE class_discussion_posts SET deleted_at = NOW(), deleted_by_type = $2, updated_at = NOW() WHERE post_id = $1", [id, me.type]);
+      await client.query("UPDATE class_discussions SET post_count = GREATEST(post_count - 1, 0) WHERE discussion_id = $1", [access.discussion.discussion_id]);
+      await client.query("COMMIT");
+      return id;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    }
+  });
+  // The activity log says who deleted and where, never what was written.
+  dropGradebookView(access.discussion.organization_id);
+  record(db, req, access, { action: "Deleted", description: `deleted their own post in the discussion "${access.discussion.title}".`, changed: [{ field: `Post ${id}`, oldValue: "Posted", newValue: "Deleted by author" }] });
+  return { postId: deleted };
+}
 
 // Hide a post (or show it again). The post and its files are kept; staff still read them.
 async function hidePost(db, req, access, { postId, hidden, reason = "" }) {
@@ -702,6 +899,7 @@ async function hidePost(db, req, access, { postId, hidden, reason = "" }) {
     description: `${hidden ? "hid" : "showed again"} a post by ${postAuthorName(post)} in the discussion "${access.discussion.title}".`,
     changed: [{ field: `Post ${post.post_id}`, oldValue: hidden ? "Shown" : "Hidden", newValue: hidden ? "Hidden" : "Shown" }],
   });
+  dropGradebookView(access.discussion.organization_id);
   return { postId: Number(post.post_id), hidden: Boolean(hidden) };
 }
 
@@ -713,10 +911,13 @@ async function setStatus(db, req, access, status) {
   await db.query(
     `UPDATE class_discussions SET status = $2, closed_at = CASE WHEN $2 = 'closed' THEN NOW() ELSE NULL END, closed_by_name = CASE WHEN $2 = 'closed' THEN $3 ELSE NULL END, updated_at = NOW() WHERE discussion_id = $1`,
     [d.discussion_id, status, access.person.name]);
+  // Closing again, or reopening for everyone, ends every "reopened for chosen people".
+  if (await reopenReady(db)) await db.query("UPDATE class_discussion_members SET reopened_at = NULL WHERE discussion_id = $1 AND reopened_at IS NOT NULL", [d.discussion_id]);
   record(db, req, access, {
     action: status === "closed" ? "Closed" : "Reopened", description: `${status === "closed" ? "closed" : "reopened"} the discussion "${d.title}".`,
     changed: [{ field: "Status", oldValue: d.status === "open" ? "Open" : "Closed", newValue: status === "open" ? "Open" : "Closed" }],
   });
+  dropGradebookView(d.organization_id);
   return { status };
 }
 
@@ -727,6 +928,20 @@ async function setPinned(db, req, access, pinned) {
   return { pinned: Boolean(pinned) };
 }
 
+// The "Who sees what" choices of a create or edit, checked (null when none were sent). Refused before the migration for any choice
+// other than today's behaviour.
+async function visibilityChoices(db, input, d = null) {
+  if (input.studentsSee === undefined && input.parentsSee === undefined) return null;
+  const graded = Boolean((input.grading && input.grading.on) || (d && (await require("./discussionGrading").linkOf(db, d.organization_id, d.discussion_id).catch(() => null))?.enabled));
+  const choices = vis.cleanChoices(input, { graded });
+  if (choices.error) refuse(400, choices.error);
+  const f = await vis.flags(db);
+  if (!f.vis) {
+    if ((choices.studentsSee && choices.studentsSee !== "always") || (choices.parentsSee && choices.parentsSee !== "all")) refuse(409, "Choosing who sees what isn't available yet.", "not-ready");
+    return null;
+  }
+  return choices;
+}
 async function updateOptions(db, req, access, input) {
   if (!access.canModerate) refuse(403, UNAVAILABLE);
   const d = access.discussion;
@@ -736,9 +951,22 @@ async function updateOptions(db, req, access, input) {
   const allowFiles = typeof input.allowFiles === "boolean" ? input.allowFiles : d.allow_files;
   const allowReplies = typeof input.allowReplies === "boolean" ? input.allowReplies : d.allow_replies;
   const parentsJoin = typeof input.parentsJoin === "boolean" ? input.parentsJoin : Boolean(d.parents_join);
+  // Who sees what (applies to everything from now on). Graded: after_grade needs a graded discussion.
+  const choices = await visibilityChoices(db, input, d);
   await db.query(
     "UPDATE class_discussions SET title = $2, description = $3, allow_files = $4, allow_replies = $5, parents_join = $6, updated_at = NOW() WHERE discussion_id = $1",
     [d.discussion_id, title, description, allowFiles, allowReplies, parentsJoin]);
+  if (choices) {
+    await db.query("UPDATE class_discussions SET students_see = COALESCE($2, students_see), students_see_from = CASE WHEN $2::text IS NULL THEN students_see_from ELSE $3::timestamptz END, parents_see = COALESCE($4, parents_see) WHERE discussion_id = $1",
+      [d.discussion_id, choices.studentsSee || null, choices.studentsSeeFrom || null, choices.parentsSee || null]);
+    if ((choices.studentsSee && choices.studentsSee !== (d.students_see || "always")) || (choices.parentsSee && choices.parentsSee !== (d.parents_see || "all"))) {
+      record(db, req, access, { action: "Updated", description: `changed who sees what in the discussion "${d.title}".`,
+        changed: [
+          choices.studentsSee ? { field: "Students see other posts", oldValue: d.students_see || "always", newValue: choices.studentsSee } : null,
+          choices.parentsSee ? { field: "Parents see", oldValue: d.parents_see || "all", newValue: choices.parentsSee } : null,
+        ].filter(Boolean) });
+    }
+  }
   // Including parents later invites them then (the bell, once).
   if (parentsJoin && !d.parents_join) await notifyParents(db, { ...d, parents_join: true });
   const changed = [];
@@ -747,6 +975,8 @@ async function updateOptions(db, req, access, input) {
   if (allowReplies !== d.allow_replies) changed.push({ field: "Students and parents can post", oldValue: d.allow_replies ? "Yes" : "No", newValue: allowReplies ? "Yes" : "No" });
   if (parentsJoin !== Boolean(d.parents_join)) changed.push({ field: "Parents can join", oldValue: d.parents_join ? "Yes" : "No", newValue: parentsJoin ? "Yes" : "No" });
   if (changed.length || description !== d.description) record(db, req, access, { action: "Updated", description: `changed the discussion "${d.title}".`, changed });
+  // The "Grade this discussion" section of the edit dialog, checked and saved by utils/discussionGrading.js.
+  if (input.grading && typeof input.grading === "object") await require("./discussionGrading").saveSetup(db, req, { ...access, discussion: { ...d, title } }, input.grading);
   return { title, description, allowFiles, allowReplies, parentsJoin };
 }
 
@@ -859,6 +1089,10 @@ async function create(db, req, access, input) {
   const allowFiles = input.allowFiles !== false;
   const allowReplies = input.allowReplies !== false;
   const parentsJoin = input.parentsJoin === true;
+  // "Grade this discussion" (feature discussion_grading): everything is checked before anything is made.
+  const grading = input.grading && input.grading.on ? require("./discussionGrading") : null;
+  const gradingPlan = grading ? await grading.plan(db, req, { orgId, classId: cls.class_id, title }, input.grading) : null;
+  const choices = await visibilityChoices(db, input);
 
   const created = await withClient(db, async (client) => {
     await client.query("BEGIN");
@@ -868,6 +1102,11 @@ async function create(db, req, access, input) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
         [orgId, cls.class_id, title, description, audience, allowFiles, allowReplies, parentsJoin, person.authorType, person.id, person.name]);
       const row = rows[0];
+      if (choices) {
+        await client.query("UPDATE class_discussions SET students_see = COALESCE($2, students_see), students_see_from = $3::timestamptz, parents_see = COALESCE($4, parents_see) WHERE discussion_id = $1",
+          [row.discussion_id, choices.studentsSee || null, choices.studentsSeeFrom || null, choices.parentsSee || null]);
+      }
+      if (gradingPlan) await grading.create(client, orgId, row, gradingPlan, { id: person.authorType === "staff" ? person.id : null, name: person.name });
       const types = [...students.map(() => "student"), ...staff.map(() => "staff")];
       const members = [...students, ...staff];
       if (members.length) {
@@ -932,38 +1171,40 @@ async function members(db, access) {
   const [students, staff] = await Promise.all([
     d.audience === "class"
       ? db.query(
-        `SELECT st.student_id AS id, st.first_name, st.last_name, COALESCE(m.state, 'active') AS state
+        `SELECT st.student_id AS id, st.first_name, st.last_name, COALESCE(m.state, 'active') AS state, ((to_jsonb(m)->>'reopened_at') IS NOT NULL) AS reopened
            FROM students st LEFT JOIN class_discussion_members m ON m.discussion_id = $3 AND m.person_type = 'student' AND m.person_id = st.student_id
           WHERE st.organization_id = $1 AND st.class_id = $2 AND NOT COALESCE(st.graduated, FALSE)
           ORDER BY LOWER(st.first_name), LOWER(st.last_name) LIMIT 1000`, [d.organization_id, d.class_id, d.discussion_id])
       : db.query(
-        `SELECT st.student_id AS id, st.first_name, st.last_name, m.state
+        `SELECT st.student_id AS id, st.first_name, st.last_name, m.state, ((to_jsonb(m)->>'reopened_at') IS NOT NULL) AS reopened
            FROM class_discussion_members m JOIN students st ON st.student_id = m.person_id AND st.organization_id = m.organization_id
           WHERE m.discussion_id = $1 AND m.person_type = 'student' AND st.class_id = $2 AND NOT COALESCE(st.graduated, FALSE)
           ORDER BY LOWER(st.first_name), LOWER(st.last_name) LIMIT 1000`, [d.discussion_id, d.class_id]),
     db.query(
-      `SELECT u.user_id AS id, u.first_name, u.last_name, u.account_type::text AS role
+      `SELECT u.user_id AS id, u.first_name, u.last_name, u.account_type::text AS role, ((to_jsonb(m)->>'reopened_at') IS NOT NULL) AS reopened
          FROM class_discussion_members m JOIN users u ON u.user_id = m.person_id AND u.organization_id = m.organization_id
         WHERE m.discussion_id = $1 AND m.person_type = 'staff' ORDER BY LOWER(u.first_name)`, [d.discussion_id]),
   ]);
   let parents = [];
   if (d.parents_join) {
     parents = (await db.query(
-      `SELECT gp.guardian_id AS id, gp.first_name, gp.last_name, COALESCE(gm.state, 'active') AS state, array_agg(DISTINCT st.first_name || ' ' || st.last_name) AS kids
+      `SELECT gp.guardian_id AS id, gp.first_name, gp.last_name, COALESCE(gm.state, 'active') AS state, array_agg(DISTINCT st.first_name || ' ' || st.last_name) AS kids,
+              BOOL_OR((to_jsonb(gm)->>'reopened_at') IS NOT NULL) AS reopened
          ${PARENTS_OF} GROUP BY gp.guardian_id, gp.first_name, gp.last_name, gm.state ORDER BY LOWER(gp.first_name), gp.guardian_id LIMIT 1000`,
       [d.organization_id, d.class_id, d.discussion_id, d.audience])).rows
-      .map((r) => ({ id: Number(r.id), name: fullName(r.first_name, r.last_name) || "A parent", state: r.state, children: r.kids || [] }));
+      .map((r) => ({ id: Number(r.id), name: fullName(r.first_name, r.last_name) || "A parent", state: r.state, children: r.kids || [], reopened: Boolean(r.reopened) }));
   }
   return {
     audience: d.audience, parentsJoin: Boolean(d.parents_join), parents,
-    students: students.rows.map((r) => ({ id: Number(r.id), name: fullName(r.first_name, r.last_name), state: r.state })),
-    staff: staff.rows.map((r) => ({ id: Number(r.id), name: fullName(r.first_name, r.last_name), role: r.role })),
+    students: students.rows.map((r) => ({ id: Number(r.id), name: fullName(r.first_name, r.last_name), state: r.state, reopened: Boolean(r.reopened) })),
+    staff: staff.rows.map((r) => ({ id: Number(r.id), name: fullName(r.first_name, r.last_name), role: r.role, reopened: Boolean(r.reopened) })),
   };
 }
 
 // Mute, unmute, remove or bring back a student; add students or colleagues to a chosen discussion.
 async function changeMembers(db, req, access, input) {
   if (!access.canModerate) refuse(403, UNAVAILABLE);
+  dropGradebookView(access.discussion.organization_id);
   const d = access.discussion;
   const action = String(input.action || "");
   const who = access.person.name;
@@ -1028,21 +1269,102 @@ async function changeMembers(db, req, access, input) {
   return { studentId: student, state };
 }
 
+// Reopen a closed discussion for chosen people (students, parents and invited colleagues of it), or take that back from them.
+// Their member row carries the mark; everyone else stays read-only. Paused or removed people are never reopened, and a chosen
+// discussion never gains a member this way (only people already in it, as `members` lists them, can be picked).
+async function reopen(db, req, access, input) {
+  if (!access.canModerate) refuse(403, UNAVAILABLE);
+  const d = access.discussion;
+  if (!(await reopenReady(db))) refuse(409, "Reopening for chosen people isn't available yet.", "not-ready");
+  if (d.status !== "closed") refuse(409, "This discussion is open for everyone.", "open");
+  const who = access.person.name;
+  if (input.clearAll === true) {
+    const cleared = await db.query("UPDATE class_discussion_members SET reopened_at = NULL WHERE discussion_id = $1 AND reopened_at IS NOT NULL", [d.discussion_id]);
+    if (cleared.rowCount) record(db, req, access, { action: "Updated", description: `closed the discussion "${d.title}" again for the ${cleared.rowCount} ${cleared.rowCount === 1 ? "person" : "people"} it had been reopened for.` });
+    dropGradebookView(d.organization_id);
+  return { status: "closed", cleared: cleared.rowCount, reopenedFor: 0 };
+  }
+  const undo = input.undo === true;
+  const wanted = { student: ids(input.studentIds), guardian: ids(input.guardianIds), staff: ids(input.staffIds) };
+  if (wanted.student.length + wanted.guardian.length + wanted.staff.length > LIMITS.INVITED_MAX * 2) refuse(400, "That's too many people at once.");
+  if (!wanted.student.length && !wanted.guardian.length && !wanted.staff.length) refuse(400, "Choose who to reopen it for.");
+  const all = await members(db, access);
+  const can = {
+    student: new Map(all.students.filter((p) => p.state === "active").map((p) => [p.id, p])),
+    guardian: new Map(all.parents.filter((p) => p.state === "active").map((p) => [p.id, p])),
+    staff: new Map(all.staff.map((p) => [p.id, p])),
+  };
+  const chosen = [];
+  for (const type of ["student", "guardian", "staff"]) for (const id of wanted[type]) if (can[type].has(id)) chosen.push({ type, id });
+  if (!chosen.length) refuse(400, "None of those people can be reopened for. Paused or removed people stay as they are.", "none");
+  const types = chosen.map((c) => c.type);
+  const pids = chosen.map((c) => c.id);
+  let changed;
+  if (undo) {
+    changed = (await db.query(
+      `UPDATE class_discussion_members m SET reopened_at = NULL FROM unnest($2::text[], $3::int[]) AS u(t, id)
+        WHERE m.discussion_id = $1 AND m.person_type = u.t AND m.person_id = u.id AND m.reopened_at IS NOT NULL RETURNING m.person_type, m.person_id`, [d.discussion_id, types, pids])).rows;
+  } else {
+    // A class-wide student or a parent may have no row yet: one is made (active), and a chosen discussion's people already have one.
+    changed = (await db.query(
+      `INSERT INTO class_discussion_members (discussion_id, organization_id, person_type, person_id, invited_by_name, reopened_at)
+       SELECT $1, $2, u.t, u.id, $5, NOW() FROM unnest($3::text[], $4::int[]) AS u(t, id)
+       ON CONFLICT (discussion_id, person_type, person_id) DO UPDATE SET reopened_at = NOW() WHERE class_discussion_members.state = 'active'
+       RETURNING person_type, person_id`, [d.discussion_id, d.organization_id, types, pids, who])).rows;
+  }
+  const n = changed.length;
+  const by = (type) => changed.filter((r) => r.person_type === type).length;
+  const single = chosen.length === 1 ? can[chosen[0].type].get(chosen[0].id) : null;
+  const parts = [by("student") ? `${by("student")} student${by("student") === 1 ? "" : "s"}` : "", by("guardian") ? `${by("guardian")} parent${by("guardian") === 1 ? "" : "s"}` : "", by("staff") ? `${by("staff")} colleague${by("staff") === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
+  record(db, req, access, {
+    action: "Updated", why: input.reason,
+    description: undo
+      ? `closed the discussion "${d.title}" again for ${single ? single.name : `${n} ${n === 1 ? "person" : "people"}`}.`
+      : `reopened the closed discussion "${d.title}" for ${single ? single.name : `${n} ${n === 1 ? "person" : "people"} (${parts})`}.`,
+    changed: [{ field: "Reopened for", oldValue: undo ? `${n}` : "", newValue: undo ? "" : `${n}` }],
+  });
+  if (!undo && n) {
+    const reopened = new Set(changed.map((r) => `${r.person_type}:${r.person_id}`));
+    const staffIds = pids.filter((id, i) => types[i] === "staff" && reopened.has(`staff:${id}`) && id !== access.person.id);
+    const guardianIds = pids.filter((id, i) => types[i] === "guardian" && reopened.has(`guardian:${id}`));
+    const notices = staffIds.map((id) => ({
+      orgId: d.organization_id, recipientType: "staff", recipientId: id, type: "discussion_reopened", title: `"${d.title}" was reopened for you`,
+      body: `You can post again. Reopened by ${who}.`, link: `/common/classDashboard/${d.class_id}/discussions/${d.discussion_id}`, refId: d.discussion_id,
+    }));
+    if (guardianIds.length) {
+      const kids = await db.query(`SELECT gp.guardian_id, MIN(st.student_id) AS child_id ${PARENTS_OF} AND gp.guardian_id = ANY($5::int[]) GROUP BY gp.guardian_id`,
+        [d.organization_id, d.class_id, d.discussion_id, d.audience, guardianIds]);
+      kids.rows.forEach((r) => notices.push({
+        orgId: d.organization_id, recipientType: "guardian", recipientId: Number(r.guardian_id), type: "discussion_reopened", title: `"${d.title}" was reopened for you`,
+        body: "You can post in this class discussion again.", link: `/guardian/child/discussions?studentId=${Number(r.child_id)}&open=${Number(d.discussion_id)}`, refId: d.discussion_id,
+      }));
+    }
+    if (notices.length) await require("./notificationService").createNotifications(db, notices).catch((error) => console.error("[Discussions] reopen notice:", error.message));
+  }
+  dropGradebookView(d.organization_id);
+  const total = (await db.query("SELECT COUNT(*)::int AS n FROM class_discussion_members WHERE discussion_id = $1 AND reopened_at IS NOT NULL AND state = 'active'", [d.discussion_id])).rows[0].n;
+  return { status: "closed", changed: n, skipped: chosen.length - n + (wanted.student.length + wanted.guardian.length + wanted.staff.length - chosen.length), reopenedFor: total };
+}
+
 // A file on a post, for someone who may read the post (a hidden post's files only for staff).
 async function attachmentFor(db, access, attachmentId) {
   const id = toId(attachmentId);
   if (!id) refuse(404, UNAVAILABLE);
+  // A file is only reachable by someone who may see its post (a post not yet shown to them, or deleted, is not found).
+  const f = await vis.flags(db);
+  const viewer = vis.viewerOf(access);
+  const pred = viewer.role === "moderator" ? "TRUE" : vis.postPredicate(f, viewer, { others: (await vis.viewState(db, f, access)).others });
   const { rows } = await db.query(
     `SELECT a.*, p.hidden_at FROM class_discussion_attachments a JOIN class_discussion_posts p ON p.post_id = a.post_id
-      WHERE a.attachment_id = $1 AND a.discussion_id = $2 AND a.organization_id = $3`, [id, access.discussion.discussion_id, access.discussion.organization_id]);
+      WHERE a.attachment_id = $1 AND a.discussion_id = $2 AND a.organization_id = $3 AND ${pred}`, [id, access.discussion.discussion_id, access.discussion.organization_id]);
   const row = rows[0];
   if (!row || (row.hidden_at && !access.canModerate)) refuse(404, UNAVAILABLE);
   return row;
 }
 
 module.exports = {
-  FEATURE, LIMITS, TABLES, DiscussionError, UNAVAILABLE, featureOn, ready, toId, ids, cleanLine, cleanText, shortName, fullName, initialsOf,
+  FEATURE, LIMITS, TABLES, DiscussionError, UNAVAILABLE, featureOn, ready, toId, ids, cleanLine, cleanText, clip, countChars, shortName, fullName, initialsOf,
   staffPrincipal, staffReach, reaches, studentPrincipal, studentRow, guardianChild, parentChildren, listForGuardian, guardianTile, notifyParents,
   accessFor, classAccess, listForStaff, listForStudent, tileFor, bellItemsForStudent, postsPage, detail, attention,
-  addPost, hidePost, setStatus, setPinned, updateOptions, reportPost, dismissReports, people, create, members, changeMembers, attachmentFor, markReadFor,
+  record, addPost, deletePost, hidePost, setStatus, reopen, reopenReady, reopenedFor, reopenedCount, setPinned, updateOptions, reportPost, dismissReports, people, create, members, changeMembers, attachmentFor, markReadFor,
 };

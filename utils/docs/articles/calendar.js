@@ -60,8 +60,8 @@ module.exports = [
       {
         title: "Other places to post",
         list: [
-          "<strong>Dashboard › New task</strong> opens a window with tabs for an <strong>Event</strong>, an <strong>Announcement</strong>, a <strong>Task</strong> and an <strong>Activity</strong>.",
-          "<strong>Calendar › Create</strong> adds an event, announcement or task. See " + link("staff-calendar-and-tasks", "Your calendar and tasks") + ".",
+          "<strong>Dashboard › Create</strong> (or <strong>New task</strong>) opens a window with tabs for an <strong>Event</strong>, an <strong>Announcement</strong>, an <strong>Activity</strong> and a <strong>Task</strong>. You see only the tabs you may use, and it opens on the one you used last.",
+          "<strong>Calendar › Create</strong> opens the same window. See " + link("staff-calendar-and-tasks", "Your calendar and tasks") + ".",
         ],
         image: "cal-task-dialog.webp",
         caption: "New task on the dashboard, with tabs for an event, an announcement, a task and an activity.",
@@ -98,10 +98,10 @@ module.exports = [
         steps: [
           "Select <strong>Add activity</strong>.",
           ["Fill in the window."],
-          "Type a <strong>Title</strong>. Under <strong>Who it's for</strong>, choose <strong>Whole school</strong>, a class, or, after choosing a class, one student.",
-          "Pick the <strong>Date</strong>, the <strong>Starts</strong> and <strong>Ends</strong> times, and the <strong>Location</strong>.",
-          "Add <strong>Details for parents</strong>. Check <strong>Email families a reminder the day before</strong> if you want one sent.",
-          "Select <strong>Save</strong>. Families are notified straight away.",
+          "Type a <strong>Title</strong>. Under <strong>For</strong>, choose <strong>Whole school</strong> or one or more classes. Type to search, and select a class to add it.",
+          "Pick the <strong>Date</strong> (and <strong>Until</strong> for more than one day), untick <strong>All day</strong> to add <strong>From</strong> and <strong>To</strong> times, and add the <strong>Place</strong> and a short <strong>Note</strong> for families.",
+          "Under <strong>More options</strong>, check <strong>Remind families by email the day before</strong> if you want one sent. After choosing one class you can also pick <strong>Only one student</strong>.",
+          "Select <strong>Save</strong>. The activity is on the calendar straight away, and families are notified once, even with children in more than one of the classes.",
         ],
         example: "<em>Field trip to the Science Museum</em>, December 8, 9:00 AM to 2:30 PM, Riverside Science Museum, for <strong>6th Grade</strong>: <em>Students bring a packed lunch and wear their school T-shirt. Buses leave at 8:45 AM.</em> With a reminder.",
       },
@@ -114,6 +114,10 @@ module.exports = [
           ["One student", "Only that student and their parents, and the student's teachers."],
         ],
         note: "Families see activities in the <strong>Activities</strong> menu of their portal and on their calendar. Reminder emails come from <strong>reminders@managira.com</strong>, once, the day before.",
+      },
+      {
+        title: "One activity for several classes",
+        text: "Choose as many classes as you need (up to 30) in one save. On the calendar and in the Activities tab it is one activity that names its classes. Changing or deleting it changes every class at once. A teacher can choose only their own classes, and can't change an activity that also covers someone else's class.",
       },
     ],
     faq: [
@@ -145,13 +149,15 @@ module.exports = [
       {
         title: "Show or hide layers",
         steps: [
-          ["Under <strong>My calendars</strong>, check or uncheck a layer."],
+          ["Select <strong>Show</strong> above the calendar, then check or uncheck a layer. <strong>All</strong> and <strong>Clear</strong> set every layer at once.", "cal-show-zoom.webp", "Show: the layers you can switch on or off, with a count for each."],
         ],
         list: [
-          "<strong>School events</strong>: events and activities you can see.",
-          "<strong>Personal</strong>: events only you (and anyone you tag) see.",
+          "<strong>School events</strong>: events you can see.",
+          "<strong>Activities</strong>: activities for the school and your classes. Select one to see its date, place, classes and note, and <strong>Edit</strong> if it is yours to change.",
+          "<strong>My events</strong>: events only you (and anyone you tag) see.",
           "<strong>My tasks</strong>: tasks assigned to you or by you.",
-          "<strong>My classes</strong>: your classes and bus runs.",
+          "<strong>Class lessons</strong>: your classes' timetable and bus runs. Switch it off when the lessons crowd the month.",
+          "<strong>Tests and deadlines</strong>: tests that are closing, to-dos with a due time, lesson plan homework, forms and graded discussions with a deadline, each marked <em>Due</em>.",
           "<strong>Birthdays</strong>: students in your classes and staff. Managers and supervisors see every class.",
         ],
         note: "Bus runs appear only while transportation is on. Birthdays are names only, never ages.",
@@ -160,9 +166,11 @@ module.exports = [
         title: "Create an event, announcement or task",
         steps: [
           ["Select <strong>Create</strong>, or click a day."],
-          ["Choose the <strong>Event</strong>, <strong>Announcement</strong> or <strong>Task</strong> tab and fill it in.", "cal-create.webp", "Create: an event with its start, end, location, details, who to tag and who it is visible to."],
-          "For an event, <strong>Visible to</strong> is <strong>Staff only (internal)</strong>, <strong>Staff, parents &amp; website</strong> (or <strong>Staff &amp; parents</strong> without a website), <strong>Website only</strong>, or <strong>Just me (personal) · plus anyone I tag</strong>. Staff without the Events permission can add only personal events.",
-          "Use <strong>Tag staff</strong> to add colleagues. The event shows on their calendar and they get a notification.",
+          ["Choose the <strong>Event</strong>, <strong>Announcement</strong>, <strong>Activity</strong> or <strong>Task</strong> tab and fill it in.", "cal-create.webp", "Create: an event with its date, place and who sees it."],
+          "For an event, <strong>Who sees it</strong> is <strong>Staff only</strong>, <strong>Staff, parents and website</strong> (or <strong>Staff and parents</strong> without a website), <strong>Website only</strong>, or <strong>Only me</strong>. Staff without the Events permission see <strong>My event</strong>, which stays on their own calendar.",
+          "Under <strong>More options</strong>, add a note, a colour, or <strong>Tag staff</strong> to put the event on colleagues' calendars. They get a notification.",
+          ["For an announcement, write it and choose <strong>Who sees it</strong>.", "cal-create-announcement.webp", "Announcement: the words, and who sees it."],
+          ["For an activity, choose <strong>Whole school</strong> or one or more classes under <strong>For</strong>. A family with children in several of the classes gets one notice. See " + link("activities", "Add activities") + ".", "cal-create-activity.webp", "Activity: a title, who it is for, the day and an optional note."],
           "Select <strong>Save</strong>.",
         ],
       },
@@ -178,7 +186,7 @@ module.exports = [
       },
       {
         title: "The agenda inside a class",
-        images: [["agenda-teacher-week.webp", "Agenda: one card for each school day, built from lesson plans, tests and what you add."], ["agenda-add-menu.webp", "Add a to-do, add a note or write a lesson plan."], ["agenda-add-dialog-zoom.webp", "A to-do with a day, who it is for and a short note."], ["agenda-filter.webp", "Choose what to show: agenda items, lesson plans, tests, events and more."]],
+        images: [["agenda-teacher-week.webp", "Agenda: one card for each school day. A flag marks what is due, and \"1 due soon\" counts what is close."], ["agenda-add-menu.webp", "Add: a to-do, a note, an activity or a lesson plan."], ["agenda-add-dialog-zoom.webp", "A to-do with a day, who it is for, an optional due time and a short note."], ["agenda-filter.webp", "Show: choose agenda items, lesson plans, homework, tests, schedule, events and subjects."]],
         text: "Where your school has the class Agenda, <strong>Class Tools</strong> has one item, <strong>Agenda &amp; schedule</strong>, with a <strong>Schedule | Agenda</strong> switch at the top. <strong>Schedule</strong> is the class timetable as it always was. <strong>Agenda</strong> is this class a week at a time, one card for each school day, built from what you already plan: you don't type it twice. Each card lists the lesson plans, to-dos, tests and events first, then a short <strong>Schedule</strong> of that day's periods (the first four, with <strong>Show more</strong> for the rest). Untick <strong>Schedule</strong> in the filter to hide it. Managira remembers which side you last chose, and older links to the class calendar open the agenda.",
         steps: [
           "Open a class, choose <strong>Agenda &amp; schedule</strong> in Class Tools, then <strong>Agenda</strong>. The arrows move a week back or forward and <strong>Today</strong> returns to this week. Saturday and Sunday show only when something is on them.",
@@ -192,7 +200,7 @@ module.exports = [
           "<strong>Tests and work</strong>: this class's assessments, on the day they close. A teacher of some subjects sees those subjects' tests.",
           "<strong>Agenda items</strong> that teachers write by hand.",
           "<strong>Lessons</strong> from the class timetable, never on a day the school is closed.",
-          "<strong>Events</strong>: school events (not website-only ones) and activities for this class or the whole school.",
+          "<strong>Events</strong>: school events (not website-only ones) and activities for this class or the whole school, with the time and place. <strong>Add &rsaquo; Add an activity</strong> opens the Activities form.",
           "<strong>Holidays</strong>: school closures, public holidays, and the day each term begins and ends.",
           "<strong>Birthdays</strong>: this class's students, for managers and supervisors and for teachers assigned to the class. Names only, never ages.",
           "<strong>My tasks</strong>: your own tasks. Nobody else's appear here.",
@@ -200,8 +208,25 @@ module.exports = [
         note: "A teacher opens a class's agenda only for classes they teach. Drivers, parents and students don't see this staff view. <strong>Class settings &rsaquo; Share with</strong> decides what families see. <strong>Agenda</strong> shares the agenda items, online tests, events, the timetable and holidays. <strong>Lesson plans</strong> shares a lesson plan's line and its homework, and only when the lesson plan itself is marked for parents or students and its <em>visible from</em> day has come. Families never see staff-only events, birthdays, tasks or the body of a lesson plan.",
       },
       {
+        title: "Deadlines",
+        text: "Where your school has deadlines turned on, everything with a deadline has the same small flag, <strong>Due 3:00 PM</strong>, on the Agenda and on the calendars. It is quiet gray, amber when it is due today and red when it is overdue. Each deadline is on its own day and opens what it belongs to.",
+        list: [
+          "<strong>Tests and work</strong>: the <em>Due date</em> you set on Create test.",
+          "<strong>To-dos</strong>: the day, and a <strong>Due time</strong> if you add one in the Add pop-up (leave it empty for the end of the day).",
+          "<strong>Homework</strong> on a lesson plan, on the lesson plan's day.",
+          "<strong>Forms</strong> with a deadline, for the families that still have to fill them in. You see the form on its day for your classes.",
+          "<strong>Graded discussions</strong> close at their <em>Counts until</em> time (<strong>Closes 4:00 PM</strong>).",
+          "<strong>Bills</strong> (parents only): a bill's due day, for your own children's bills and only what is still owed.",
+        ],
+        steps: [
+          "On the Agenda, a day lists what has a deadline first, by time. A to-do you haven't ticked stays on <strong>Overdue</strong> until you tick it. <strong>3 due soon</strong> in the header counts what is overdue or due in the next two days. Select it to show only deadlines.",
+          "On a calendar, deadlines have a small <strong>Due</strong> tag. <strong>Show</strong> opens a short list of what the calendar draws, each with its colour, with <strong>All</strong> and <strong>Clear</strong>. Your choice is remembered on this device.",
+        ],
+        note: "Families only see deadlines they could already see: their own children's, shared with them, and their own bills. Private calendar links and Google or Outlook sync carry the same events as before.",
+      },
+      {
         title: "The agenda on parents' and students' calendars",
-        text: "Parents and students already have a calendar. The class's agenda items, lesson plan lines and homework to-dos appear on it too, as <strong>Agenda</strong>, and tests stay where they were, under <strong>Due</strong>, so nothing shows twice. A parent with several children sees each child's name on the item. Select an item for a small card: a to-do has <strong>Mark done</strong>. A student ticks their own, and a parent may tick one for their own child. The teacher's count includes both, and only the person who ticked a to-do can undo it.",
+        text: "Parents and students already have a calendar. The class's agenda items, lesson plan lines and homework to-dos appear on it too, as <strong>Agenda</strong>, and tests stay where they were, with the other deadlines, so nothing shows twice. A parent with several children sees a line that is the same for all of them once, and its card has a button for each child. Select an item for a small card: a to-do has <strong>Mark done</strong>. A student ticks their own, and a parent may tick one for their own child. The teacher's count includes both, and only the person who ticked a to-do can undo it.",
       },
       {
         title: "Share your calendar",

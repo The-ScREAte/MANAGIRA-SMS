@@ -398,28 +398,47 @@ test("database: only the person asked can see and answer, and the school's own p
 
 test("database: a parent acts only for their own child", { skip }, async (t) => {
   await world(t, async (c) => {
-    const section = await c.section({ flow: { steps: [step("acknowledge", PARENTS)] } });
-    const saved = await c.save(section); // Ann: Pat and Sam
-    const run = await c.run(saved.entry.id);
-    assert.deepEqual((await c.tasks(run.run_id)).map((x) => Number(x.person_id)).sort((a, b) => a - b), [1, 2]);
-    assert.equal((await flows.waitingFor(c.db, ORG, c.lee)).filter((x) => x.formId === section.id).length, 0, "Lee's child is Solo");
-    const pat = await c.waitingTask(run.run_id, c.pat);
-    assert.equal((await c.act(c.lee, pat.task_id, "acknowledge")).status, 404);
-    // Pat is unlinked from Ann before answering: asked again at the moment they act.
-    const link = (await c.db.query("SELECT * FROM guardian_students WHERE guardian_id = 1 AND student_id = 1")).rows[0];
-    await c.db.query("DELETE FROM guardian_students WHERE guardian_id = 1 AND student_id = 1");
+    // Everyone here is made by this test (never the seeded parents, whose links other work may have changed): two parents of one child,
+    // and a third whose only child is another one.
+    const made = { students: [], guardians: [] };
+    let section = null;
+    const student = async (first) => { const id = (await c.db.query("INSERT INTO students (organization_id, first_name, last_name) VALUES ($1, $2, $3) RETURNING student_id", [ORG, first, c.tag])).rows[0].student_id; made.students.push(id); return id; };
+    const parent = async (first) => { const id = (await c.db.query("INSERT INTO guardian_profiles (organization_id, first_name, last_name, email) VALUES ($1, $2, $3, $4) RETURNING guardian_id", [ORG, first, c.tag, `${first.toLowerCase()}.${Date.now().toString(36)}@example.test`])).rows[0].guardian_id; made.guardians.push(id); return id; };
+    const link = (guardian, child) => c.db.query("INSERT INTO guardian_students (guardian_id, student_id, relationship) VALUES ($1, $2, 'Parent')", [guardian, child]);
     try {
-      const gone = await c.act(c.pat, pat.task_id, "acknowledge");
+      const child = await student("Kid"); const other = await student("Other");
+      const pat = { type: "guardian", id: await parent("Pat"), name: "Pat Parent" };
+      const sam = { type: "guardian", id: await parent("Sam"), name: "Sam Parent" };
+      const lee = { type: "guardian", id: await parent("Lee"), name: "Lee Parent" };
+      await link(pat.id, child); await link(sam.id, child); await link(lee.id, other);
+      section = await c.section({ flow: { steps: [step("acknowledge", PARENTS)] } });
+      const saved = await c.save(section, { studentId: child });
+      const run = await c.run(saved.entry.id);
+      assert.deepEqual((await c.tasks(run.run_id)).map((x) => Number(x.person_id)).sort((a, b) => a - b), [pat.id, sam.id].sort((a, b) => a - b));
+      assert.equal((await flows.waitingFor(c.db, ORG, lee)).filter((x) => x.formId === section.id).length, 0, "Lee's child is the other one");
+      const patTask = await c.waitingTask(run.run_id, pat);
+      assert.equal((await c.act(lee, patTask.task_id, "acknowledge")).status, 404);
+      // Pat is unlinked from the child before answering: asked again at the moment they act.
+      await c.db.query("DELETE FROM guardian_students WHERE guardian_id = $1 AND student_id = $2", [pat.id, child]);
+      const gone = await c.act(pat, patTask.task_id, "acknowledge");
       assert.equal(gone.status, 403);
-      assert.equal((await flows.view(c.db, { organizationId: ORG, person: c.pat, taskId: pat.task_id })).status, 403);
+      assert.equal((await flows.view(c.db, { organizationId: ORG, person: pat, taskId: patTask.task_id })).status, 403);
       assert.equal((await c.run(saved.entry.id)).status, "running");
+      // Sam is still linked and can finish it.
+      const samTask = await c.waitingTask(run.run_id, sam);
+      assert.equal((await c.act(sam, samTask.task_id, "acknowledge")).ok, true);
+      assert.equal((await c.run(saved.entry.id)).status, "completed");
     } finally {
-      await c.db.query("INSERT INTO guardian_students (guardian_id, student_id, relationship) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [link.guardian_id, link.student_id, link.relationship]);
+      if (section) {
+        const runs = (await c.db.query("SELECT run_id FROM custom_flow_runs WHERE section_id = $1", [section.id])).rows.map((r) => r.run_id);
+        if (runs.length) for (const table of ["custom_flow_tasks", "custom_flow_events", "custom_flow_runs"]) await c.db.query(`DELETE FROM ${table} WHERE run_id = ANY($1::bigint[])`, [runs]).catch(() => {});
+        await c.db.query("DELETE FROM custom_section_entries WHERE section_id = $1", [section.id]).catch(() => {});
+      }
+      await c.db.query("DELETE FROM notifications WHERE organization_id = $1 AND recipient_type = 'guardian' AND recipient_id = ANY($2::int[])", [ORG, made.guardians]).catch(() => {});
+      await c.db.query("DELETE FROM guardian_students WHERE guardian_id = ANY($1::int[])", [made.guardians]).catch(() => {});
+      await c.db.query("DELETE FROM students WHERE student_id = ANY($1::int[])", [made.students]).catch(() => {});
+      await c.db.query("DELETE FROM guardian_profiles WHERE guardian_id = ANY($1::int[])", [made.guardians]).catch(() => {});
     }
-    // Sam is still linked and can finish it.
-    const sam = await c.waitingTask(run.run_id, c.sam);
-    assert.equal((await c.act(c.sam, sam.task_id, "acknowledge")).ok, true);
-    assert.equal((await c.run(saved.entry.id)).status, "completed");
   });
 });
 

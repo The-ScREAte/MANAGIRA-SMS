@@ -207,6 +207,10 @@
                 <ul class="nav-sublist">
                   <%# Review assessment and Set questions live under the Gradebook; the class's subjects / courses follow a labelled divider. %>
                   <% const _gbTools = canAccessAssessmentQuestions || (locals.assessmentQuestionsLocked && Array.isArray(typeof userPermissions !== 'undefined' ? userPermissions : null) && userPermissions.includes('manage_assessments')); %>
+                  <%# A school without written-answer reviews still reviews its graded discussions here. %>
+                  <% if (!canAccessAssessmentQuestions && locals.gradedDiscussionsReview) { %>
+                    <li><button class="nav-sublink has-icon" type="button" data-nav-key="to-review" data-onclick="common-classDashboard.15"><span class="nav-sub-icon" aria-hidden="true"><%- navIcon('reviewAssessment', 16) %></span><span class="nav-sub-label">Review Assessment</span><% if ((locals.toReviewTotal || 0) > 0) { %> <span class="nav-count-pill"><%= locals.toReviewTotal %></span><% } %></button></li>
+                  <% } %>
                   <% if (canAccessAssessmentQuestions) { %>
                     <li><button class="nav-sublink has-icon" type="button" data-nav-key="to-review" data-onclick="common-classDashboard.15"><span class="nav-sub-icon" aria-hidden="true"><%- navIcon('reviewAssessment', 16) %></span><span class="nav-sub-label">Review Assessment</span><% if ((locals.toReviewTotal || 0) > 0) { %> <span class="nav-count-pill"><%= locals.toReviewTotal %></span><% } %></button></li>
                     <li><button class="nav-sublink has-icon" type="button" data-nav-key="assessment-questions" data-onclick="common-classDashboard.12"><span class="nav-sub-icon" aria-hidden="true"><%- navIcon('questions', 16) %></span><span class="nav-sub-label">Set Questions</span></button></li>
@@ -657,8 +661,10 @@
               <% if (_classAgendaOn) { %>
               <div class="cc-view cc-agenda" data-cc-pane="agenda" data-class-id="<%= classId %>" hidden>
                 <link rel="stylesheet" href="<%= assetUrl('/css/classAgenda.css') %>" />
+                <link rel="stylesheet" href="<%= assetUrl('/css/dueMark.css') %>" />
                 <div data-ag-root></div>
               </div>
+              <script src="<%= assetUrl('/js/dueMark.js') %>"></script>
               <script src="<%= assetUrl('/js/agendaWeek.js') %>"></script>
               <script src="<%= assetUrl('/js/classAgenda.js') %>"></script>
               <% } %>
@@ -793,6 +799,7 @@
             <section class="workspace-panel" id="panel-activities" data-panel-key="activities">
               <link rel="stylesheet" href="<%= assetUrl('/css/activities.css') %>" />
               <div data-activities data-class-id="<%= classId %>"></div>
+              <% if (locals.featureOn && featureOn('unified_create')) { %><link rel="stylesheet" href="<%= assetUrl('/css/createDialog.css') %>" /><script src="<%= assetUrl('/js/createDialog.js') %>" defer></script><% } %>
               <script src="<%= assetUrl('/js/activities.js') %>" defer></script>
             </section>
             <% if (transportActive) { %>
@@ -1098,6 +1105,8 @@
         attServices: <%- JSON.stringify({ attendance: Boolean(_svc.attendance), lunch: Boolean(_svc.lunch), name: _svc.name, icons: _svcIcons }) %>,
         attIconSvg: <%- JSON.stringify({ attendance: navIcon('attendance'), lunch: navIcon('lunch') }) %>,
         canOpenAssessmentQuestions: <%= canAccessAssessmentQuestions ? 'true' : 'false' %>,
+        // Graded class discussions (feature discussion_grading): where Review lists them when the school has no written-answer reviews.
+        discussionReviewUrl: <%- JSON.stringify(locals.gradedDiscussionsReview ? `/common/discussions/review?classId=${classId}&termId=${currentTerm.term_id}&embed=workspace` : '') %>,
         canOpenSubjects: <%= hasAssessmentFeature ? 'true' : 'false' %>,
         canOpenDocs: <%= hasFilesFeature ? 'true' : 'false' %>,
         canOpenPaygira: <%- JSON.stringify(_canOpenPaygiraWorkspace) %>,
@@ -1727,6 +1736,10 @@
       // To review: a panel from the right with the tests that have written answers to mark. Each has a
       // Review button that opens the marking screen. Only the X closes it (not a click outside).
       function openToReviewDrawer() {
+        if (!workspaceContext.canOpenAssessmentQuestions && workspaceContext.discussionReviewUrl && window.AssessmentFlow) {
+          window.AssessmentFlow.drawer({ title: 'Review', subtitle: <%- JSON.stringify(className || '') %>, src: workspaceContext.discussionReviewUrl, wide: true, keepOnEscape: true, scrimClose: false, onClose: refreshToReviewCounts });
+          return;
+        }
         if (!workspaceContext.canOpenAssessmentQuestions || !window.AssessmentFlow) return;
         window.AssessmentFlow.drawer({
           title: 'Review',

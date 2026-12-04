@@ -40,12 +40,20 @@
     </select>
   </div>
 <% } else if (gbPlace === 'legend') { %>
-  <div class="gb-legend" aria-label="What the dots mean">
-    <span><i class="gb-dot gb-dot--posted"></i>Posted</span>
-    <span><i class="gb-dot gb-dot--waiting"></i>Ready to post</span>
-    <span><i class="gb-dot gb-dot--new"></i>New online result</span>
-    <% if ((locals.assessments || []).some(function (a) { return Number(a.waiting_count || 0) > 0; })) { %>
-    <span class="gb-legend__hint">Press <b>✓</b> Post to send new grades to families.</span>
+  <%# The legend is also a filter: each item is a toggle that highlights the cells in that state (public/js/gradebookFlow.js), with a count of the
+      cells showing now. "Suggested" appears only where a graded discussion is on the page. %>
+  <% const _gbWaitingTotal = (locals.assessments || []).reduce(function (n, a) { return n + Number(a.waiting_count || 0); }, 0); %>
+  <% const _gbHasDiscussion = (locals.assessments || []).some(function (a) { return a.source === 'discussion' && a.discussion_id; }); %>
+  <div class="gb-legend" role="group" aria-label="What the dots mean. Choose one to highlight those cells." id="gb-legend">
+    <button type="button" class="gb-legend__item" data-gb-legend="posted" aria-pressed="false"><i class="gb-dot gb-dot--posted"></i><span>Posted</span><b class="gb-legend__n" data-gb-legend-count="posted"></b></button>
+    <button type="button" class="gb-legend__item" data-gb-legend="waiting" aria-pressed="false"><i class="gb-dot gb-dot--waiting"></i><span>Ready to post</span><b class="gb-legend__n" data-gb-legend-count="waiting"></b></button>
+    <button type="button" class="gb-legend__item" data-gb-legend="new" aria-pressed="false"><i class="gb-dot gb-dot--new"></i><span>New online result</span><b class="gb-legend__n" data-gb-legend-count="new"></b></button>
+    <% if (_gbHasDiscussion) { %>
+    <button type="button" class="gb-legend__item" data-gb-legend="suggested" aria-pressed="false" title="Suggested score from posts and replies. Not saved yet"><svg class="gb-legend__msg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Suggested</span><b class="gb-legend__n" data-gb-legend-count="suggested"></b></button>
+    <% } %>
+    <button type="button" class="gb-legend__clear" id="gb-legend-clear" hidden>Clear</button>
+    <% if (_gbWaitingTotal > 0) { %>
+    <span class="gb-legend__hint"><b><%= _gbWaitingTotal %></b> <%= _gbWaitingTotal === 1 ? 'grade is' : 'grades are' %> ready. Press <b>✓</b> Post to send new grades to families.</span>
     <% } %>
   </div>
   <div class="gb-sum-pop" id="gb-sum-pop" role="menu" hidden>

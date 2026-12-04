@@ -1,0 +1,19 @@
+<%# Graded class discussions that still have students to grade (feature discussion_grading): one row each, with a Grade button that opens the marking
+    screen inside the Review drawer. Used by Gradebook › Review Assessment (written answers) and, where a school has none, by its own Review page. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/discussionGrading.css') %>" />
+<section class="dg-review" aria-label="Graded discussions">
+  <h3 class="dg-review__title">Discussions to grade</h3>
+  <ul class="dg-review__list">
+    <% gradedDiscussions.forEach(function (item) { %>
+      <li class="dg-review__item">
+        <span class="dg-review__icon" aria-hidden="true"><%- navIcon('discussions', 18) %></span>
+        <span class="dg-review__text">
+          <strong><%= item.name %></strong>
+          <span><%= item.subject %><%= item.subject ? ' · ' : '' %>out of <%= item.outOf %></span>
+        </span>
+        <span class="dg-review__count"><%= item.graded %> of <%= item.total %> graded</span>
+        <a class="dg-review__go" href="/common/discussions/grading/<%= item.discussionId %>?embed=workspace">Grade</a>
+      </li>
+    <% }) %>
+  </ul>
+</section>
