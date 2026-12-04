@@ -7,6 +7,12 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 
+// Needs the local test database; without it (CI, a plain checkout) the file is skipped.
+if (!/127\.0\.0\.1:55432|localhost:55432/.test(process.env.DB_CONNECTION_STRING || "")) {
+  test("needs the local test database (:55432)", { skip: "needs the local test database (:55432)" }, () => {});
+  return;
+}
+
 process.env.DB_SSL = process.env.DB_SSL || "false";
 const pool = new Pool({ connectionString: process.env.DB_CONNECTION_STRING || "postgres://postgres@127.0.0.1:55432/postgres", max: 4 });
 const rb = require("../utils/reportBuilder");

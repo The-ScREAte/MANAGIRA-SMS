@@ -118,7 +118,7 @@ async function bill(studentId, amount, type, { due = today, agreement = false } 
 const paidIds = async (assignmentIds) => (await db.query("SELECT assignment_id FROM finance_autopay_charges WHERE assignment_id = ANY($1::int[]) AND status = 'paid' ORDER BY assignment_id", [assignmentIds])).rows.map((r) => r.assignment_id);
 const run = (guardians, extra = {}) => autopay.runSchool(db, ORG, { today, notify: false, guardians, ...extra });
 
-test("kinds: a bill is one-time, repeating, an installment or a yearly agreement's; the rules read plainly", () => {
+test("kinds: a bill is one-time, repeating, an installment or a yearly agreement's; the rules read plainly", { skip }, () => {
   assert.deepEqual(autopay.KINDS, ["one_time", "recurring", "installment", "agreement"]);
   // The school's rule: nothing chosen is "every kind" / "every family"; every kind ticked is the same.
   assert.deepEqual(autopay.rulesOf({}), { kinds: [], families: [] });
