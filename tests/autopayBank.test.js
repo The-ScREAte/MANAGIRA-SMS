@@ -89,7 +89,9 @@ async function bill(studentId, amount, dueDate, title = "Tuition") {
   const assignmentId = (await db.query("INSERT INTO finance_bill_assignments (organization_id, bill_id, student_id, amount) VALUES ($1, $2, $3, $4) RETURNING assignment_id", [ORG, billId, studentId, amount])).rows[0].assignment_id;
   return { billId, assignmentId };
 }
-const today = new Date().toISOString().slice(0, 10);
+// The school's own day (these tests use school 63, a United States school), not the UTC day: after 7 pm in New York they differ.
+const schoolDay = (offset = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() + offset * 86400000));
+const today = schoolDay();
 const plusDays = (n) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const stripeWith = (stripe, methods = ["card", "us_bank_account"]) => autopay.setStripeFactory(async () => ({ stripe, connectedAccountId: "acct_fake", publishableKey: "", fake: true, methods }));
 const sent = () => (fs.existsSync(outbox) ? fs.readFileSync(outbox, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);

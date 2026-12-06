@@ -12,7 +12,7 @@ const { logOrganizationActivity } = require("../utils/activityLog");
 const { exportRowsFor } = require("../utils/reportBuilder");
 const reportBuilder = require("./reportBuilderController");
 
-const { ensureReportSchema, createReportService, identityFromRequest, localParts, isElevated } = reportBuilder.shared;
+const { ensureReportSchema, createReportService, identityFromRequest, localParts, isElevated, scheduleZoneOf: zoneOf } = reportBuilder.shared;
 const MOST_ROWS = exportRowsFor("csv");
 const LATE_DAYS = 3; // a count date missed (the server was down) is still made within 3 days, marked late
 
@@ -149,7 +149,7 @@ function createStateReporting(db, { hasPermission = userHasPermission } = {}) {
     const input = inputOf(context, saved);
     const rows = await rowsOf(context, input);
     const built = stateFile.build(rows, input.columns, input.report, saved.state_file_json || {});
-    const day = forDate || localParts(new Date(), "UTC").isoDate;
+    const day = forDate || require("../utils/schoolTime").todayKey(context.organizationId);
     const fileName = `${stateFile.fileNameFor(built.settings.fileName, { report: saved.report_name, school, day })}.${built.settings.extension}`;
     const { rows: made } = await db.query(
       `INSERT INTO state_report_files (organization_id, report_id, report_name, file_name, content_type, row_count, problem_count, problems,
@@ -166,8 +166,8 @@ function createStateReporting(db, { hasPermission = userHasPermission } = {}) {
   }
 
   async function schoolOf(organizationId) {
-    const { rows } = await db.query("SELECT organization_name, whatsapp_timezone FROM organizations WHERE organization_id = $1", [organizationId]);
-    return { name: (rows[0] && rows[0].organization_name) || "", today: localParts(new Date(), rows[0] && rows[0].whatsapp_timezone).isoDate };
+    const { rows } = await db.query("SELECT organization_name, whatsapp_timezone, organization_country, to_jsonb(o) ->> 'time_zone' AS school_time_zone FROM organizations o WHERE organization_id = $1", [organizationId]);
+    return { name: (rows[0] && rows[0].organization_name) || "", today: localParts(new Date(), rows[0] ? zoneOf(rows[0]) : null).isoDate };
   }
 
   // ---------------------------------------------------------------- requests
@@ -343,7 +343,7 @@ async function runDueStateFiles(db, { now = new Date(), send, hasPermission = us
   summary.purged = (await db.query("UPDATE state_report_files SET content_locked = NULL WHERE content_locked IS NOT NULL AND expires_at < NOW()")).rowCount;
   const { rows } = await db.query(
     `SELECT r.report_id, r.organization_id, r.report_name, r.report_type, r.columns_json, r.criteria_json, r.state_file_json, r.created_by,
-            u.email, u.first_name, u.last_name, u.account_type::text AS role, o.organization_name, o.whatsapp_timezone
+            u.email, u.first_name, u.last_name, u.account_type::text AS role, o.organization_name, o.whatsapp_timezone, o.organization_country, to_jsonb(o) ->> 'time_zone' AS school_time_zone
        FROM custom_report_definitions r
        JOIN users u ON u.user_id = r.created_by AND u.organization_id = r.organization_id AND u.removed_at IS NULL AND COALESCE(u.on_hold, FALSE) = FALSE
        JOIN organizations o ON o.organization_id = r.organization_id AND COALESCE(o.on_hold, FALSE) = FALSE AND COALESCE(o.deleted, FALSE) = FALSE
@@ -354,7 +354,7 @@ async function runDueStateFiles(db, { now = new Date(), send, hasPermission = us
   const tool = createStateReporting(db, { hasPermission });
   for (const row of rows) {
     if (!features.isOn("state_reporting", { organizationId: row.organization_id })) continue;
-    const local = localParts(now, row.whatsapp_timezone);
+    const local = localParts(now, zoneOf(row));
     const settings = stateFile.normalizeSettings(row.state_file_json || {}, []);
     // Today's file (a count date or the repeating schedule), and any count date missed in the
     // last few days (the server was down), made late and said so.

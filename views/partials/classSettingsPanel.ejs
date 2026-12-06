@@ -11,7 +11,13 @@
   <div class="cset cset--wide" data-class-settings data-save-url="<%= _cs.saveUrl %>" data-class-id="<%= classId %>" data-from="classroom" data-can-lock="<%= _cs.canLock ? "1" : "" %>">
     <header class="cset-top">
       <p class="cset-status" data-cs-status role="status" aria-live="polite"></p>
+      <% if (_cs.canLock && _cs.ready) { %>
+      <button type="button" class="cset-lockmode" data-cs-lockmode aria-pressed="false" title="Choose what teachers can't change">Manage locks</button>
+      <% } %>
     </header>
+    <% if (_cs.canLock && _cs.ready) { %>
+    <p class="cset-lockbar" data-cs-lockbar hidden>Tap a padlock to stop this class's teachers changing that setting. Tap it again to let them.</p>
+    <% } %>
     <% if (!_cs.ready) { %>
       <p class="cset-note" role="status">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
@@ -20,67 +26,21 @@
     <% } else { %>
     <div class="cset-layout">
       <div class="cset-stack">
-        <% if (_cs.classSwitches.length) { %>
-        <div class="cset-card">
-          <ul class="cset-list cset-list--first">
-            <% _cs.classSwitches.forEach((item) => { const _id = 'cset-' + item.key.replace(/\W/g, '-'); const _off = item.locked && !_cs.canLock; %>
-            <li class="cset-row" data-cs-row title="<%= item.help %>">
-              <label class="cset-row__label" for="<%= _id %>"><%= item.label %></label>
-              <p class="cset-msg" data-cs-msg role="status" aria-live="polite"></p>
-              <span class="cset-cells"><span class="cset-cell">
-                <span class="cset-switch">
-                  <input type="checkbox" role="switch" id="<%= _id %>" data-cs-key="<%= item.key %>" <%= item.on ? 'checked' : '' %> <%= _off ? 'disabled' : '' %> />
-                  <span class="cset-switch__track" aria-hidden="true"></span>
-                </span>
-              </span></span>
-              <%- include('classSettingsLock', { locked: item.locked, keys: [item.key], canLock: _cs.canLock, classId: classId, isAll: false }) %>
-            </li>
-            <% }) %>
-          </ul>
+        <%- include('classSettingsWeekly', { summary: _cs.summary, fromHub: false }) %>
+        <div class="cset-card cset-card--groups">
+          <%- include('classSettingsGroups', { r: _cs.r, mode: 'classroom', canLock: _cs.canLock, classSwitches: _cs.classSwitches, shareItems: _cs.shareItems, audiences: _cs.audiences, noticesOn: _cs.noticesOn, disabled: _cs.disabled, classId: classId }) %>
         </div>
-        <% } %>
-
-        <div class="cset-card">
-          <div class="cset-card__head"><h3 class="cset-card__title">Share with</h3></div>
-          <ul class="cset-list">
-            <li class="cset-row cset-colhead"><span class="cset-row__label"></span><span class="cset-cells"><% (_cs.share[0] ? _cs.share[0].boxes : []).forEach((box) => { %><span class="cset-cell"><%= box.label %></span><% }) %></span><span class="cset-lockslot"></span></li>
-            <% _cs.share.forEach((item) => { const _off = item.locked && !_cs.canLock; %>
-            <li class="cset-row" data-cs-row<%- item.needs ? ' data-cs-needs="' + item.needs + '"' + (item.hidden ? ' hidden' : '') : '' %> title="<%= item.help %>">
-              <span class="cset-row__label"><%= item.label %></span>
-              <p class="cset-msg" data-cs-msg role="status" aria-live="polite"></p>
-              <span class="cset-cells">
-                <% item.boxes.forEach((box) => { %>
-                <label class="cset-cell">
-                  <span class="cset-switch">
-                    <input type="checkbox" role="switch" data-cs-key="<%= box.key %>" aria-label="<%= item.label %> · <%= box.label %>" <%= box.on ? 'checked' : '' %> <%= _off ? 'disabled' : '' %> />
-                    <span class="cset-switch__track" aria-hidden="true"></span>
-                  </span>
-                </label>
-                <% }) %>
-              </span>
-              <%- include('classSettingsLock', { locked: item.locked, keys: item.lockKeys, canLock: _cs.canLock, classId: classId, isAll: false }) %>
-            </li>
-            <% }) %>
-          </ul>
-        </div>
-
-        <% if (_cs.notices) { %>
-        <div class="cset-card" data-cs-needs="attendance"<%= _cs.noticesHidden ? ' hidden' : '' %>>
-          <div class="cset-card__head"><h3 class="cset-card__title">Attendance notices</h3></div>
-          <%- include('classNoticeRows', { notices: _cs.notices, classId: classId }) %>
-        </div>
-        <% } %>
         <% const _wb = _cs.weeklyBriefing; %>
         <% if (_briefing && _wb) { %>
-        <%# The class's weekly briefing, in the same rows as everything above; each switch saves as it changes
+        <%# This class's own weekly summary choices, in the same rows; each switch saves as it changes
             (public/js/classBriefing.js). Off: the class follows the school's choices and the rows only show them. %>
-        <div class="cset-card" data-brief data-brief-url="<%= _wb.url %>">
-          <div class="cset-card__head"><h3 class="cset-card__title">Weekly briefing</h3></div>
+        <details class="cset-card cset-fold cset-fold--card" data-brief data-brief-url="<%= _wb.url %>">
+          <summary class="cset-fold__sum"><span class="cset-fold__title">Weekly summary for this class</span><span class="cset-fold__hint"><%= _wb.own ? 'This class chooses its own' : 'Follows the school' %></span></summary>
           <ul class="cset-list cset-list--first">
             <li class="cset-row" data-cs-row title="Off: this class gets what the school chose. Sent every <%= _wb.sent %>.">
               <label class="cset-row__label" for="cset-brief-own">Choose for this class</label>
               <p class="cset-msg" data-cs-msg role="status" aria-live="polite"></p>
-              <span class="cset-cells"><span class="cset-cell">
+              <span class="cset-cells cset-cells--one"><span class="cset-cell">
                 <span class="cset-switch">
                   <input type="checkbox" role="switch" id="cset-brief-own" data-brief-own <%= _wb.own ? 'checked' : '' %> />
                   <span class="cset-switch__track" aria-hidden="true"></span>
@@ -92,13 +52,13 @@
           <ul class="cset-list<%= _wb.own ? '' : ' is-readonly' %>" data-brief-rows>
             <li class="cset-row cset-colhead"><span class="cset-row__label"></span><span class="cset-cells"><span class="cset-cell">Parents</span><span class="cset-cell">Students</span></span><span class="cset-lockslot"></span></li>
             <li class="cset-row" data-cs-row>
-              <span class="cset-row__label">Send the weekly briefing</span>
+              <span class="cset-row__label">Send the weekly summary</span>
               <p class="cset-msg" data-cs-msg role="status" aria-live="polite"></p>
               <span class="cset-cells">
                 <% ['parents', 'students'].forEach((audience) => { %>
                 <label class="cset-cell">
                   <span class="cset-switch">
-                    <input type="checkbox" role="switch" name="<%= audience %>_on" data-brief-school="<%= _wb.school[audience].on ? '1' : '' %>" aria-label="Send the weekly briefing to <%= audience %>" <%= _wb.settings[audience].on ? 'checked' : '' %> <%= _wb.own ? '' : 'disabled' %> />
+                    <input type="checkbox" role="switch" name="<%= audience %>_on" data-brief-school="<%= _wb.school[audience].on ? '1' : '' %>" aria-label="Send the weekly summary to <%= audience %>" <%= _wb.settings[audience].on ? 'checked' : '' %> <%= _wb.own ? '' : 'disabled' %> />
                     <span class="cset-switch__track" aria-hidden="true"></span>
                   </span>
                 </label>
@@ -128,9 +88,12 @@
             </li>
             <% }) %>
           </ul>
-        </div>
+        </details>
         <% } %>
-        <%- include('classSettingsCalendar', { calendar: _cs.calendar, fromHub: false, svc: _cs.svc }) %>
+        <details class="cset-card cset-fold cset-fold--card">
+          <summary class="cset-fold__sum"><span class="cset-fold__title">School attendance calendar</span><span class="cset-fold__hint"><%= _cs.calendar && _cs.calendar.summary && _cs.calendar.summary.term ? _cs.calendar.summary.term.name : 'Days off and weekends' %></span></summary>
+          <%- include('classSettingsCalendar', { calendar: _cs.calendar, fromHub: false, svc: _cs.svc, bare: true }) %>
+        </details>
       </div>
     </div>
     <% } %>

@@ -1,0 +1,20 @@
+<%# One carpool, for its members: the map and meeting points, members, the weekly plan, the next two weeks and their own choices. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/staffList.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/carpool.css') %>" />
+<div class="ph cp" id="cpApp" data-view="detail">
+  <%- include('../partials/flash') %>
+  <%- include('../partials/portalHead', {
+    title: detail.carpool.name,
+    icon: 'carpool',
+    sub: detail.points && detail.points[0] ? detail.points[0].area : 'Carpool',
+    back: { href: '/carpool', label: 'Carpool' },
+    extraHtml: detail.me.isOwner ? '<a class="pt-action" href="/carpool/c/' + Number(detail.carpool.id) + '/edit" data-drawer="Edit carpool" data-drawer-after="reload">Edit</a>' : ''
+  }) %>
+  <div id="cpRoot"><p class="cp-empty">Loading…</p></div>
+</div>
+<script type="application/json" id="cpData" nonce="<%= locals.cspNonce || '' %>"><%- JSON.stringify({ detail: detail, allowLocation: allowLocation, children: children, me: me }) %></script>
+<script src="<%= assetUrl('/js/carpoolCore.js') %>"></script>
+<script src="<%= assetUrl('/js/carpoolParent.js') %>"></script>

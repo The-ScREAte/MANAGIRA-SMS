@@ -3,6 +3,7 @@
 <head>
   <link rel="stylesheet" href="/css/globalScale.css">
   <link rel="stylesheet" href="<%= assetUrl('/css/assessmentEntryMode.css') %>">
+  <% if (locals.simpleTest) { %><link rel="stylesheet" href="<%= assetUrl('/css/newTestSimple.css') %>"><% } %>
   <meta charset="UTF-8" />
   <meta name="viewport" content="<%= locals.viewportContent || 'width=device-width, initial-scale=1.0' %>" />
   <title>Add New Test</title>
@@ -1455,4 +1456,5 @@
     document.addEventListener('change', function (e) { if (e.target.matches && e.target.matches('input[name="testName[]"]')) fill(e.target); });
   })();
 </script>
+<% if (locals.simpleTest) { %><script src="<%= assetUrl('/js/newTestSimple.js') %>" defer></script><% } %>
 <script src="<%= locals.assetUrl ? assetUrl('/js/mgActions.js') : '/js/mgActions.js' %>"></script>

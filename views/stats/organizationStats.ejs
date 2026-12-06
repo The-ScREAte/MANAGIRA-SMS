@@ -309,7 +309,7 @@
       <h1 class="page-head__title"><%= isPdf && organizationName ? `${organizationName} · ` : '' %><%= heading %></h1>
       <p class="page-head__sub">
         <% if (currentTerm) { %><%= currentTerm.term_name %> · <%= currentTerm.year_label %><%= currentTerm.current ? ' · Current term' : '' %><% } else { %>No term has saved data yet<% } %>
-        <% if (isPdf) { %> · Generated <%= new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) %><% } %>
+        <% if (isPdf) { %> · Generated <%= (locals.schoolTime ? schoolTime.formatDate(new Date(), { year: 'numeric', month: 'long', day: 'numeric' }) : new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })) %><% } %>
       </p>
     </div>
     <% if (!isPdf && schoolYears.length) { %>

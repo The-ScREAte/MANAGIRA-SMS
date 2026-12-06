@@ -559,7 +559,7 @@ module.exports = {
       return {
         data,
         totals,
-        scope: { status: all ? "every request (newest first, as the Bus requests page lists them)" : "pending (waiting for a decision)", page: "Transportation > Rider List > Bus requests" },
+        scope: { status: all ? "every request (newest first, as the Bus requests page lists them)" : "pending (waiting for a decision)", page: "Transportation > Requests" },
         truncated: overCap || rows.length < shownOf,
         untrusted,
       };

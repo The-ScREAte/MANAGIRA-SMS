@@ -159,6 +159,9 @@ async function loadAccess(tenant) {
       permissions: result.permissions || [],
       classes: Array.isArray(result.classes) ? result.classes : null,
       features: result.features || {},
+      // The school's own time zone (the main app sends it when the school has one): "today" and "next Friday" are the
+      // school's, not the browser's (services/orchestrator.js).
+      schoolTimeZone: typeof result.schoolTimeZone === "string" && result.schoolTimeZone.length <= 64 ? result.schoolTimeZone : null,
     };
   } catch (error) {
     // Unknown access is no access: lookups and actions wait until it can be read.

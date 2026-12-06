@@ -485,10 +485,10 @@ Observed: Today's trip page with the two Students tabs only, as transport is off
 | Item | Icon | What it does | Shown when |
 |---|---|---|---|
 | Settings: Appearance, Your details (photo, email, phone), Notifications | none | Personal settings. | Always. |
-| Transportation workspace (managers and leads, `/transportation/manage`): Overview, Requests, Reports (New, Old, Arrivals), Buses, Drivers, Schedule, Students, Settings (Map, School location, Units) | none (text buttons only) | Runs buses, routes, drivers, riders. | Transport on and `transport_*` permissions per tab. From code. |
+| Transportation workspace (managers and leads, `/transportation/manage`; its own hub like Finance): Overview, Buses & routes (Buses, Routes, Stops, Schedule), Drivers, Students, Requests (Bus requests, Driver reports: New, Old, Arrivals), Carpools, Settings (Parents, Buses and maps, Carpools, School location, Map view) | overview, transportation, staff, students, requests, carpool, settings | Runs buses, routes, drivers, riders. | Transport on and `transport_*` permissions per tab. From code. |
 
 ## Counts for section 5
-- Main menu: 4 observed (up to 7). Dashboard: 7 controls. Trip screen: 12 controls. Transportation workspace: 8 tabs.
+- Main menu: 4 observed (up to 7). Dashboard: 7 controls. Trip screen: 12 controls. Transportation workspace: 7 menu items.
 
 ---
 

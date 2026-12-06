@@ -493,7 +493,7 @@
       showYear();
       return;
     }
-    var today = iso(new Date());
+    var today = window.ManagiraTime ? window.ManagiraTime.todayKey() : iso(new Date());
     var current = generated.findIndex(function (t) { return iso(t.end) >= today; });
     if (current < 0) current = 0;
     if (keep >= 0 && keep < generated.length) current = keep;
@@ -624,6 +624,31 @@
   // ── Website ────────────────────────────────────────────────────────────
   document.querySelectorAll('input[name="layout"]').forEach(function (input) { input.addEventListener('change', showSite); });
   drawThumbs();
+
+  // ── Time zone: it follows the country; a country with several zones lets the person pick ──
+  (function () {
+    var country = $('fsCountry'), line = $('fsTzLine'), select = $('fsTzSelect');
+    if (!country || !line || !select) return;
+    var sequence = 0;
+    country.addEventListener('change', function () {
+      var mine = ++sequence;
+      fetch('/account/time-zones.json?country=' + encodeURIComponent(country.value), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (info) {
+          if (!info || mine !== sequence) return;
+          select.innerHTML = '';
+          info.zones.forEach(function (z) {
+            var o = document.createElement('option');
+            o.value = z.zone; o.textContent = z.label; if (z.zone === info.zone) o.selected = true;
+            select.appendChild(o);
+          });
+          line.querySelector('strong').textContent = info.label;
+          if (info.single || !info.known) { line.hidden = false; select.hidden = true; select.disabled = true; select.removeAttribute('name'); }
+          else { line.hidden = true; select.hidden = false; select.disabled = false; select.name = 'timeZone'; }
+        })
+        .catch(function () { /* the server still sets the zone from the country when it saves */ });
+    });
+  })();
 
   // Nothing left to ask (a reload after the last step): straight to the end.
   if (!steps.length) { finish(); return; }

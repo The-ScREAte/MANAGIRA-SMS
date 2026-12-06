@@ -90,8 +90,13 @@ function fileProblem(file) {
 // Who may see a document: managers-only ones need a manager or supervisor.
 const visibleTo = (req) => (doc) => doc.shared_with !== "managers" || isManagerRole(req);
 
-function present(row) {
-  const today = new Date().toISOString().slice(0, 10);
+// `today`: the school's day (utils/schoolTime.js); callers that know the school pass it, otherwise the row's own
+// school is read from the cache, and the server's day is the last resort.
+function present(row, today) {
+  if (!today) {
+    try { today = require("./schoolTime").todayKey(row.organization_id || undefined); } catch (_e) { today = null; }
+  }
+  today = today || new Date().toISOString().slice(0, 10);
   const expires = row.expires_on ? (row.expires_on instanceof Date ? row.expires_on.toISOString().slice(0, 10) : String(row.expires_on).slice(0, 10)) : null;
   const soon = expires && !(expires < today) && Date.parse(`${expires}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`) <= 30 * 86400000;
   return {

@@ -19,7 +19,7 @@
     var pad = function (n) { return String(n).padStart(2, '0'); };
     var key = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(<%- JSON.stringify(typeof initialDate !== 'undefined' && initialDate ? String(initialDate) : '') %>);
-    var base = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
+    var base = m ? new Date(+m[1], +m[2] - 1, +m[3]) : (window.ManagiraTime ? window.ManagiraTime.todayDate() : new Date());
     var start = new Date(base.getFullYear(), base.getMonth(), 1);
     start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
     var end = new Date(start); end.setDate(end.getDate() + 42);

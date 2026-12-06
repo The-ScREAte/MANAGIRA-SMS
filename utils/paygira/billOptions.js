@@ -244,6 +244,11 @@ async function invoiceExtras(db, organizationId, assignment) {
   return out;
 }
 
+// A school's time zone name for SQL; UTC when it can't be read.
+const schoolZone = async (organizationId) => {
+  try { return await require("../schoolTime").zoneOf(organizationId); } catch (_e) { return "UTC"; }
+};
+
 // ---------- the daily late-fee job ----------
 // One statement per school: every share still owing on a bill that is late_fee_after_days late gets the fee
 // once (late_fee_applied_at is the guard, checked in the same statement that sets it, so two runs at once
@@ -259,13 +264,14 @@ async function applyLateFees(db, organizationId, { notify = true } = {}) {
       WHERE a.bill_id = b.bill_id AND a.organization_id = $1 AND b.organization_id = $1
         AND b.late_fee_kind IN ('amount', 'percent') AND COALESCE(b.late_fee_amount, 0) > 0
         AND b.bill_type IN ('one_time', 'installment') AND COALESCE(b.status, 'active') = 'active'
-        AND b.due_date IS NOT NULL AND b.due_date + COALESCE(b.late_fee_after_days, 7) < CURRENT_DATE
+        AND b.due_date IS NOT NULL AND b.due_date + COALESCE(b.late_fee_after_days, 7) < (NOW() AT TIME ZONE $2)::date
         AND a.late_fee_applied_at IS NULL AND a.late_fee_applied = 0
         AND a.status IN ('pending', 'overdue', 'partial')
         AND a.amount - a.amount_paid > 0.004
         AND (CASE WHEN b.late_fee_kind = 'percent' THEN ROUND(a.amount * b.late_fee_amount / 100, 2) ELSE ROUND(b.late_fee_amount, 2) END) > 0
     RETURNING a.assignment_id, a.student_id, a.bill_id, a.late_fee_applied`,
-    [organizationId]
+    // "Late" is counted in the school's own days (utils/schoolTime.js), not the database's (UTC).
+    [organizationId, await schoolZone(organizationId)]
   );
   if (rows.length && notify) await tellFamilies(db, organizationId, rows).catch((error) => console.error("[Late fees] notice:", error.message));
   return { applied: rows.length, rows };
@@ -296,7 +302,7 @@ async function runLateFees(db) {
   const { rows } = await db.query(
     `SELECT DISTINCT b.organization_id FROM finance_bills b
       WHERE b.late_fee_kind IN ('amount', 'percent') AND COALESCE(b.late_fee_amount, 0) > 0 AND COALESCE(b.status, 'active') = 'active'
-        AND b.due_date IS NOT NULL AND b.due_date + COALESCE(b.late_fee_after_days, 7) < CURRENT_DATE`
+        AND b.due_date IS NOT NULL AND b.due_date + COALESCE(b.late_fee_after_days, 7) < CURRENT_DATE + 1`
   ).catch(() => ({ rows: [] }));
   let applied = 0, schools = 0;
   for (const r of rows) {

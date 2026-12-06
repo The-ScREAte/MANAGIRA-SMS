@@ -359,7 +359,12 @@ async function getDynamicBirthdayItems(db, context) {
   if (roleContext.isDriver) return [];
   const marks = await loadBirthdayMarks(db, context);
   // "Today" where the school is, not in UTC (evenings would show tomorrow's birthdays).
-  const today = new Date(`${dateKeyIn(context.timeZone || timeZoneOf(null))}T00:00:00Z`);
+  // (the request's zone is the school's; a job with only a school id uses the school's own zone, utils/schoolTime.js)
+  let zone = context.timeZone;
+  if (!zone && orgId) {
+    try { const st = require('./schoolTime'); await st.entryFor(orgId, db); zone = st.zoneNow(orgId); } catch (_e) { zone = null; }
+  }
+  const today = new Date(`${dateKeyIn(zone || timeZoneOf(null))}T00:00:00Z`);
   const [studentsResult, staffResult, guardianResult] = await Promise.all([
     db.query(
       `SELECT s.student_id, s.first_name, s.last_name, s.date_of_birth, s.class_id, c.class_name

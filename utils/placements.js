@@ -35,7 +35,14 @@ function reasonOf(label, fallback = "Other") {
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const todayIso = () => {
+// Today in the school's own time zone when the school is given (utils/schoolTime.js, kept a minute; call
+// primeToday(organizationId) first where nothing on the request has), otherwise the server's day as before.
+const primeToday = async (organizationId) => {
+  if (!organizationId) return;
+  try { await require("./schoolTime").entryFor(organizationId); } catch (_e) { /* the server's day */ }
+};
+const todayIso = (organizationId) => {
+  if (organizationId) { try { return require("./schoolTime").todayKey(organizationId); } catch (_e) { /* the server's day below */ } }
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
@@ -98,7 +105,8 @@ async function reconcile(db, options = {}) {
          FROM terms WHERE term_id = $1 AND organization_id = $2`, [termId, organizationId]);
     if (!term) return none;
     // 'today' means today only inside the term; a term that is over or hasn't begun starts on its first day.
-    const now = todayIso();
+    await primeToday(organizationId);
+    const now = todayIso(organizationId);
     const day = baselineOnly || start === "termStart" || (!ISO.test(String(start)) && term.e && now > term.e)
       ? (term.s || now)
       : clampDate(ISO.test(String(start)) ? start : now, term.s, term.e);
@@ -189,7 +197,8 @@ async function leave(db, { organizationId, studentIds, date = null, note = null,
   if (!organizationId || !ids || !ids.length) return { closed: [] };
   return safely(db, async () => {
     if (!(await ready(db))) return { closed: [], skipped: true };
-    const on = ISO.test(String(date)) ? date : todayIso();
+    await primeToday(organizationId);
+    const on = ISO.test(String(date)) ? date : todayIso(organizationId);
     const { rows: terms } = await db.query(
       `SELECT term_id FROM terms WHERE organization_id = $1 AND (start_date IS NULL OR start_date <= $2::date) AND (end_date IS NULL OR end_date >= $2::date)`,
       [organizationId, on]);
@@ -213,7 +222,8 @@ async function readmit(db, { organizationId, studentIds, date = null, changedBy 
   if (!organizationId || !ids || !ids.length) return { reopened: 0 };
   return safely(db, async () => {
     if (!(await ready(db))) return { reopened: 0, skipped: true };
-    const on = ISO.test(String(date)) ? date : todayIso();
+    await primeToday(organizationId);
+    const on = ISO.test(String(date)) ? date : todayIso(organizationId);
     const { rows: terms } = await db.query(
       `SELECT term_id FROM terms WHERE organization_id = $1 AND (start_date IS NULL OR start_date <= $2::date) AND (end_date IS NULL OR end_date >= $2::date)`,
       [organizationId, on]);
@@ -313,8 +323,8 @@ async function historyForPage(db, organizationId, studentId, termId) {
 
 // What the move dialog and the routes read from a request: an effective date inside the current term
 // and a reason from the short list. With the feature off, `today` and "Moved class" are used.
-function moveChoice(body, term, { on = true } = {}) {
-  const today = todayIso();
+function moveChoice(body, term, { on = true, organizationId = null } = {}) {
+  const today = todayIso(organizationId);
   const base = { start: today, reason: "Moved class", note: null };
   if (!on) return base;
   const asked = String((body && (body.effectiveDate || body.effective_date)) || "").trim();
@@ -329,7 +339,8 @@ function moveChoice(body, term, { on = true } = {}) {
 async function moveOptions(db, req, organizationId) {
   const on = require("./shards/features").isOn("class_placements", { organizationId: Number(organizationId) });
   const term = on ? await require("./enrollmentKeeper").currentTerm(db, organizationId).catch(() => null) : null;
-  const choice = moveChoice(req.body, term, { on });
+  await primeToday(organizationId);
+  const choice = moveChoice(req.body, term, { on, organizationId });
   const user = req.session && (req.session.user || {});
   return { ...choice, changedBy: Number(user.user_id || req.session.userId) || null, source: "class change" };
 }
@@ -340,7 +351,8 @@ async function moveInfo(db, organizationId) {
   if (!on) return { on: false };
   const term = await require("./enrollmentKeeper").currentTerm(db, organizationId);
   if (!term) return { on: false };
-  return { on: true, start: term.s, end: term.e, today: clampDate(todayIso(), term.s, term.e), reasons: MOVE_REASONS };
+  await primeToday(organizationId);
+  return { on: true, start: term.s, end: term.e, today: clampDate(todayIso(organizationId), term.s, term.e), reasons: MOVE_REASONS };
 }
 
 module.exports = { moveOptions, moveInfo, historyForPage, REASONS, MOVE_REASONS, reasonOf, reconcile, leave, readmit, placementsFor, forget, moveChoice, clampDate, addDays, todayIso, ready };

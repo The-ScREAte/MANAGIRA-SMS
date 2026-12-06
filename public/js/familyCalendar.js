@@ -29,6 +29,8 @@
   }
   function pad(n) { return n < 10 ? '0' + n : String(n); }
   function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  // "Today" is the school's day (public/js/managiraTime.js), not the phone's.
+  function todayK() { return window.ManagiraTime ? window.ManagiraTime.todayKey() : key(new Date()); }
   function clock(value) { return value ? new Date('2000-01-01T' + value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''; }
 
   function mount(root) {
@@ -91,7 +93,7 @@
       var counts = {};
       all.filter(function (item) { return !child || (item.studentIds || []).indexOf(child) >= 0; }).forEach(function (item) { counts[layerOf(item)] = (counts[layerOf(item)] || 0) + 1; });
       root.querySelectorAll('[data-cal-count]').forEach(function (n) { n.textContent = counts[n.getAttribute('data-cal-count')] || ''; });
-      var today = key(new Date());
+      var today = todayK();
       var next = visible().filter(function (item) { return (D && D.has(item) ? dayOfItem(item) : (item.endDate || item.date)) >= today; })
         .sort(function (a, b) { return (dayOfItem(a) + (a.startTime || '')).localeCompare(dayOfItem(b) + (b.startTime || '')); }).slice(0, 6);
       var list = root.querySelector('[data-cal-upcoming]');
@@ -144,6 +146,8 @@
       height: fitHeight(),
       firstDay: 1,
       nowIndicator: true,
+      // The school's clock and day for the Today highlight and the now line (public/js/managiraTime.js): wall-clock of the school as a local Date.
+      now: function () { var T = window.ManagiraTime; if (!T) return new Date(); var p = T.parts(); return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); },
       dayMaxEvents: isPhone ? 2 : true,
       moreLinkContent: function (a) { return isPhone ? '+' + a.num : '+' + a.num + ' more'; },
       dayHeaderFormat: isPhone ? { weekday: 'narrow' } : undefined,
@@ -153,7 +157,7 @@
       datesSet: function (info) {
         hidePeek();
         if (!isPhone) return;
-        var tk = key(new Date());
+        var tk = todayK();
         var cur = key(info.view.currentStart);
         selectedDay = info.view.type === 'dayGridMonth' ? (tk.slice(0, 7) === cur.slice(0, 7) ? tk : cur) : null;
         renderDay();

@@ -36,9 +36,9 @@ async function load(ctx) {
     `SELECT t.term_id, t.term_name, t.school_year_id, t.current, sy.year_label
        FROM terms t LEFT JOIN school_years sy ON sy.id = t.school_year_id
       WHERE t.organization_id = $1
-        AND t.start_date <= COALESCE((SELECT start_date FROM terms WHERE organization_id = $1 AND current LIMIT 1), CURRENT_DATE)
+        AND t.start_date <= COALESCE((SELECT start_date FROM terms WHERE organization_id = $1 AND current LIMIT 1), (NOW() AT TIME ZONE $2)::date)
       ORDER BY t.start_date DESC, t.term_id DESC LIMIT 3`,
-    [org]
+    [org, await require("../../schoolTime").zoneOf(org).catch(() => "UTC")]
   )).rows;
   const termLabel = (t) => [t.term_name, t.year_label].filter(Boolean).join(" ");
   const periodOptions = recent.map((t, i) => ({
@@ -72,11 +72,12 @@ async function load(ctx) {
   const [assignR, parentsR, legacyR, billsR] = await Promise.all([
     db.query(
       `SELECT a.student_id, a.bill_id, a.amount, a.amount_paid, a.late_fee_applied, a.status, b.bill_type,
-              b.due_date::text AS due, (CURRENT_DATE - b.due_date::date) AS days
+              b.due_date::text AS due, ((NOW() AT TIME ZONE $${periodParams.length + 1})::date - b.due_date::date) AS days
          FROM finance_bill_assignments a JOIN finance_bills b ON b.bill_id = a.bill_id
         WHERE a.organization_id = $1 AND a.student_id = ANY($2::int[]) AND a.status <> 'cancelled'
           AND COALESCE(b.status, 'active') <> 'cancelled'${yearSql}${termSql}`,
-      periodParams
+      // "Days late" is counted in the school's own days (utils/schoolTime.js), not the database's (UTC).
+      [...periodParams, await require("../../schoolTime").zoneOf(org).catch(() => "UTC")]
     ).catch(() => ({ rows: [] })),
     db.query(
       `SELECT gs.student_id,

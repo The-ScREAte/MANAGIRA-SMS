@@ -389,7 +389,7 @@ main { padding: 0 !important; max-width: none !important; }
           <h3><%= doc.title %></h3>
           <div class="doc-card-meta">
             <div>By <%= doc.created_by_name %></div>
-            <div>Updated <%= new Date(doc.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %></div>
+            <div>Updated <%= (locals.schoolTime ? schoolTime.formatDate(doc.updated_at, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : new Date(doc.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })) %></div>
           </div>
         </div>
       <% }); %>

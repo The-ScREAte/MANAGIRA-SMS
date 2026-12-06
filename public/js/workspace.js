@@ -410,7 +410,7 @@
     form.ev_visibility.innerHTML = editingPersonal ? personalVis : (editingSchool ? schoolVis : (canPublish ? schoolVis + personalVis : personalVis));
     form.an_visibility.innerHTML = schoolVis;
 
-    const start = opts.start || new Date();
+    const start = opts.start || (window.ManagiraTime ? window.ManagiraTime.wall() : new Date());
     const end = opts.end || null;
     const allDay = opts.allDay !== false;
     form.ev_date.value = dateKey(start);

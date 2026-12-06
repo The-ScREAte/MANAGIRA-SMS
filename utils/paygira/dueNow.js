@@ -8,8 +8,15 @@
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const dayKey = (v) => String(v || "").slice(0, 10);
 
-// Today as a school day key (YYYY-MM-DD). Due dates are plain days, so the server's day is used.
-function today() { return new Date().toISOString().slice(0, 10); }
+// Today as a school day key (YYYY-MM-DD). Due dates are plain days, so "today" is the school's day:
+// pass the school's zone (or id) to get it; with nothing it is the server's (UTC) day, as before.
+// Callers that have a request pass localDate.todayKeyFor(req) as `day` instead.
+function today(zone) {
+  if (zone) {
+    try { return require("../schoolTime").todayKey(zone); } catch (_e) { /* the server's day below */ }
+  }
+  return new Date().toISOString().slice(0, 10);
+}
 
 // What this assignment owes on or before `day`. `a` is an assignment row as the parent's and staff pages
 // read them: amount (per date for a repeating bill), amount_paid, late_fee_applied, bill_type, due_date,

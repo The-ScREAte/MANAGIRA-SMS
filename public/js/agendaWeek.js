@@ -33,7 +33,13 @@
   function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parse(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function addDays(k, n) { var d = parse(k); d.setDate(d.getDate() + n); return key(d); }
-  function mondayOf(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return key(x); }
+  // School time (public/js/managiraTime.js): "today" and the day or clock time of a moment are the school's, not the phone's.
+  var MT = window.ManagiraTime || null;
+  function todayK() { return MT ? MT.todayKey() : key(new Date()); }
+  function momentKey(v) { return MT ? (MT.dayKey(v) || key(new Date(v))) : key(new Date(v)); }
+  function momentClock(v) { return MT ? MT.formatTime(v, { hour: 'numeric', minute: '2-digit' }) : new Date(v).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+  function momentHm(v) { if (MT) { var p = MT.parts(v); return p.timeKey; } return new Date(v).toTimeString().slice(0, 5); }
+  function mondayOf(d) { if (typeof d === 'string') d = parse(d); var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return key(x); }
   function read(k) { try { return window.localStorage.getItem(k); } catch (_e) { return null; } }
   function write(k, v) { try { window.localStorage.setItem(k, v); } catch (_e) { /* the choice just isn't kept */ } }
   function el(tag, cls, text) {
@@ -99,7 +105,7 @@
     // Each day lists the planning first, then a compact Schedule (the class timetable's periods). Schedule is on until someone unticks it.
     var hidden = new Set();
     try { var kept = read(KEY_HIDDEN); if (kept !== null) hidden = new Set(JSON.parse(kept || '[]')); } catch (_e) { hidden = new Set(); }
-    var state = { week: mondayOf(new Date()), windows: [], inflight: {}, items: [], meta: {}, canTick: false, shared: true };
+    var state = { week: mondayOf(todayK()), windows: [], inflight: {}, items: [], meta: {}, canTick: false, shared: true };
     var dueOnly = false;   // the header's Due soon chip: only what has a deadline
     var studentSel = Number(options.initialStudent) || 0;   // a parent with several children: 0 is all of them
     var hiddenSubjects = new Set();
@@ -199,7 +205,7 @@
     addMenu.hidden = true;
     addMenu.setAttribute('role', 'menu');
     addWrap.appendChild(addBtn); addWrap.appendChild(addMenu);
-    function addDay() { var t = key(new Date()); return t >= state.week && t <= addDays(state.week, 6) ? t : state.week; }
+    function addDay() { var t = todayK(); return t >= state.week && t <= addDays(state.week, 6) ? t : state.week; }
     function closeAddMenu() { addMenu.hidden = true; addBtn.setAttribute('aria-expanded', 'false'); }
     function paintAddMenu() {
       var can = Boolean(options.canAdd && options.canAdd() && options.addItems && options.addItems.length);
@@ -279,8 +285,8 @@
       return true;
     }
     // A test belongs to the day it closes in the viewer's own time (so does anything else due at a moment).
-    function startOf(it) { return D && D.has(it) ? D.dayOf(it) : (it.closes ? key(new Date(it.closes)) : it.date); }
-    function endOf(it) { return D && D.has(it) ? D.dayOf(it) : (it.closes ? key(new Date(it.closes)) : (it.endDate || it.date)); }
+    function startOf(it) { return D && D.has(it) ? D.dayOf(it) : (it.closes ? momentKey(it.closes) : it.date); }
+    function endOf(it) { return D && D.has(it) ? D.dayOf(it) : (it.closes ? momentKey(it.closes) : (it.endDate || it.date)); }
     function itemsOn(dayKey) {
       return state.items.filter(function (it) { return visible(it) && startOf(it) <= dayKey && endOf(it) >= dayKey; })
         .sort(function (a, b) {
@@ -293,15 +299,15 @@
           if (da !== db) return da ? -1 : 1;
           if (da && db) { var oa = D.order(a); var ob = D.order(b); if (oa !== ob) return oa - ob; }
           if (ra !== rb) return ra - rb;
-          var ta = a.startTime || (a.closes ? new Date(a.closes).toTimeString().slice(0, 5) : '');
-          var tb = b.startTime || (b.closes ? new Date(b.closes).toTimeString().slice(0, 5) : '');
+          var ta = a.startTime || (a.closes ? momentHm(a.closes) : '');
+          var tb = b.startTime || (b.closes ? momentHm(b.closes) : '');
           return ta < tb ? -1 : ta > tb ? 1 : String(a.title).localeCompare(String(b.title));
         });
     }
     function timeOf(it) {
       if (D && D.has(it)) return '';   // the Due marker already says when
       if (it.startTime) return clock(it.startTime) + (it.endTime ? ' – ' + clock(it.endTime) : '');
-      if (it.closes) return 'Closes ' + new Date(it.closes).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      if (it.closes) return 'Closes ' + momentClock(it.closes);
       return '';
     }
 
@@ -490,7 +496,7 @@
       var b = parse(last);
       var sameMonth = a.getMonth() === b.getMonth();
       range.textContent = a.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' – ' + (sameMonth ? b.getDate() : b.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + ', ' + b.getFullYear();
-      var todayKey = key(new Date());
+      var todayKey = todayK();
       var shown = 0;
       for (var i = 0; i < 7; i++) {
         var dk = addDays(state.week, i);
@@ -620,7 +626,7 @@
 
     prev.addEventListener('click', function () { go(addDays(state.week, -7)); });
     next.addEventListener('click', function () { go(addDays(state.week, 7)); });
-    today.addEventListener('click', function () { go(mondayOf(new Date())); });
+    today.addEventListener('click', function () { go(mondayOf(todayK())); });
     dueChip.addEventListener('click', function () { dueOnly = !dueOnly; render(); });
     filterBtn.addEventListener('click', function () {
       if (pop.hidden) buildFilter();

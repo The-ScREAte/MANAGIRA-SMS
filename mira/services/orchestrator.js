@@ -822,6 +822,9 @@ async function runTurn({ tenant, chatId, userText, sse, classScope, images, skil
   const toolImages = imagesForTools(chat.id, images);
 
   const [access, userMessage] = await Promise.all([accessPromise, savingUser]);
+  // The school's day, not the browser's: a school's own time zone (from the main app) wins; the person's own
+  // browser zone only stands in for a school that has none yet.
+  if (access && validZone(access.schoolTimeZone)) timeZone = access.schoolTimeZone;
   sse.send("chat", { chatId: chat.id, title: chat.title, pinned: chat.pinned, userMessageCreatedAt: userMessage.createdAt });
   // Steps: Mira understands and plans the message first, shows each step
   // as it works, and the answer appears only once it has been checked.

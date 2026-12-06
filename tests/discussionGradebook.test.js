@@ -345,17 +345,175 @@ maybe("the pop-up's data is one student's, scoped to the subjects a teacher teac
   assert.match(sql, /await roster\(db, d\.organization_id, d\.discussion_id, link, sid\)/);
 });
 
+// ── Every score that comes in is Ready to post until the teacher posts it ───────────────────────
+const commonController = () => require("../controllers/commonController").commonController || require("../controllers/commonController");
+const stateOf = async (aid, sid) => approval.cellState((await pool.query("SELECT * FROM assessment_results WHERE assessment_id = $1 AND student_id = $2", [aid, sid])).rows[0]);
+const waitingCount = async (aid) => (await pool.query("SELECT COUNT(*)::int AS n FROM assessment_results WHERE assessment_id = $1 AND pending_since IS NOT NULL", [aid])).rows[0].n;
+// The real handler the gradebook's Save button calls, with a stand-in request and answer.
+async function saveInGradebook(aid, subjectId, scores, suggested) {
+  const term = (await pool.query("SELECT term_id FROM terms WHERE organization_id = $1 LIMIT 1", [A.org])).rows[0].term_id;
+  const reply = { code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+  const req = { query: { subjectId: String(subjectId), classId: String(A.classA), termId: String(term) }, body: { scores, suggested }, session: { organizationId: A.org, userId: A.teacher, user: { user_id: A.teacher }, userRole: "Teacher", accountType: "Teacher" }, ip: "127.0.0.1", flash() {} };
+  await commonController().saveAllScores(req, reply, pool);
+  return reply;
+}
+
+maybe("a typed score saved in the gradebook is Ready to post; editing a posted one waits again; posting makes it posted", async () => {
+  if (!approval.flowOn(A.org)) return;
+  const id = await make({ parentsJoin: false }, { ...GRADED, subjectId: A.english });
+  const link = await grading.linkOf(pool, A.org, id);
+  const aid = Number(link.assessment_id);
+  const sent = await saveInGradebook(aid, A.english, { [A.s.ann]: { [aid]: "7" } });
+  assert.ok(sent.body && sent.body.success !== false, JSON.stringify(sent.body));
+  assert.equal(await stateOf(aid, A.s.ann), "waiting", "typed and saved: the amber dot");
+  assert.equal(await waitingCount(aid), 1, "the ✓ and the legend count the same");
+  await grading.approveAll(pool, staffReq(A, A.teacher), id);
+  assert.equal(await stateOf(aid, A.s.ann), "posted");
+  // The same value saved again changes nothing; a different value waits again, and the posted one is kept for families.
+  await saveInGradebook(aid, A.english, { [A.s.ann]: { [aid]: "7" } });
+  assert.equal(await stateOf(aid, A.s.ann), "posted");
+  await saveInGradebook(aid, A.english, { [A.s.ann]: { [aid]: "9" } });
+  assert.equal(await stateOf(aid, A.s.ann), "waiting");
+  const row = (await pool.query("SELECT score, posted_score FROM assessment_results WHERE assessment_id = $1 AND student_id = $2", [aid, A.s.ann])).rows[0];
+  assert.deepEqual([Number(row.score), Number(row.posted_score)], [9, 7], "families keep seeing the posted 7 until 9 is posted");
+});
+
+maybe("Use suggested score, then Save, is the same as typing it; a saved discussion grade from the marking screen waits too", async () => {
+  if (!approval.flowOn(A.org)) return;
+  const id = await make({ parentsJoin: false }, { ...GRADED, subjectId: A.english });
+  const link = await grading.linkOf(pool, A.org, id);
+  const aid = Number(link.assessment_id);
+  await post(await asStudent(A.s.ann, id), "ann original");
+  const suggestion = (await grading.gradebookView(pool, A.org, [aid], ids())).suggestions.get(aid).get(A.s.ann).value;
+  await saveInGradebook(aid, A.english, { [A.s.ann]: { [aid]: String(suggestion) } });
+  assert.equal(await stateOf(aid, A.s.ann), "waiting");
+  const req = staffReq(A, A.teacher);
+  const data = await grading.marking(pool, req, id);
+  await grading.saveGrade(pool, req, id, { studentId: A.s.ben, score: 6, quality: 0, comment: "", version: data.students.find((x) => x.id === A.s.ben).version });
+  assert.equal(await stateOf(aid, A.s.ben), "waiting", "a grade saved from the marking screen");
+  assert.equal(await waitingCount(aid), 2);
+  const approved = await grading.approveAll(pool, req, id);
+  assert.equal(approved.approved, 2);
+  assert.equal(await waitingCount(aid), 0);
+});
+
+maybe("an online-test result waits for approval (its own blue dot) and a Google Classroom pull waits as Ready to post", async () => {
+  if (!approval.flowOn(A.org)) return;
+  const ordinary = (await pool.query("INSERT INTO assessments (title, weight, max_score, category, subject_id, class_id, organization_id, term_id) SELECT 'ZB online', 1, 20, 'Class Assessment', $1, $2, $3, term_id FROM terms WHERE organization_id = $3 LIMIT 1 RETURNING assessment_id", [A.english, A.classA, A.org])).rows[0].assessment_id;
+  const online = await pool.query(
+    "INSERT INTO assessment_results (student_id, assessment_id, score, subject_id, term_id, organization_id, class_id, category, pending_since, pending_source) SELECT $1, $2, 15, $3, term_id, $4, $5, 'Class Assessment', NOW(), 'online' FROM terms WHERE organization_id = $4 LIMIT 1 RETURNING *",
+    [A.s.ann, ordinary, A.english, A.org, A.classA]);
+  assert.equal(approval.cellState(online.rows[0]), "new", "an online result isn't Posted");
+  assert.equal(approval.cellState({ score: "12", pending_since: new Date(), pending_source: "google" }), "waiting", "a Google pull waits like a typed score");
+  // The Google pull's own statement sets pending_since for new and changed cells (read from the code that runs it).
+  const google = read("utils/googleClassroomSync.js");
+  assert.match(google, /pending_since = COALESCE\(assessment_results\.pending_since, NOW\(\)\)/);
+  assert.match(google, /NOW\(\), 'google'/);
+  // The gradebook's own save and the online-test placement do the same in the code that runs them.
+  const controller = read("controllers/commonController.js");
+  assert.match(controller, /pending_since = CASE WHEN \$\{stillWaiting\} THEN COALESCE\(assessment_results\.pending_since, NOW\(\)\) END/);
+  assert.match(controller, /VALUES \(\$1, \$2, \$3, \$4, \$5, \$6, \$7, \$8, \$9, NOW\(\), 'online'\)/);
+});
+
+test("only posted cells are Posted: the legend counts the cells by the same state, and the hint line is gone", () => {
+  const tools = read("views/partials/gradebookTools.ejs");
+  assert.doesNotMatch(tools, /gb-legend__hint|Press <b>✓<\/b>|grades? (is|are) ready/, "the legend holds only its items");
+  const view = read("views/common/assessment.ejs");
+  assert.doesNotMatch(view, /Press <b>✓<\/b> Post to send/);
+  assert.match(view, /Post grades to families/, "the ✓ keeps its meaning in the tooltip");
+  assert.match(view, /aria-label="<%= `Post grades to families: /);
+  const js = read("public/js/gradebookFlow.js");
+  assert.match(js, /counts\[st\] = \(counts\[st\] \|\| 0\) \+ 1/, "legend counts are of the cells' own state");
+  assert.doesNotMatch(js, /gb-legend__hint/);
+});
+
+maybe("the top Save also saves the suggested scores as grades that wait to be posted, never over a saved grade", async () => {
+  if (!approval.flowOn(A.org)) return;
+  const id = await make({ parentsJoin: false }, { ...GRADED, subjectId: A.english });
+  const link = await grading.linkOf(pool, A.org, id);
+  const aid = Number(link.assessment_id);
+  const t = await post(await asStaff(id), "opening");
+  await post(await asStudent(A.s.ann, id), "ann original");                       // suggestion 5
+  await post(await asStudent(A.s.ben, id), "ben original");
+  await post(await asStudent(A.s.ben, id), "ben reply", { replyTo: t.postId });     // suggestion 7.5
+  await post(await asStudent(A.s.cara, id), "cara original");                     // will already have a saved grade
+  grading.forgetView(A.org);
+  await saveInGradebook(aid, A.english, { [A.s.cara]: { [aid]: "3" } });
+  assert.equal(await stateOf(aid, A.s.cara), "waiting");
+  await grading.approveAll(pool, staffReq(A, A.teacher), id);
+  assert.equal(await stateOf(aid, A.s.cara), "posted");
+  // The page flags every italic cell (and one it shouldn't: a student with no posts, and one who has a posted grade).
+  const flags = { [A.s.ann]: { [aid]: true }, [A.s.ben]: { [aid]: true }, [A.s.cara]: { [aid]: true }, [A.s.dan]: { [aid]: true } };
+  const reply = await saveInGradebook(aid, A.english, {}, flags);
+  assert.equal(reply.body.success, true, JSON.stringify(reply.body));
+  assert.equal(reply.body.suggestedSavedCount, 2, "Ann and Ben only");
+  assert.match(reply.body.message, /Saved 2 grades\. 2 from discussions are ready to post\./);
+  const score = async (sid) => { const r = (await pool.query("SELECT score FROM assessment_results WHERE assessment_id = $1 AND student_id = $2", [aid, sid])).rows[0]; return r ? Number(r.score) : null; };
+  assert.equal(await score(A.s.ann), 5);
+  assert.equal(await score(A.s.ben), 7.5);
+  assert.equal(await stateOf(aid, A.s.ann), "waiting", "ready to post, not posted");
+  assert.equal(await stateOf(aid, A.s.ben), "waiting");
+  assert.equal(await score(A.s.cara), 3, "a saved grade is never overwritten by a suggestion");
+  assert.equal(await stateOf(aid, A.s.cara), "posted", "and a posted cell is untouched");
+  assert.equal(await score(A.s.dan), null, "a student with no posts stays empty");
+  // Saving again with the same flags changes nothing (the cells now hold grades).
+  const again = await saveInGradebook(aid, A.english, {}, flags);
+  assert.equal(again.body.suggestedSavedCount, 0);
+  assert.equal(await waitingCount(aid), 2, "the ✓ and the legend agree");
+  const view = await grading.gradebookView(pool, A.org, [aid], ids(), { fresh: true });
+  void view;
+});
+
+maybe("a typed score beats a suggestion; a locked assessment or a made-up value saves nothing; other assessments ignore the flags", async () => {
+  if (!approval.flowOn(A.org)) return;
+  const id = await make({ parentsJoin: false }, { ...GRADED, subjectId: A.english });
+  const link = await grading.linkOf(pool, A.org, id);
+  const aid = Number(link.assessment_id);
+  await post(await asStudent(A.s.ann, id), "ann original");
+  await post(await asStudent(A.s.ben, id), "ben original");
+  const typed = await saveInGradebook(aid, A.english, { [A.s.ann]: { [aid]: "8" } }, { [A.s.ann]: { [aid]: true }, [A.s.ben]: { [aid]: "99" } });
+  assert.equal((await pool.query("SELECT score FROM assessment_results WHERE assessment_id = $1 AND student_id = $2", [aid, A.s.ann])).rows[0].score, "8.00", "what the teacher typed wins");
+  assert.equal(typed.body.suggestedSavedCount, 0);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM assessment_results WHERE assessment_id = $1 AND student_id = $2", [aid, A.s.ben])).rows[0].n, 0, "only `true` flags count; the page can't name a score");
+  await pool.query("UPDATE assessments SET is_locked = TRUE WHERE assessment_id = $1", [link.assessment_id]);
+  const locked = await saveInGradebook(aid, A.english, {}, { [A.s.ben]: { [aid]: true } });
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM assessment_results WHERE assessment_id = $1 AND student_id = $2", [aid, A.s.ben])).rows[0].n, 0, "a locked assessment saves nothing");
+  assert.ok(locked.code === 200 || locked.body);
+  await pool.query("UPDATE assessments SET is_locked = FALSE WHERE assessment_id = $1", [link.assessment_id]);
+  const ordinary = (await pool.query("INSERT INTO assessments (title, weight, max_score, category, subject_id, class_id, organization_id, term_id) SELECT 'ZB plain', 1, 20, 'Class Assessment', $1, $2, $3, term_id FROM terms WHERE organization_id = $3 LIMIT 1 RETURNING assessment_id", [A.english, A.classA, A.org])).rows[0].assessment_id;
+  await saveInGradebook(ordinary, A.english, {}, { [A.s.ben]: { [ordinary]: true } });
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM assessment_results WHERE assessment_id = $1", [ordinary])).rows[0].n, 0, "not a discussion: nothing to suggest");
+  assert.equal(grading.parseSuggestedFlags({ "1": { "2": true, "x": true, "3": "yes" }, "-4": { "5": true }, "a": 1 }).size, 1);
+});
+
+test("the cell shows a plain count (no icon, no pencil, no spinner), the legend sample is a hollow dot, and Save says how many suggestions it will save", () => {
+  const view = read("views/common/assessment.ejs");
+  assert.match(view, /class="gb-msg <%= !_gbN \? 'gb-msg--none' : \(_gbSaved \? 'gb-msg--saved' : 'gb-msg--has'\) %>"/);
+  assert.match(view, /<svg class="gb-msg__ico"[^\n]*<span class="gb-msg__num"><%= _gbN > 99 \? '99\+' : _gbN %><\/span><\/button>/, "a discussion icon with the number");
+  assert.match(view, /suggestedCells/);
+  assert.match(view, /body: JSON\.stringify\(\{ scores: scoresData, suggested: suggestedCells \}\)/);
+  const tools = read("views/partials/gradebookTools.ejs");
+  assert.doesNotMatch(tools, /gb-legend__msg/);
+  const js = read("public/js/gradebookFlow.js");
+  assert.doesNotMatch(js, /\bgb-unlock\b|PENCIL/, "no pencil beside posted cells");
+  assert.doesNotMatch(js, /\+ ' suggested'/, "Save carries no suggested count");
+  const css = read("public/css/gradebookFlow.css");
+  assert.match(css, /inner-spin-button/);
+  assert.match(css, /td\.gb-cell input\[type="number"\] \{ -moz-appearance: textfield/);
+  assert.doesNotMatch(css, /button\.gb-unlock/);
+});
+
 // ── What the page says ─────────────────────────────────────────────────────────────────────────
 test("the gradebook page: tag, Open grading, dots that open the marking screen, a placeholder never a value, a legend of toggles", () => {
   const view = read("views/common/assessment.ejs");
-  for (const needle of ["gb-disc-state", "Open grading", "data-gb-open", "data-gb-popup", "gb-msg--has", "gb-msg--none", "gb-suggested", "Suggested from posts and replies. Not saved yet", "data-gb-state", "gb-th__row"]) assert.ok(view.includes(needle), needle);
+  for (const needle of ["Open grading", "data-gb-open", "data-gb-popup", "gb-msg--has", "gb-msg--none", "gb-msg--saved", "gb-suggested", "Suggested from posts and replies. Not saved yet", "data-gb-state", "gb-th__controls", "gb-th__post", "gb-th__out"]) assert.ok(view.includes(needle), needle);
   assert.match(view, /placeholder="<%= Math\.round\(_gbSug\.value \* 100\) \/ 100 %>"/, "the suggestion is a placeholder");
   assert.doesNotMatch(view, /value="<%= _gbSug/, "never the input's value");
   const tools = read("views/partials/gradebookTools.ejs");
-  for (const state of ["posted", "waiting", "new", "suggested"]) assert.match(tools, new RegExp(`data-gb-legend="${state}" aria-pressed="false"`));
+  for (const state of ["posted", "waiting", "new"]) assert.match(tools, new RegExp(`data-gb-legend="${state}" aria-pressed="false"`));
+  assert.doesNotMatch(tools, /data-gb-legend="suggested"|gb-legend__n/, "no suggested item and no counts in the legend");
   assert.match(tools, /gb-legend-clear/);
-  assert.match(tools, /Press <b>✓<\/b> Post to send new grades to families/);
-  const js = read("public/js/gradebookFlow.js");
+    const js = read("public/js/gradebookFlow.js");
   assert.match(js, /aria-pressed/);
   assert.match(js, /\?embed=workspace/);
   assert.match(js, /grading\/student\//, "the pop-up loads one student on click");

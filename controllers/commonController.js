@@ -2372,11 +2372,21 @@ function getStaffBirthdayWish(seedValue) {
   return wishes[Math.abs(seed) % wishes.length];
 }
 
+// A moment standing for the school's "today" in the birthday helpers (they read the UTC day of
+// their reference date): noon UTC of the school's calendar day, so a birthday is "today" on the
+// school's own day, not the server's.
+function schoolReferenceDate(source) {
+  try {
+    const key = require("../utils/schoolTime").todayKey(source);
+    return new Date(`${key}T12:00:00Z`);
+  } catch (_e) { return new Date(); }
+}
+
 function buildUpcomingBirthdayCards(students = [], windowDays = 0, options = {}) {
-  const { includeWeekendCarryover = false } = options;
+  const { includeWeekendCarryover = false, referenceDate = null } = options;
   return students
     .map((student) => {
-      const info = getUpcomingBirthdayInfo(student.date_of_birth, new Date(), { includeWeekendCarryover });
+      const info = getUpcomingBirthdayInfo(student.date_of_birth, referenceDate || new Date(), { includeWeekendCarryover });
       if (!info || info.daysUntil > windowDays) return null;
       const name = typeof formatDisplayName === 'function'
         ? formatDisplayName(student)
@@ -4116,7 +4126,7 @@ const commonController = {
               currentTerm.end_date
             );
             const dayMap = buildCalendarDayMap(attendanceCalendarDays);
-            const todayKey = toDateKey(new Date());
+            const todayKey = require("../utils/localDate").todayKeyFor(req);
             const matchedDay = dayMap.get(todayKey);
 
             let label = "School Day";
@@ -4322,8 +4332,8 @@ const commonController = {
         const held = res.locals.userPermissions || [];
         const role = String(req.session.userRole || req.session.accountType || "").trim().toLowerCase();
         const seesAll = ["organization", "admin", "mini admin", "manager", "supervisor", "superviser"].includes(role) || held.includes("publish_events_announcements");
-        const from = new Date().toISOString().slice(0, 10);
-        const to = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10);
+        const from = require("../utils/localDate").todayKeyFor(req);
+        const to = require("../utils/schoolTime").addDays(from, 45);
         const { listActivities, groupBatches } = require("../utils/classActivities");
         if (seesAll) {
           canAddActivity = true;
@@ -4418,17 +4428,19 @@ const commonController = {
       // Numbers, alerts and recent activity (each gated by permission; activity scoped by role).
       let dashboardInsights = null;
       {
-        const now = new Date();
-        const isWeekendFallback = [0, 6].includes(now.getDay());
+        // The school's own weekday and day (not the server's).
+        const schoolNow = require("../utils/schoolTime").parts(req);
+        const dayKeyOf = (value) => new Date(value).toISOString().slice(0, 10);
+        const isWeekendFallback = [0, 6].includes(schoolNow.weekday);
         dashboardInsights = await loadOrgDashboardInsights(db, {
           organizationId,
           termId: currentTerm.term_id,
           classes,
           permissions: Array.isArray(res.locals.userPermissions) ? res.locals.userPermissions : [],
           features: Array.isArray(res.locals.allowedFeatures) ? res.locals.allowedFeatures : [],
-          termActive: now >= new Date(currentTerm.start_date) && now <= new Date(new Date(currentTerm.end_date).getTime() + 86400000),
+          termActive: schoolNow.dateKey >= dayKeyOf(currentTerm.start_date) && schoolNow.dateKey <= dayKeyOf(currentTerm.end_date),
           isSchoolDay: todayAttendanceStatus ? todayAttendanceStatus.countsForAttendance !== false : !isWeekendFallback,
-          todayKey: toDateKey(now),
+          todayKey: schoolNow.dateKey,
           todayLabel: todayAttendanceStatus?.label || (isWeekendFallback ? "Weekend" : "School Day"),
           role: isOrgAccount ? "organization" : effectiveDashboardRole,
           actorId: resolveWorkspaceActor(req).id,
@@ -4962,7 +4974,11 @@ const commonController = {
           : publicDashboardLayout,
       });
 
+      // The school's own day for the masthead date, whoever (or whichever browser) is looking.
+      const siteSchoolTime = await require("../utils/schoolTime").zoneOf(organizationId)
+        .then((zone) => require("../utils/schoolTime").forZone(zone)).catch(() => null);
       res.render("common/publicDashboard", {
+        schoolTime: siteSchoolTime,
         site,
         publicSiteAppearance,
         websiteExtras,
@@ -11986,14 +12002,18 @@ const commonController = {
       await assessmentEntry.ensureAssessmentEntrySchema(db);
       await ensureScoreSheetIndexes(db);
 
+      // The suggested scores a graded discussion showed in the gradebook, saved with this save as real grades (utils/discussionGrading.js).
+      const discussionGrading = require("../utils/discussionGrading");
+      const suggestedFlags = discussionGrading.parseSuggestedFlags(req.body && req.body.suggested);
       const submittedAssessmentIds = Array.from(
-        new Set(
-          Object.values(scores || {}).flatMap((studentScores) =>
+        new Set([
+          ...Object.values(scores || {}).flatMap((studentScores) =>
             Object.keys(studentScores || {})
               .map((assessmentId) => Number(assessmentId))
               .filter((assessmentId) => Number.isInteger(assessmentId) && assessmentId > 0)
-          )
-        )
+          ),
+          ...[...suggestedFlags.values()].flatMap((set) => [...set]),
+        ])
       );
 
       // Tenant boundary: only keep students that belong to this class for this
@@ -12001,8 +12021,7 @@ const commonController = {
       // the same set here (falling back to students.class_id). Checking only
       // students.class_id silently dropped scores for students whose profile
       // class differs from their term enrollment.
-      const requestedStudentIds = Object.keys(scores || {})
-        .map(v => Number(v))
+      const requestedStudentIds = [...new Set([...Object.keys(scores || {}).map(v => Number(v)), ...suggestedFlags.keys()])]
         .filter(v => Number.isInteger(v) && v > 0);
       const ownedStudentsRes = requestedStudentIds.length
         ? await db.query(
@@ -12055,6 +12074,24 @@ const commonController = {
           }
         );
       });
+
+      // Suggested scores become ordinary typed scores here, so everything below (range, locks, waiting for approval, totals) treats them alike.
+      let suggestedSavedCount = 0;
+      if (suggestedFlags.size) {
+        const additions = await discussionGrading.suggestedToSave(db, organizationId, suggestedFlags, {
+          canEdit: (id) => Boolean(assessmentControlMap.get(Number(id)) && assessmentControlMap.get(Number(id)).canEdit),
+          typed: (studentId, assessmentId) => {
+            const row = scores[studentId] || scores[String(studentId)];
+            const value = row ? row[assessmentId] : undefined;
+            return value !== undefined && value !== null && String(value).trim() !== "";
+          },
+        }).catch((error) => { console.error("[saveAllScores] suggested scores:", error.message); return []; });
+        additions.filter((a) => ownedStudentIds.has(a.studentId)).forEach((a) => {
+          if (!scores[a.studentId]) scores[a.studentId] = {};
+          scores[a.studentId][a.assessmentId] = String(a.value);
+          suggestedSavedCount += 1;
+        });
+      }
 
       const blockedAssessmentTitles = new Set();
       Object.values(scores || {}).forEach((studentScores) => {
@@ -12454,13 +12491,16 @@ const commonController = {
       let message = changeParts.length
         ? `Scores saved successfully (${changeParts.join(", ")}).`
         : "No changes to save. All scores are already up to date.";
+      if (suggestedSavedCount > 0 && savedCount > 0) {
+        message = `Saved ${savedCount} grade${savedCount === 1 ? "" : "s"}${clearedCount ? ` and cleared ${clearedCount}` : ""}. ${suggestedSavedCount} from discussions ${suggestedSavedCount === 1 ? "is" : "are"} ${assessmentApproval.flowOn(organizationId) ? "ready to post" : "saved"}.`;
+      }
       if (skippedStudentCount > 0) {
         message += ` ${skippedStudentCount} student${skippedStudentCount === 1 ? " was" : "s were"} skipped because they are not enrolled in this class for this term.`;
       }
 
       res
         .status(200)
-        .json({ success: true, message, savedCount, clearedCount, skippedStudentCount });
+        .json({ success: true, message, savedCount, clearedCount, skippedStudentCount, suggestedSavedCount });
     } catch (error) {
       console.error("[saveAllScores] Failed to save scores:", error);
       res.status(500).json({
@@ -12698,7 +12738,13 @@ const commonController = {
         });
       });
 
+      const setHealth = require("../utils/questionSetHealth");
+      const setHealthOn = setHealth.featureOn(organizationId);
       const sets = setsResult.rows.map((row) => ({
+        ...(setHealthOn ? (() => {
+          const problems = setHealth.problemsOf((questionsBySet.get(Number(row.question_set_id)) || []).map((q) => ({ question_type: q.questionType, question_text: q.questionText, answer_key: q.answerKey, marks: q.marks })));
+          return { displayStatus: setHealth.statusFor(String(row.review_status || "pending").toLowerCase(), problems), attentionText: setHealth.complete(problems) ? "" : setHealth.sentence(problems) };
+        })() : {}),
         questionSetId: row.question_set_id,
         parentShare: row.parent_share || "",
         shuffleQuestions: Boolean(row.shuffle_questions),
@@ -13113,8 +13159,13 @@ const commonController = {
         }
       }
 
-      // Unless the school reviews tests first (utils/assessmentReview.js), a saved test is available at once.
-      if (!(await require("../utils/assessmentReview").required(client, organizationId))) {
+      // Unless the school reviews tests first (utils/assessmentReview.js), a saved test is available at once
+      // (feature question_set_complete: only when it is complete, "Approved" means complete).
+      const completeToApprove = async (setId) => {
+        const health = require("../utils/questionSetHealth");
+        return !health.featureOn(organizationId) || health.complete(await health.check(client, setId, organizationId));
+      };
+      if (!(await require("../utils/assessmentReview").required(client, organizationId)) && (await completeToApprove(resolvedQuestionSetId))) {
         await client.query(
           `UPDATE assessment_question_sets
               SET review_status = 'approved', reviewed_at = COALESCE(reviewed_at, NOW())
@@ -13506,6 +13557,19 @@ NUMBERING:
     try {
       await ensureAssessmentQuestionSetReviewSchema(db);
 
+      // Approved means complete (feature question_set_complete): a set with a question lacking its answer or points
+      // can't be approved, and the answer says what is missing.
+      if (nextStatus === "approved") {
+        const health = require("../utils/questionSetHealth");
+        if (health.featureOn(organizationId)) {
+          const problems = await health.check(db, questionSetId, organizationId);
+          if (!health.complete(problems)) {
+            const message = `This set can't be approved yet. ${health.sentence(problems)}`;
+            return res.status(409).json({ success: false, error: message, message, code: "SET_INCOMPLETE", problems });
+          }
+        }
+      }
+
       const authorRow = (await db.query(
         "SELECT created_by FROM assessment_question_sets WHERE question_set_id = $1 AND organization_id = $2",
         [questionSetId, organizationId]
@@ -13891,6 +13955,7 @@ NUMBERING:
       });
 
       res.render("common/manageAssessment", {
+        sharedTestOn: require("../utils/sharedAssessments").featureOn(organizationId),
         title: "Manage Assessments",
         // After a new test: "Add questions now?" (the assessments flow).
         isEmbedded,
@@ -14428,7 +14493,8 @@ NUMBERING:
                question_text,
                marks,
                position_index,
-               (question_type IN ('single_choice', 'multiple_choice', 'true_false') AND COALESCE(TRIM(answer_key), '') = '') AS missing_answer
+               (question_type IN ('single_choice', 'multiple_choice', 'true_false') AND COALESCE(TRIM(answer_key), '') = '') AS missing_answer,
+               answer_key
              FROM assessment_questions
              WHERE question_set_id = ANY($1::int[])
              ORDER BY question_set_id ASC, position_index ASC, question_id ASC`,
@@ -14449,6 +14515,7 @@ NUMBERING:
           marks: Number(row.marks || 0),
           positionIndex: Number(row.position_index || 0),
           missingAnswer: !!row.missing_answer,
+          answerKey: row.answer_key,
         });
       });
 
@@ -14479,9 +14546,27 @@ NUMBERING:
       });
 
       const toMarkCounts = await require("./markByQuestionController").countsFor(db, organizationId, questionSetIds).catch(() => new Map());
+      // Question sets named with their subject, and Approved meaning complete (feature question_set_complete).
+      const setHealth = require("../utils/questionSetHealth");
+      const setHealthOn = setHealth.featureOn(organizationId);
+      const schoolReviews = setHealthOn ? await require("../utils/assessmentReview").required(db, organizationId).catch(() => false) : false;
       const allQuestionSets = dedupedQuestionSetRows.map((row) => {
         const postStatus = postStatusByAssessmentId.get(Number(row.assessment_id)) || { completedCount: 0, postedCount: 0 };
+        const rowQuestions = questionsBySetId.get(Number(row.question_set_id)) || [];
+        const problems = setHealthOn ? setHealth.problemsOf(rowQuestions.map((q) => ({ question_type: q.questionType, question_text: q.questionText, answer_key: q.answerKey, marks: q.marks }))) : null;
+        let shownStatus = String(row.review_status || "pending").toLowerCase();
+        if (setHealthOn) {
+          shownStatus = setHealth.statusFor(shownStatus, problems);
+          // A school that doesn't review tests: an incomplete saved set isn't waiting for anyone, it needs work.
+          if (shownStatus === "pending" && !schoolReviews && !setHealth.complete(problems)) shownStatus = "attention";
+        }
         return {
+        display_name: setHealthOn ? setHealth.displayName({ subject: row.subject_name, setTitle: row.set_title, assessmentTitle: row.assessment_title }) : "",
+        display_status: shownStatus,
+        attention_text: setHealthOn && shownStatus === "attention" ? setHealth.sentence(problems) : "",
+        approve_blocked: problems && !setHealth.complete(problems) ? setHealth.sentence(problems) : "",
+        problem_count: problems ? problems.count : 0,
+        missing_points: problems ? problems.needPoints : 0,
         question_set_id: row.question_set_id,
         class_id: Number(row.class_id),
         subject_id: Number(row.subject_id),
@@ -14565,6 +14650,7 @@ NUMBERING:
         ? await require("../utils/discussionGrading").reviewList(db, req, scopedClassId, termId).catch(() => [])
         : [];
       return res.render("common/allClassAssessmentExams", {
+        setNamesOn: require("../utils/questionSetHealth").featureOn(organizationId),
         gradedDiscussions,
         title: "All Class Assessment Questions",
         reviewRequired,
@@ -16035,8 +16121,10 @@ NUMBERING:
         );
       }
 
-      // Unless the school reviews tests first, a reused test is available at once, as a saved one is.
-      if (!(await require("../utils/assessmentReview").required(client, organizationId))) {
+      // Unless the school reviews tests first, a reused test is available at once, as a saved one is (when complete).
+      const reuseComplete = !require("../utils/questionSetHealth").featureOn(organizationId)
+        || require("../utils/questionSetHealth").complete(await require("../utils/questionSetHealth").check(client, targetQuestionSetId, organizationId));
+      if (!(await require("../utils/assessmentReview").required(client, organizationId)) && reuseComplete) {
         await client.query(
           `UPDATE assessment_question_sets
               SET review_status = 'approved', reviewed_at = COALESCE(reviewed_at, NOW())
@@ -16167,7 +16255,19 @@ NUMBERING:
       ]);
       const subjects = subjectsResult.rows;
 
+      // A test shared by several classes or subjects says so at the top (feature shared_test_warning).
+      let sharedNote = null;
+      try {
+        const sharedAssessments = require("../utils/sharedAssessments");
+        if (sharedAssessments.featureOn(organizationId)) {
+          const info = await sharedAssessments.describe(db, { organizationId, groupId, termId, req });
+          if (info.shared) sharedNote = { ...sharedAssessments.payload(info), mineCount: info.mine.length };
+        }
+      } catch (_) { /* the page works without the note */ }
+
       res.render("common/modifyAssessment", {
+        simpleTest: require("../utils/shards/features").isOn("simple_new_test", { organizationId }),
+        sharedNote,
         answersOn: require("../utils/shards/features").isOn("assessment_answers", { organizationId }) && (await assessmentEntry.bandsReady(db)),
         lateUntilAvailable: assessmentSimple.ready(),
         title: "Modify Assessment",
@@ -16190,9 +16290,9 @@ NUMBERING:
   },
 
   modifyAssessmentPost: async (req, res, db) => {
+    let { groupId } = req.body;
     const {
       termId,
-      groupId,
       testName,
       category,
       scaleBase,
@@ -16266,7 +16366,7 @@ NUMBERING:
       return res.status(400).json({ error: "Edit window start must be before edit window end." });
     }
 
-    const desiredAssignments = normalizedSubjectSelections
+    let desiredAssignments = normalizedSubjectSelections
       .map((value) => {
         const [classIdValue, subjectIdValue] = value.split("-");
         const classIdNumber = Number(classIdValue);
@@ -16366,11 +16466,29 @@ NUMBERING:
       const canUseQuestionSetIntegration =
         Boolean(googleIntegration.activated) || Boolean(studentPortalIntegration.activated);
       const showQuestionSetFlag = canUseQuestionSetIntegration && parseBooleanValue(showQuestionSetOnDashboard, false);
+
+      // A test shared by several classes or subjects: the person confirms first (after every other check, so a
+      // mistake in the form is shown before this), and "only this class" moves those classes into a group of
+      // their own inside this save (utils/sharedAssessments.js).
+      const sharedAssessments = require("../utils/sharedAssessments");
+      const shared = await sharedAssessments.guard(client, req, { organizationId, groupId, termId, verb: "edit" });
+      if (!shared.ok) return res.status(shared.status).json(shared.body);
+      const onlyPairs = shared.mode === "only" ? shared.pairs : null;
+      if (onlyPairs) {
+        const keep = new Set(onlyPairs.map((p) => `${p.classId}-${p.subjectId}`));
+        const keepClasses = new Set(onlyPairs.map((p) => p.classId));
+        desiredAssignments = desiredAssignments.filter((assignment) => keep.has(assignment.key));
+        normalizedClassIds.splice(0, normalizedClassIds.length, ...normalizedClassIds.filter((id) => keepClasses.has(id)));
+        if (!desiredAssignments.length) return res.status(400).json({ error: "Keep at least one subject of the class you are changing." });
+      }
+
       await client.query("BEGIN"); // Start transaction
+
+      if (onlyPairs) groupId = await sharedAssessments.splitOff(client, { organizationId, groupId, termId, pairs: onlyPairs });
 
       const existingAssessmentsResult = await client.query(
         `
-          SELECT a.assessment_id, a.class_id, a.subject_id, a.max_score, a.category,
+          SELECT a.assessment_id, a.class_id, a.subject_id, a.max_score, a.category, a.scale_base,
                  EXISTS (
                    SELECT 1
                    FROM assessment_results ar
@@ -16869,7 +16987,8 @@ NUMBERING:
   },
 
   updateAssessmentControlPost: async (req, res, db) => {
-    const { groupId, termId, action } = req.body;
+    let { groupId } = req.body;
+    const { termId, action } = req.body;
     const organizationId = req.session.organizationId;
 
     if (!groupId || !organizationId || !termId || !action) {
@@ -16892,6 +17011,24 @@ NUMBERING:
 
     try {
       await ensureAssessmentControlSchema(db);
+      // A test shared by several classes or subjects: confirmed first, and "only this class" moves those
+      // classes into a group of their own before the change (utils/sharedAssessments.js).
+      const sharedAssessments = require("../utils/sharedAssessments");
+      const shared = await sharedAssessments.guard(db, req, { organizationId, groupId, termId, verb: "lock" });
+      if (!shared.ok) return res.status(shared.status).json(shared.body);
+      if (shared.mode === "only") {
+        const splitClient = await db.connect();
+        try {
+          await splitClient.query("BEGIN");
+          groupId = await sharedAssessments.splitOff(splitClient, { organizationId, groupId, termId, pairs: shared.pairs });
+          await splitClient.query("COMMIT");
+        } catch (splitError) {
+          await splitClient.query("ROLLBACK").catch(() => {});
+          throw splitError;
+        } finally {
+          splitClient.release();
+        }
+      }
       await db.query(
         `
           UPDATE assessments
@@ -16967,6 +17104,14 @@ NUMBERING:
     const client = await db.connect();
 
     try {
+      // A test shared by several classes or subjects: confirmed first; "only this class" deletes just those
+      // classes' rows and leaves the rest of the test as it is (utils/sharedAssessments.js).
+      const sharedAssessments = require("../utils/sharedAssessments");
+      const shared = await sharedAssessments.guard(client, req, { organizationId, groupId, verb: "delete" });
+      if (!shared.ok) return res.status(shared.status).json(shared.body);
+      const only = shared.mode === "only" ? sharedAssessments.pairFilter(shared.pairs, "a", 3) : { sql: "", values: [] };
+      const onlyPlain = shared.mode === "only" ? sharedAssessments.pairFilter(shared.pairs, "assessments", 3) : { sql: "", values: [] };
+
       await client.query("BEGIN"); // Start a transaction
 
       // assessment_results.assessment_id is ON DELETE CASCADE, so this
@@ -16977,8 +17122,8 @@ NUMBERING:
         `SELECT COUNT(*)::int AS count
          FROM assessment_results ar
          JOIN assessments a ON a.assessment_id = ar.assessment_id
-         WHERE a.group_id = $1 AND a.organization_id = $2`,
-        [groupId, organizationId]
+         WHERE a.group_id = $1 AND a.organization_id = $2${only.sql}`,
+        [groupId, organizationId, ...only.values]
       );
       const scoreCount = Number(resultCount.rows[0]?.count || 0);
       if (scoreCount > 0) {
@@ -16994,8 +17139,8 @@ NUMBERING:
       // deletions when group ids are guessable.
       const deleteResult = await client.query(
         `DELETE FROM assessments
-             WHERE group_id = $1 AND organization_id = $2`,
-        [groupId, organizationId]
+             WHERE group_id = $1 AND organization_id = $2${onlyPlain.sql}`,
+        [groupId, organizationId, ...onlyPlain.values]
       );
       if (deleteResult.rowCount === 0) {
         await client.query("ROLLBACK");
@@ -17105,6 +17250,7 @@ NUMBERING:
 
       // Render the createTest view with enrolled classes only
       res.render("common/createTest", {
+        simpleTest: require("../utils/shards/features").isOn("simple_new_test", { organizationId }),
         answersOn: require("../utils/shards/features").isOn("assessment_answers", { organizationId }) && (await assessmentEntry.bandsReady(db)),
         lateUntilAvailable: await assessmentSimple.whenChecked().catch(() => false),
         flow,
@@ -17128,6 +17274,38 @@ NUMBERING:
             res.redirect(
         `/common/createTest?organizationId=${organizationId}&termId=${urlTermId}`
       );
+    }
+  },
+
+  // Whether a name is already used in the chosen classes and subjects this term, and the next free one (the Add new test form
+  // asks while someone types). Read only; a teacher is told only about the classes and subjects they teach.
+  createTestNameCheck: async (req, res, db) => {
+    const organizationId = req.session.organizationId;
+    const termId = Number.parseInt(req.query.termId, 10);
+    if (!organizationId || !termId) return res.status(400).json({ error: "Choose a term." });
+    try {
+      let pairs = String(req.query.pairs || "").split(",").map((v) => v.split("-").map((n) => Number.parseInt(n, 10))).filter((p) => p.length === 2 && p.every((n) => Number.isInteger(n) && n > 0)).slice(0, 400).map(([classId, subjectId]) => ({ classId, subjectId }));
+      const classScope = require("../utils/classScope");
+      const scope = await classScope.teacherScope(db, req);
+      if (scope) {
+        const own = [];
+        for (const pair of pairs) if (await classScope.withinScope(db, Number(organizationId), scope, pair)) own.push(pair);
+        pairs = own;
+      }
+      // Only this school's own classes and subjects count (ids are numbered across every school).
+      const rows = await assessmentCreate.titlesInUse(db, { organizationId, termId, pairs });
+      const name = assessmentCreate.cleanName(req.query.name);
+      const taken = name ? assessmentCreate.takenProblem(name, rows) : null;
+      // With no name yet: the next one after the latest test of these classes and subjects.
+      let suggestion = taken ? taken.next : "";
+      if (!name && rows.length) {
+        const latest = rows.map((r) => r.title).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true })).pop();
+        suggestion = assessmentCreate.nextFreeName(latest, rows);
+      }
+      return res.json({ taken: Boolean(taken), message: taken ? taken.message : "", where: taken ? taken.where : [], suggestion });
+    } catch (error) {
+      console.error("[createTestNameCheck]", error.message);
+      return res.status(500).json({ error: "The name couldn't be checked." });
     }
   },
 
@@ -17211,6 +17389,17 @@ NUMBERING:
         if (refused) return res.status(refused.status).json({ error: refused.error });
       }
 
+      // A name is used once in a class, subject and term: said before anything is made, with a free name to use
+      // (feature simple_new_test; without it the ones already there are skipped and named afterwards).
+      if (require("../utils/shards/features").isOn("simple_new_test", { organizationId })) {
+        for (const test of tests) {
+          const pairs = (test.subjects || []).map((v) => String(v).split("-").map((n) => Number.parseInt(n, 10))).filter((p) => p.length === 2 && p.every(Number.isInteger)).map(([classId, subjectId]) => ({ classId, subjectId }));
+          const rows = await assessmentCreate.titlesInUse(client, { organizationId, termId: formTermId, pairs });
+          const taken = assessmentCreate.takenProblem(test.testName, rows);
+          if (taken) return res.status(409).json({ error: taken.message, code: "NAME_TAKEN", suggestion: taken.next });
+        }
+      }
+
       await client.query("BEGIN"); // Start a transaction
 
       // Track the classes for which tests were added
@@ -17261,7 +17450,9 @@ NUMBERING:
             const [, subj] = subject.split("-");
 
             // Insert the test while allowing duplicate names for different subjects or terms
-            const parsedScaleBase = parseInt(test.scaleBase) > 0 ? parseInt(test.scaleBase) : 100;
+            // "Scaled out of" has no field in the simple form: it is the score the test is out of (feature simple_new_test).
+            const simpleScale = require("../utils/shards/features").isOn("simple_new_test", { organizationId }) ? Math.round(Number(test.maxScore)) : 0;
+            const parsedScaleBase = parseInt(test.scaleBase) > 0 ? parseInt(test.scaleBase) : (simpleScale >= 1 ? simpleScale : 100);
             const insertedAssessment = { rows: await assessmentCreate.insertAssessment(client, {
               groupId: newGroupId, title: test.testName, weight: test.testWeight, maxScore: test.maxScore, category: test.category,
               subjectId: subj, organizationId, termId: formTermId, classId: cls, locked, active,
@@ -17784,7 +17975,7 @@ NUMBERING:
       );
 
       const students = studentsResult.rows;
-      const upcomingClassBirthdays = buildUpcomingBirthdayCards(students, 7);
+      const upcomingClassBirthdays = buildUpcomingBirthdayCards(students, 7, { referenceDate: schoolReferenceDate(req) });
       const classStudentIds = students
         .map((studentRow) => Number(studentRow.student_id))
         .filter((studentIdValue) => Number.isInteger(studentIdValue) && studentIdValue > 0);
@@ -17801,6 +17992,17 @@ NUMBERING:
       const transportationIntegration = await getTransportationIntegrationStatus(db, organizationId).catch(
         () => ({ activated: false })
       );
+      // A carpool driver is an authorised pickup on the days they drive (feature transport_carpools): the
+      // pickup list names them for today only, never an address or a phone number.
+      let classCarpoolPickup = null;
+      if (transportationIntegration.activated && require("../utils/carpools").featureOn(organizationId)) {
+        const todaysDrivers = await require("../utils/carpoolViews").pickupToday(db, Number(organizationId), classStudentIds).catch(() => new Map());
+        if (todaysDrivers.size) {
+          classCarpoolPickup = Object.fromEntries(todaysDrivers);
+          if (!classPickup) classPickup = {};
+        }
+      }
+
       const classTransportationSnapshot = transportationIntegration.activated
         ? await getClassTransportationSnapshot(
             db,
@@ -18144,6 +18346,7 @@ NUMBERING:
         transportationIntegration,
         classTransportationSnapshot,
         classPickup,
+        classCarpoolPickup,
         classTransportationSchoolDestination,
         classroomTermOptions: canAssessOtherYears ? classroomTermOptions : [],
         classroomTermView,
@@ -18532,7 +18735,7 @@ NUMBERING:
         params
       );
 
-      const birthdayStudents = buildUpcomingBirthdayCards(studentsResult.rows, 7, { includeWeekendCarryover: true });
+      const birthdayStudents = buildUpcomingBirthdayCards(studentsResult.rows, 7, { includeWeekendCarryover: true, referenceDate: schoolReferenceDate(req) });
 
       const staffResult = await db.query(
         `SELECT user_id, first_name, last_name, date_of_birth, account_type
@@ -18546,7 +18749,7 @@ NUMBERING:
 
       const birthdayStaff = staffResult.rows
         .map((staff) => {
-          const info = getUpcomingBirthdayInfo(staff.date_of_birth, new Date(), { includeWeekendCarryover: true });
+          const info = getUpcomingBirthdayInfo(staff.date_of_birth, schoolReferenceDate(req), { includeWeekendCarryover: true });
           if (!info || info.daysUntil > 7) return null;
           const name = [staff.first_name, staff.last_name].filter(Boolean).join(' ').trim();
           return {
@@ -19139,11 +19342,11 @@ NUMBERING:
            FROM terms t
            JOIN school_years sy ON sy.id = t.school_year_id
           WHERE t.organization_id = $1
-            AND t.end_date::date >= CURRENT_DATE
+            AND t.end_date::date >= $2::date
             AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.term_id = t.term_id)
           ORDER BY t.start_date
           LIMIT 4`,
-        [req.session.organizationId]
+        [req.session.organizationId, require("../utils/localDate").todayKeyFor(req)]
       ).then((r) => r.rows).catch(() => []);
       res.render("common/manageRecords", {
         ...(await libraryPickLists(db, req.session.organizationId)),
@@ -20587,6 +20790,13 @@ NUMBERING:
         return res.redirect('/common/orgDashboard');
       }
 
+      // Transportation has its own workspace now: an old address of its Management panel goes there (the panel's page carried the place).
+      if (String(req.query.panel || '') === 'transportation') {
+        let search = '';
+        try { search = new URL(String(req.query.page || ''), 'http://x').search; } catch (_e) { /* a plain address */ }
+        return res.redirect('/transportation/manage' + search.replace(/([?&])embed=workspace&?/, '$1').replace(/[?&]$/, ''));
+      }
+
       // Get current term for assessment link
       const termResult = await db.query(`
         SELECT t.term_id, t.term_name
@@ -21732,11 +21942,11 @@ NUMBERING:
         `
                 SELECT sy.id AS school_year_id, sy.year_label, t.term_id, t.term_name
                 FROM school_years sy
-                LEFT JOIN terms t ON sy.id = t.school_year_id AND t.start_date::date <= CURRENT_DATE
+                LEFT JOIN terms t ON sy.id = t.school_year_id AND t.start_date::date <= $2::date
                 WHERE sy.organization_id = $1 AND sy.current = TRUE
                 ORDER BY t.start_date
             `,
-        [organizationId]
+        [organizationId, require("../utils/localDate").todayKeyFor(req)]
       );
 
       const currentSchoolYear =
@@ -21755,11 +21965,11 @@ NUMBERING:
         `
                 SELECT sy.id AS school_year_id, sy.year_label, t.term_id, t.term_name
                 FROM school_years sy
-                LEFT JOIN terms t ON sy.id = t.school_year_id AND t.start_date::date <= CURRENT_DATE
+                LEFT JOIN terms t ON sy.id = t.school_year_id AND t.start_date::date <= $2::date
                 WHERE sy.organization_id = $1 AND sy.current = FALSE
                 ORDER BY sy.year_label DESC, t.start_date
             `,
-        [organizationId]
+        [organizationId, require("../utils/localDate").todayKeyFor(req)]
       );
 
       const otherSchoolYears = [];
@@ -26371,6 +26581,7 @@ module.exports = {
   sendGuardianStudentAddedEmail,
   getUpcomingBirthdayInfo,
   buildUpcomingBirthdayCards,
+  schoolReferenceDate,
   getStudentBirthdayWish,
   getStaffBirthdayWish,
 };

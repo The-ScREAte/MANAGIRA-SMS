@@ -1803,7 +1803,7 @@ module.exports = {
             sender_type: 'guardian',
             message,
             created_at: createdAt.toISOString(),
-            created_at_display: createdAt.toLocaleString('en-US', {
+            created_at_display: require('../utils/schoolTime').formatDateTime(req, createdAt, {
               month: 'short',
               day: 'numeric',
               hour: 'numeric',

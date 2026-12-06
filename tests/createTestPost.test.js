@@ -42,6 +42,10 @@ test("createTestPost refuses empty or incomplete tests with a clear message", { 
 
 test("createTestPost says so when the name is already in the class, subject and term", { skip }, async () => {
   const pool = new Pool({ connectionString: url, max: 2 });
+  // The way it answers without the simpler form (feature simple_new_test, tests/newTestSimple.test.js has the other way).
+  const features = require("../utils/shards/features");
+  const realIsOn = features.isOn;
+  features.isOn = (key, o) => (key === "simple_new_test" ? false : realIsOn(key, o));
   try {
     const call = harness(pool);
     const existing = (await pool.query("SELECT title, class_id, subject_id FROM assessments WHERE organization_id = 63 AND term_id = 100 AND class_id = 146 AND obsolete_at IS NULL LIMIT 1")).rows[0];
@@ -49,5 +53,5 @@ test("createTestPost says so when the name is already in the class, subject and 
     const { status, payload } = await call([one({ testName: existing.title, subjects: [`146-${existing.subject_id}`] })]);
     assert.equal(status, 400);
     assert.match(payload.error, /already exists this term/);
-  } finally { await pool.end(); }
+  } finally { features.isOn = realIsOn; await pool.end(); }
 });

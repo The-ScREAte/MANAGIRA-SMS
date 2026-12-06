@@ -71,6 +71,11 @@ function groupSort(a, b) {
 // ── The school's years ──────────────────────────────────────────────────────────────────────────
 const dayKey = (value) => String(value || "").slice(0, 10) || null;
 const todayKey = () => new Date().toISOString().slice(0, 10);
+// A school's own today (utils/schoolTime.js): the year it is in, the overdue buckets and the month's
+// headcount all follow the school's calendar. The server's UTC day if the zone can't be read.
+const schoolToday = async (organizationId) => {
+  try { return await require("./schoolTime").today(organizationId); } catch (_e) { return todayKey(); }
+};
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
 
 // Every school year that has anything saved (enrollment, attendance or scores) plus the current one,
@@ -353,6 +358,7 @@ async function canSeeMoney(db, actor) {
 async function moneyFor(db, organizationId, years) {
   const fin = require("../controllers/financeController")._internal;
   const yearIds = years.map((year) => year.id);
+  const zone = await require("./schoolTime").zoneOf(organizationId).catch(() => "UTC");
   const [currencyRow, oneTime, recurring, paid, overdue] = await Promise.all([
     db.query("SELECT organization_currency FROM organizations WHERE organization_id = $1", [organizationId]),
     db.query(
@@ -384,14 +390,14 @@ async function moneyFor(db, organizationId, years) {
       `SELECT CASE WHEN x.days <= 30 THEN '1-30' WHEN x.days <= 60 THEN '31-60' WHEN x.days <= 90 THEN '61-90' ELSE '90+' END AS bucket,
               COALESCE(SUM(x.owed), 0)::text AS amount, COUNT(*)::int AS bills, COUNT(DISTINCT x.student_id)::int AS students
          FROM (
-           SELECT a.student_id, (a.amount + COALESCE(a.late_fee_applied, 0) - COALESCE(a.amount_paid, 0)) AS owed, (CURRENT_DATE - b.due_date::date) AS days
+           SELECT a.student_id, (a.amount + COALESCE(a.late_fee_applied, 0) - COALESCE(a.amount_paid, 0)) AS owed, ((NOW() AT TIME ZONE $2)::date - b.due_date::date) AS days
              FROM finance_bill_assignments a JOIN finance_bills b ON b.bill_id = a.bill_id
             WHERE a.organization_id = $1 AND a.status <> 'cancelled' AND COALESCE(b.status, 'active') <> 'cancelled' AND b.due_date IS NOT NULL
               AND (COALESCE(b.bill_type, 'one_time') <> 'recurring' OR a.status = 'overdue')
          ) x
         WHERE x.owed > 0.004 AND x.days > 0
         GROUP BY 1`,
-      [organizationId]
+      [organizationId, zone]
     ),
   ]);
 
@@ -437,7 +443,7 @@ async function moneyFor(db, organizationId, years) {
         months: own.map(([key, v]) => ({ month: key.split(":")[1], billed: r2(v.billed / 100), collected: r2(v.collected / 100) })),
       };
     }),
-    overdue: { asOf: todayKey(), buckets, total: r2(buckets.reduce((sum, b) => sum + b.amount, 0)), bills: buckets.reduce((s, b) => s + b.bills, 0) },
+    overdue: { asOf: await schoolToday(organizationId), buckets, total: r2(buckets.reduce((sum, b) => sum + b.amount, 0)), bills: buckets.reduce((s, b) => s + b.bills, 0) },
   };
 }
 
@@ -528,7 +534,7 @@ function build({ years, raw, classNames, staff, attendanceOn, scoped, stored }) 
 // forYears({ organizationId, ids|labels|count, scope: Set|null (a teacher's classes), money: bool })
 async function forYears(db, opts) {
   const organizationId = Number(opts.organizationId);
-  const today = opts.today || todayKey();
+  const today = opts.today || await schoolToday(organizationId);
   const list = await yearList(db, organizationId, today);
   const years = pickYears(list, { ids: opts.yearIds, labels: opts.yearLabels, count: opts.count });
   const scope = opts.scope instanceof Set ? opts.scope : null;
@@ -710,8 +716,9 @@ async function writeYear(db, organizationId, year, raw, { freeze }) {
 
 // One school: years that are over for a month are counted once and kept; the current year and any that ended
 // recently are counted again each night; the month's headcount and staff are recorded as they stand.
-async function snapshotSchool(db, organizationId, { today = todayKey() } = {}) {
+async function snapshotSchool(db, organizationId, opts = {}) {
   if (!(await tablesReady(db))) return { skipped: true };
+  const today = opts.today || await schoolToday(organizationId);
   const years = (await yearList(db, organizationId, today)).filter((y) => y.hasData && y.started);
   const attendanceOn = await require("./schoolServices").attendanceOn(db, organizationId).catch(() => true);
   const off = attendanceOn ? await attendanceOffClassIds(db, organizationId) : [];
@@ -747,7 +754,7 @@ async function snapshotSchool(db, organizationId, { today = todayKey() } = {}) {
 }
 
 // Every school that has the feature, one after another with a breath between them.
-async function snapshotAll(db, { today = todayKey(), pauseMs = 25 } = {}) {
+async function snapshotAll(db, { today = null, pauseMs = 25 } = {}) {
   if (!(await tablesReady(db))) return { schools: 0, skipped: true };
   const features = require("./shards/features");
   const { rows } = await db.query(
@@ -758,7 +765,8 @@ async function snapshotAll(db, { today = todayKey(), pauseMs = 25 } = {}) {
   for (const { organization_id: organizationId } of rows) {
     if (!features.isOn("school_trends", { organizationId })) continue;
     try {
-      await snapshotSchool(db, organizationId, { today });
+      // Each school is counted on its own day unless the caller named one.
+      await snapshotSchool(db, organizationId, today ? { today } : {});
       schools += 1;
     } catch (error) {
       console.error(`[schoolTrends] school ${organizationId}:`, error.message);

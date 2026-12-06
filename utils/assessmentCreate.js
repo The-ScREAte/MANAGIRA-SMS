@@ -74,4 +74,42 @@ async function insertAssessment(client, a) {
 }
 const nextGroupId = async (client) => (await client.query("SELECT nextval('assessments_group_id_seq') AS next_group_id")).rows[0].next_group_id;
 
-module.exports = { CATEGORIES, cleanName, normalizeCategory, scoreProblem, schoolProblem, uniqueName, insertAssessment, nextGroupId };
+// A test's name is used once in a class, subject and term (feature simple_new_test: said before anything is made).
+// `pairs` is [{ classId, subjectId }]. Returns what already holds that name, with the class and subject names.
+const nameKey = (title) => cleanName(title).toLowerCase();
+async function titlesInUse(client, { organizationId, termId, pairs }) {
+  if (!pairs.length) return [];
+  const { rows } = await client.query(
+    `SELECT a.title, a.class_id, a.subject_id, c.class_name, s.subject_name
+       FROM assessments a
+       LEFT JOIN classes c ON c.class_id = a.class_id
+       LEFT JOIN subjects s ON s.subject_id = a.subject_id
+      WHERE a.organization_id = $1 AND a.term_id = $2
+        AND (a.class_id, a.subject_id) IN (SELECT * FROM unnest($3::int[], $4::int[]))`,
+    [organizationId, Number.parseInt(termId, 10) || 0, pairs.map((p) => p.classId), pairs.map((p) => p.subjectId)]
+  );
+  return rows;
+}
+// "Class Test 2" -> "Class Test 3"; a name with no number gets " 2". The first one nobody in those classes and subjects has.
+function nextFreeName(title, rows) {
+  const used = new Set(rows.map((r) => nameKey(r.title)));
+  const match = /^(.*?)(\d+)\s*$/.exec(cleanName(title));
+  const stem = match ? match[1].trimEnd() : cleanName(title);
+  let n = match ? Number(match[2]) + 1 : 2;
+  for (let guard = 0; guard < 500; guard += 1, n += 1) {
+    const candidate = stem ? `${stem} ${n}` : String(n);
+    if (!used.has(nameKey(candidate))) return candidate;
+  }
+  return `${stem} ${Date.now() % 1000}`;
+}
+// The sentence for a name that is taken, or null: where it is used, and a free name to use instead.
+function takenProblem(title, rows) {
+  const name = cleanName(title);
+  const hits = rows.filter((r) => nameKey(r.title) === nameKey(name));
+  if (!hits.length) return null;
+  const where = [...new Set(hits.map((r) => [r.class_name, r.subject_name].filter(Boolean).join(" ")))];
+  const shown = where.slice(0, 3).join(", ") + (where.length > 3 ? ` and ${where.length - 3} more` : "");
+  return { where, message: `${name} is already used in ${shown} this term. Choose another name, for example ${nextFreeName(name, rows)}.`, next: nextFreeName(name, rows) };
+}
+
+module.exports = { titlesInUse, nextFreeName, takenProblem, CATEGORIES, cleanName, normalizeCategory, scoreProblem, schoolProblem, uniqueName, insertAssessment, nextGroupId };

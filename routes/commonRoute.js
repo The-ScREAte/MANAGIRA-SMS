@@ -1051,6 +1051,9 @@ module.exports = (db) => {
   router.get("/createTest", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MANAGE_ASSESSMENTS), (req, res) =>
     commonController.createTestGet(req, res, db)
   );
+  router.get("/createTest/name-check", isAuthenticated, requirePermission(PERMISSIONS.MANAGE_ASSESSMENTS), (req, res) =>
+    commonController.createTestNameCheck(req, res, db)
+  );
   router.post("/createTest", isAuthenticated, requirePermission(PERMISSIONS.MANAGE_ASSESSMENTS), (req, res) =>
     commonController.createTestPost(req, res, db)
   );

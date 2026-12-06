@@ -64,6 +64,12 @@
         <span class="app-tile__name">Transportation</span>
       </button>
     <% } %>
+    <% if (locals.showCarpool) { %>
+      <a class="app-tile" href="/carpool?studentId=<%= child.id %>">
+        <span class="app-tile__icon"><%- navIcon('carpool', 24) %></span>
+        <span class="app-tile__name">Carpool</span>
+      </a>
+    <% } %>
     <a class="app-tile" href="<%= locals.messagesHref || '/guardian/reports' %>">
       <span class="app-tile__icon"><%- navIcon('messages', 24) %></span>
       <span class="app-tile__name">Messages</span>

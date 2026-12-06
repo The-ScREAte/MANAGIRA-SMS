@@ -50,7 +50,12 @@
 
   // The year a school is most likely setting up: the one it's in, or the next if it has that.
   function suggestYear(existingLabels, today) {
-    var now = today || new Date();
+    // Without a given day: the school's today (public/js/managiraTime.js), as a local date with that year, month and day.
+    var now = today;
+    if (!now) {
+      var p = window.ManagiraTime && window.ManagiraTime.parts();
+      now = p ? new Date(p.year, p.month - 1, p.day) : new Date();
+    }
     var first = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
     var taken = (existingLabels || []).map(function (l) { return String(l || '').replace(/\s+/g, ''); });
     while (taken.indexOf(first + '-' + (first + 1)) !== -1 && first < now.getFullYear() + 5) first += 1;

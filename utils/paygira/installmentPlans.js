@@ -81,7 +81,12 @@ const dayOf = (v) => {
   return String(v).slice(0, 10);
 };
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime());
-const today = () => new Date().toISOString().slice(0, 10);
+// "Today" is the school's day (utils/schoolTime.js): a first payment date is "in the past" by the school's calendar.
+const today = (organizationId) => {
+  if (organizationId) { try { return require("../schoolTime").todayKey(organizationId); } catch (_e) { /* the server's day below */ } }
+  return new Date().toISOString().slice(0, 10);
+};
+const primeSchool = async (organizationId) => { try { await require("../schoolTime").entryFor(organizationId); } catch (_e) { /* the server's day */ } };
 
 // `owed`: [{ studentId, owed }]. The fee: a flat amount for the whole plan (shared between the children in
 // proportion to what each owes) or a percent of what each owes. Each child's parts add up to owed + fee.
@@ -108,7 +113,7 @@ function buildPlan({ owed, parts, spacing, firstDue, fee }) {
 }
 
 // What a person typed for the terms of a plan.
-function cleanTerms(input = {}, { maxParts = HARD_MAX_PARTS, requireDate = true } = {}) {
+function cleanTerms(input = {}, { maxParts = HARD_MAX_PARTS, requireDate = true, organizationId = null } = {}) {
   const parts = Math.floor(Number(input.parts));
   if (!Number.isInteger(parts) || parts < MIN_PARTS || parts > maxParts) throw new PlanError(`Choose between ${MIN_PARTS} and ${maxParts} payments.`);
   const spacing = Object.prototype.hasOwnProperty.call(SPACINGS, String(input.spacing)) ? String(input.spacing) : "month";
@@ -116,7 +121,7 @@ function cleanTerms(input = {}, { maxParts = HARD_MAX_PARTS, requireDate = true 
   if (input.firstDue || requireDate) {
     firstDue = String(input.firstDue || "").slice(0, 10);
     if (!isDay(firstDue)) throw new PlanError("Choose the date of the first payment.");
-    if (firstDue < today()) throw new PlanError("Choose a first payment date that isn't in the past.");
+    if (firstDue < today(organizationId)) throw new PlanError("Choose a first payment date that isn't in the past.");
   }
   let fee;
   try { fee = options().cleanPlanFee({ kind: input.feeKind, value: input.feeValue }); } catch (error) { throw new PlanError(error.message); }
@@ -398,7 +403,7 @@ async function ask(db, organizationId, guardianId, input = {}) {
   if (!(await active(db, organizationId))) throw new PlanError("Installments aren't available.", 404);
   const settings = await settingsFor(organizationId);
   if (!settings.on) throw new PlanError("Your school isn't taking installment requests right now.");
-  const terms = cleanTerms({ parts: input.parts, spacing: input.spacing }, { maxParts: settings.maxParts, requireDate: false });
+  const terms = cleanTerms({ parts: input.parts, spacing: input.spacing }, { maxParts: settings.maxParts, requireDate: false, organizationId });
   const note = String(input.note || "").replace(/\s+/g, " ").trim().slice(0, 500);
   const open = (await db.query("SELECT COUNT(*)::int AS n FROM finance_installment_requests WHERE organization_id = $1 AND guardian_id = $2 AND status IN ('pending', 'offered')", [organizationId, guardianId])).rows[0].n;
   if (open >= MAX_OPEN_PER_PARENT) throw new PlanError("You already have several requests waiting. Wait for the school to answer them first.");
@@ -447,7 +452,8 @@ async function approve(db, organizationId, requestId, actor, input = {}) {
   const row = (await db.query("SELECT * FROM finance_installment_requests WHERE organization_id = $1 AND request_id = $2", [organizationId, requestId])).rows[0];
   if (!row) throw new PlanError("That request wasn't found.", 404);
   if (!["pending", "offered"].includes(row.status)) throw new PlanError("That request has already been answered.");
-  const terms = cleanTerms(input, { maxParts: HARD_MAX_PARTS });
+  await primeSchool(organizationId);
+  const terms = cleanTerms(input, { maxParts: HARD_MAX_PARTS, organizationId });
   const note = String(input.note || "").replace(/\s+/g, " ").trim().slice(0, 300);
   const q = await quote(db, organizationId, { assignmentIds: row.assignment_ids, terms, ignoreRequestId: requestId });
   if (!q.usable.length) throw new PlanError(`Nothing on this request can move to installments any more. ${q.skipped[0] ? q.skipped[0].reason : ""}`.trim());
@@ -476,7 +482,8 @@ async function approve(db, organizationId, requestId, actor, input = {}) {
 // The school starts a plan on bills that are already out (a student's unpaid bills).
 async function start(db, organizationId, actor, input = {}) {
   if (!(await active(db, organizationId))) throw new PlanError("Installments aren't available.", 404);
-  const terms = cleanTerms(input, { maxParts: HARD_MAX_PARTS });
+  await primeSchool(organizationId);
+  const terms = cleanTerms(input, { maxParts: HARD_MAX_PARTS, organizationId });
   const note = String(input.note || "").replace(/\s+/g, " ").trim().slice(0, 300);
   const wanted = [...new Set((Array.isArray(input.assignmentIds) ? input.assignmentIds : [input.assignmentIds]).map(Number).filter((n) => n > 0))];
   if (!wanted.length) throw new PlanError("Choose the bill to split.");
@@ -532,7 +539,8 @@ async function respond(db, organizationId, guardianId, requestId, action) {
   }
   if (action !== "accept") throw new PlanError("Choose Accept or Decline.");
   const terms = { parts: row.parts, spacing: row.spacing, firstDue: dayOf(row.first_due), fee: { kind: row.fee_kind, value: Number(row.fee_value) } };
-  if (terms.firstDue < today()) throw new PlanError("The first payment date has passed. Ask the school to send the plan again.");
+  await primeSchool(organizationId);
+  if (terms.firstDue < today(organizationId)) throw new PlanError("The first payment date has passed. Ask the school to send the plan again.");
   const made = await execute(db, organizationId, requestId, { terms, note: row.school_note || "", actor: null, expectStatus: ["offered"], expectTotal: round2(Number(row.owed_total) + Number(row.fee_total)), acceptedBy: guardianId });
   return { status: "approved", ...made };
 }

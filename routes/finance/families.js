@@ -162,7 +162,7 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
         "INSERT INTO finance_arrears_notes (organization_id, student_id, note, created_by, created_by_name) VALUES ($1, $2, $3, $4, $5)",
         [orgOf(req), studentId, note, req.session.user?.user_id || null, staffName(req)]
       );
-      res.json({ success: true, message: "Note saved.", note: { note, by: staffName(req), at: new Date().toISOString().slice(0, 10) } });
+      res.json({ success: true, message: "Note saved.", note: { note, by: staffName(req), at: require("../../utils/localDate").todayKeyFor(req) } });
     } catch (error) {
       console.error("[Families] note:", error.message);
       res.json({ success: false, message: "The note wasn't saved. Try again." });

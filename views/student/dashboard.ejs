@@ -866,7 +866,7 @@
           const _showAttendance = _sees.attendance !== false;
           const _lunch = locals.lunchSummary || null;
           const _gpa = locals.gpaInfo || null;
-          const _today = new Date();
+          const _today = (locals.schoolTime ? (function () { const p = locals.schoolTime.parts(); return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); })() : new Date());   // the school's day and clock
           let _termValue = '—', _termNote = 'No term set';
           if (selectedTerm) {
             const _start = new Date(selectedTerm.start_date), _end = new Date(selectedTerm.end_date);
@@ -911,6 +911,13 @@
           <% } %>
         </div>
 
+        <%# How I go to school and home today (feature transport_carpools): a read-only card, filled in by public/js/carpoolClass.js. %>
+        <% if (locals.featureOn && featureOn('transport_carpools') && _sees.transport !== false) { %>
+        <link rel="stylesheet" href="<%= assetUrl('/css/carpool.css') %>" />
+        <div data-carpool-student hidden></div>
+        <script src="<%= assetUrl('/js/carpoolCore.js') %>"></script>
+        <script src="<%= assetUrl('/js/carpoolClass.js') %>"></script>
+        <% } %>
         <link rel="stylesheet" href="<%= assetUrl('/css/appTiles.css') %>" />
         <%# My tiles / Requests / Bus reports (feature portal_requests, public/js/portalRequests.js). %>
         <% const _portalReq = !!(locals.featureOn && featureOn('portal_requests')); %>

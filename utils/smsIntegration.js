@@ -298,8 +298,11 @@ async function saveTwilioSettings(dbClient, organizationId, { accountSid, authTo
   );
 }
 
+const { PLAIN_MESSAGE, UNREADABLE_MESSAGE } = require("./secretsUnavailable");
 async function markSmsProviderTestResult(dbClient, organizationId, provider, { success, errorMessage }) {
   if (!isValidProvider(provider)) return;
+  // Our own storage trouble is not the provider's: never saved as "Needs attention" on the card.
+  if (!success && [PLAIN_MESSAGE, UNREADABLE_MESSAGE].includes(String(errorMessage || ""))) return;
   await ensureSmsIntegrationSchema(dbClient);
 
   const normalizedProvider = safeString(provider).toLowerCase();

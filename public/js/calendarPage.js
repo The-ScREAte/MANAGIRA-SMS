@@ -26,6 +26,9 @@
     const COLOR = { teal: '#0f766e', blue: '#2563eb', violet: '#7c3aed', amber: '#d97706', rose: '#e11d48', green: '#16a34a', slate: '#475569' };
     const PALETTE = ['#0ea5e9', '#f97316', '#84cc16', '#ec4899', '#14b8a6', '#a855f7'];
     const D = window.ManagiraDue || null;   // public/js/dueMark.js (feature due_markers)
+    // School time (public/js/managiraTime.js): the school's clock as a local Date (FullCalendar's `now`), and its zone name.
+    const schoolNow = () => { const T = window.ManagiraTime; if (!T) return new Date(); const p = T.parts(); return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); };
+    const schoolZone = () => (window.ManagiraTime && window.ManagiraTime.zone()) || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const SOURCE_LABEL = { assessment: 'Test or work', form: 'Form', discussion: 'Discussion' };
     const KIND_LABEL = { deadline: 'Deadline', activity: 'Activity', event: 'School event', personal: 'Personal event', announcement: 'Announcement', task: 'Task', lesson: 'Class', trip: 'Bus run', birthday: 'Birthday', external: 'Connected calendar' };
     const VIS_LABEL = { org: 'Staff only', both: hasWebsite ? 'Staff, parents & website' : 'Staff & parents', public: 'Website only', personal: 'Only you and people you tag' };
@@ -110,6 +113,8 @@
       height: fitHeight(),
       firstDay: 1,
       nowIndicator: true,
+      // The school's clock and day for the Today highlight and the now line (public/js/managiraTime.js): wall-clock of the school as a local Date.
+      now: () => schoolNow(),
       dayMaxEvents: isPhone ? 2 : true,
       moreLinkContent: (a) => (isPhone ? `+${a.num}` : `+${a.num} more`),
       dayHeaderFormat: isPhone ? { weekday: 'narrow' } : undefined,
@@ -119,7 +124,7 @@
       datesSet: (info) => {
         hidePeek();
         if (!isPhone) return;
-        const t = W.dateKey(new Date());
+        const t = W.dateKey(schoolNow());
         const cur = W.dateKey(info.view.currentStart);
         selectedDay = info.view.type === 'dayGridMonth' ? (t.slice(0, 7) === cur.slice(0, 7) ? t : cur) : null;
         renderDay();
@@ -177,7 +182,7 @@
           const deliver = (items) => { outsideCache = { key, items }; success(items.filter((it) => !hidden.has(it.extendedProps.layer))); };
           if (outsideFromCache && outsideCache.key === key) { outsideFromCache = false; deliver(outsideCache.items); return; }
           outsideFromCache = false;
-          const zone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+          const zone = encodeURIComponent(schoolZone());
           fetch(`/common/calendar/feed/outside?start=${from}&end=${to}&tz=${zone}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
             .then((r) => r.json())
             .then((d) => deliver((d && d.items) || []))
@@ -416,7 +421,7 @@
       });
       root.querySelector('[data-cal-shared-card]').hidden = !groups.share.size;
 
-      const now = new Date();
+      const now = schoolNow();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const soon = visible
         .filter((e) => !['announcement', 'lesson', 'trip', 'birthday'].includes(e.extendedProps.kind) && (e.end || e.start) >= today)
@@ -460,7 +465,7 @@
       { key: 'google', name: 'Google Calendar', open: 'https://calendar.google.com/calendar/r', logo: '<img src="https://www.gstatic.com/images/branding/product/1x/calendar_2020q4_48dp.png" alt="" width="28" height="28">' },
       { key: 'outlook', name: 'Outlook', open: 'https://outlook.office.com/calendar/view/month', logo: '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="13" height="16" rx="2" fill="#0078d4"/><rect x="9" y="6" width="13" height="12" rx="2" fill="#28a8ea"/><circle cx="8.5" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.8"/></svg>' },
     ];
-    const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+    const tz = schoolZone();
     const providerOf = (key) => PROVIDERS.find((p) => p.key === key) || PROVIDERS[0];
     const connectUrl = (key) => `/common/calendar/connect/${key}?tz=${encodeURIComponent(tz)}`;
 

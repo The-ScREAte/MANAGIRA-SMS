@@ -353,7 +353,9 @@ async function sign(db, organizationId, guardianId, familyId, { planKey, name, a
     if (!f) throw new AgreementError("That agreement wasn't found.", 404);
     if (f.status === "signed") throw new AgreementError("Your family already signed this agreement.");
     if (f.agreement_status !== "sent") throw new AgreementError("This agreement is closed. Contact the school office.");
-    if (f.sign_by && dayOf(f.sign_by) < new Date().toISOString().slice(0, 10)) throw new AgreementError("The date to sign has passed. Contact the school office.");
+    // "Past the sign-by day" is the school's day (utils/schoolTime.js), not UTC's.
+    const schoolToday = await require("../schoolTime").today(organizationId).catch(() => new Date().toISOString().slice(0, 10));
+    if (f.sign_by && dayOf(f.sign_by) < schoolToday) throw new AgreementError("The date to sign has passed. Contact the school office.");
     const stillParent = (await client.query(
       "SELECT 1 FROM guardian_students WHERE guardian_id = $1 AND student_id = ANY($2::int[]) LIMIT 1",
       [guardianId, f.student_ids || []]

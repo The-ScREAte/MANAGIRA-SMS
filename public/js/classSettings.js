@@ -1,8 +1,8 @@
 // Class settings (feature class_settings): the switches and "Share with" tick boxes in a
 // classroom's Class settings panel and on Management › Class settings. Each saves as it changes
 // (one at a time, in order); a failure puts it back and says why. In the table, an "All classes"
-// box sets the whole column and shows a dash while classes differ. Each [data-class-settings]
-// root is bound once.
+// box sets the whole column and shows a dash while classes differ. Padlocks show only while a
+// manager has "Manage locks" on. Each [data-class-settings] root is bound once.
 (function () {
   'use strict';
 
@@ -64,6 +64,43 @@
     function allCell(key) {
       return root.querySelector('input[data-cs-key="' + key + '"][data-cs-all]');
     }
+    // A class row's quiet pills (what it has on) and its count of locked settings, kept in step with STATE.
+    var PILL_KEYS = ['attendance', 'lunch', 'portal'];
+    function paintRow(crow) {
+      if (!STATE || !crow) return;
+      var isAll = crow.hasAttribute('data-cs-allrow');
+      var holder = isAll ? null : crow.querySelector('[data-cs-lazy]');
+      var ids = isAll ? stateIds() : [holder ? holder.getAttribute('data-cs-lazy') : ''];
+      ids = ids.filter(function (id) { return STATE[id]; });
+      if (!ids.length) return;
+      crow.querySelectorAll('[data-cs-pill]').forEach(function (pill) {
+        var key = pill.getAttribute('data-cs-pill');
+        if (PILL_KEYS.indexOf(key) < 0) return;
+        var on = ids.filter(function (id) { return STATE[id].on[key]; }).length;
+        var state = on === ids.length ? 'on' : (on === 0 ? 'off' : 'mixed');
+        pill.classList.remove('is-on', 'is-off', 'is-mixed');
+        pill.classList.add('is-' + state);
+      });
+      var count = crow.querySelector('[data-cs-lockcount]');
+      if (count) {
+        var keys = Object.keys(STATE[ids[0]].locked);
+        var n = keys.filter(function (k) { return ids.every(function (id) { return STATE[id].locked[k]; }); }).length;
+        count.textContent = n + ' locked';
+        count.hidden = n === 0;
+      }
+    }
+    function paintAllRows() { if (STATE) root.querySelectorAll('.cset-crow').forEach(paintRow); }
+    // "Share with" says how many of its switches are on.
+    function paintShare(scope) {
+      (scope || root).querySelectorAll('[data-cs-fold="share"]').forEach(function (fold) {
+        var boxes = Array.prototype.slice.call(fold.querySelectorAll('input[data-cs-key]'));
+        var hint = fold.querySelector('[data-cs-sharecount]');
+        if (!hint || !boxes.length) return;
+        var on = boxes.filter(function (b) { return b.checked; }).length;
+        hint.textContent = on === boxes.length ? 'Everything shared' : on + ' of ' + boxes.length + ' on';
+      });
+    }
+
     // "All classes" shows on when every class is on, off when none is, and in between otherwise.
     function syncAll(key) {
       var all = allCell(key);
@@ -105,6 +142,7 @@
         syncAll(key);
       }
       syncNeeds(input);
+      paintAllRows(); paintShare(input.closest('.cset-crow') || root);
       var msg = statusFor(input);
       input.setAttribute('aria-busy', 'true');
       show(msg, 'Saving…', 'saving');
@@ -121,6 +159,7 @@
         }
         syncAll(key);
         syncNeeds(input);
+        paintAllRows(); paintShare(input.closest('.cset-crow') || root);
         show(msg, error.message, 'error');
       }).then(function () { input.removeAttribute('aria-busy'); });
     });
@@ -186,8 +225,8 @@
       function paint(node, on) {
         node.setAttribute('aria-pressed', on ? 'true' : 'false');
         node.classList.toggle('is-locked', on);
-        node.setAttribute('aria-label', on ? 'Locked for the class. Unlock' : 'Lock for the class');
-        node.setAttribute('title', on ? "Locked: the class can't change this" : "Lock so the class can't change this");
+        node.setAttribute('aria-label', on ? 'Locked for teachers. Unlock' : 'Lock for teachers');
+        node.setAttribute('title', on ? "Locked: teachers can't change this" : "Lock so teachers can't change this");
         var shackle = node.querySelector('path');
         if (shackle) shackle.setAttribute('d', on ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.4-2');
       }
@@ -208,11 +247,35 @@
           var every = same.filter(function (b) { return !b.hasAttribute('data-cs-lock-all'); }).every(function (b) { return b.getAttribute('aria-pressed') === 'true'; });
           same.filter(function (b) { return b.hasAttribute('data-cs-lock-all'); }).forEach(function (b) { paint(b, every); });
         }
-        show(msg, lock ? 'Locked: the class can’t change it.' : 'Unlocked.', 'saved');
+        paintAllRows();
+        show(msg, lock ? 'Locked: teachers can’t change it.' : 'Unlocked.', 'saved');
       }, function (error) { show(msg, error.message, 'error'); }).then(function () { button.removeAttribute('aria-busy'); });
     });
 
-    // A class's row opens to show who each item is shared with.
+    // Manage locks: padlocks show only while this is on (a locked setting keeps one quiet padlock either way).
+    var lockMode = root.querySelector('[data-cs-lockmode]');
+    var lockBar = root.querySelector('[data-cs-lockbar]');
+    function setLockMode(on) {
+      root.classList.toggle('is-lock-mode', on);
+      if (lockMode) { lockMode.setAttribute('aria-pressed', on ? 'true' : 'false'); lockMode.textContent = on ? 'Done' : 'Manage locks'; }
+      if (lockBar) lockBar.hidden = !on;
+      root.querySelectorAll('[data-cs-lock]').forEach(function (b) { b.tabIndex = on ? 0 : -1; });
+    }
+    if (lockMode) lockMode.addEventListener('click', function () { setLockMode(lockMode.getAttribute('aria-pressed') !== 'true'); });
+    root.addEventListener('keydown', function (event) { if (event.key === 'Escape' && root.classList.contains('is-lock-mode')) setLockMode(false); });
+    // A class's rows load when it opens: their padlocks follow the mode.
+    var rowsWatch = new MutationObserver(function () { if (root.classList.contains('is-lock-mode')) root.querySelectorAll('[data-cs-lock]').forEach(function (b) { b.tabIndex = 0; }); });
+    rowsWatch.observe(root, { childList: true, subtree: true });
+
+    // A click on a class's row (not on its own button) opens it too.
+    root.addEventListener('click', function (event) {
+      var head = event.target.closest && event.target.closest('[data-cs-head]');
+      if (!head || !root.contains(head) || event.target.closest('button, a, input, label, select')) return;
+      var own = head.querySelector('[data-cs-toggle]');
+      if (own) own.click();
+    });
+
+    // A class's row opens to show its settings.
     root.addEventListener('click', function (event) {
       var button = event.target.closest && event.target.closest('[data-cs-toggle]');
       if (!button || !root.contains(button)) return;
@@ -226,7 +289,7 @@
         body.dataset.csBusy = '1';
         fetch((root.getAttribute('data-rows-url') || '/common/class-settings/rows') + '?class=' + encodeURIComponent(lazyId), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
           .then(function (r) { return r.json(); })
-          .then(function (d) { if (!d.success) throw new Error(d.message); body.innerHTML = d.html; body.dataset.csLoaded = '1'; })
+          .then(function (d) { if (!d.success) throw new Error(d.message); body.innerHTML = d.html; body.dataset.csLoaded = '1'; paintShare(body); })
           .catch(function () { var note = body.querySelector('[data-cs-lazy-note]'); if (note) note.textContent = 'These rows could not load. Close and open the class to try again.'; })
           .then(function () { delete body.dataset.csBusy; });
       }
@@ -235,6 +298,7 @@
     });
 
     root.querySelectorAll('input[data-cs-all]').forEach(function (all) { syncAll(all.getAttribute('data-cs-key')); });
+    paintAllRows();
   }
 
   function begin() { document.querySelectorAll('[data-class-settings]').forEach(mount); }

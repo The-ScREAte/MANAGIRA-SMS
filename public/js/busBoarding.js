@@ -12,8 +12,8 @@
   var SEEN_KEY = 'managira-boarding-seen';
 
   function pad(n) { return n < 10 ? '0' + n : String(n); }
-  function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function clock(at) { try { return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; } }
+  function today() { if (window.ManagiraTime) return window.ManagiraTime.todayKey(); var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function clock(at) { try { return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: window.ManagiraTime ? window.ManagiraTime.zone() : undefined }); } catch (_) { return ''; } }
   function send(url, body) {
     return fetch(url, {
       method: body ? 'POST' : 'GET',
@@ -214,7 +214,7 @@
       button.setAttribute('aria-pressed', String(!by));
       button.className = 'tp-coming' + (event ? (event.boarded ? ' is-boarded' : ' is-missed') : (by ? ' is-off' : ''));
       button.textContent = event ? (event.boarded ? 'Boarded' : 'Didn’t board') : (by ? 'Not coming' : 'Coming');
-      button.title = event ? [event.stop, clock(event.at)].filter(Boolean).join(' · ') : (by === 'parent' ? 'Set by a parent' : '');
+      button.title = event ? [event.stop, clock(event.at)].filter(Boolean).join(' · ') : (by === 'parent' ? 'Set by a parent' : by === 'ride' ? 'Going another way today' : '');
     });
   }
   function pollClass() {

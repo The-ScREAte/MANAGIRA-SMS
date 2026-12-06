@@ -185,7 +185,7 @@
     $('fpoFormEl').reset(); $('fpoErr').hidden = true;
     staffId = ''; $('fpoPicked').hidden = true; $('fpoFind').hidden = false; $('fpoFindList').hidden = true; setMode('staff');
     fillCards(p && p.card_id);
-    $('fpoStart').value = new Date().toISOString().slice(0, 10);
+    $('fpoStart').value = window.ManagiraTime ? window.ManagiraTime.todayKey() : new Date().toISOString().slice(0, 10);
     $('fpoFreq').value = 'once'; freqUi();
     var lock = Boolean(p);
     ['fpoFind', 'fpoOName', 'fpoOEmail', 'fpoCur', 'fpoFreq', 'fpoStart', 'fpoEnd'].forEach(function (id) { $(id).disabled = lock; });

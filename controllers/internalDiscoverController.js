@@ -15,7 +15,13 @@ const toId = (value) => {
   const id = Number.parseInt(value, 10);
   return Number.isInteger(id) && id > 0 ? id : null;
 };
-const today = () => new Date().toISOString().slice(0, 10);
+// The school's own today (Mira's calls name the school, not a browser).
+const today = async (organizationId) => {
+  try {
+    const schoolTime = require("../utils/schoolTime");
+    return schoolTime.todayKey(await schoolTime.zoneOf(organizationId));
+  } catch (_e) { return new Date().toISOString().slice(0, 10); }
+};
 const addDays = (key, n) => new Date(Date.parse(`${key}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 
 // Identity comes from Mira's checked session, added to every call by mira/internalApiClient.js.
@@ -87,7 +93,7 @@ module.exports = {
   // ---------- activities ----------
   listActivities: reply(async (req) => {
     const person = who(req.query);
-    const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || "")) ? req.query.from : today();
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || "")) ? req.query.from : await today(person.organizationId);
     const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to || "")) ? req.query.to : addDays(from, 60);
     const seesAll = isManager(person) || await can(person, PERMISSIONS.PUBLISH_EVENTS_ANNOUNCEMENTS);
     const named = req.query.className ? await classByName(person.organizationId, req.query.className) : null;
@@ -121,7 +127,7 @@ module.exports = {
   // ---------- who's riding ----------
   ridingToday: reply(async (req) => {
     const person = who(req.query);
-    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || "")) ? req.query.date : today();
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || "")) ? req.query.date : await today(person.organizationId);
     const allBuses = isManager(person) || await can(person, PERMISSIONS.MANAGE_TRANSPORTATION);
     const reading = await transportBoarding.schoolDay(db, person.organizationId, day);
     let allowed = null;

@@ -131,7 +131,7 @@ if (shouldRunScheduler) {
   });
 
   // Automatic payments (utils/paygira/autopay.js): once a day, each parent who has them on pays
-  // what is due, with their saved card or bank account. 14:00 UTC is the morning across the United States.
+  // what is due, with their saved card or bank account. "Due" is each school's own today (utils/schoolTime.js).
   cron.schedule('0 14 * * *', 'paygira-autopay', async () => {
     try {
       const summary = await require('../utils/paygira/autopay').run(require('../config/db'));
@@ -214,8 +214,9 @@ if (shouldRunNotifications) {
     }
   });
 
-  // 16:00 UTC: tomorrow's activity reminders to families (still the same calendar day from the
-  // US west coast to east Africa). Each activity is sent once (utils/classActivities.js).
+  // 16:00 UTC: tomorrow's activity reminders to families. "Tomorrow" is each school's own (utils/schoolTime.js:
+  // the job asks for the dates around the server's day and keeps each school's). Each activity is sent once
+  // (utils/classActivities.js).
   cron.schedule('0 16 * * *', 'activity-reminders', async () => {
     try {
       const summary = await require('../utils/classActivities').sendActivityReminders(require('../config/db'));
@@ -293,6 +294,16 @@ if (shouldRunNotifications) {
       }
     } catch (error) {
       console.error('[Transport Arrival Sweep] Failed:', error.message);
+    }
+  });
+  // Every 10 minutes: carpool families hear when a ride has no driver, the evening before (6 pm) and
+  // the morning of (7 am), each in their own school's time. Each notice is kept once per person.
+  cron.schedule('*/10 * * * *', 'carpool-reminders', async () => {
+    try {
+      const summary = await require('../utils/carpoolNotices').runSweep(require('../config/db'));
+      if (summary.told > 0) console.log(`[Carpool reminders] schools=${summary.schools}, told=${summary.told}`);
+    } catch (error) {
+      console.error('[Carpool reminders] Failed:', error.message);
     }
   });
 } else {

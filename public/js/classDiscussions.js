@@ -91,12 +91,27 @@
     return b;
   }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
-  var dayFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-  var dayLongFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  var timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-  function dayKey(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+  // Days and clock times are the SCHOOL's (public/js/managiraTime.js); the browser's own zone only where that is missing.
+  var MT = window.ManagiraTime || null;
+  var schoolZone = MT ? MT.zone() : undefined;
+  var dayFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: schoolZone });
+  var dayLongFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: schoolZone });
+  var timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: schoolZone });
+  function dayKey(d) { return MT ? MT.dayKey(d) : d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+  // A moment as the value of a datetime-local box (the school's wall clock), and back.
+  function toInput(iso) {
+    var d = new Date(iso);
+    if (MT) { var p = MT.parts(d); return p.dateKey + 'T' + p.timeKey; }
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+  function fromInput(value) {
+    var m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(String(value || ''));
+    if (MT && m) return new Date(MT.startOfDay(m[1]).getTime() + (+m[2] * 60 + +m[3]) * 60000).toISOString();
+    return new Date(value).toISOString();
+  }
   function dayLabel(date) {
     var d = new Date(date), now = new Date(), y = new Date(Date.now() - 86400000);
+    if (MT) { var k = MT.dayKey(d), t = MT.todayKey(); if (k === t) return 'Today'; if (k === MT.addDays(t, -1)) return 'Yesterday'; return dayLongFmt.format(d); }
     if (dayKey(d) === dayKey(now)) return 'Today';
     if (dayKey(d) === dayKey(y)) return 'Yesterday';
     return dayLongFmt.format(d);
@@ -105,6 +120,7 @@
     var d = new Date(date), s = Math.max(0, (Date.now() - d.getTime()) / 1000);
     if (s < 60) return 'just now';
     if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    if (MT) { var k = MT.dayKey(d), t = MT.todayKey(); if (k === t) return timeFmt.format(d); if (s < 172800 && k === MT.addDays(t, -1)) return 'Yesterday'; return dayFmt.format(d); }
     if (dayKey(d) === dayKey(new Date())) return timeFmt.format(d);
     if (s < 172800 && dayKey(d) === dayKey(new Date(Date.now() - 86400000))) return 'Yesterday';
     return dayFmt.format(d);
@@ -501,7 +517,7 @@
       // Why other people's posts aren't all shown (students and parents), in plain words.
       if (member && d.view && d.view.note) {
         var vnote = d.view.note;
-        if (d.view.mode === 'from_date' && !d.view.others && d.view.from && d.view.parentsSee !== 'own_child') vnote = "Classmates' posts show on " + new Intl.DateTimeFormat(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' }).format(new Date(d.view.from)) + '.';
+        if (d.view.mode === 'from_date' && !d.view.others && d.view.from && d.view.parentsSee !== 'own_child') vnote = "Classmates' posts show on " + new Intl.DateTimeFormat(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric', timeZone: schoolZone }).format(new Date(d.view.from)) + '.';
         el.banners.appendChild(h('div', { class: 'cd-banner cd-banner--view', role: 'status', icon: 'eyeOff', iconSize: 16 }, [h('span', { class: 'cd-banner__text', text: vnote })]));
       }
       // A graded discussion (feature discussion_grading): staff see how many are graded; a student sees only their own progress.
@@ -551,7 +567,7 @@
       var untilSw = toggleRow('Stop counting at a set time', 'Posts after this time don’t count, and reopening the discussion won’t change that. Off: counting stops when the discussion is closed. Saved grades never change.', Boolean(existing && existing.countsUntil));
       var until = h('input', { type: 'datetime-local', class: 'cd-input', 'aria-label': 'Counts until', hidden: !(existing && existing.countsUntil) });
       untilSw.input.addEventListener('change', function () { until.hidden = !untilSw.input.checked; });
-      if (existing && existing.countsUntil) { var dt = new Date(existing.countsUntil); until.value = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+      if (existing && existing.countsUntil) { until.value = toInput(existing.countsUntil); }
       var line = h('p', { class: 'cd-grade__preview', role: 'status', 'aria-live': 'polite' });
       function rules() { return { postsNeeded: Number(postsN.value), postsShare: Number(postsS.value), repliesNeeded: Number(repN.value), repliesShare: Number(repS.value), qualityShare: Number(qualS.value) }; }
       function preview() {
@@ -579,7 +595,7 @@
         el: wrap,
         value: function () {
           if (!sw.input.checked) return existing ? { on: false } : undefined;
-          return { on: true, subjectId: subject.value ? Number(subject.value) : null, name: name.value, outOf: outOf.value, category: category.value, rules: rules(), countsUntil: untilSw.input.checked && until.value ? new Date(until.value).toISOString() : null };
+          return { on: true, subjectId: subject.value ? Number(subject.value) : null, name: name.value, outOf: outOf.value, category: category.value, rules: rules(), countsUntil: untilSw.input.checked && until.value ? fromInput(until.value) : null };
         }
       };
     }
@@ -688,7 +704,7 @@
         h('strong', { class: 'cd-post__name', text: p.author }),
         p.authorRole === 'staff' ? h('span', { class: 'cd-role', text: 'Teacher' }) : null,
         p.authorNote ? h('span', { class: 'cd-note', text: p.authorNote }) : null,
-        h('time', { datetime: p.at, title: new Date(p.at).toLocaleString(), text: clock(p.at) }),
+        h('time', { datetime: p.at, title: MT ? MT.formatDateTime(p.at) : new Date(p.at).toLocaleString(), text: clock(p.at) }),
         p._new ? h('span', { class: 'cd-newtag', text: 'New' }) : null,
         p.audience ? h('span', { class: 'cd-pill cd-pill--soft cd-audtag', icon: 'lock', iconSize: 11, text: staff ? 'Only ' + p.audience.name : 'Just for you' }) : null,
         staff && p.reports ? h('span', { class: 'cd-pill cd-pill--warn', text: p.reports > 1 ? p.reports + ' reports' : 'Reported' }) : null
@@ -1236,7 +1252,7 @@
         var opt = h('option', { value: o[0], text: o[1] }); if (o[0] === mode) opt.selected = true; sel.appendChild(opt);
       });
       var date = h('input', { type: 'datetime-local', class: 'cd-input cd-vis__date', 'aria-label': 'Show other posts from', hidden: mode !== 'from_date' });
-      if (cur.studentsSeeFrom) { var dt = new Date(cur.studentsSeeFrom); date.value = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+      if (cur.studentsSeeFrom) { date.value = toInput(cur.studentsSeeFrom); }
       sel.addEventListener('change', function () { mode = sel.value; date.hidden = mode !== 'from_date'; });
       var parentsSel = h('select', { class: 'cd-input', 'aria-label': 'What parents see' }, [
         h('option', { value: 'all', text: 'Parents see every post their child may see' }), h('option', { value: 'own_child', text: 'Parents see only their child’s posts' })]);
@@ -1254,7 +1270,7 @@
       sync();
       return {
         el: wrap, sync: sync, changed: function () { return mode !== 'always' || (parentsOn() && parentsSel.value !== 'all'); },
-        value: function () { return { studentsSee: mode, studentsSeeFrom: mode === 'from_date' && date.value ? new Date(date.value).toISOString() : null, parentsSee: parentsOn() ? parentsSel.value : (cur.parentsSee || 'all') }; }
+        value: function () { return { studentsSee: mode, studentsSeeFrom: mode === 'from_date' && date.value ? fromInput(date.value) : null, parentsSee: parentsOn() ? parentsSel.value : (cur.parentsSee || 'all') }; }
       };
     }
 

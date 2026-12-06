@@ -85,6 +85,20 @@ function initials(name) {
     .join("");
 }
 
+// "Now" as the school's clock reads it, as a Date whose own year, month, day and hour are the school's (the way the
+// rest of this file reads dates, with local getters; dates come from DATE columns, which are local midnight): an
+// event is "past" and registration is "open" by the school's day, not the server's (utils/schoolTime.js). A school
+// whose zone isn't known yet gives null, and the caller's real now is used as before.
+function schoolWallClock(organizationId, zone) {
+  try {
+    const st = require("./schoolTime");
+    const known = zone || (organizationId ? st.zoneNow(organizationId) : null);
+    if (!known) return null;
+    const p = st.parts(known);
+    return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  } catch (_e) { return null; }
+}
+
 function dayStart(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
@@ -162,7 +176,7 @@ function buildSiteModel(input = {}) {
   const about = input.aboutDetails || {};
   const extras = input.extras || {};
   const page = input.page || { order: [], hidden: [], titles: {} };
-  const now = input.now || new Date();
+  const now = input.now || schoolWallClock(org.organization_id, input.timeZone) || new Date();
   const layout = layoutFor(input.layout);
 
   const emails = list(about.emails);
@@ -280,4 +294,4 @@ function buildSiteModel(input = {}) {
   };
 }
 
-module.exports = { LAYOUTS, LAYOUT_GROUPS, LAYOUT_VALUES, layoutsFor, layoutFor, buildSiteModel, stripHtml, articleHtml };
+module.exports = { schoolWallClock, LAYOUTS, LAYOUT_GROUPS, LAYOUT_VALUES, layoutsFor, layoutFor, buildSiteModel, stripHtml, articleHtml };

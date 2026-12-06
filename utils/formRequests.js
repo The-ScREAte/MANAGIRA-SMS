@@ -118,7 +118,8 @@ async function status(db, actor, options = {}) {
     [organizationId, classIds]
   );
   const students = studentRows.map((r) => ({ id: Number(r.student_id), classId: Number(r.class_id), name: [r.first_name, r.last_name].filter(Boolean).join(" ").trim() }));
-  const today = options.day || new Date().toISOString().slice(0, 10);
+  // The school's own day (utils/schoolTime.js) unless the caller gave one.
+  const today = options.day || await require("./schoolTime").today(organizationId).catch(() => new Date().toISOString().slice(0, 10));
 
   const byForm = [];
   const outstandingByStudent = new Map();

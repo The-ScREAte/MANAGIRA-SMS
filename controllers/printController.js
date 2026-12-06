@@ -1659,9 +1659,9 @@ const printController = (db) => ({
       // Fetch attendance days
       const totalDaysResult = await db.query(
         `SELECT COUNT(*) AS total_days
-                 FROM generate_series($1::date, LEAST($2::date, CURRENT_DATE), '1 day') AS all_dates
+                 FROM generate_series($1::date, LEAST($2::date, $3::date), '1 day') AS all_dates
                  WHERE EXTRACT(ISODOW FROM all_dates) < 6`,
-        [term.start_date, term.end_date]
+        [term.start_date, term.end_date, require("../utils/localDate").todayKeyFor(req)]
       );
       const totalDays = totalDaysResult.rows[0]?.total_days || 0;
 
@@ -2540,7 +2540,7 @@ const printController = (db) => ({
             if (metrics.totalOutstanding) autoRows.push({ label: 'Balance owed', value: outstandingValue.toFixed(2) });
             if (metrics.defaultArrears) autoRows.push({ label: 'Arrears', value: Number(assignmentRow.default_arrears || 0).toFixed(2) });
             if (metrics.latePayments) autoRows.push({ label: 'Overdue bills', value: String(latePaymentsValue) });
-            if (metrics.lastPaymentDate) autoRows.push({ label: 'Last payment date', value: paymentRow.last_payment_at ? formatDisplayDate(paymentRow.last_payment_at, orgDateDisplayFormat) : '-' });
+            if (metrics.lastPaymentDate) autoRows.push({ label: 'Last payment date', value: paymentRow.last_payment_at ? formatDisplayDate(paymentRow.last_payment_at, orgDateDisplayFormat, req.schoolTimeZone) : '-' });
             if (outstandingValue > 0) {
               autoRows.push({ label: 'Status', value: primaryStatus });
             }
@@ -2742,7 +2742,7 @@ const printController = (db) => ({
         })),
         hasSchoolWebsite: websiteInfo.hasWebsite,
         schoolWebsiteHost: websiteInfo.websiteHost,
-        reportYear: new Date().getFullYear(),
+        reportYear: require("../utils/schoolTime").parts(req).year,
         canSendByWhatsapp,
         canSendBySms,
       };
@@ -2813,7 +2813,7 @@ const printController = (db) => ({
           motto: organization.motto || '',
           className: classData && classData.class_name,
           classSize: classStudentCount,
-          date: (v) => (v instanceof Date ? formatDisplayDate(v, orgDateDisplayFormat) : (v || '')),
+          date: (v) => (v instanceof Date ? formatDisplayDate(v, orgDateDisplayFormat, req.schoolTimeZone) : (v || '')),
           remarkField: (key, student) => {
             const want = slugKey(key);
             const def = remarkDefs.find((d) => d.key === want || d.label === want);

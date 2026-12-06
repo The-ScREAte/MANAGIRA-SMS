@@ -2038,6 +2038,9 @@ async function completeStripeRegistrationPayment(
     const organizationId = orgResult.rows[0].organization_id;
     invalidateAdminOrganizationsCache();
 
+    // A new school starts with its country's time zone and date style (and can change both in Settings).
+    await require("../utils/schoolTime").applyCountry(client, organizationId, { country: registrationDetails.orgCountry });
+
     const nextPaymentEndDate = computeNextPaymentEndDate({
       trialActiveUntil: paymentContext.trialActiveUntil,
       chargedAmountMinor: paymentIntent.amount_received || paymentIntent.amount,
@@ -6298,8 +6301,11 @@ const accountController = {
           params.push(orgId);
         }
 
+        const previousCountry = (await db.query("SELECT organization_country FROM organizations WHERE organization_id = $1", [orgId])).rows[0]?.organization_country || null;
         await db.query(updateQuery, params);
         require("../utils/schoolCountry").forgetSchoolCountry(orgId);
+        // A new country brings its time zone (a zone the school holds in that country stays).
+        if (orgCountry) await require("../utils/schoolTime").applyCountry(db, orgId, { country: orgCountry, previousCountry });
 
         // Auto-geocode updated address for local SEO (fire-and-forget)
         autoGeocodeOrg(db, orgId, orgAddress, orgProvince, orgCountry);
@@ -6522,6 +6528,7 @@ const accountController = {
 
     try {
       if (isOrgAccount) {
+        const previousCountry = (await db.query("SELECT organization_country FROM organizations WHERE organization_id = $1", [orgId])).rows[0]?.organization_country || null;
         await db.query(
           `UPDATE organizations
               SET first_name = $1,
@@ -6539,6 +6546,8 @@ const accountController = {
             orgId,
           ]
         );
+        // A new country brings its time zone (a zone the school holds in that country stays).
+        if (normalizedCountry) await require('../utils/schoolTime').applyCountry(db, orgId, { country: normalizedCountry, previousCountry });
 
         autoGeocodeOrg(db, orgId, normalizedAddress, normalizedProvince, normalizedCountry || null);
       } else {
@@ -6957,6 +6966,8 @@ const accountController = {
 
       await ensureOrganizationCurrencySchema(db);
 
+      const previousCountry = (await db.query("SELECT organization_country FROM organizations WHERE organization_id = $1", [orgId])).rows[0]?.organization_country || null;
+
       await db.query(
         `UPDATE organizations
             SET organization_name = $1,
@@ -6975,6 +6986,16 @@ const accountController = {
         ]
       );
 
+      // The time zone (and, where the school never chose one, the date format) follows the country.
+      let timeNote = "";
+      try {
+        const applied = await require('../utils/schoolTime').applyCountry(db, orgId, {
+          country: normalizedOrgCountry, previousCountry, zone: String(req.body.timeZone || '').trim() || undefined,
+        });
+        if (applied.dateFormat) req.session.dateDisplayFormat = applied.dateFormat;
+        if (applied.changed || applied.saved) timeNote = ` Time zone: ${require('../utils/countryTimeZones').label(applied.zone)}.`;
+      } catch (_e) { /* the zone follows the country anyway */ }
+
       autoGeocodeOrg(db, orgId, normalizedOrgAddress, normalizedOrgProvince, normalizedOrgCountry);
 
       // Notify Google/Bing of the updated page content via IndexNow
@@ -6989,7 +7010,7 @@ const accountController = {
       } catch (_) { /* non-critical — ignore */ }
 
       req.session.organizationName = normalizedOrgName;
-      req.flash("success", "Organization name, location, and currency updated successfully.");
+      req.flash("success", `School details updated.${timeNote}`);
       return res.redirect(localPath(redirectTo, "/account/personalization"));
     } catch (err) {
             req.flash("error", "Failed to update organization name.");
@@ -9052,6 +9073,18 @@ const accountController = {
         }
       }
 
+      // The school's time zone (Settings > School details): its country's zones, and which one it holds.
+      let schoolTimeInfo = null;
+      try {
+        const schoolTime = require('../utils/schoolTime');
+        const timeEntry = await schoolTime.entryFor(orgId, db);
+        schoolTimeInfo = {
+          ...schoolTime.describeCountry(orgRowForCurrency?.organization_country, timeEntry.saved),
+          currentZone: timeEntry.zone,
+          currentLabel: require('../utils/countryTimeZones').label(timeEntry.zone),
+        };
+      } catch (_e) { schoolTimeInfo = null; }
+
       const holidayCountries = getHolidayCountryOptions();
       const settingsCountryOptions = getSettingsCountryOptions();
       const settingsCurrencyOptions = getSupportedCurrencyOptions();
@@ -9399,6 +9432,7 @@ const accountController = {
         attendanceCalendarDays,
         weekdayOptions: WEEKDAY_OPTIONS,
         holidayCountries,
+        schoolTimeInfo,
         settingsCountryOptions,
         settingsCountryOptionsWithCurrency,
         settingsCurrencyOptions,
@@ -9424,6 +9458,8 @@ const accountController = {
         transportationIntegration,
         smsIntegration,
         settingsEncryptionKeyConfigured: isSettingsEncryptionKeyConfigured(),
+        // Only managers see the calm "keys can't be saved right now" card; never a variable name.
+        secretsNotice: require("../utils/secretsUnavailable").integrationsNotice(req.session, isSettingsEncryptionKeyConfigured()),
         miraIntegration,
         twilioAvailableForCountry: isTwilioAvailableForCountry(orgRow?.organization_country),
         integrationActivity,

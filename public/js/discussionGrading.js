@@ -53,7 +53,7 @@
     return 'Counting every post while the discussion is open. If you close it, counting stops then, unless you set a “counts until” time.';
   }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
-  var fmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  var fmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: window.ManagiraTime ? window.ManagiraTime.zone() : undefined });
   function request(method, url, json) {
     return fetch(url, {
       method: method, credentials: 'same-origin',

@@ -8,8 +8,8 @@ module.exports = [
     title: "Your class page: Class Tools and every tab",
     topic: "Classroom & attendance",
     order: 1,
-    summary: "Open a class and use Class Tools: Class Room, Attendance &amp; lunch, Gradebook, Forms, Activities, Pickup list, Docs & sheets and settings.",
-    tags: ["class page", "classroom", "class dashboard", "teachers", "class tools", "pickup list", "my paygira", "class room", "open a class", "class workspace", "arrange menu"],
+    summary: "Open a class and use Class Tools: Overview, Attendance &amp; lunch, Gradebook, Forms, Activities, Pickup list, Docs & sheets and settings.",
+    tags: ["class page", "classroom", "class dashboard", "teachers", "class tools", "pickup list", "my paygira", "class room", "overview", "open a class", "class workspace", "arrange menu"],
     featured: true,
     who: "Teachers for the classes they're assigned to; managers and supervisors for every class. Each tab shows only to people who can use it.",
     intro: "A class has its own workspace. <strong>Class Tools</strong> on the left lists everything you can do for the class, and each item opens as a tab you can keep open beside the others.",
@@ -18,8 +18,8 @@ module.exports = [
         title: "Open a class",
         steps: [
           "Sign in. Your dashboard lists your classes: a teacher sees the classes they are assigned to, managers and supervisors see every class.",
-          "Select the class. The workspace opens on <strong>Class Room</strong>. The header names the class, the school year, the term and the term's dates.",
-          ["<strong>Class Tools</strong> is the list on the left. Select an item to open it as a tab above the page; select <strong>×</strong> on a tab to close it.", "classroom-overview.webp", "Grade 6: the Class Room tab, with Class Tools on the left."],
+          "Select the class. The workspace opens on <strong>Overview</strong>. The header names the class, the school year, the term and the term's dates.",
+          ["<strong>Class Tools</strong> is the list on the left. Select an item to open it as a tab above the page; select <strong>×</strong> on a tab to close it.", "classroom-overview.webp", "Grade 6: the Overview tab, with Class Tools on the left."],
         ],
         note: "On a phone, select <strong>Class Tools</strong> at the top to open the list.",
         images: [["gradebook-menu-zoom.webp", "Gradebook opens into Review Assessment, Set Questions and one line for each subject or course you teach."]],
@@ -29,7 +29,7 @@ module.exports = [
         text: "Select the arrows button at the top of Class Tools, then drag items into the order you want. Your order is kept for you only.",
       },
       {
-        title: "Class Room",
+        title: "Overview",
         text: [
           "The class at a glance: <strong>Teachers</strong> (open it to see the main teacher and assistants, or <em>No main teacher</em>), <strong>Students</strong>, <strong>Subjects</strong> and <strong>Messages</strong>, then the list of students and the subjects of the class.",
           "Select a student to open their page, with tabs for details, grades, attendance and lunch, messages, bills, files, portfolio and transport. See <a href=\"/legal/user-documentation/student-page\">A student's page</a>. The pencil beside a name edits the student.",
@@ -42,7 +42,7 @@ module.exports = [
         images: [["class-schedule.webp", "Schedule: the class timetable by day and period, with Print and Edit."]],
         table: [
           ["Item", "What it's for"],
-          ["<strong>Class Room</strong>", "The overview described above."],
+          ["<strong>Overview</strong>", "The class at a glance, described above."],
           ["<strong>Parent Messages</strong>", "Messages from the class's parents and your replies, in one place. A number shows unread conversations."],
           ["<strong>Weekly briefing</strong>", "Appears only where the school has no Class settings tab and the weekly briefing is on, for managers. See <a href=\"/legal/user-documentation/weekly-briefing\">Weekly briefing</a>."],
           ["<strong>Class Schedule</strong>", "The class timetable by day and period. <strong>Print</strong> and <strong>Edit</strong> sit at the right of <em>Last updated</em>, and Print gives one clean landscape page. The main teacher edits it. Where your school has the class Agenda, this item is named <strong>Agenda &amp; schedule</strong> and has a <strong>Schedule | Agenda</strong> switch at the top (the picture shows the Schedule side). See <a href=\"/legal/user-documentation/staff-calendar-and-tasks\">Your calendar and tasks</a>."],
@@ -66,7 +66,7 @@ module.exports = [
     ],
     faq: [
       ["Why don't I see all of these tools?", "Some need a permission or a feature your school turns on, such as Transportation or PayGira. Attendance &amp; lunch appears only for the class's main or assistant teachers who hold Mark Attendance."],
-      ["Why does Class Room say No main teacher?", "Nobody is in charge of the class yet. A manager chooses the main teacher in Users / Employees. See <a href=\"/legal/user-documentation/assistant-teachers\">Main and assistant teachers</a>."],
+      ["Why does Overview say No main teacher?", "Nobody is in charge of the class yet. A manager chooses the main teacher in Users / Employees. See <a href=\"/legal/user-documentation/assistant-teachers\">Main and assistant teachers</a>."],
       ["Can I change the order of the tools?", "Yes. Select the arrows button at the top of Class Tools and drag the items."],
     ],
     related: ["mark-attendance-for-a-class", "class-settings", "assistant-teachers", "grading-or-marking-assessment", "activities", "custom-editor"],
@@ -247,17 +247,18 @@ module.exports = [
     title: "Class settings: lunch, sharing and what parents see",
     topic: "Classroom & attendance",
     order: 3,
-    summary: "Per class: lunch, the student portal, what parents and students see, attendance notices and the weekly briefing. Managers can set every class and lock settings.",
-    tags: ["students see report cards", "parents see report cards", "class settings", "lunch", "turn off lunch", "turn off attendance", "student portal", "share with", "padlock", "lock", "hide portfolio", "share files with parents", "parents see", "what parents see", "what students see", "hide from parents", "hide from students", "every class", "weekly briefing", "attendance notices", "class & notif. settings", "who can change class settings", "class settings permission"],
+    summary: "Per class: attendance, lunch, the student portal, what parents and students see, and notices. Managers set every class, lock settings and the weekly email.",
+    tags: ["students see report cards", "parents see report cards", "class settings", "lunch", "turn off lunch", "turn off attendance", "student portal", "share with", "padlock", "lock", "manage locks", "hide portfolio", "share files with parents", "parents see", "what parents see", "what students see", "hide from parents", "hide from students", "every class", "weekly briefing", "weekly summary", "weekly summary email", "when is the weekly email sent", "attendance notices", "class & notif. settings", "who can change class settings", "class settings permission"],
     who: "Staff given <strong>Class Settings</strong>, for the classes they lead as main or assistant teacher (teachers have it by default). With its follow-up <strong>Every Class</strong>, every class, from Management (managers have it). Only managers change the school-wide switches and the padlocks.",
-    intro: "Each class chooses whether it takes lunch, whether its students use the student portal, who sees its attendance, lunch, report cards and bus, and what parents are told about attendance. Everything is on until someone turns it off, and each change saves as you make it.",
+    intro: "Each class chooses whether it takes attendance and lunch, whether its students use the student portal, who sees what, and what parents are told about attendance. Everything is on until someone turns it off, and each change saves as you make it.",
     sections: [
       {
         title: "Change one class's settings",
         steps: [
           ["Open the class, then select <strong>Class &amp; notif. settings</strong> in Class Tools."],
-          "At the top, switch <strong>Take attendance</strong>, <strong>Take lunch</strong>, <strong>Student portal</strong> and <strong>Discussions</strong> (on until you turn it off). Where your school has lesson plans there is also <strong>Inspect lesson plans</strong>: management turns it on, and you see it closed. With attendance off, the class has no attendance sheet, and attendance is left off its report cards, its students' pages and the portals; the same goes for lunch. With lunch on, a plate sits beside each student on the attendance sheet. With the student portal on, the class's students can be invited from their page.",
-          ["Under <strong>Share with</strong>, the <strong>Parents</strong> and <strong>Students</strong> columns have a switch for each item. Switch an item off to hide it from that audience for this class.", "class-settings-rows-zoom.webp", "Share with, then Attendance notices, for 6th Grade."],
+          "At the top is the <strong>Weekly summary email</strong>: the day and time it goes out. Below are short groups: <strong>Attendance and lunch</strong> (<strong>Take attendance</strong>, <strong>Take lunch</strong>), <strong>Student portal</strong>, <strong>Discussions</strong> and, where your school has lesson plans, <strong>Lesson plans</strong> (<strong>Inspect lesson plans</strong>: management turns it on, and you see it closed). With attendance off, the class has no attendance sheet, and attendance is left off its report cards, its students' pages and the portals; the same goes for lunch. With lunch on, a plate sits beside each student on the attendance sheet. With the student portal on, the class's students can be invited from their page.",
+          "Select <strong>Share with parents and students</strong> to open it. The <strong>Parents</strong> and <strong>Students</strong> columns have a switch for each item. Switch an item off to hide it from that audience for this class.",
+          "Select <strong>Notices</strong> to choose when parents are told about repeated absences and lates.",
         ],
         table: [
           ["Share with", "What parents or students see when it's on"],
@@ -276,31 +277,31 @@ module.exports = [
         note: "Switching an item off hides it from that class's parents or students only. Staff still see everything, and lunch already taken stays in reports.",
       },
       {
-        title: "Attendance notices and weekly briefing",
-        text: "Further down are the <strong>Attendance notices</strong> rows (see <a href=\"/legal/user-documentation/attendance-notices\">Attendance notices</a>) and, for managers, the class's <strong>Weekly briefing</strong>. <strong>Choose for this class</strong> off means the class follows the school's choices. See <a href=\"/legal/user-documentation/weekly-briefing\">Weekly briefing</a>.",
+        title: "The weekly summary email",
+        text: "The card at the top shows when the weekly summary goes to families and students, for example <em>Fridays at 4:00 PM · Eastern</em>. Everyone who opens the page can read it. Managers select <strong>Change</strong> to pick the day, time and time zone and what the email includes, or <strong>Turn on</strong> if it is off. A manager can also let one class choose its own sections: open <strong>Weekly summary for this class</strong>, and switch on <strong>Choose for this class</strong>. See <a href=\"/legal/user-documentation/weekly-briefing\">Weekly briefing</a>.",
       },
       {
         title: "Change many classes: Management",
-        images: [["class-settings-share-zoom.webp", "Share with: what parents and students see for each class, including Agenda, Lesson plans and Discussions."]],
         steps: [
-          ["Go to <strong>Management › Class &amp; notif. settings</strong>.", "class-settings-management.webp", "Every class on one page."],
-          "Each class has a row with its <strong>Take attendance</strong>, <strong>Take lunch</strong>, <strong>Student portal</strong>, <strong>Discussions</strong> and, where your school has lesson plans, <strong>Inspect lesson plans</strong> switches. Turn <strong>Inspect lesson plans</strong> on for a class and every lesson plan posted there is queued for the people who inspect. See <a href=\"/legal/user-documentation/inspect-lesson-notes\">Inspect lesson plans</a>. Select its arrow to open <strong>Share with</strong> and the notices.",
-          ["The <strong>All classes</strong> row sets a switch for every class at once. A dash means the classes differ."],
+          ["Go to <strong>Management › Class &amp; notif. settings</strong>."],
+          "At the top is the <strong>Weekly summary email</strong>. Select <strong>Change</strong> to set when it goes out.",
+          "Under <strong>Classes</strong>, each class has one row with small tags for what it has on (<strong>Attendance</strong>, <strong>Lunch</strong>, <strong>Portal</strong>). Select a row to open its settings in the same groups as the classroom. Turn <strong>Inspect lesson plans</strong> on for a class and every lesson plan posted there is queued for the people who inspect. See <a href=\"/legal/user-documentation/inspect-lesson-notes\">Inspect lesson plans</a>.",
+          "The <strong>All classes</strong> row sets a switch for every class at once. A switch that is half on means the classes differ.",
           "With many classes, use <strong>Find a class</strong> and the page bar under the list.",
         ],
       },
       {
         title: "Turn attendance or lunch off for the school",
-        text: "At the top of the Management page, managers see a <strong>School</strong> card with <strong>Attendance</strong> (<em>Take attendance in Managira. Off if your school keeps it elsewhere</em>) and <strong>Lunch</strong>. A service switched off is left out of the classroom, report cards, the portals and briefings. Class Tools then says <strong>Attendance</strong> or <strong>Lunch</strong> alone, or leaves the item out.",
+        text: "Managers see <strong>What your school uses</strong> near the top of the Management page. Open it for <strong>Attendance</strong> (<em>Take attendance in Managira. Off if your school keeps it elsewhere</em>) and <strong>Lunch</strong>. A service switched off is left out of the classroom, report cards, the portals and briefings. Class Tools then says <strong>Attendance</strong> or <strong>Lunch</strong> alone, or leaves the item out.",
       },
       {
         title: "Lock a setting",
         steps: [
-          ["Managers with <strong>Every Class</strong> see a small padlock at the edge of each row. Select it to lock that setting.", "class-settings-padlock-zoom.webp", "A closed padlock: this row is locked."],
-          ["The class's own teachers now see a closed padlock and a switch they can't change, and the page says <em>Your school locked this setting. Only management can change it.</em>"],
-          "Select the padlock again to unlock. Locking a row in <strong>All classes</strong> locks it for every class.",
+          ["Managers with <strong>Every Class</strong> select <strong>Manage locks</strong>. Small padlocks appear at the edge of each row."],
+          "Select a padlock to lock that setting for the class's teachers. Select it again to unlock. Locking a row in <strong>All classes</strong> locks it for every class. Select <strong>Done</strong> when finished.",
+          ["The class's own teachers see a closed padlock and a switch they can't change, and the page says <em>Your school locked this setting. Only management can change it.</em>"],
         ],
-        note: "The Parents and Students switches of a row lock together. Only a manager can lock or unlock. Teachers can still change everything that isn't locked.",
+        note: "Padlocks show only in Manage locks, and a locked row keeps one quiet closed padlock. The Parents and Students switches of a row lock together. Only a manager can lock or unlock. Teachers can still change everything that isn't locked.",
       },
       {
         title: "The school's attendance calendar",
@@ -322,6 +323,7 @@ module.exports = [
       ["A parent can't see their child's attendance or report cards.", "Check the child's class settings: the <strong>Parents</strong> switch for that item may be off. For a student, check <strong>Students</strong>."],
       ["The student page has no invite button.", "The class's <strong>Student portal</strong> switch is off, or your school hasn't turned the student portal on in Integrations."],
       ["Why can't I change a setting?", "A manager locked it (you see a closed padlock). Ask a manager to unlock it."],
+      ["Where do I change when the weekly email goes out?", "In <strong>Management › Class &amp; notif. settings</strong>, on the <strong>Weekly summary email</strong> card at the top. Select <strong>Change</strong>. Managers only."],
       ["Can one class take lunch and another not?", "Yes. <strong>Take attendance</strong> and <strong>Take lunch</strong> are set for each class, and a manager can lock them."],
       ["Why can't I change the calendar here?", "It is the same for the whole school, so it is changed in Settings."],
       ["Why is Inspect lesson plans closed for me?", "Whether a class's lesson plans are inspected is management's choice. A teacher sees the switch so they know their notes are reviewed, but only someone with <strong>Every Class</strong> changes it."],

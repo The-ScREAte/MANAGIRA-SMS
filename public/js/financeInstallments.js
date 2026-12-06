@@ -22,7 +22,7 @@
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ''); if (!m) return '';
     return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   }
-  function plus(days) { var d = new Date(Date.now() + days * 864e5); return d.toISOString().slice(0, 10); }
+  function plus(days) { if (window.ManagiraTime) return window.ManagiraTime.addDays(window.ManagiraTime.todayKey(), days); var d = new Date(Date.now() + days * 864e5); return d.toISOString().slice(0, 10); }
   function headerHeight() { var h = document.getElementById('top-header'); return h ? h.offsetHeight : 0; }
 
   function open(opts) {

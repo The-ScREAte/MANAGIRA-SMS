@@ -3,7 +3,9 @@ const assert = require("node:assert");
 const alertRules = require("../utils/alertRules");
 
 test("each kind of person is offered only their own alerts", () => {
-  assert.deepStrictEqual(alertRules.kindsFor("guardian"), ["score_below", "score_above", "report_card", "absent", "bus_near", "bus_arrived"]);
+  assert.deepStrictEqual(alertRules.kindsFor("guardian"), ["score_below", "score_above", "report_card", "absent", "bus_near", "bus_arrived", "carpool_on_way", "carpool_arrived", "carpool_cancelled", "carpool_no_driver", "carpool_substitute", "carpool_request", "carpool_decision"]);
+  // Carpool alerts need carpools too (feature transport_carpools, a mode chosen), not just the bus.
+  assert.deepStrictEqual(alertRules.kindsFor("guardian", { transportation: true }), ["score_below", "score_above", "report_card", "absent", "bus_near", "bus_arrived"]);
   // Bus alerts exist only where the school has transportation on.
   assert.deepStrictEqual(alertRules.kindsFor("guardian", { transportation: false }), ["score_below", "score_above", "report_card", "absent"]);
   assert.deepStrictEqual(alertRules.kindsFor("driver", { transportation: false }), []);

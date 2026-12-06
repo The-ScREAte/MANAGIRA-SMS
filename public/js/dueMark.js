@@ -2,7 +2,7 @@
 // student calendars. An item with a deadline carries `due` (utils/deadlines.js):
 //   { label: 'Due' | 'Closes' | 'Bill due', at: ISO instant }          a moment (a test closing, a discussion's "counts until")
 //   { label: 'Due' | 'Bill due', day: 'YYYY-MM-DD', time: 'HH:MM' | '' } a day, and a time when the person gave one
-// Instants are drawn in the viewer's own time; a day with no time is due by the end of that day.
+// Instants and days are the SCHOOL's time (public/js/managiraTime.js; the browser's own zone only where that is missing); a day with no time is due by the end of that day.
 // Quiet by default: the marker turns red-amber only when it is overdue or due today.
 (function () {
   'use strict';
@@ -11,20 +11,28 @@
   function pad(n) { return n < 10 ? '0' + n : String(n); }
   function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parse(k) { var p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  function clock(date) { return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+  var MT = window.ManagiraTime || null;
+  function clock(date) { return MT ? MT.formatTime(date, { hour: 'numeric', minute: '2-digit' }) : date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+  // The school's day of a moment.
+  function dayKeyOf(date) { return MT ? (MT.dayKey(date) || key(date)) : key(date); }
 
   function has(it) { return Boolean(it && it.due && (it.due.at || it.due.day)); }
-  // The moment the deadline falls, in the viewer's own time (a day with no time: the end of that day).
+  // The moment the deadline falls, in the school's time (a day with no time: the end of that day).
   function moment(it) {
     var d = it.due;
     if (d.at) return new Date(d.at);
+    if (MT && /^\d{4}-\d{2}-\d{2}$/.test(String(d.day))) {
+      var start = MT.startOfDay(d.day).getTime();
+      if (d.time) { var q = d.time.split(':'); return new Date(start + (+q[0] * 60 + +q[1]) * 60000); }
+      return new Date(MT.startOfDay(MT.addDays(d.day, 1)).getTime() - 1000);
+    }
     var day = parse(d.day);
     if (d.time) { var p = d.time.split(':'); day.setHours(+p[0], +p[1], 0, 0); return day; }
     day.setHours(23, 59, 59, 0);
     return day;
   }
-  // The day it falls on, in the viewer's own time.
-  function dayOf(it) { return it.due.at ? key(new Date(it.due.at)) : it.due.day; }
+  // The day it falls on, in the school's time.
+  function dayOf(it) { return it.due.at ? dayKeyOf(new Date(it.due.at)) : it.due.day; }
   // "3:00 PM", or '' for a day with no time.
   function timeText(it) {
     if (it.due.at) return clock(new Date(it.due.at));
@@ -45,12 +53,12 @@
     if (it.done) return 'done';
     var when = moment(it);
     if (when < n) return doable(it) ? 'overdue' : 'past';
-    return dayOf(it) === key(n) ? 'today' : 'later';
+    return dayOf(it) === dayKeyOf(n) ? 'today' : 'later';
   }
   // Days from today to the deadline's day (negative: past).
   function daysAway(it, now) {
     var n = now || new Date();
-    return Math.round((parse(dayOf(it)) - parse(key(n))) / 86400000);
+    return Math.round((parse(dayOf(it)) - parse(dayKeyOf(n))) / 86400000);
   }
   // 'Due 3:00 PM', 'Due', 'Closes 5:00 PM', 'Bill due'; overdue: 'Overdue'; a test or discussion already closed: 'Closed'.
   // `extra` adds a short tail ('Tue') for an overdue item shown on today's card.

@@ -196,10 +196,19 @@ async function itemsFor(db, organizationId, guardianId, { to } = {}) {
 }
 
 const todayKey = (now = new Date()) => now.toISOString().slice(0, 10);
+// A school's own day: a bill due "today" is due in the school's time zone (utils/schoolTime.js), so a
+// school in Ghana and one in California are each charged on their own date. Falls back to the server's day.
+const schoolDay = async (organizationId, at) => {
+  try { return await require("../schoolTime").today(organizationId, at); } catch (_e) { return todayKey(); }
+};
+const schoolZone = async (organizationId) => {
+  try { return await require("../schoolTime").zoneOf(organizationId); } catch (_e) { return "UTC"; }
+};
 const addDays = (day, n) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 // ---------- a parent's own state ----------
-async function parentState(db, organizationId, guardianId, { today = todayKey() } = {}) {
+async function parentState(db, organizationId, guardianId, opts = {}) {
+  const today = opts.today || await schoolDay(organizationId);
   const school = await schoolState(db, organizationId);
   if (!school.feature || school.setting === "off") return { school, shown: false };
   const [rowR, recentR] = await Promise.all([
@@ -236,7 +245,7 @@ async function parentState(db, organizationId, guardianId, { today = todayKey() 
   // Only the kinds this parent pays automatically are counted as coming up.
   const items = (await itemsFor(db, organizationId, guardianId, { to: addDays(today, 62) })).filter((i) => !on || kinds.includes(i.kind));
   const card_items = items.filter((i) => i.acceptsCard);
-  const since = row && row.turned_on_at ? new Date(row.turned_on_at).toISOString().slice(0, 10) : today;
+  const since = row && row.turned_on_at ? await schoolDay(organizationId, new Date(row.turned_on_at)) : today;
   const dueNow = card_items.filter((i) => i.dueOn < (on ? since : today) || (!on && i.dueOn <= today));
   const next = card_items.find((i) => i.dueOn > today) || null;
   const nextDay = next ? card_items.filter((i) => i.dueOn === next.dueOn) : [];
@@ -712,7 +721,7 @@ async function settledFailed(db, chargeId, paymentIntentId, reason, today, curre
     `UPDATE finance_autopay_charges SET status = 'failed', payment_intent_id = COALESCE($2, payment_intent_id), message = $3, next_try_on = $4, updated_at = NOW()
       WHERE charge_id = $1 AND status <> 'failed' RETURNING charge_id`,
     // A debit the bank says to stop (a closed account, not authorized) is never tried again: a date that never comes.
-    [chargeId, paymentIntentId, message.slice(0, 300), stop ? "9999-12-31" : (last ? null : addDays(today || todayKey(), RETRY_DAYS))]
+    [chargeId, paymentIntentId, message.slice(0, 300), stop ? "9999-12-31" : (last ? null : addDays(today || await schoolDay(info.organizationId), RETRY_DAYS))]
   );
   if (!changed.rowCount) return false;
   await require("./autopayNotices").tell(db, info.organizationId, info.guardianId, [{ status: "failed", item: info.item, message, last }], currency || await currencyOf(info.organizationId)).catch((e) => console.error("[Autopay] notice", e.message));
@@ -734,7 +743,7 @@ async function onPaymentSucceeded(db, paymentIntentId) {
 async function onPaymentFailed(db, paymentIntentId, reason) {
   const c = await chargeOfPayment(db, paymentIntentId, ["charging", "needs_action"]);
   if (!c) return false;
-  await settledFailed(db, c.charge_id, paymentIntentId, reason, todayKey());
+  await settledFailed(db, c.charge_id, paymentIntentId, reason);
   return true;
 }
 
@@ -753,12 +762,12 @@ async function onPaymentReversed(db, paymentIntentId, message) {
 // bank says to stop). The parent is told by refunds.js, not here. { retryOn } when it will be tried again.
 async function onPaymentReturned(db, paymentIntentId, reason) {
   if (!(await ready(db))) return null;
-  const c = (await db.query("SELECT charge_id, tries, method_type FROM finance_autopay_charges WHERE payment_intent_id = $1 AND status = 'paid' LIMIT 1", [paymentIntentId])).rows[0];
+  const c = (await db.query("SELECT charge_id, tries, method_type, organization_id FROM finance_autopay_charges WHERE payment_intent_id = $1 AND status = 'paid' LIMIT 1", [paymentIntentId])).rows[0];
   if (!c) return null;
   const bank = c.method_type === "us_bank_account";
   const stop = bank && /closed|authoriz|revoked|unauthor|no_account/i.test(String(reason || ""));
   const last = stop || c.tries >= MAX_TRIES;
-  const retryOn = last ? null : addDays(todayKey(), RETRY_DAYS);
+  const retryOn = last ? null : addDays(await schoolDay(c.organization_id), RETRY_DAYS);
   const message = bank ? `The bank sent it back: ${bankPayments().reasonText(reason)}.` : "The payment was sent back.";
   await db.query(
     "UPDATE finance_autopay_charges SET status = 'failed', message = $2, next_try_on = $3, updated_at = NOW() WHERE charge_id = $1 AND status = 'paid'",
@@ -790,7 +799,10 @@ async function onSetup(db, setupIntentId, succeeded) {
 }
 
 // One school: everyone with automatic payments on (or only `guardians`), everything due up to today.
-async function runSchool(db, organizationId, { today = todayKey(), notify = true, guardians = null } = {}) {
+async function runSchool(db, organizationId, opts = {}) {
+  const { notify = true, guardians = null } = opts;
+  const today = opts.today || await schoolDay(organizationId);
+  const zone = await schoolZone(organizationId);
   const summary = { paid: 0, started: 0, failed: 0, needsAction: 0, skipped: 0, amount: 0 };
   const school = await schoolState(db, organizationId);
   if (!school.available) return summary;
@@ -809,13 +821,13 @@ async function runSchool(db, organizationId, { today = todayKey(), notify = true
   const psp = await fin().loadPspSettings(organizationId);
   // Each parent pays with a card or (where the columns exist) a verified US bank account.
   const { rows: parents } = await db.query(
-    `SELECT ap.guardian_id, gp.stripe_customer_id, pm.external_payment_method_id, ap.turned_on_at::date::text AS since, to_jsonb(ap) AS more
+    `SELECT ap.guardian_id, gp.stripe_customer_id, pm.external_payment_method_id, (ap.turned_on_at AT TIME ZONE $3)::date::text AS since, to_jsonb(ap) AS more
        FROM finance_autopay ap
        JOIN guardian_profiles gp ON gp.guardian_id = ap.guardian_id AND gp.organization_id = ap.organization_id
        LEFT JOIN guardian_payment_methods pm ON pm.card_id = ap.card_id AND pm.guardian_id = ap.guardian_id AND pm.organization_id = ap.organization_id
       WHERE ap.organization_id = $1 AND ap.active AND gp.stripe_customer_id IS NOT NULL
         AND ($2::int[] IS NULL OR ap.guardian_id = ANY($2::int[]))`,
-    [organizationId, Array.isArray(guardians) ? guardians.map(Number) : null]
+    [organizationId, Array.isArray(guardians) ? guardians.map(Number) : null, zone]
   );
   for (const p of parents) {
     const more = p.more || {};
@@ -857,14 +869,15 @@ async function runSchool(db, organizationId, { today = todayKey(), notify = true
 }
 
 // Every school with automatic payments on (the paygira-autopay job, once a day).
-async function run(db, { today = todayKey() } = {}) {
+async function run(db, opts = {}) {
   if (!(await ready(db))) return { schools: 0 };
   const { rows } = await db.query("SELECT DISTINCT organization_id FROM finance_autopay WHERE active");
   const total = { schools: 0, paid: 0, started: 0, failed: 0, needsAction: 0, amount: 0 };
   for (const { organization_id: organizationId } of rows) {
     if (!isOn(organizationId)) continue;
     try {
-      const s = await runSchool(db, organizationId, { today });
+      // Each school is charged for its own "today" (unless the caller named a day).
+      const s = await runSchool(db, organizationId, opts.today ? { today: opts.today } : {});
       total.schools += 1;
       total.paid += s.paid; total.started += s.started; total.failed += s.failed; total.needsAction += s.needsAction; total.amount = round2(total.amount + s.amount);
     } catch (error) {
@@ -971,5 +984,5 @@ async function staffTurnOff(db, organizationId, studentId, guardianId) {
 module.exports = {
   isOn, ready, settingOf, schoolState, parentState, itemsFor, startSetup, finishSetup, turnOff, setKinds, stripeFor,
   currencyOf, KINDS, KIND_LABELS, cleanRules, rulesOf, requirementFor, kindsFor, onPaymentReversed, onPaymentReturned,
-  runSchool, run, schoolSummary, onPaymentSucceeded, onPaymentFailed, onSetup, refreshVerification, bankReady, methodsFor, studentsOn, forStudent, staffTurnOff, setStripeFactory, fakeAllowed, AutopayError, MAX_TRIES, RETRY_DAYS,
+  schoolDay, runSchool, run, schoolSummary, onPaymentSucceeded, onPaymentFailed, onSetup, refreshVerification, bankReady, methodsFor, studentsOn, forStudent, staffTurnOff, setStripeFactory, fakeAllowed, AutopayError, MAX_TRIES, RETRY_DAYS,
 };

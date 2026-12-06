@@ -157,7 +157,10 @@
         "delete_question_set"
       ],
       "features": [
-        "assessment_answers"
+        "assessment_answers",
+        "shared_test_warning",
+        "simple_new_test",
+        "question_set_complete"
       ]
     },
     "reports_and_transcripts": {
@@ -352,7 +355,10 @@
         "assign_student_transportation",
         "remove_student_transportation"
       ],
-      "features": []
+      "features": [
+        "transport_carpools"
+      ],
+      "never": "Carpools: a family's own arrangement, private to its members and kept out of Mira"
     },
     "paygira": {
       "read": [

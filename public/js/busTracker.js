@@ -312,7 +312,7 @@
   function fmtLastSeen(t) {
     var d = new Date(t);
     if (!isFinite(d.getTime())) return '';
-    if (d.toDateString() === new Date().toDateString()) return 'at ' + fmtClock(t);
+    if (window.ManagiraTime ? window.ManagiraTime.dayKey(d) === window.ManagiraTime.todayKey() : d.toDateString() === new Date().toDateString()) return 'at ' + fmtClock(t);
     try { return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + fmtClock(t); } catch (_) { return ''; }
   }
 

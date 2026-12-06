@@ -1,0 +1,87 @@
+<%# One class's (or "All classes") settings in short groups with plain headings: Attendance and lunch, Student portal,
+    Discussions, Lesson plans, then two closed folds (Share with parents and students, Notices). Used by the
+    classroom's Class settings and by Management › Class settings (the All classes row, and each class's row when it opens).
+    Locals: r ({ id, on: { key: bool }, locked: { key: bool }, any?: { key: bool } (All classes), notices? }),
+    mode ('all' | 'class' | 'classroom'), canLock, classSwitches ([{ key, label, help }]), shareItems, audiences,
+    noticesOn, disabled ({ key: bool }, classroom only: a switch the person can't change). Padlocks show only in lock mode
+    (public/js/classSettings.js), or as a quiet closed padlock where something is locked. %>
+<%
+  const _all = mode === 'all';
+  const _room = mode === 'classroom';
+  const _uid = _all ? 'all' : r.id;
+  const _scope = (key) => (_all ? 'data-cs-all' : (_room ? '' : 'data-cs-class="' + Number(r.id) + '"'));
+  const _on = (key) => r.on[key] !== false;
+  const _locked = (key) => Boolean(r.locked && r.locked[key]);
+  const _off = (key) => Boolean(locals.disabled && locals.disabled[key]);
+  const _label = _all ? 'All classes' : (r.name || 'This class');
+  const _lockArgs = (keys) => ({ locked: keys.every(_locked), keys: keys, canLock: Boolean(locals.canLock), classId: _all ? null : (r.id || locals.classId), isAll: _all });
+  const _what = { attendance: 'takes attendance', lunch: 'takes lunch', portal: 'lets students use the student portal', discussions: 'has Discussions', inspectNotes: 'inspects lesson plans' };
+  const _rowLabel = { portal: 'Students can use the student portal', discussions: 'Teachers can start discussions', inspectNotes: 'Inspect lesson plans' };
+  const _by = Object.fromEntries(classSwitches.map((s) => [s.key, s]));
+  const _groups = [
+    { title: 'Attendance and lunch', keys: ['attendance', 'lunch'] },
+    { title: 'Student portal', keys: ['portal'] },
+    { title: 'Discussions', keys: ['discussions'] },
+    { title: 'Lesson plans', keys: ['inspectNotes'] },
+  ].map((g) => Object.assign({}, g, { items: g.keys.map((k) => _by[k]).filter(Boolean) })).filter((g) => g.items.length);
+  const _needsOff = (item) => item.needs && (r.any ? r.any[item.needs] === false : r.on[item.needs] === false);
+  const _boxes = shareItems.reduce((n, item) => n + audiences.length, 0);
+  const _boxesOn = shareItems.reduce((n, item) => n + audiences.filter((a) => _on(a.key + '.' + item.key)).length, 0);
+  const _rm = _room ? ' data-cs-row' : '';
+%>
+<div class="cset-groups" data-cs-groups>
+  <% _groups.forEach((g) => { %>
+  <section class="cset-group" aria-label="<%= g.title %>">
+    <h4 class="cset-group__title"><%= g.title %></h4>
+    <ul class="cset-list">
+      <% g.items.forEach((s) => { const _id = 'cs-' + _uid + '-' + s.key; %>
+      <li class="cset-row"<%- _rm %> title="<%= s.help %>">
+        <label class="cset-row__label" for="<%= _id %>"><%= _rowLabel[s.key] || s.label %></label>
+        <% if (_room) { %><p class="cset-msg" data-cs-msg role="status" aria-live="polite"></p><% } %>
+        <span class="cset-cells cset-cells--one"><span class="cset-cell">
+          <span class="cset-switch">
+            <input type="checkbox" role="switch" id="<%= _id %>" data-cs-key="<%= s.key %>" <%- _scope(s.key) %> data-cs-what="<%= _what[s.key] || 'has this setting' %>" aria-label="<%= s.label %>, <%= _label %>" <%= _on(s.key) ? 'checked' : '' %> <%= _off(s.key) ? 'disabled' : '' %> />
+            <span class="cset-switch__track" aria-hidden="true"></span>
+          </span>
+        </span></span>
+        <%- include('classSettingsLock', _lockArgs([s.key])) %>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+  <% }) %>
+
+  <% if (shareItems.length) { %>
+  <details class="cset-fold" data-cs-fold="share">
+    <summary class="cset-fold__sum"><span class="cset-fold__title">Share with parents and students</span><span class="cset-fold__hint" data-cs-sharecount><%= _boxesOn === _boxes ? 'Everything shared' : _boxesOn + ' of ' + _boxes + ' on' %></span></summary>
+    <ul class="cset-list">
+      <li class="cset-row cset-colhead"><span class="cset-row__label"></span><span class="cset-cells"><% audiences.forEach((a) => { %><span class="cset-cell"><%= a.label %></span><% }) %></span><span class="cset-lockslot"></span></li>
+      <% shareItems.forEach((item) => { %>
+      <%# Attendance, Lunch and Discussions rows show while the class has them on (its own switch); "All classes" while any class does. %>
+      <li class="cset-row"<%- _rm %><%- item.needs ? ' data-cs-needs="' + item.needs + '"' + (_needsOff(item) ? ' hidden' : '') : '' %> title="<%= item.help %>">
+        <span class="cset-row__label"><%= item.label %></span>
+        <% if (_room) { %><p class="cset-msg" data-cs-msg role="status" aria-live="polite"></p><% } %>
+        <span class="cset-cells">
+          <% audiences.forEach((a) => { const _key = a.key + '.' + item.key; %>
+          <label class="cset-cell">
+            <span class="cset-switch">
+              <input type="checkbox" role="switch" data-cs-key="<%= _key %>" <%- _scope(_key) %> data-cs-what="shares <%= item.label.toLowerCase() %> with <%= a.label.toLowerCase() %>" aria-label="<%= item.label %> · <%= a.label %>, <%= _label %>" <%= _on(_key) ? 'checked' : '' %> <%= _off(_key) ? 'disabled' : '' %> />
+              <span class="cset-switch__track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <% }) %>
+        </span>
+        <%- include('classSettingsLock', _lockArgs(audiences.map((a) => a.key + '.' + item.key))) %>
+      </li>
+      <% }) %>
+    </ul>
+  </details>
+  <% } %>
+
+  <% if (locals.noticesOn && r.notices) { %>
+  <details class="cset-fold" data-cs-fold="notices" data-cs-needs="attendance"<%= (r.any ? r.any.attendance === false : r.on.attendance === false) ? ' hidden' : '' %>>
+    <summary class="cset-fold__sum"><span class="cset-fold__title">Notices</span><span class="cset-fold__hint">Tell parents about repeated absences and lates</span></summary>
+    <%- include('classNoticeRows', { notices: Object.assign({ max: 10 }, r.notices), classId: _all ? null : (r.id || locals.classId) }) %>
+  </details>
+  <% } %>
+</div>

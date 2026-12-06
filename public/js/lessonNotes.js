@@ -17,7 +17,8 @@
     return n;
   }
   function pad(n) { return n < 10 ? '0' + n : String(n); }
-  function todayKey() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  // "Today" is the school's day (public/js/managiraTime.js), not the phone's.
+  function todayKey() { if (window.ManagiraTime) return window.ManagiraTime.todayKey(); var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function dayLabel(key, long) {
     var p = String(key || '').split('-');
     if (p.length !== 3) return '';
@@ -362,7 +363,7 @@
           var top = el('div', 'ln-trail__top');
           top.appendChild(pill(r.label, r.decision === 'reviewed' ? 'green' : 'red'));
           top.appendChild(el('span', 'ln-trail__who', r.by));
-          top.appendChild(el('span', 'ln-trail__when', new Date(r.at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })));
+          top.appendChild(el('span', 'ln-trail__when', new Date(r.at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: window.ManagiraTime ? window.ManagiraTime.zone() : undefined })));
           li.appendChild(top);
           li.appendChild(el('p', 'ln-trail__comment', r.comment));
           trail.appendChild(li);
@@ -601,8 +602,8 @@
 
     // Applies to: one day, a week, a range
     var span = (note && note.span) || 'day';
-    var day = (note && note.startDate) || startDay || dateKey(new Date());
-    var week = mondayKey((note && note.span === 'week' && note.startDate) || (startDay || dateKey(new Date())));
+    var day = (note && note.startDate) || startDay || todayKey();
+    var week = mondayKey((note && note.span === 'week' && note.startDate) || (startDay || todayKey()));
     var last = (note && note.span === 'range' && note.endDate) || addKey(day, 4);
     var applies = el('fieldset', 'ln-group');
     applies.appendChild(el('legend', 'ln-label', 'Applies to'));
@@ -672,7 +673,7 @@
     }
     var toStudents = yesNo('Visible to students', 'students', note && note.toStudents);
     var toParents = yesNo('Visible to parents', 'parents', note && note.toParents);
-    var fromInputVis = el('input', 'ln-input'); fromInputVis.type = 'date'; fromInputVis.id = 'lnVisible'; fromInputVis.value = (note && note.visibleFrom) || dateKey(new Date()); watch(fromInputVis);
+    var fromInputVis = el('input', 'ln-input'); fromInputVis.type = 'date'; fromInputVis.id = 'lnVisible'; fromInputVis.value = (note && note.visibleFrom) || todayKey(); watch(fromInputVis);
     var visibleField = labelled(req('Visible from'), fromInputVis, 'Families and students see it from this day.');
     colSide.appendChild(who);
 

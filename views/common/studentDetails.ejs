@@ -1204,7 +1204,7 @@
           <dl>
             <div><dt>Stop address</dt><dd><%= _ts.stop && _ts.stop.stopAddress ? _ts.stop.stopAddress : '—' %></dd></div>
             <div><dt>Distance to stop</dt><dd><%= _miles(_ts.distanceKm) %></dd></div>
-            <div><dt>Live status</dt><dd><%= _ts.live && _ts.live.recordedAt ? ('Last bus update ' + new Date(_ts.live.recordedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : 'No trip running now' %></dd></div>
+            <div><dt>Live status</dt><dd><%= _ts.live && _ts.live.recordedAt ? ('Last bus update ' + (locals.schoolTime ? schoolTime.formatDateTime(_ts.live.recordedAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(_ts.live.recordedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))) : 'No trip running now' %></dd></div>
             <% if (_ts.homeAddress && _ts.homeAddress !== student.address) { %><div><dt>Home address</dt><dd><%= _ts.homeAddress %></dd></div><% } %>
           </dl>
         </details>
@@ -1638,7 +1638,9 @@
       if (!studentId) return;
       if (!resetBtn.dataset.hasEmail) {
         if (await window.appConfirm(studentName + " has no email address yet, and the portal invite is sent by email. Open Edit student to add one?") && resetBtn.dataset.editUrl) {
-          (window.top || window).location.assign(resetBtn.dataset.editUrl);
+          // The Edit student drawer (the same one the page's Edit student button opens), never a page of its own.
+          const editLink = document.getElementById('studentEditLink');
+          if (editLink) editLink.click(); else (window.top || window).location.assign(resetBtn.dataset.editUrl);
         }
         return;
       }

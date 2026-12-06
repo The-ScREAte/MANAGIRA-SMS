@@ -105,6 +105,9 @@ const SOURCES = {
     { table: "class_positions", column: "student_id", label: ["class position", "class positions"] },
     { table: "student_assessment_attempts", column: "student_id", label: ["online test attempt", "online test attempts"] },
     { table: "finance_payments", column: "student_id", label: ["fee payment", "fee payments"] },
+    // A child in a family carpool, and the answers a parent gave for a ride (school carpools): kept until the family or the school ends them.
+    { table: "carpool_member_children", column: "student_id", where: "state IN ('active', 'requested')", label: ["carpool seat", "carpool seats"] },
+    { table: "transport_ride_answers", column: "student_id", label: ["ride answer", "ride answers"] },
     // What a student posted in a class discussion is kept (a teacher may have reported or hidden it).
     { table: "class_discussion_posts", column: "author_id", where: "author_type = 'student'", label: ["class discussion post", "class discussion posts"] },
   ],

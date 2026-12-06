@@ -2,6 +2,8 @@
   <meta charset="UTF-8" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="<%= locals.viewportContent || 'width=device-width, initial-scale=1.0' %>" />
+  <%# The signed-in school's own time zone (utils/schoolTime.js); public/js/managiraTime.js reads it. Left out when there is no school. %>
+  <% if (locals.schoolTimeZone) { %><meta name="school-tz" content="<%= locals.schoolTimeZone %>"><% } %>
   <title><%= title %><% if (!String(title).includes('Managira')) { %> | Managira<% } %></title>
   
   <!-- SEO Meta Tags -->
@@ -285,6 +287,8 @@
     window.MANAGIRA_SCHOOL_COUNTRY = <%- JSON.stringify(/^[A-Z]{2}$/.test(locals.schoolCountry || '') ? locals.schoolCountry : '') %>;
   </script>
   
+  <%# School time for page scripts (window.ManagiraTime); before every other script. %>
+  <script src="<%= assetUrl('/js/managiraTime.js') %>"></script>
   <% if (!locals.isPrintRender && session && (session.userId || session.user || session.guardianId || session.studentId || session.hubId)) { %>
   <%# First, before any page script: keeps pages the router parks (kept alive, hidden) quiet (public/js/navGate.js). %>
   <script src="<%= assetUrl('/js/navGate.js') %>"></script>
@@ -310,6 +314,8 @@
   <script src="<%= assetUrl('/js/a11y.js') %>" defer></script>
   <%# No address bubble in the corner while the mouse rests on a link (public/js/quietLinks.js). %>
   <script src="<%= assetUrl('/js/quietLinks.js') %>" defer></script>
+  <%# Add / Edit / New links (data-drawer) open in the shared right-side drawer, never as a page (public/js/drawerLinks.js). %>
+  <script src="<%= assetUrl('/js/drawerLinks.js') %>" defer></script>
   <script src="<%= assetUrl('/js/script.js') %>" defer></script>
   <script src="<%= assetUrl('/js/index.js') %>" defer></script>
   <script src="<%= assetUrl('/js/classDashboard.js') %>" defer></script>

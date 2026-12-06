@@ -149,7 +149,7 @@
   // ── The school form library: ready forms for what Managira doesn't already do ──────────
   // (Pickup details, bus reports, bus requests and attendance have their own pages.)
   function show(field, value) { return { action: 'show', field: field.id, op: 'is', value: value }; }
-  function inDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function inDays(n) { if (window.ManagiraTime) return window.ManagiraTime.addDays(window.ManagiraTime.todayKey(), n); var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   var LEVELS = ['Excellent', 'Good', 'Satisfactory', 'Needs improvement'];
   var LIBRARY = [
     { group: 'Report card', items: [

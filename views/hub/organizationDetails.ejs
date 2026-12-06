@@ -2,7 +2,7 @@
   const _org = organization || {};
   const _t = (typeof totals !== 'undefined' && totals) || {};
   const _num = (n) => Number(n || 0).toLocaleString('en-US');
-  const _date = (d) => d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+  const _date = (d) => d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: locals.schoolTimeZone || 'UTC' }) : '—';
   const _hubNick = (hub && hub.hub_nickname) || '';
   const _tab = ['report', 'students', 'staff', 'classes'].includes(activeTab) && (activeTab === 'report' || (typeof hubCan !== 'function' || hubCan('people.view'))) ? activeTab : 'report';
   const _contact = [_org.first_name, _org.last_name].filter(Boolean).join(' ');

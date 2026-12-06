@@ -89,14 +89,15 @@
     panel.classList.remove('is-open');
     panel.setAttribute('aria-hidden', 'true');
     backdrop.hidden = true;
-    if (openRow) { openRow.classList.remove('is-selected'); openRow.focus(); openRow = null; }
+    if (openRow) { openRow.classList.remove('is-selected'); if (openRow.isConnected) openRow.focus(); openRow = null; }
   }
   $('tm-panel-close').addEventListener('click', closePanel);
   /* the backdrop does not close the panel */
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && panel.classList.contains('is-open')) closePanel();
   });
-  function showPanelError(message) { panelBody.innerHTML = '<p class="ux-alert">' + esc(message) + '</p>'; }
+  function showPanelError(message) { panelBody.innerHTML = '<p class="fs-flash is-bad" role="alert">' + esc(message) + '</p>'; }
+  function emptyBox(title, line) { return '<div class="fs-empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>'; }
   function formMessage(form, text, isError) {
     var note = form.querySelector('[data-form-note]');
     if (!note) return;
@@ -106,23 +107,17 @@
   }
 
   /* ---------- students ---------- */
+  var setStudentAccess = function () {};
   var list = $('tm-students-table');
   if (list) {
-    // The page sends one small row per student; the table rows are drawn here.
-    var drawRows = function () {
-      var body = $('tm-students-body');
-      if (!body) return;
-      body.innerHTML = (data.students || []).map(function (s) {
-        var yes = s[3] === 1;
-        return '<tr class="ux-row" tabindex="0" data-student-id="' + esc(s[0]) + '" data-name="' + esc(String(s[1]).toLowerCase()) + '" data-class-id="' + esc(s[2]) + '" data-access="' + (yes ? 'yes' : 'no') + '">'
-          + '<td class="tm-check-cell"><input type="checkbox" aria-label="Bus access for ' + esc(s[1]) + '"' + (yes ? ' checked' : '') + ' /></td>'
-          + '<td data-label="Name" class="ws-card-title"><strong data-name>' + esc(s[1]) + '</strong></td>'
-          + '<td data-label="Bus access"><span data-access-pill class="ws-pill ' + (yes ? 'ws-pill--green' : 'tm-pill--none') + '">' + (yes ? 'Bus access' : 'No bus access') + '</span></td>'
-          + '</tr>';
-      }).join('');
-    };
-    drawRows();
-    var rows = Array.prototype.slice.call(list.querySelectorAll('tr.ux-row'));
+    // The page sends one small record per student; the rows of the page being shown are drawn here, 20 at a time.
+    var classNames = data.classNames || {};
+    var records = (data.students || []).map(function (s) {
+      return { id: String(s[0]), name: String(s[1]), klass: String(s[2]), className: classNames[s[2]] || 'No class', access: s[3] === 1, lower: String(s[1]).toLowerCase() };
+    });
+    var byId = {};
+    records.forEach(function (r) { byId[r.id] = r; });
+    var body = $('tm-students-body');
     var nameFilter = $('tm-filter-name');
     var classFilter = $('tm-filter-class');
     var accessFilter = $('tm-filter-access');
@@ -134,29 +129,69 @@
     var cancelClass = $('tm-class-cancel');
     var notify = $('tm-class-notify');
     var classNote = $('tm-class-note');
+    var box = list.closest('.fs-tablebox');
     var bulk = false;
+    var picks = {};
+    var matches = records;
+    var pager = null;
+    var pagerHost = $('tm-students-pager');
 
+    var rowHtml = function (r) {
+      var yes = bulk ? Boolean(picks[r.id]) : r.access;
+      return '<tr class="ux-row" tabindex="0" data-student-id="' + esc(r.id) + '">'
+        + '<td class="tm-check-cell"><input class="tm-student-chk" type="checkbox" aria-label="Bus access for ' + esc(r.name) + '"' + (picks[r.id] ? ' checked' : '') + ' /></td>'
+        + '<td><strong data-name>' + esc(r.name) + '</strong></td>'
+        + '<td>' + esc(r.className) + '</td>'
+        + '<td><span class="fs-pill ' + (yes ? 'is-paid' : 'is-quiet') + '">' + (yes ? 'Bus access' : 'No bus access') + '</span></td>'
+        + '</tr>';
+    };
+    var draw = function () {
+      var slice = matches;
+      if (!bulk && pager) { var st = pager.state; slice = matches.slice((st.page - 1) * st.size, st.page * st.size); }
+      body.innerHTML = slice.map(rowHtml).join('');
+    };
+    if (window.ManagiraPager && pagerHost) {
+      pager = window.ManagiraPager.create({ mount: pagerHost, key: 'transport-students', total: records.length, label: 'Students', onChange: draw });
+    }
+    // Class and bus access stay out of sight until Filters is pressed; the number says how many are set.
+    var filterToggle = $('tm-filters-toggle');
+    var filterPanel = $('tm-filter-panel');
+    var filterCount = $('tm-filters-count');
+    $('tm-students-form').addEventListener('submit', function (event) { event.preventDefault(); });
+    filterToggle.addEventListener('click', function () {
+      var open = !filterPanel.classList.contains('is-open');
+      filterPanel.classList.toggle('is-open', open);
+      filterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    var refreshRiderCount = function () {
+      var el = $('tm-riders-count');
+      if (el) el.textContent = records.filter(function (r) { return r.access; }).length;
+    };
     var applyFilters = function () {
       var name = nameFilter.value.trim().toLowerCase();
       var klass = classFilter.value;
       var access = accessFilter.value;
-      var count = 0;
-      rows.forEach(function (row) {
-        var match = (!name || row.dataset.name.indexOf(name) >= 0)
-          && (!klass || row.dataset.classId === klass)
-          && (!access || row.dataset.access === access);
-        row.hidden = !match;
-        if (match) count += 1;
+      matches = records.filter(function (r) {
+        if (bulk) return r.klass === klass;
+        return (!name || r.lower.indexOf(name) >= 0) && (!klass || r.klass === klass) && (!access || (access === 'yes') === r.access);
       });
-      shown.textContent = count + ' of ' + rows.length + ' student' + (rows.length === 1 ? '' : 's');
-      empty.hidden = count > 0;
+      var set = (klass ? 1 : 0) + (access ? 1 : 0);
+      filterCount.hidden = !set;
+      filterCount.textContent = String(set);
+      shown.textContent = matches.length === records.length ? plural(records.length, 'student') : matches.length + ' of ' + plural(records.length, 'student');
+      empty.hidden = matches.length > 0;
+      if (box) box.hidden = !matches.length;
       classTools.hidden = !klass;
       if (notify) {
         notify.hidden = !klass || klass === '__unassigned__';
         notify.dataset.contextId = klass;
       }
-      if (!klass && bulk) setBulk(false);
+      if (!klass && bulk) { setBulk(false); return; }
+      if (pager && !bulk) pager.setTotal(matches.length); else draw();
+      if (pagerHost) pagerHost.hidden = bulk || (pager ? pagerHost.hidden : false);
     };
+    var plural = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
     var setBulk = function (on) {
       bulk = on;
       list.classList.toggle('is-bulk', on);
@@ -164,22 +199,21 @@
       saveClass.hidden = !on;
       cancelClass.hidden = !on;
       classFilter.disabled = on;
+      nameFilter.disabled = on;
+      accessFilter.disabled = on;
       classNote.textContent = on ? 'Tick who has bus access, then save.' : '';
-      rows.forEach(function (row) {
-        var box = row.querySelector('input[type="checkbox"]');
-        box.checked = row.dataset.access === 'yes';
-      });
+      picks = {};
+      if (on) records.forEach(function (r) { if (r.klass === classFilter.value) picks[r.id] = r.access; });
+      if (on && pagerHost) pagerHost.hidden = true;
+      applyFilters();
+      if (!on && pager) pager.refresh();
     };
-    var setRowAccess = function (row, yes) {
-      row.dataset.access = yes ? 'yes' : 'no';
-      var pill = row.querySelector('[data-access-pill]');
-      pill.className = 'ws-pill ' + (yes ? 'ws-pill--green' : 'tm-pill--none');
-      pill.textContent = yes ? 'Bus access' : 'No bus access';
+    setStudentAccess = function (id, yes) {
+      var r = byId[String(id)];
+      if (!r) return;
+      r.access = Boolean(yes);
       refreshRiderCount();
-    };
-    var refreshRiderCount = function () {
-      var el = $('tm-riders-count');
-      if (el) el.textContent = rows.filter(function (row) { return row.dataset.access === 'yes'; }).length;
+      draw();
     };
 
     [nameFilter, classFilter, accessFilter].forEach(function (el) {
@@ -192,27 +226,32 @@
     });
     editClass.addEventListener('click', function () { setBulk(true); });
     cancelClass.addEventListener('click', function () { setBulk(false); });
+    body.addEventListener('change', function (event) {
+      var box2 = event.target.closest('.tm-student-chk');
+      var row = box2 && box2.closest('tr[data-student-id]');
+      if (row) picks[row.dataset.studentId] = box2.checked;
+    });
     saveClass.addEventListener('click', function () {
       var klass = classFilter.value;
-      var inClass = rows.filter(function (row) { return row.dataset.classId === klass; });
-      var selected = inClass.filter(function (row) { return row.querySelector('input[type="checkbox"]').checked; });
+      var inClass = records.filter(function (r) { return r.klass === klass; });
+      var selected = inClass.filter(function (r) { return picks[r.id]; });
       saveClass.disabled = true;
       classNote.textContent = 'Saving…';
       postForm('/transportation/manage/students/access', {
         classId: klass,
-        allStudentIds: inClass.map(function (row) { return row.dataset.studentId; }),
-        selectedStudentIds: selected.map(function (row) { return row.dataset.studentId; })
+        allStudentIds: inClass.map(function (r) { return r.id; }),
+        selectedStudentIds: selected.map(function (r) { return r.id; })
       }).then(function () {
-        inClass.forEach(function (row) { setRowAccess(row, selected.indexOf(row) >= 0); });
+        inClass.forEach(function (r) { r.access = Boolean(picks[r.id]); });
+        refreshRiderCount();
         setBulk(false);
         classNote.textContent = 'Saved.';
-        applyFilters();
       }).catch(function (error) {
         classNote.textContent = error.message;
       }).then(function () { saveClass.disabled = false; });
     });
 
-    var renderStudent = function (info, row) {
+    var renderStudent = function (info, record) {
       var s = info.student, a = info.assignment;
       panelTitle.textContent = s.firstName + ' ' + s.lastName;
       panelBody.innerHTML = '<form class="tm-form" novalidate>'
@@ -225,13 +264,13 @@
         + '<label class="tm-field tm-field--wide"><span>Bus</span><select name="busId">' + busOptions(a.busId) + '</select></label>'
         + '<label class="tm-field tm-field--wide"><span>Route</span><select name="routeId">' + routeOptions(a.routeId) + '</select></label>'
         + '<label class="tm-field tm-field--wide"><span>Stop</span><select name="stopId">' + stopOptions(a.routeId, a.stopId) + '</select></label>'
-        + '<label class="tm-field"><span>Pickup time</span><input type="time" name="pickupTime" value="' + esc(a.pickupTime) + '" /></label>'
+        + '<label class="tm-field"><span>Pick-up time</span><input type="time" name="pickupTime" value="' + esc(a.pickupTime) + '" /></label>'
         + '<label class="tm-field"><span>Drop-off time</span><input type="time" name="dropoffTime" value="' + esc(a.dropoffTime) + '" /></label>'
-        + '<label class="tm-field tm-field--wide"><span>Pickup address</span><input name="homeAddress" maxlength="300" autocomplete="off" placeholder="' + esc(s.address || 'Street, area') + '" value="' + esc(a.homeAddress) + '" /></label>'
-        + '<label class="tm-check tm-field--wide"><input type="checkbox" name="addressAsStop" value="1"' + (a.addressAsStop ? ' checked' : '') + ' /> Address as stop</label>'
+        + '<label class="tm-field tm-field--wide"><span>Pick-up address</span><input name="homeAddress" maxlength="300" autocomplete="off" placeholder="' + esc(s.address || 'Street, area') + '" value="' + esc(a.homeAddress) + '" /></label>'
+        + '<label class="tm-check tm-field--wide"><input type="checkbox" name="addressAsStop" value="1"' + (a.addressAsStop ? ' checked' : '') + ' /> Use the address as the stop</label>'
         + '</div></section>'
         + '<p class="tm-form__note" data-form-note role="status" hidden></p>'
-        + '<div class="tm-form__actions"><button type="button" class="ws-btn" data-close>Cancel</button><button type="submit" class="ws-btn ws-btn--primary">Save</button></div>'
+        + '<div class="tm-form__actions"><button type="button" class="fs-btn" data-close>Cancel</button><button type="submit" class="fs-btn is-primary">Save</button></div>'
         + '</form>';
       var form = panelBody.querySelector('form');
       bindRouteStop(form);
@@ -250,7 +289,7 @@
         submit.disabled = true;
         formMessage(form, 'Saving…');
         postForm('/transportation/manage/students/' + encodeURIComponent(s.id) + '/save', fields).then(function (result) {
-          setRowAccess(row, Boolean(result.hasAccess));
+          setStudentAccess(record.id, Boolean(result.hasAccess));
           applyFilters();
           if (result.warning) formMessage(form, result.warning, true);
           else closePanel();
@@ -262,10 +301,12 @@
 
     var openStudent = function (row) {
       if (bulk) return;
-      openPanel(row.querySelector('[data-name]').textContent, row);
+      var record = byId[row.dataset.studentId];
+      if (!record) return;
+      openPanel(record.name, row);
       var wanted = row;
-      getJson('/transportation/manage/students/' + encodeURIComponent(row.dataset.studentId)).then(function (info) {
-        if (openRow === wanted) renderStudent(info, wanted);
+      getJson('/transportation/manage/students/' + encodeURIComponent(record.id)).then(function (info) {
+        if (openRow === wanted) renderStudent(info, record);
       }).catch(function (error) { if (openRow === wanted) showPanelError(error.message); });
     };
     list.addEventListener('click', function (event) {
@@ -280,6 +321,7 @@
       }
     });
     applyFilters();
+    if (pager) pager.refresh();
   }
 
   // Search boxes above the Requests and Reports lists, which redraw as they refresh.
@@ -296,21 +338,15 @@
     new MutationObserver(apply).observe(target, { childList: true });
   });
 
-  // Who decides: a setting that saves itself.
-  var parentConfirm = $('tm-parent-confirm');
-  if (parentConfirm) {
-    parentConfirm.addEventListener('change', function () {
-      var note = $('tm-parent-confirm-note');
-      var wanted = parentConfirm.checked;
-      note.textContent = 'Saving…';
-      postForm('/transportation/manage/arrival-setting', { parentConfirm: wanted ? '1' : '0' }).then(function () {
-        note.textContent = wanted ? 'On. Parents will be asked after each arrival check.' : 'Off.';
-      }).catch(function (error) {
-        parentConfirm.checked = !wanted;
-        note.textContent = error.message;
-      });
-    });
-  }
+  /* ---------- what is waiting: the menu's one badge, and the tiles ---------- */
+  var counts = { requests: 0, reports: 0 };
+  var showNavCount = function () {
+    var badge = $('tx-nav-requests');
+    if (!badge) return;
+    var total = counts.requests + counts.reports;
+    badge.textContent = total > 99 ? '99+' : String(total);
+    badge.hidden = !total;
+  };
 
   /* ---------- driver reports ---------- */
   var reportList = $('tm-reports-list');
@@ -319,41 +355,40 @@
     var reportCache = {};
     var reportDrawn = null;
     var setReportCount = function (count) {
-      [$('tm-reports-badge'), $('tm-reports-tab-count')].forEach(function (el) {
-        if (!el) return;
-        el.textContent = count;
-        el.hidden = !count;
-      });
+      var el = $('tm-reports-tab-count');
+      if (el) { el.textContent = count; el.hidden = !count; }
       var tile = $('tm-reports-tile');
       if (tile) tile.textContent = count;
+      counts.reports = Number(count) || 0;
+      showNavCount();
     };
     var drawReports = function (result) {
       var key = reportBucket + JSON.stringify(reportBucket === 'arrivals' ? result.arrivals : result.reports);
       if (key === reportDrawn) return;
       reportDrawn = key;
       if (reportBucket === 'arrivals') {
-        if (!result.arrivals.length) { reportList.innerHTML = '<p class="ux-empty">No arrival checks yet.</p>'; return; }
-        reportList.innerHTML = '<table class="ws-cards"><thead><tr><th>Date</th><th>Route</th><th>Driver</th><th>Arrived</th></tr></thead><tbody>' + result.arrivals.map(function (a) {
+        if (!result.arrivals.length) { reportList.innerHTML = emptyBox('No arrival checks yet', 'After a driver checks arrival at the end of a trip, it is listed here.'); return; }
+        reportList.innerHTML = '<div class="fs-tablebox"><table class="fs-table no-global-sort"><thead><tr><th>Date</th><th>Route</th><th>Driver</th><th>Arrived</th></tr></thead><tbody>' + result.arrivals.map(function (a) {
           var all = a.arrived === a.total;
-          return '<tr class="ux-row" tabindex="0" data-trip-id="' + a.tripId + '"><td data-label="Date" class="ux-when">' + esc(fmtDate(a.checkedAt)) + '</td><td data-label="Route" class="ws-card-title"><strong>' + esc(a.routeName || 'Route') + '</strong></td><td data-label="Driver">' + esc(a.driverName || '–') + '</td><td data-label="Arrived"><span class="ws-pill ' + (all ? 'ws-pill--green' : 'ws-pill--amber') + '">' + a.arrived + ' of ' + a.total + '</span></td></tr>';
-        }).join('') + '</tbody></table>';
+          return '<tr class="ux-row" tabindex="0" data-trip-id="' + a.tripId + '"><td>' + esc(fmtDate(a.checkedAt)) + '</td><td><strong>' + esc(a.routeName || 'Route') + '</strong></td><td>' + esc(a.driverName || '–') + '</td><td><span class="fs-pill ' + (all ? 'is-paid' : 'is-part') + '">' + a.arrived + ' of ' + a.total + '</span></td></tr>';
+        }).join('') + '</tbody></table></div>';
         return;
       }
-      if (!result.reports.length) { reportList.innerHTML = '<p class="ux-empty">' + (reportBucket === 'old' ? 'No old reports yet.' : 'No new reports.') + '</p>'; return; }
-      reportList.innerHTML = '<table class="ws-cards"><thead><tr><th>Type</th><th>About</th><th>Driver</th><th>Date</th><th>Priority</th></tr></thead><tbody>' + result.reports.map(function (r) {
-        return '<tr class="ux-row" tabindex="0" data-report-id="' + r.id + '"><td data-label="Type" class="ws-card-title"><strong>' + esc(r.issue || r.categoryLabel) + '</strong></td><td data-label="About">' + esc(r.studentName || [r.busNumber ? 'Bus ' + r.busNumber : '', r.routeName].filter(Boolean).join(' · ') || '–') + '</td><td data-label="Driver">' + esc(r.driverName || '–') + '</td><td data-label="Date" class="ux-when">' + esc(fmtDate(r.createdAt)) + '</td><td data-label="Priority"><span class="ws-pill ' + (r.priority === 'urgent' ? 'ws-pill--red' : 'tm-pill--none') + '">' + (r.priority === 'urgent' ? 'Urgent' : 'Normal') + '</span></td></tr>';
-      }).join('') + '</tbody></table>';
+      if (!result.reports.length) { reportList.innerHTML = reportBucket === 'old' ? emptyBox('No reviewed reports yet', 'Reports you have reviewed are kept here.') : emptyBox('No new reports', 'Drivers send reports from the driver screen.'); return; }
+      reportList.innerHTML = '<div class="fs-tablebox"><table class="fs-table no-global-sort"><thead><tr><th>Report</th><th>About</th><th>Driver</th><th>Date</th><th>Priority</th></tr></thead><tbody>' + result.reports.map(function (r) {
+        return '<tr class="ux-row" tabindex="0" data-report-id="' + r.id + '"><td><strong>' + esc(r.issue || r.categoryLabel) + '</strong></td><td>' + esc(r.studentName || [r.busNumber ? 'Bus ' + r.busNumber : '', r.routeName].filter(Boolean).join(' · ') || '–') + '</td><td>' + esc(r.driverName || '–') + '</td><td>' + esc(fmtDate(r.createdAt)) + '</td><td><span class="fs-pill ' + (r.priority === 'urgent' ? 'is-late' : 'is-quiet') + '">' + (r.priority === 'urgent' ? 'Urgent' : 'Normal') + '</span></td></tr>';
+      }).join('') + '</tbody></table></div>';
     };
     var loadReports = function () {
       var asked = reportBucket;
       if (reportCache[asked]) drawReports(reportCache[asked]);
-      else { reportDrawn = null; reportList.innerHTML = '<p class="ux-empty">Loading…</p>'; }
+      else { reportDrawn = null; reportList.innerHTML = '<p class="tx-note">Loading…</p>'; }
       return getJson('/transportation/manage/reports?bucket=' + asked).then(function (result) {
         reportCache[asked] = result;
         setReportCount(result.newCount);
         if (asked === reportBucket) drawReports(result);
       }).catch(function (error) {
-        if (asked === reportBucket && !reportCache[asked]) reportList.innerHTML = '<p class="ux-alert">' + esc(error.message) + '</p>';
+        if (asked === reportBucket && !reportCache[asked]) reportList.innerHTML = '<p class="fs-flash is-bad" role="alert">' + esc(error.message) + '</p>';
       });
     };
     var openReportPanel = function (row) {
@@ -390,7 +425,7 @@
         + who
         + '<section class="ux-sec"><label class="tm-field"><span>Note' + (report.studentId ? ' (shown to whoever you share with)' : '') + '</span><input name="note" maxlength="300" autocomplete="off" value="' + esc(report.reviewNote || '') + '" /></label></section>'
         + '<p class="tm-form__note" data-form-note role="status" hidden></p>'
-        + '<div class="tm-form__actions"><button type="button" class="ws-btn" data-close>Cancel</button><button type="submit" class="ws-btn ws-btn--primary">' + (report.status === 'new' ? 'Mark reviewed' : 'Save') + '</button></div></form>';
+        + '<div class="tm-form__actions"><button type="button" class="fs-btn" data-close>Cancel</button><button type="submit" class="fs-btn is-primary">' + (report.status === 'new' ? 'Mark reviewed' : 'Save') + '</button></div></form>';
       var form = panelBody.querySelector('form');
       form.querySelector('[data-close]').addEventListener('click', closePanel);
       form.addEventListener('submit', function (event) {
@@ -424,16 +459,14 @@
       button.addEventListener('click', function () {
         reportBucket = button.dataset.reportBucket;
         document.querySelectorAll('[data-report-bucket]').forEach(function (other) {
-          other.classList.toggle('is-on', other === button);
-          other.setAttribute('aria-selected', String(other === button));
+          other.setAttribute('aria-pressed', String(other === button));
         });
         loadReports();
       });
     });
-    document.querySelectorAll('[data-pane="reports"], [data-tm-pane="reports"]').forEach(function (button) {
-      button.addEventListener('click', loadReports);
-    });
-    if ($('tm-reports-badge')) loadReports();
+    // Drivers send reports all day: look again whenever the tab is shown.
+    document.addEventListener('tx:tab', function (event) { if (event.detail && event.detail.tab === 'reports') loadReports(); });
+    loadReports();
   }
 
   /* ---------- requests ---------- */
@@ -442,28 +475,27 @@
     var bucket = 'new';
     var cache = {};
     var STATUS = {
-      pending: ['Waiting', 'ws-pill--amber'], approved: ['Approved', 'ws-pill--green'],
-      declined: ['Declined', 'ws-pill--red'], cancelled: ['Cancelled', 'tm-pill--none']
+      pending: ['Waiting', 'is-part'], approved: ['Approved', 'is-paid'],
+      declined: ['Declined', 'is-late'], cancelled: ['Cancelled', 'is-quiet']
     };
     var setCount = function (count) {
-      [$('tm-requests-badge'), $('tm-requests-tab-count')].forEach(function (el) {
-        if (!el) return;
-        el.textContent = count;
-        el.hidden = !count;
-      });
+      var el = $('tm-requests-tab-count');
+      if (el) { el.textContent = count; el.hidden = !count; }
       var tile = $('tm-requests-tile');
       if (tile) tile.textContent = count;
+      counts.requests = Number(count) || 0;
+      showNavCount();
     };
     var requestRow = function (r) {
       var place = [r.routeName, r.stopName].filter(Boolean).join(' · ') || 'No stop chosen';
       var status = STATUS[r.status] || STATUS.pending;
       return '<tr class="ux-row" tabindex="0" data-request-id="' + r.id + '">'
-        + '<td data-label="Student" class="ws-card-title"><strong>' + esc(r.studentName) + '</strong></td>'
-        + '<td data-label="Class">' + esc(r.className || '–') + '</td>'
-        + '<td data-label="Route and stop" class="ws-card-wide">' + esc(place) + '</td>'
-        + '<td data-label="Asked by">' + esc(r.requesterName || (r.requesterType === 'guardian' ? 'Parent' : 'Staff')) + '</td>'
-        + '<td data-label="Date" class="ux-when">' + esc(fmtDate(bucket === 'old' ? (r.decidedAt || r.createdAt) : r.createdAt)) + '</td>'
-        + (bucket === 'old' ? '<td data-label="Status"><span class="ws-pill ' + status[1] + '">' + status[0] + '</span></td>' : '')
+        + '<td><strong>' + esc(r.studentName) + '</strong></td>'
+        + '<td>' + esc(r.className || '–') + '</td>'
+        + '<td>' + esc(place) + '</td>'
+        + '<td>' + esc(r.requesterName || (r.requesterType === 'guardian' ? 'Parent' : 'Staff')) + '</td>'
+        + '<td>' + esc(fmtDate(bucket === 'old' ? (r.decidedAt || r.createdAt) : r.createdAt)) + '</td>'
+        + (bucket === 'old' ? '<td><span class="fs-pill ' + status[1] + '">' + status[0] + '</span></td>' : '')
         + '</tr>';
     };
     var drawn = null;
@@ -473,14 +505,14 @@
       if (key === drawn) return;
       drawn = key;
       if (!requests.length) {
-        requestList.innerHTML = '<p class="ux-empty">' + (bucket === 'old' ? 'No old requests yet.' : 'No new requests.') + '</p>';
+        requestList.innerHTML = bucket === 'old' ? emptyBox('No answered requests yet', 'Requests you approve or decline are kept here.') : emptyBox('No new requests', 'Families and teachers ask for a seat from the student\'s page.');
         return;
       }
-      requestList.innerHTML = '<table class="ws-cards"><thead><tr><th>Student</th><th>Class</th><th>Route and stop</th><th>Asked by</th><th>Date</th>'
-        + (bucket === 'old' ? '<th>Status</th>' : '') + '</tr></thead><tbody>' + requests.map(requestRow).join('') + '</tbody></table>';
+      requestList.innerHTML = '<div class="fs-tablebox"><table class="fs-table no-global-sort"><thead><tr><th>Student</th><th>Class</th><th>Route and stop</th><th>Asked by</th><th>Date</th>'
+        + (bucket === 'old' ? '<th>Status</th>' : '') + '</tr></thead><tbody>' + requests.map(requestRow).join('') + '</tbody></table></div>';
     };
     var loadRequests = function (quiet) {
-      if (!quiet && !cache[bucket]) { drawn = null; requestList.innerHTML = '<p class="ux-empty">Loading…</p>'; }
+      if (!quiet && !cache[bucket]) { drawn = null; requestList.innerHTML = '<p class="tx-note">Loading…</p>'; }
       if (cache[bucket]) renderRequests(cache[bucket]);
       var asked = bucket;
       return getJson('/transportation/manage/requests?bucket=' + asked).then(function (result) {
@@ -488,7 +520,7 @@
         setCount(result.newCount);
         if (asked === bucket) renderRequests(result.requests);
       }).catch(function (error) {
-        if (asked === bucket && !cache[asked]) requestList.innerHTML = '<p class="ux-alert">' + esc(error.message) + '</p>';
+        if (asked === bucket && !cache[asked]) requestList.innerHTML = '<p class="fs-flash is-bad" role="alert">' + esc(error.message) + '</p>';
       });
     };
     var renderReview = function (r) {
@@ -502,7 +534,7 @@
         + '</section>';
       if (r.status !== 'pending') {
         var status = STATUS[r.status] || STATUS.pending;
-        panelBody.innerHTML = summary + '<section class="ux-sec"><div class="ux-kv"><span>Status</span><strong><span class="ws-pill ' + status[1] + '">' + status[0] + '</span></strong></div>'
+        panelBody.innerHTML = summary + '<section class="ux-sec"><div class="ux-kv"><span>Status</span><strong><span class="fs-pill ' + status[1] + '">' + status[0] + '</span></strong></div>'
           + '<div class="ux-kv"><span>Route and stop</span><strong>' + esc([r.routeName, r.stopName].filter(Boolean).join(' · ') || 'None') + '</strong></div>'
           + (r.decidedBy ? '<div class="ux-kv"><span>Answered by</span><strong>' + esc(r.decidedBy) + ', ' + esc(fmtDate(r.decidedAt)) + '</strong></div>' : '')
           + (r.decisionNote ? '<div class="ux-kv"><span>Note</span><strong>' + esc(r.decisionNote) + '</strong></div>' : '')
@@ -515,7 +547,7 @@
         + '<label class="tm-field tm-field--wide"><span>Bus</span><select name="busId">' + options(buses, 'bus_id', function (b) { return 'Bus ' + b.bus_number; }, '', 'The route\'s scheduled bus') + '</select></label>'
         + '<label class="tm-field tm-field--wide"><span>Note to the family (optional)</span><input name="note" maxlength="300" autocomplete="off" /></label>'
         + '</div></section><p class="tm-form__note" data-form-note role="status" hidden></p>'
-        + '<div class="tm-form__actions"><button type="button" class="ws-btn ws-btn--danger" data-decline>Decline</button><button type="submit" class="ws-btn ws-btn--primary">Approve</button></div></form>';
+        + '<div class="tm-form__actions"><button type="button" class="fs-btn is-danger" data-decline>Decline</button><button type="submit" class="fs-btn is-primary">Approve</button></div></form>';
       var form = panelBody.querySelector('form');
       bindRouteStop(form);
       var decide = function (action, fields, button) {
@@ -526,15 +558,7 @@
           setCount(result.newCount);
           closePanel();
           loadRequests(true);
-          if (action === 'approve') {
-            var row = document.querySelector('#tm-students-table tr.ux-row[data-student-id="' + r.studentId + '"]');
-            if (row) {
-              row.dataset.access = 'yes';
-              var pill = row.querySelector('[data-access-pill]');
-              pill.className = 'ws-pill ws-pill--green';
-              pill.textContent = 'Bus access';
-            }
-          }
+          if (action === 'approve') setStudentAccess(r.studentId, true);
         }).catch(function (error) {
           formMessage(form, error.message, true);
           cache = {};
@@ -569,17 +593,13 @@
       button.addEventListener('click', function () {
         bucket = button.dataset.requestBucket;
         document.querySelectorAll('[data-request-bucket]').forEach(function (other) {
-          var on = other === button;
-          other.classList.toggle('is-on', on);
-          other.setAttribute('aria-selected', String(on));
+          other.setAttribute('aria-pressed', String(other === button));
         });
         loadRequests();
       });
     });
     // New requests come from parents and teachers: look again whenever the tab opens.
-    document.querySelectorAll('[data-pane="requests"], [data-tm-pane="requests"]').forEach(function (button) {
-      button.addEventListener('click', function () { loadRequests(true); });
-    });
-    if ($('tm-requests-badge')) loadRequests();
+    document.addEventListener('tx:tab', function (event) { if (event.detail && event.detail.tab === 'requests') loadRequests(true); });
+    loadRequests();
   }
 })();

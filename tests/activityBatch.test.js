@@ -65,6 +65,14 @@ test("the calendar and dashboard pass the right permissions to the pop-up", () =
   assert.match(controller, /don't have permission to post announcements/);
 });
 
+// Noon of the day before `day` in the school's own time zone (reminders go out for the school's tomorrow, utils/schoolTime.js).
+async function beforeDay(db, day) {
+  const st = require("../utils/schoolTime");
+  await st.entryFor(63, db);
+  const previous = st.addDays(day, -1);
+  return new Date(st.startOfDay(63, previous).getTime() + 12 * 3600 * 1000);
+}
+
 // ---- the data (local database, rolled back) ------------------------------------------------
 
 const ORG = 63;
@@ -255,7 +263,7 @@ test("the reminder email is one for a family, naming each child, across the clas
     const original = helper.sendEmailInBackground;
     helper.sendEmailInBackground = (message) => { sent.push(message); };
     try {
-      const result = await acts.sendActivityReminders(db, { today: new Date("2027-04-19T12:00:00Z") });
+      const result = await acts.sendActivityReminders(db, { today: await beforeDay(db, "2027-04-20") });
       assert.ok(result.activities >= 1);
     } finally { helper.sendEmailInBackground = original; }
     const mine = sent.filter((m) => /pat\.local@gmail\.com/i.test(m.to) && String(m.subject).includes(title.slice(0, 20)));
@@ -265,7 +273,7 @@ test("the reminder email is one for a family, naming each child, across the clas
     // and it is claimed once: a second run sends nothing for it
     sent.length = 0;
     helper.sendEmailInBackground = (message) => { sent.push(message); };
-    try { await acts.sendActivityReminders(db, { today: new Date("2027-04-19T12:00:00Z") }); } finally { helper.sendEmailInBackground = original; }
+    try { await acts.sendActivityReminders(db, { today: await beforeDay(db, "2027-04-20") }); } finally { helper.sendEmailInBackground = original; }
     assert.equal(sent.filter((m) => String(m.subject).includes(title.slice(0, 20))).length, 0);
   });
 });

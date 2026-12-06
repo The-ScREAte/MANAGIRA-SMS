@@ -92,13 +92,22 @@ function validTimeZone(tz) {
   try { Intl.DateTimeFormat(undefined, { timeZone: tz }); return tz; } catch (_e) { return null; }
 }
 
+// The school's zone, but only one it really has (saved, or from its country): a school with no country yet is not "UTC".
+function knownSchoolZone(organizationId) {
+  try {
+    const entry = require("./schoolTime").peek(organizationId);
+    return entry && (entry.source === "saved" || entry.source === "country") ? entry.zone : null;
+  } catch (_e) { return null; }
+}
+
 // ---------- start / finish OAuth ----------
 function startUrl(req, provider) {
   const state = crypto.randomBytes(18).toString("hex");
   req.session.calendarOauth = {
     state,
     provider,
-    timeZone: validTimeZone(String(req.query.tz || "")) || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    // The school's own zone when it has one (what a class time means is the school's), else the browser's.
+    timeZone: knownSchoolZone(req.session && req.session.organizationId) || validTimeZone(String(req.query.tz || "")) || Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
   if (provider === "google") {
     // Only what the calendar needs: never merged with what Google Classroom was given.
@@ -307,7 +316,14 @@ async function pushItems(db, conn, items, orgName) {
 }
 
 async function pushOnce(db, conn, items, orgName) {
-  const tz = conn.time_zone || "UTC";
+  // Times in the items are the school's wall-clock times, so they are sent in the school's zone (the one the
+  // person's browser had at connect time is only the fallback for a school with no country yet).
+  let tz = conn.time_zone || "UTC";
+  try {
+    const st = require("./schoolTime");
+    const entry = await st.entryFor(conn.organization_id, db);
+    if (entry && (entry.source === "saved" || entry.source === "country")) tz = entry.zone;
+  } catch (_e) { /* the connection's own zone */ }
   const isNew = !conn.managira_calendar_id;
   const calId = await patiently(() => ensureManagiraCalendar(db, conn, orgName));
   // A calendar made a moment ago can take a few seconds to accept events.

@@ -69,8 +69,8 @@ test("the Management item needs the permission and the feature; the page finder 
   assert.match(only, /"\/common\/lesson-notes\/manage": management\("lesson-notes", "Lesson plans"\)/);
   assert.match(only, /lesson-notes\\\/manage\\\/\(\\d\+\)/);
   const hub = read("views/common/managementTools.ejs");
-  assert.match(hub, /menuAccess\.lessonNotes && locals\.featureOn && featureOn\('lesson_notes'\)[\s\S]{0,400}data-no-spa data-section="lesson-notes"/);
-  assert.match(hub, /<section class="management-section" id="lesson-notes">/);
+  assert.match(hub, /'lesson-notes': \{ show: menuAccess\.lessonNotes && locals\.featureOn && featureOn\('lesson_notes'\), href: '\/common\/lesson-notes\/manage'/);
+  assert.match(hub, /<section class="management-section<%= _mgmtFirst === 'lesson-notes' \? ' active' : '' %>" id="lesson-notes">/);
 });
 
 test("Class settings: Inspect lesson plans is a class switch, off by default, lockable, only management changes it; Lesson plans is a Share with row, off for both", () => {
@@ -91,7 +91,7 @@ test("Class settings: Inspect lesson plans is a class switch, off by default, lo
   const controller = read("controllers/classSettingsController.js");
   assert.match(controller, /\(key !== "lessonNotes" && key !== "inspectNotes"\) \|\| lessonNotesFeatureOn\(organizationId\)/);
   assert.match(controller, /key === "inspectNotes" && !lockOp && !granted\.all\) return fail\(res, 403/);
-  assert.match(controller, /s\.key === "inspectNotes" && !granted\.all/);
+  assert.match(controller, /key === "inspectNotes" && !granted\.all/);
   assert.match(read("views/common/classSettings.ejs"), /inspectNotes: 'inspects lesson plans'/);
 });
 
@@ -1098,7 +1098,8 @@ test("a day, a week (Monday to Friday) or a range, checked: the last day can't c
     const vis = await notes.save(db, scope, teacher, noteBody({ toStudents: true, toParents: false, visibleFrom: "2027-04-01" }));
     const v = await row(vis.id);
     assert.deepEqual([v.v, v.to_students, v.to_parents], ["2027-04-01", true, false]);
-    const today = (await q(db, "SELECT CURRENT_DATE::text AS d")).rows[0].d;
+    // "today" is the school's own day (utils/schoolTime.js), not the database's
+    const today = require("../utils/schoolTime").todayKey(scope.organizationId);
     assert.equal((await row(day.id)).v, today, "visible from today when nothing was chosen");
     // editing keeps the period kind and changes it on request
     await notes.save(db, scope, teacher, noteBody({ id: day.id, span: "week", date: "2027-03-17" }));

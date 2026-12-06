@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <link rel="stylesheet" href="/css/globalScale.css">
+  <% if (locals.sharedNote) { %><link rel="stylesheet" href="<%= assetUrl('/css/dialogs.css') %>"><link rel="stylesheet" href="<%= assetUrl('/css/sharedTest.css') %>"><% } %>
     <meta charset="UTF-8">
     <meta name="viewport" content="<%= locals.viewportContent || 'width=device-width, initial-scale=1.0' %>">
     <title>Modify Assessment</title>
@@ -594,6 +595,10 @@
       const _chosenClasses = (classes || []).filter((c) => c.selected).length;
     %>
     <link rel="stylesheet" href="<%= assetUrl('/css/assessmentEntryMode.css') %>">
+    <% if (locals.sharedNote) { %>
+    <p class="st-banner" id="sharedBanner"><strong>Shared by <%= sharedNote.classCount %> <%= sharedNote.classCount === 1 ? 'class' : 'classes' %><%= sharedNote.subjectCount > 1 ? ' and ' + sharedNote.subjectCount + ' subjects' : '' %>.</strong> Saving changes all of them.<%= sharedNote.limited && sharedNote.outside > 0 ? ' ' + sharedNote.mineCount + ' of them ' + (sharedNote.mineCount === 1 ? 'is' : 'are') + ' yours.' : '' %></p>
+    <script src="<%= assetUrl('/js/sharedTest.js') %>"></script>
+    <% } %>
     <form id="modifyAssessmentForm">
         <input type="hidden" name="organizationId" value="<%= organizationId %>">
         <input type="hidden" name="termId" value="<%= termId %>">
@@ -611,9 +616,14 @@
             <label class="ma-field">Out of
               <input type="number" name="maxScore" value="<%= Number(assessment.max_score) %>" required>
             </label>
+            <% if (locals.simpleTest) { %>
+            <%# One "Out of": the scale stays as it was stored, and follows Out of while the two were the same (feature simple_new_test). %>
+            <input type="hidden" name="scaleBase" value="<%= assessment.scale_base || 100 %>" data-was-max="<%= Number(assessment.scale_base || 100) === Math.round(Number(assessment.max_score)) ? '1' : '' %>">
+            <% } else { %>
             <label class="ma-field">Scaled to
               <input type="number" name="scaleBase" value="<%= assessment.scale_base || 100 %>" min="1" required>
             </label>
+            <% } %>
             <label class="ma-field">Category
               <select name="category" required>
                 <option value="Class Assessment" <%= assessment.category === 'Class Assessment' ? 'selected' : '' %>>Class Assessment</option>
@@ -769,13 +779,22 @@
         data.notifyTeachers = formData.get('notifyTeachers') ? 'true' : 'false';
 
         try {
-            const response = await fetch('/common/modifyAssessment', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data),
-            });
-
-            const result = await response.json();
+            let response;
+            let result;
+            if (window.ManagiraSharedTest) {
+                // A test shared by several classes asks first (public/js/sharedTest.js).
+                const sent = await window.ManagiraSharedTest.send('/common/modifyAssessment', data, { verb: 'edit' });
+                if (sent.cancelled) { setModifyAssessmentSavingState(false); return; }
+                response = sent.response;
+                result = sent.result;
+            } else {
+                response = await fetch('/common/modifyAssessment', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data),
+                });
+                result = await response.json();
+            }
 
             if (response.ok) {
                 alert(result.message);
@@ -797,13 +816,24 @@
         const groupId = '<%= groupId %>';
         if (await window.appConfirm('Delete this assessment permanently?\n\nIf scores were already entered it can\'t be deleted; you can make it obsolete instead.', { ok: 'Delete', danger: true })) {
             try {
-                const response = await fetch('/common/deleteAssessment', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ groupId }),
-                });
-
-                const result = await response.json();
+                let response;
+                let result;
+                let choice = null;
+                if (window.ManagiraSharedTest) {
+                    // A test shared by several classes asks first (public/js/sharedTest.js).
+                    const sent = await window.ManagiraSharedTest.send('/common/deleteAssessment', { groupId }, { verb: 'delete' });
+                    if (sent.cancelled) return;
+                    response = sent.response;
+                    result = sent.result;
+                    choice = sent.choice;
+                } else {
+                    response = await fetch('/common/deleteAssessment', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ groupId }),
+                    });
+                    result = await response.json();
+                }
 
                 const organizationId = '<%= organizationId %>';
                 const termId = '<%= termId %>';
@@ -811,7 +841,7 @@
                 if (response.ok) {
                     alert(result.message);
                     backToList();
-                } else if (result.canObsolete && await window.appConfirm(result.error + '\n\nMake it obsolete now?', { ok: 'Make obsolete' })) {
+                } else if (result.canObsolete && (!choice || choice === 'all') && await window.appConfirm(result.error + '\n\nMake it obsolete now?', { ok: 'Make obsolete' })) {
                     // Kept with its scores; closed to new scores.
                     const ob = await fetch('/common/obsolete/assessment', {
                         method: 'POST',
@@ -821,7 +851,7 @@
                     const obResult = await ob.json().catch(() => ({}));
                     alert(obResult.message || (ob.ok ? 'Done.' : 'That could not be saved.'));
                     if (ob.ok) backToList();
-                } else if (!result.canObsolete) {
+                } else if (!result.canObsolete || (choice && choice !== 'all')) {
                     alert(result.error);
                 }
             } catch (error) {
@@ -867,6 +897,13 @@
     var initial = {};
     try { initial = JSON.parse(host.getAttribute('data-initial') || '{}'); } catch (e) { initial = {}; }
     var form = document.getElementById('modifyAssessmentForm');
+    var scaleInput = form.querySelector('input[name="scaleBase"][data-was-max]');
+    var outInput = form.querySelector('input[name="maxScore"]');
+    if (scaleInput && outInput && scaleInput.getAttribute('data-was-max') === '1') {
+      var followOut = function () { var n = Math.round(Number(outInput.value)); if (Number.isFinite(n) && n >= 1) scaleInput.value = String(n); };
+      outInput.addEventListener('input', followOut);
+      form.addEventListener('submit', followOut, true);
+    }
     window.AssessmentEntryMode.attach(host, {
       initial: initial,
       locked: host.getAttribute('data-locked') === '1',

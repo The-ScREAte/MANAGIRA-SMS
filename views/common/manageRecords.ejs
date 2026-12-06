@@ -1371,7 +1371,7 @@
 
         <div id="schoolYearContainer">
           <% schoolYears.forEach(function(year) { %>
-          <% const schoolYearTodayKey = new Date().toISOString().slice(0, 10); %>
+          <% const schoolYearTodayKey = locals.schoolTime ? schoolTime.todayKey() : new Date().toISOString().slice(0, 10); %>
           <% const completedTerms = (year.terms || []).filter(function(t){ return new Date(t.end_date).toISOString().slice(0, 10) < schoolYearTodayKey; }).length; %>
           <% const schoolYearIsCompleted = (year.terms || []).length > 0 && completedTerms === (year.terms || []).length; %>
           <div
@@ -1466,7 +1466,7 @@
               >
                 <% year.terms.forEach(function(term) { %>
                 <% const termEndKey = new Date(term.end_date).toISOString().slice(0, 10); %>
-                <% const todayKey = new Date().toISOString().slice(0, 10); %>
+                <% const todayKey = locals.schoolTime ? schoolTime.todayKey() : new Date().toISOString().slice(0, 10); %>
                 <% const termIsCompleted = termEndKey < todayKey; %>
                 <fieldset class="term-fieldset <%= termIsCompleted ? 'term-completed is-readonly' : '' %>" data-term-completed="<%= termIsCompleted ? 'true' : 'false' %>" style="position: relative">
                   <legend>Term / Semester</legend>

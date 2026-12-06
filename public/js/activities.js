@@ -21,7 +21,7 @@
     });
   }
   function pad(n) { return n < 10 ? '0' + n : String(n); }
-  function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function today() { if (window.ManagiraTime) return window.ManagiraTime.todayKey(); var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function dayParts(value) {
     var d = new Date(value + 'T12:00:00');
     return { month: d.toLocaleDateString(undefined, { month: 'short' }), day: d.getDate(), weekday: d.toLocaleDateString(undefined, { weekday: 'short' }) };

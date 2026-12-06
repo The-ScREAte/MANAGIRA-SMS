@@ -499,6 +499,13 @@ module.exports = [
         note: "If the bus has not sent its place for a little while, the map says <em>Estimated position</em> and the time is a guess. It never says the bus passed you. See " + link("live-bus-tracking", "Live bus tracking") + ".",
       },
       {
+        title: "Carpool",
+        steps: [
+          "Where your school has carpools on, a <strong>Carpool</strong> tile on your child's page shows how each child goes to school and home today, lets you start or join a carpool, and tells the families when you are on your way. Your school can switch it off for a class.",
+        ],
+        note: "A carpool is an arrangement between families: nobody sees where you live. See " + link("school-carpools", "School carpools") + ".",
+      },
+      {
         title: "Not coming today",
         steps: [
           ["Tap <strong>Bus</strong>, then <strong>Not coming today</strong>. The driver and the teacher see it."],
@@ -522,7 +529,7 @@ module.exports = [
       ["The tracker has no bus.", "The driver hasn't started the trip yet, or your child's class doesn't share the bus with parents."],
       ["Do I get a message when the bus is close?", "Yes, if you turn on the <strong>Bus is about to arrive</strong> alert. See " + link("parent-alerts", "Alerts") + "."],
     ],
-    related: ["live-bus-tracking", "parent-alerts", "transportation-bus-requests", "parent-portal"],
+    related: ["live-bus-tracking", "school-carpools", "parent-alerts", "transportation-bus-requests", "parent-portal"],
   },
   {
     slug: "parent-pay-bills",
@@ -944,8 +951,14 @@ module.exports = [
         ],
         note: "The Bus tile shows only if you ride the bus and your class shares it with students. See " + link("live-bus-tracking", "Live bus tracking") + ". Your parents tell the driver when you are not riding."
       },
+      {
+        title: "How I go today",
+        steps: [
+          "Where your school has carpools on, a card on your dashboard says how you go to school and home today (bus, carpool, a parent or walking) and, for a carpool, the driver's first name and the meeting point. You can only look; your parents set it up. See " + link("school-carpools", "School carpools") + ".",
+        ],
+      },
     ],
-    related: ["student-portal", "live-bus-tracking"],
+    related: ["student-portal", "live-bus-tracking", "school-carpools"],
   },
   {
     slug: "student-forms-and-portfolio",

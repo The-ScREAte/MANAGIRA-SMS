@@ -159,6 +159,19 @@ module.exports = [
         note: "These presets only pre-tick the form. Once someone is saved, their saved permissions are authoritative: unchecking one removes it even if the role normally includes it.",
       },
       {
+        title: "What stays with managers",
+        text: "Five areas are for managers and the school's own account. A teacher, supervisor or driver gets one only when a manager ticks it on their staff form: never from the role.",
+        table: [
+          ["Area", "Where", "Who has it"],
+          ["<strong>Billing &amp; plan</strong>", "Settings, and the plan pages", "Managers. Others need <strong>Manage Billing</strong>."],
+          ["<strong>Integrations</strong>", "Management Tools, Integrations", "Managers. Others need <strong>Integrations</strong>."],
+          ["<strong>Service accounts</strong>", "Management Tools, Service accounts; Settings, Access tokens", "Managers. Others need <strong>Service Accounts</strong>."],
+          ["<strong>Tenant configuration</strong> and <strong>Single sign-on</strong>", "Settings", "Managers only. No permission opens them for anyone else."],
+          ["<strong>Mira settings</strong>", "Management Tools, Mira", "Managers. Others need <strong>Mira Settings</strong>."],
+        ],
+        note: "A page someone can't use isn't in their menus or the page finder, and typing its address takes them back to their dashboard.",
+      },
+      {
         title: "How the permission list is laid out",
         image: "staff-add-presets-zoom.webp",
         caption: "Basics first, then Advanced permissions.",

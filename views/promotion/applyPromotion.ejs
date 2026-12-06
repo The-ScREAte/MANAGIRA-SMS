@@ -1048,7 +1048,7 @@
                     <div class="promotion-history-note" style="margin-top:4px;color:#b3261e;">
                       <%= schedule.last_error %>
                       <% if (schedule.failed_at) { %>
-                        (failed <%= new Date(schedule.failed_at).toLocaleString() %>)
+                        (failed <%= (locals.schoolTime ? schoolTime.formatDateTime(schedule.failed_at, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(schedule.failed_at).toLocaleString()) %>)
                       <% } %>
                     </div>
                   <% } %>
@@ -1102,7 +1102,7 @@
                         <% if (schedule.status === 'failed') { %>
                           <div class="promotion-history-note">
                             <% if (schedule.last_error) { %>
-                              This promotion failed: <strong><%= schedule.last_error %></strong><% if (schedule.failed_at) { %> (at <%= new Date(schedule.failed_at).toLocaleString() %>)<% } %>.
+                              This promotion failed: <strong><%= schedule.last_error %></strong><% if (schedule.failed_at) { %> (at <%= (locals.schoolTime ? schoolTime.formatDateTime(schedule.failed_at, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(schedule.failed_at).toLocaleString()) %>)<% } %>.
                             <% } else { %>
                               This promotion failed before detailed error capture was added to this system, so no error message was recorded for it. New failed promotions will show the exact reason here.
                             <% } %>

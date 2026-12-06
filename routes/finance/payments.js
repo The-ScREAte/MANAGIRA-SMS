@@ -86,7 +86,7 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
     const assignmentId = parseInt(req.body.assignment_id, 10);
     const guardianId = parseInt(req.body.paid_by_guardian, 10) || 0;
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.received_on || "")) ? String(req.body.received_on) : "";
-    if (day && day > new Date().toISOString().slice(0, 10)) return res.status(400).json({ success: false, message: "The date can't be in the future." });
+    if (day && day > require("../../utils/localDate").todayKeyFor(req)) return res.status(400).json({ success: false, message: "The date can't be in the future." });
     const userId = (req.session.user && req.session.user.user_id) || req.session.userId || null;
     let before = 0;
     try { before = Number((await db.query("SELECT COALESCE(MAX(payment_id),0) AS m FROM finance_payments")).rows[0].m); } catch (_) {}

@@ -675,6 +675,10 @@ async function entryCounts(db, organizationId) {
 const PERIOD_TTL_MS = 60 * 1000;
 const periodCache = new BoundedMap(500);
 async function currentPeriod(db, organizationId) {
+  // The term and year are kept a minute; the day is always the school's today, never kept.
+  return { ...(await currentTermAndYear(db, organizationId)), day: await schoolDay(organizationId) };
+}
+async function currentTermAndYear(db, organizationId) {
   const key = Number(organizationId);
   const hit = periodCache.get(key);
   if (hit && Date.now() - hit.at < PERIOD_TTL_MS) return hit.value;
@@ -688,12 +692,17 @@ async function currentPeriod(db, organizationId) {
   periodCache.set(key, { at: Date.now(), value });
   return value;
 }
+// The school's own day ("2026-11-12" in its time zone, utils/schoolTime.js): what "today" means for a
+// daily or weekly section. Never throws; the server's day when the school can't be read.
+async function schoolDay(organizationId) {
+  try { return await require("./schoolTime").today(organizationId); } catch (_e) { return todayKey(); }
+}
 // The term a page is showing (the classroom can look at another term), else the current one.
 async function periodFor(db, organizationId, termId) {
   const id = Number.parseInt(termId, 10);
   if (Number.isInteger(id) && id > 0) {
     const { rows } = await db.query("SELECT term_id, school_year_id FROM terms WHERE organization_id = $1 AND term_id = $2", [organizationId, id]);
-    if (rows[0]) return { termId: Number(rows[0].term_id), yearId: Number(rows[0].school_year_id) };
+    if (rows[0]) return { termId: Number(rows[0].term_id), yearId: Number(rows[0].school_year_id), day: await schoolDay(organizationId) };
   }
   return currentPeriod(db, organizationId);
 }
@@ -1100,7 +1109,8 @@ async function toDoMany(db, organizationId, students, audience, { day = null } =
   if (!people.length) return out;
   const sections = (await liveFor(db, organizationId, audience)).filter((section) => section.filledBy === audience);
   if (!sections.length) return out;
-  const period = { ...(await currentPeriod(db, organizationId)), day };
+  const current = await currentPeriod(db, organizationId);
+  const period = { ...current, day: day || current.day };
   const today = dayOf(period);
   const { rows } = await db.query(
     `SELECT section_id, student_id,
@@ -1321,20 +1331,34 @@ async function remindMissing(db, { organizationId, section, reachClasses = null,
   if (section.filledBy !== "parent" || section.status !== "live") return 0;
   const missing = (await studentsFor(db, organizationId, section, { reachClasses, period })).filter((student) => !student.entries);
   return tellFamilies(db, {
-    organizationId, section, studentIds: missing.map((student) => student.id), key: "remind", fireKey: todayKey(), siteUrl, email, reminder: true,
+    organizationId, section, studentIds: missing.map((student) => student.id), key: "remind", fireKey: await schoolDay(organizationId), siteUrl, email, reminder: true,
     title: `Reminder: ${section.name}`, bodyFor: (child) => `Please fill it in for ${child}${dueWords(section)}.`,
   });
 }
 
 // Hourly: a required parent form with a deadline reminds the families who haven't filled it in,
 // once, two days before (a missed hour catches up; nothing more than three days late).
-async function runReminders(db, { today = todayKey(), siteUrl = process.env.BASE_URL_PRODUCTION || process.env.BASE_URL || "" } = {}) {
+// Is a form due on `dueDay` in its reminder window on school day `today`? From REMIND_DAYS_BEFORE days before the
+// deadline, catching up (a missed hour) until three days late.
+function reminderWindow(dueDay, today) {
+  const days = Math.round((Date.parse(`${String(dueDay).slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+  const from = days - REMIND_DAYS_BEFORE;
+  return from >= -3 && from <= 0;
+}
+
+async function runReminders(db, { today = null, siteUrl = process.env.BASE_URL_PRODUCTION || process.env.BASE_URL || "" } = {}) {
   if (!(await ready(db))) return { runs: 0 };
-  const { rows } = await db.query(
-    `SELECT * FROM custom_sections WHERE status = 'live' AND filled_by = 'parent' AND required AND due_date IS NOT NULL
-        AND due_date - $1::int BETWEEN $2::date - 3 AND $2::date`,
-    [REMIND_DAYS_BEFORE, today]
+  // "Two days before" is counted in each school's own days: ask for a window one day wider each way
+  // than the server's day, then keep the sections whose own school's today falls in it.
+  const utcToday = today || todayKey();
+  const { rows: candidates } = await db.query(
+    `SELECT *, due_date::text AS due_day FROM custom_sections WHERE status = 'live' AND filled_by = 'parent' AND required AND due_date IS NOT NULL
+        AND due_date - $1::int BETWEEN $2::date - 4 AND $2::date + 1`,
+    [REMIND_DAYS_BEFORE, utcToday]
   );
+  const ids = [...new Set(candidates.map((row) => Number(row.organization_id)))];
+  if (!today) { try { await require("./schoolTime").load(ids, db); } catch (_e) { /* the server's day below */ } }
+  const rows = candidates.filter((row) => reminderWindow(row.due_day, today || require("./schoolTime").todayKey(Number(row.organization_id))));
   let runs = 0;
   for (const row of rows) {
     const section = fromRow(row);
@@ -1706,7 +1730,7 @@ module.exports = {
   normalizeSection, normalizeEntry, conditionMet, isVisible, isEmpty, display,
   ready, readySync, staffReach, sectionsForStaff, inSection, liveFor, tilesFor, ownTile,
   listSections, getSection, saveSection, deleteSection, saveOrder, entryCounts, forget, setClassRemarks,
-  currentPeriod, periodFor,
+  currentPeriod, periodFor, reminderWindow,
   studentsFor, studentInfo, entriesFor, saveEntry, deleteEntry, portalForms, toDoMany,
   buildersOf, afterSave, announce, runReminders, remindMissing, exportRows, reportCardSections, reportCard, studentToDo, studentDashboard,
   quickFields, attendanceColumns, REPEATS, ANSWER_ICONS,

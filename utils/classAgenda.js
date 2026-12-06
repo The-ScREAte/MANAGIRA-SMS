@@ -826,7 +826,8 @@ const tickForStudent = (db, { organizationId, studentId, itemId, key = null, don
 
 // How many to-dos a student still has from today to the end of the week (for a badge); 0 where nothing is shared.
 async function todoCount(db, { organizationId, student }) {
-  const today = new Date().toISOString().slice(0, 10);
+  // Today is the school's day (utils/schoolTime.js).
+  const today = await require("./schoolTime").today(organizationId).catch(() => new Date().toISOString().slice(0, 10));
   const result = await familyFeed(db, { organizationId, student, audience: "students", start: today, end: addDays(today, 7) });
   return result.items.filter((i) => i.kind === "todo" && !i.done).length;
 }

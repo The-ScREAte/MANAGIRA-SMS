@@ -194,7 +194,7 @@
   <!-- MAGAZINE: masthead, front page, side column -->
   <header class="sw-wrap sw-masthead">
     <div class="sw-masthead__rule">
-      <span><%= new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) %></span>
+      <span><%= locals.schoolTime ? schoolTime.formatDate(new Date(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) %></span>
       <span><%= B.kicker %></span>
     </div>
     <% if (B.show) { %>

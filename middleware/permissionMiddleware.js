@@ -46,6 +46,7 @@ const PERMISSIONS = {
   TRANSPORT_STUDENT_ROUTES: "transport_student_routes",
   TRANSPORT_REPORTS: "transport_reports",
   TRANSPORT_CLASS_REPORTS: "transport_class_reports",
+  TRANSPORT_CARPOOLS: "transport_carpools",
   DRIVER_LEAD: "driver_lead",
   DRIVER_REPORT_BUILDER: "driver_report_builder",
   DRIVER_SCHOOL_WEBSITE: "driver_school_website",
@@ -166,6 +167,7 @@ const PERMISSION_OPTIONS = [
   { key: PERMISSIONS.TRANSPORT_STUDENTS, label: "Rider List", parent: PERMISSIONS.MANAGE_TRANSPORTATION, description: "Add students to the transport list, or take them off it" },
   { key: PERMISSIONS.TRANSPORT_STUDENT_ROUTES, label: "Student Stops & Routes", parent: PERMISSIONS.MANAGE_TRANSPORTATION, description: "Change a rider's bus, route, stop and pickup details" },
   { key: PERMISSIONS.TRANSPORT_REPORTS, label: "Driver Reports", parent: PERMISSIONS.MANAGE_TRANSPORTATION, description: "Read driver reports and arrival checks, and choose who else sees them" },
+  { key: PERMISSIONS.TRANSPORT_CARPOOLS, label: "Carpools", parent: PERMISSIONS.MANAGE_TRANSPORTATION, sandboxFeature: "transport_carpools", description: "See every family carpool, approve or suspend one, and choose the school's carpool rules" },
   { key: PERMISSIONS.TRANSPORT_SETTINGS, label: "Transportation Settings", parent: PERMISSIONS.MANAGE_TRANSPORTATION, highRisk: true, description: "Map provider, units and the school's location" },
 
   { key: PERMISSIONS.TRANSPORT_CLASS_REPORTS, label: "Class Bus Reports", group: "Transportation", description: "See bus reports a lead shares with teachers, on the class's Transportation tab" },
@@ -450,6 +452,19 @@ function effectivePermissionsForRole(role, savedPermissions = []) {
   return expandUnsavedPermissions(normalizedRole, held);
 }
 
+// The school's most sensitive areas: its plan and billing, integrations, API service accounts, Mira's
+// settings and single sign-on. A Teacher, Supervisor or Driver holds one only when a manager ticked it on
+// their staff form: never from a role default, a preset or the follow-ups an old saved list used to
+// imply (Tenant configuration is a manager's besides, see tenantController.managersOnly).
+const MANAGER_ONLY_PERMISSIONS = Object.freeze([
+  PERMISSIONS.MANAGE_BILLING,
+  PERMISSIONS.SETTINGS_INTEGRATIONS,
+  PERMISSIONS.SETTINGS_SERVICE_ACCOUNTS,
+  PERMISSIONS.SETTINGS_MIRA,
+  PERMISSIONS.MANAGE_SSO,
+]);
+const MANAGER_ONLY_SET = new Set(MANAGER_ONLY_PERMISSIONS);
+
 // Anyone not saved since follow-ups existed keeps exactly what they could already
 // do, so nobody loses access until a manager chooses. Transportation came with
 // Manage Students, its settings with Manage Settings, Payouts with Manage Billing;
@@ -464,8 +479,14 @@ function expandUnsavedPermissions(normalizedRole, held) {
     if (option.key === PERMISSIONS.PAYGIRA_PAYOUTS && !held.includes(PERMISSIONS.MANAGE_BILLING)) return;
     if (option.key === PERMISSIONS.TRANSPORT_SETTINGS && !held.includes(PERMISSIONS.MANAGE_SETTINGS)) return;
     if (option.key === PERMISSIONS.PAYGIRA_SHOW_IN_MANAGEMENT && normalizedRole === "Teacher") return;
+    // Integrations, service accounts, Mira settings and single sign-on were implied by an old
+    // "Manage Settings" row: for anyone but a manager they now need their own tick.
+    if (MANAGER_ONLY_SET.has(option.key) && !isManagerRole(normalizedRole)) return;
     // It was its own permission before it was a follow-up: only those who held it keep it.
     if (option.key === PERMISSIONS.SET_ASSESSMENT_QUESTIONS || option.key === PERMISSIONS.MIRA_SCHOOL_SKILLS) return;
+    // Carpools shows every family's carpool by name: a manager's (and what the saved-before migration gave staff
+    // who held Transportation). A Teacher or Supervisor who was never saved needs it ticked on their staff form.
+    if (option.key === PERMISSIONS.TRANSPORT_CARPOOLS && !isManagerRole(normalizedRole)) return;
     // Every class is a manager's: someone unsaved with Class Settings keeps their own classes only.
     if (option.key === PERMISSIONS.CLASS_SETTINGS_ALL && !isManagerRole(normalizedRole)) return;
     expanded.add(option.key);
@@ -817,7 +838,7 @@ async function userHasPermission(database, { userId, userRole, organizationId, a
 // Pass one key, or a list when any one of them opens the page.
 function requirePermission(permissionKey) {
   const permissionKeys = Array.isArray(permissionKey) ? permissionKey : [permissionKey];
-  return async (req, res, next) => {
+  const guard = async (req, res, next) => {
     try {
       const database = req.app.get("db") || db;
       const who = sessionActor(req);
@@ -842,7 +863,12 @@ function requirePermission(permissionKey) {
         // Switched off is not the same as "not allowed": say which it is.
         const integration = permissionKeys.map(integrationOf).find(Boolean);
         const switchedOff = integration && !(await integrationSwitches.isOn(database, who.organizationId, integration));
-        req.flash("error", switchedOff ? integrationSwitches.offMessage(integration) : "You do not have permission to access this page.");
+        const message = switchedOff ? integrationSwitches.offMessage(integration) : "You do not have permission to access this page.";
+        // A page's script (fetch with JSON) gets the refusal as JSON, never a redirect to a page it can't read.
+        if (req.xhr || /application\/json/i.test(String((req.headers && req.headers.accept) || ""))) {
+          return res.status(403).json({ success: false, message });
+        }
+        req.flash("error", message);
         return res.redirect("/common/orgDashboard");
       }
 
@@ -862,6 +888,9 @@ function requirePermission(permissionKey) {
       return res.redirect("/common/orgDashboard");
     }
   };
+  // The keys it checks, so a test can list every guarded address and what it asks for.
+  guard.permissionKeys = permissionKeys;
+  return guard;
 }
 
 module.exports = {
@@ -879,6 +908,7 @@ module.exports = {
   resolvePermissionSelection,
   permissionFullLabel,
   HIGH_RISK_PERMISSIONS,
+  MANAGER_ONLY_PERMISSIONS,
   isOrganizationOwnerEmail,
   isPortalRole,
   isManagerRole,

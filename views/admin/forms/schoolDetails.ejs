@@ -11,6 +11,7 @@
       <dt>Email</dt><dd><%= org.email || '—' %></dd>
       <dt>Phone</dt><dd><%= org.organization_phone || '—' %></dd>
       <dt>Address</dt><dd><%= [org.organization_address, org.organization_province, org.organization_country].filter(Boolean).join(', ') || '—' %></dd>
+      <% if (locals.timeZone) { %><dt>Time zone</dt><dd><%= timeZone.label %> <span class="ah-sub"><%= timeZone.source === 'saved' ? 'Chosen by the school' : (timeZone.source === 'country' ? "From the school's country" : 'No country set, so UTC') %></span></dd><% } %>
       <dt>Joined</dt><dd><%= _d(org.created_at) %></dd>
       <dt>Plan</dt><dd><%= org.plan_name || 'No plan' %></dd>
       <dt>Status</dt><dd><%= org.on_hold ? `On hold${org.hold_by ? ` (${org.hold_by})` : ''}` : 'Active' %></dd>

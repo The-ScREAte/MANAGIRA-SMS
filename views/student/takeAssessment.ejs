@@ -426,7 +426,7 @@
 
   <div class="ta-card ta-prestart-hidden ta-notes" id="ta-assessment-meta"<%= (assessment.edit_window_end || (questionSet && questionSet.set_description)) ? '' : ' hidden' %>>
     <% if (questionSet && questionSet.set_description) { %><p class="ta-meta"><%= questionSet.set_description %></p><% } %>
-    <% if (assessment.edit_window_end) { %><p class="ta-meta">Open until <%= new Date(assessment.edit_window_end).toLocaleString() %></p><% } %>
+    <% if (assessment.edit_window_end) { %><p class="ta-meta">Open until <%= (locals.schoolTime ? schoolTime.formatDateTime(assessment.edit_window_end, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(assessment.edit_window_end).toLocaleString()) %></p><% } %>
   </div>
 
   <div class="ta-monitor-banner" id="ta-monitor-banner"></div>
@@ -525,7 +525,7 @@
         <% if (assessment.time_limit_minutes && Number(assessment.time_limit_minutes) > 0) { %>
           <li>You have <%= Number(assessment.time_limit_minutes) %> minutes. It submits itself when time runs out.</li>
         <% } %>
-        <% if (assessment.edit_window_end) { %><li>Closes <%= new Date(assessment.edit_window_end).toLocaleString() %>.</li><% } %>
+        <% if (assessment.edit_window_end) { %><li>Closes <%= (locals.schoolTime ? schoolTime.formatDateTime(assessment.edit_window_end, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(assessment.edit_window_end).toLocaleString()) %>.</li><% } %>
         <% if (Number(maxAttempts || 1) > 1) { %>
           <li>You have <%= Number(remainingAttempts || 0) %> of <%= Number(maxAttempts || 1) %> attempts left.</li>
         <% } else { %>

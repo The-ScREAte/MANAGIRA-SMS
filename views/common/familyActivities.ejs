@@ -8,7 +8,7 @@
   const faWhen = (a) => a.endDate ? 'Until ' + new Date(a.endDate + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : (a.startTime ? faClock(a.startTime) + (a.endTime ? ' – ' + faClock(a.endTime) : '') : 'All day');
   const faDays = [];
   activities.forEach((a) => { let d = faDays.find((x) => x.date === a.date); if (!d) { d = { date: a.date, items: [] }; faDays.push(d); } d.items.push(a); });
-  const faToday = new Date().toISOString().slice(0, 10);
+  const faToday = locals.schoolTime ? locals.schoolTime.todayKey() : new Date().toISOString().slice(0, 10);
   const faLabel = (key) => {
     const d = new Date(key + 'T12:00:00Z');
     const diff = Math.round((d - new Date(faToday + 'T12:00:00Z')) / 86400000);

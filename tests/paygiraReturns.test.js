@@ -245,8 +245,10 @@ test("returned after the bill was paid another way: it stays paid and the extra 
 });
 
 test("an automatic payment sent back is tried again by the usual rules; one the bank says to stop is not", { skip }, async () => {
-  const today = new Date().toISOString().slice(0, 10);
-  const plus3 = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  // The school's own day (school 63 is a United States school), not the UTC day.
+  const schoolDay = (offset = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() + offset * 86400000));
+  const today = schoolDay();
+  const plus3 = schoolDay(3);
   const kid = await student("Kwame");
   const mum = await parent("Adwoa", [kid]);
   const b = await bill(kid, 60, today);

@@ -86,7 +86,8 @@ async function load(ctx) {
       return { on: true, asking: settings.on, maxParts: settings.maxParts, requests };
     })() : null,
     can: { create: !!access.bills, remove: !!access.canDeleteBills },
-    today: new Date().toISOString().slice(0, 10),
+    // The school's own day (utils/schoolTime.js), for the form's "not in the past" check.
+    today: await require("../../schoolTime").today(organizationId).catch(() => new Date().toISOString().slice(0, 10)),
   };
   return { data, canCreate: !!access.bills };
 }

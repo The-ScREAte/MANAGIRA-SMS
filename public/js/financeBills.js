@@ -12,7 +12,7 @@
   var state = { kind: 'all', status: 'live', // 'live' hides cancelled bills; the link at the bottom shows them
      term: '', q: '', page: 1, size: 20, billKind: '' };
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var thisYear = new Date().getFullYear();
+  var thisYear = window.ManagiraTime ? Number(window.ManagiraTime.todayKey().slice(0, 4)) : new Date().getFullYear();
   function dateText(iso, withYear) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
     if (!m) return '';

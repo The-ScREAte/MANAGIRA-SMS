@@ -1312,6 +1312,8 @@ function addStudentForm() {
           try { localStorage.removeItem(LOCAL_DRAFT_KEY); } catch (e) {}
           // Start with a clean blank form
           addStudentForm();
+          // Opened in a drawer (the dashboard's Add student): tell it a student was saved.
+          try { if (window.parent && window.parent !== window) window.parent.postMessage({ managiraDrawerSaved: true }, window.location.origin); } catch (e) {}
         } else {
           const restored = await restoreDraftFromLocalStorage();
           if (!restored) {

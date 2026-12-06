@@ -183,11 +183,12 @@ async function loadOrgDashboardInsights(db, opts) {
       : null,
     Number(actorId) > 0
       ? safe(db.query(
-          `SELECT COUNT(*) FILTER (WHERE t.due_date < CURRENT_DATE)::int AS overdue,
-                  COUNT(*) FILTER (WHERE t.due_date = CURRENT_DATE)::int AS today
+          `SELECT COUNT(*) FILTER (WHERE t.due_date < $3::date)::int AS overdue,
+                  COUNT(*) FILTER (WHERE t.due_date = $3::date)::int AS today
              FROM org_tasks t JOIN org_task_assignees a ON a.task_id = t.task_id
             WHERE t.organization_id = $1 AND a.user_id = $2 AND a.status = 'open' AND t.due_date IS NOT NULL`,
-          [organizationId, Number(actorId)]
+          // The school's day (the caller's todayKey), not the database's.
+          [organizationId, Number(actorId), /^\d{4}-\d{2}-\d{2}$/.test(String(todayKey || "")) ? todayKey : new Date().toISOString().slice(0, 10)]
         ).then((r) => r.rows[0]))
       : null,
   ]);

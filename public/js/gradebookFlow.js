@@ -189,6 +189,62 @@
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeMenus(null); });
   window.addEventListener('scroll', function () { if (sumPop && !sumPop.hidden) placeSumPop(); }, true);
 
+  // ---- Posted grades are greyed out and can't be typed over until the person chooses to change one.
+  // Waiting, new and suggested cells stay as they are. A changed posted grade waits to be posted again.
+  function fieldOf(td) { return td.querySelector('input[type="number"], select.choice-input'); }
+  function lockPosted(td) {
+    if (!td || td.classList.contains('gb-posted') || td.classList.contains('gb-unlocked')) return;
+    var field = fieldOf(td);
+    if (!field || field.disabled) return; // a closed assessment is already shut
+    td.classList.add('gb-posted');
+    if (field.tagName === 'INPUT') field.readOnly = true;
+  }
+  function unlockPosted(td) {
+    td.classList.remove('gb-posted');
+    td.classList.add('gb-unlocked');
+    var field = fieldOf(td);
+    if (field && field.tagName === 'INPUT') { field.readOnly = false; field.focus(); try { field.select(); } catch (_) { /* a number box */ } }
+  }
+  function askToChange(td) {
+    if (!flow) { unlockPosted(td); return; }
+    flow.confirm({ title: 'Change a posted grade?', text: 'This grade is posted. Change it? Parents and the student keep seeing the old grade until you post the new one.', okLabel: 'Change' }).then(function (yes) { if (yes) unlockPosted(td); });
+  }
+  function lockAll() { document.querySelectorAll('td.gb-cell[data-gb-state="posted"]').forEach(lockPosted); }
+  lockAll();
+  // The italic suggested scores are saved by the top Save, with everything else: say how many it will save.
+  function updateSuggestedSave() {
+    var save = document.getElementById('header-save-scores-button');
+    if (!save) return;
+    var n = 0;
+    document.querySelectorAll('td.gb-cell[data-gb-state="suggested"]').forEach(function (td) { var f = fieldOf(td); if (f && !f.disabled && String(f.value).trim() === '') n += 1; });
+    var badge = save.querySelector('.gb-save-n');
+    save.classList.toggle('has-suggested', n > 0);
+    if (badge) badge.remove();
+    if (n > 0) {
+      if (!save.classList.contains('has-unsaved')) save.title = 'Save ' + n + ' suggested score' + (n === 1 ? '' : 's') + ' as grades. They wait to be posted.';
+    }
+  }
+  updateSuggestedSave();
+  // Before anything else reacts: a tap or click on a locked cell's box, choice or pencil asks first.
+  function lockedTarget(event) {
+    var td = event.target.closest && event.target.closest('td.gb-cell.gb-posted');
+    if (!td) return null;
+    return event.target.closest('input, select, .choice-tap__btn') ? td : null;
+  }
+  document.addEventListener('click', function (event) {
+    var td = lockedTarget(event);
+    if (!td) return;
+    event.preventDefault();
+    event.stopPropagation();
+    askToChange(td);
+  }, true);
+  document.addEventListener('keydown', function (event) {
+    var td = lockedTarget(event);
+    if (!td || event.key === 'Tab' || event.key === 'Shift' || event.key.indexOf('Arrow') === 0 || event.key === 'Escape') return;
+    event.preventDefault();
+    if (event.key === 'Enter' || event.key === ' ' || /^[0-9.]$/.test(event.key)) askToChange(td);
+  }, true);
+
   // ---- ✓ on a column: post its waiting grades to parents.
   function hasUnsaved() {
     var save = document.getElementById('header-save-scores-button');
@@ -201,11 +257,16 @@
     document.querySelectorAll('td[data-gb-col="' + col + '"] .gb-dot--waiting, td[data-gb-col="' + col + '"] .gb-dot--new').forEach(function (dot) {
       dot.className = 'gb-dot gb-dot--posted';
       dot.title = 'Posted: parents and the student see it';
+      var cell = dot.closest('td.gb-cell');
+      if (cell) {
+        cell.setAttribute('data-gb-state', 'posted'); lockPosted(cell);
+        // A student with a saved grade keeps the number, in quiet grey.
+        var msg = cell.querySelector('.gb-msg--has');
+        if (msg) { msg.classList.remove('gb-msg--has'); msg.classList.add('gb-msg--saved'); }
+      }
     });
     var btn = th.querySelector('[data-gb-approve]');
     if (btn) btn.remove();
-    var hint = document.querySelector('.gb-legend__hint');
-    if (hint && !document.querySelector('[data-gb-approve]')) hint.remove();
   }
   document.addEventListener('click', function (event) {
     var btn = event.target.closest('[data-gb-approve]');
@@ -349,7 +410,7 @@
     // Columns shown or hidden by the filter change what is counted.
     if (table && 'MutationObserver' in window) {
       var legendTimer = null;
-      new MutationObserver(function () { clearTimeout(legendTimer); legendTimer = setTimeout(updateLegend, 60); }).observe(table, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+      new MutationObserver(function () { clearTimeout(legendTimer); legendTimer = setTimeout(updateLegend, 60); }).observe(table, { attributes: true, subtree: true, attributeFilter: ['class', 'style', 'data-gb-state'] });
     }
   }
 

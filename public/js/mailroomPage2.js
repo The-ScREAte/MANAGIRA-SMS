@@ -9,6 +9,7 @@
   const when = (v) => {
     const d = new Date(v);
     const today = new Date();
+    if (window.ManagiraTime) { const k = window.ManagiraTime.dayKey(d); const opt = { timeZone: window.ManagiraTime.zone() }; return k === window.ManagiraTime.todayKey() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...opt }) : d.toLocaleDateString([], { month: 'short', day: 'numeric', ...opt }); }
     return d.toDateString() === today.toDateString()
       ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
       : d.toLocaleDateString([], { month: 'short', day: 'numeric' });

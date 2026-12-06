@@ -57,7 +57,8 @@
     const plain = /^\d{4}-\d{2}-\d{2}$/.test(text);
     const d = plain ? new Date(text + 'T00:00:00Z') : new Date(value);
     if (isNaN(d)) return '—';
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: plain ? 'UTC' : undefined });
+    const _midnight = d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: plain ? 'UTC' : (_midnight || !locals.schoolTime ? undefined : schoolTime.zone) });
   };
 %>
 <%

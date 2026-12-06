@@ -108,7 +108,7 @@ async function notesFor(db, organizationId, noteIds) {
   const out = new Map();
   if (!ids.length || !(await lessonNotes.ready(db))) return out;
   const { rows } = await db.query(
-    `SELECT n.id, n.title, n.status, to_char(n.note_date, 'YYYY-MM-DD') AS day, s.subject_name, (n.visible_from IS NULL OR n.visible_from <= CURRENT_DATE) AS visible_now
+    `SELECT n.id, n.title, n.status, to_char(n.note_date, 'YYYY-MM-DD') AS day, s.subject_name, (n.visible_from IS NULL OR n.visible_from <= ${lessonNotes.todaySql(organizationId)}) AS visible_now
        FROM lesson_notes n LEFT JOIN subjects s ON s.subject_id = n.subject_id AND s.organization_id = n.organization_id
       WHERE n.organization_id = $1 AND n.id = ANY($2::int[])`,
     [organizationId, ids]

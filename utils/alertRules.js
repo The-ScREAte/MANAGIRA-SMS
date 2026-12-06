@@ -74,6 +74,42 @@ const KINDS = {
     name: { guardian: "Bus has arrived", student: "Bus has arrived" },
     hint: { guardian: "When the bus reaches your child's stop.", student: "When the bus reaches your stop." },
   },
+  // Carpools (feature transport_carpools): a parent's own carpool. Bell by default; email or text when chosen.
+  carpool_on_way: {
+    group: "Bus", needs: "carpool", audiences: ["guardian"], channels: ["bell", "email", "sms"],
+    name: { guardian: "Carpool driver is on the way" },
+    hint: { guardian: "When the driver of your child's carpool taps On my way." },
+  },
+  carpool_arrived: {
+    group: "Bus", needs: "carpool", audiences: ["guardian"], channels: ["bell", "email", "sms"],
+    name: { guardian: "Carpool driver has arrived" },
+    hint: { guardian: "When the driver of your child's carpool taps Arrived." },
+  },
+  carpool_cancelled: {
+    group: "Bus", needs: "carpool", audiences: ["guardian"], channels: ["bell", "email", "sms"],
+    name: { guardian: "Carpool cancelled" },
+    hint: { guardian: "When a ride of your carpool is cancelled for a day." },
+  },
+  carpool_no_driver: {
+    group: "Bus", needs: "carpool", audiences: ["guardian"], channels: ["bell", "email", "sms"],
+    name: { guardian: "Carpool has no driver" },
+    hint: { guardian: "The evening before and at 7 am, when a ride has nobody driving." },
+  },
+  carpool_substitute: {
+    group: "Bus", needs: "carpool", audiences: ["guardian"], channels: ["bell", "email", "sms"],
+    name: { guardian: "Carpool substitute driver" },
+    hint: { guardian: "When a carpool needs a driver for a day, or a substitute takes it." },
+  },
+  carpool_request: {
+    group: "Bus", needs: "carpool", audiences: ["guardian"], channels: ["bell", "email", "sms"],
+    name: { guardian: "Request to join your carpool" },
+    hint: { guardian: "When another family asks to join a carpool you started." },
+  },
+  carpool_decision: {
+    group: "Bus", needs: "carpool", audiences: ["guardian"], channels: ["bell", "email", "sms"],
+    name: { guardian: "Answer to your carpool request" },
+    hint: { guardian: "When the family that started a carpool answers your request to join." },
+  },
   rider_not_coming: {
     group: "Bus",
     needs: "transportation",
@@ -94,6 +130,8 @@ const DEFAULTS = {
     { kind: "report_card", channels: ["bell", "email"] },
     { kind: "bus_near", channels: ["email"] },
     { kind: "bus_arrived", channels: ["email"] },
+    // Carpools: the bell only, until the parent asks for more.
+    ...["carpool_on_way", "carpool_arrived", "carpool_cancelled", "carpool_no_driver", "carpool_substitute", "carpool_request", "carpool_decision"].map((kind) => ({ kind, channels: ["bell"] })),
   ],
   student: [
     { kind: "score_below", threshold: 50, channels: ["digest"] },
@@ -122,12 +160,16 @@ const availabilityCache = new (require("./boundedMap").BoundedMap)(2000);
 async function availability(db, organizationId) {
   const cached = availabilityCache.get(organizationId);
   if (cached && Date.now() - cached.at < 60000) return cached.value;
-  const value = { bell: true, email: true, sms: false, digest: false, transportation: false };
+  const value = { bell: true, email: true, sms: false, digest: false, transportation: false, carpool: false };
   try {
     value.transportation = await require("./integrationSwitches").isOn(db, organizationId, "transportation");
   } catch (_) { /* leave off */ }
   try {
     value.digest = features.isOn("weekly_briefing", { organizationId });
+  } catch (_) { /* leave off */ }
+  try {
+    // Carpool alerts exist only where the school has carpools on (released, Transportation on, a mode chosen).
+    value.carpool = value.transportation && (await require("./carpools").stateFor(db, organizationId)).on;
   } catch (_) { /* leave off */ }
   try {
     const { getTenantSmsCredentials } = require("./smsIntegration");
@@ -170,6 +212,7 @@ async function allowedKinds(db, organizationId, { type, id, audience }, studentI
     if (share.alerts === false) return false;
     if (kind === "absent") return share.attendance !== false;
     if (kind === "bus_near" || kind === "bus_arrived") return share.transport !== false && (ignoreRides || rides.has(sid));
+    if (kind.startsWith("carpool_")) return share.transport !== false;
     return true;
   };
   return all.filter((kind) => ids.some((sid) => ok(kind, sid)));

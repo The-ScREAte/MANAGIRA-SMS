@@ -6,7 +6,6 @@ const {
   suggestNearestStop,
 } = require("../utils/transportation");
 const { uploadToS3 } = require("../middleware/s3Upload");
-const { isEmbeddedRequest } = require("../utils/embeddedMode");
 const { geocodeAddress } = require("../utils/geocode");
 const { checkRateLimit } = require("../utils/rateLimiter");
 const liveBus = require("../utils/liveBus");
@@ -65,6 +64,21 @@ function toInt(value) {
 function toFloat(value) {
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+// Transportation › Settings shows the school's carpool rules only to someone who holds Carpools while the feature is released.
+async function carpoolSettingsFor(db, req, organizationId) {
+  try {
+    const access = req.res && req.res.locals && typeof req.res.locals.workspaceAccess === "function" ? req.res.locals.workspaceAccess() : null;
+    if (!access || !access.transport || !access.transport.carpools) return null;
+    const carpools = require("../utils/carpools");
+    if (!carpools.featureOn(organizationId) || !(await carpools.ready(db))) return null;
+    const settings = await carpools.settingsFor(db, organizationId);
+    const blockers = await carpools.blockersFor(db, organizationId).catch(() => ({ children: 0, classes: [] }));
+    return { blockers, mode: settings.mode, approvedDriversOnly: settings.approvedDriversOnly, allowLocation: settings.allowLocation, finderScope: settings.finderScope, consentText: settings.consentText, consentVersion: settings.consentVersion, defaultText: carpools.DEFAULT_CONSENT };
+  } catch (error) {
+    return null;
+  }
 }
 
 function wantsJson(req) {
@@ -662,7 +676,6 @@ const transportationController = {
   manageGet: async (req, res, db) => {
     const organizationId = req.session.organizationId;
     if (!organizationId) return res.redirect("/account/login");
-    const isEmbedded = isEmbeddedRequest(req, "transportationManage");
 
     try {
       await ensureTransportationSchema(db);
@@ -852,19 +865,23 @@ const transportationController = {
         [organizationId]
       ).then((result) => Boolean(result.rows[0] && result.rows[0].ask)).catch(() => false);
 
+      // The school's carpool rules for Transportation › Settings, only for someone who holds Carpools while the feature is released.
+      const carpoolSettings = await carpoolSettingsFor(db, req, organizationId);
+
       const transportMessagingStatus = await getMessagingChannelStatus(db, organizationId).catch(() => ({
         sms: { ready: false },
         whatsapp: { ready: false },
       }));
 
       return res.render("transportation/manage", {
-        title: "Transportation Management",
-        isEmbedded,
-        hideGlobalHeader: isEmbedded,
-        hideGlobalFooter: isEmbedded,
-        hideGlobalChatbot: isEmbedded,
+        title: "Transportation",
+        disableMainZoom: true, // a workspace shell, like Finance and the other hubs: not zoomed, so its menu is the same width
+        // Transportation is a workspace of its own (menu on the left, like Finance): the address says which place and tab opens.
+        wantedSection: String(req.query.section || req.query.pane || "").slice(0, 30),
+        wantedTab: String(req.query.tab || "").slice(0, 30),
         canBroadcastToGuardians: Boolean(transportMessagingStatus.sms?.ready || transportMessagingStatus.whatsapp?.ready),
         parentConfirmArrival,
+        carpoolSettings,
         integration,
         buses: buses.rows,
         drivers: drivers.rows,
@@ -899,8 +916,10 @@ const transportationController = {
         `UPDATE organizations SET transportation_distance_unit = $1 WHERE organization_id = $2`,
         [unit, organizationId]
       );
+      if (wantsJson(req)) return res.json({ ok: true, message: "Units updated." });
       req.flash("success", "Units updated.");
     } catch (error) {
+      if (wantsJson(req)) return res.status(500).json({ ok: false, message: "Unable to update units." });
       req.flash("error", "Unable to update units.");
     }
     return res.redirect("/transportation/manage");
@@ -2544,14 +2563,14 @@ const transportationController = {
   }),
 
   driverNotRidingGet: (req, res, db) => answer(res, async () => {
-    const reading = await transportBoarding.schoolDay(db, req.session.organizationId, transportBoarding.dayFrom(req.query.date));
+    const reading = await transportBoarding.schoolDay(db, req.session.organizationId, transportBoarding.dayFrom(req.query.date, req.session.organizationId));
     return { success: true, studentIds: reading.notRiding.map((row) => row.studentId) };
   }),
 
   parentRidingGet: (req, res, db) => answer(res, async () => {
     const session = req.session;
     const family = await transportBoarding.familyOf(db, session.organizationId, session.guardianId, () => guardianTransportStudentIds(db, session));
-    const reading = await transportBoarding.schoolDay(db, session.organizationId, transportBoarding.dayFrom(req.query.date));
+    const reading = await transportBoarding.schoolDay(db, session.organizationId, transportBoarding.dayFrom(req.query.date, req.session.organizationId));
     return { success: true, riders: family.riders, ...transportBoarding.forStudents(reading, family.studentIds) };
   }),
 
@@ -2560,7 +2579,7 @@ const transportationController = {
     const studentId = toInt(req.body?.studentId);
     if (!(await guardianTransportStudentIds(db, session)).includes(studentId)) throw new transportReports.ReportError("That student's bus isn't available to you.", 403);
     const name = [session.firstName, session.lastName].filter(Boolean).join(" ");
-    await transportBoarding.setRiding(db, session.organizationId, studentId, transportBoarding.dayFrom(req.body?.date), req.body?.coming === true, { by: "parent", name });
+    await transportBoarding.setRiding(db, session.organizationId, studentId, transportBoarding.dayFrom(req.body?.date, req.session.organizationId), req.body?.coming === true, { by: "parent", name });
     return { success: true };
   }),
 
@@ -2575,7 +2594,7 @@ const transportationController = {
   classRidingGet: (req, res, db) => answer(res, async () => {
     const organizationId = req.session.organizationId;
     const studentIds = await classStudentIds(db, req, res);
-    const reading = await transportBoarding.schoolDay(db, organizationId, transportBoarding.dayFrom(req.query.date));
+    const reading = await transportBoarding.schoolDay(db, organizationId, transportBoarding.dayFrom(req.query.date, req.session.organizationId));
     return { success: true, ...transportBoarding.forStudents(reading, studentIds) };
   }),
 
@@ -2583,7 +2602,7 @@ const transportationController = {
     const studentId = toInt(req.body?.studentId);
     if (!(await classStudentIds(db, req, res)).includes(studentId)) throw new transportReports.ReportError("That student isn't in this class.", 403);
     const who = staffIdentity(req.session);
-    await transportBoarding.setRiding(db, req.session.organizationId, studentId, transportBoarding.dayFrom(req.body?.date), req.body?.coming === true, { by: "staff", name: who.name });
+    await transportBoarding.setRiding(db, req.session.organizationId, studentId, transportBoarding.dayFrom(req.body?.date, req.session.organizationId), req.body?.coming === true, { by: "staff", name: who.name });
     return { success: true };
   }),
 

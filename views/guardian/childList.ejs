@@ -11,7 +11,7 @@
         <% if (row.full) { %><a class="ph-row ph-row--link" href="/guardian/child/result/<%= row.attemptId %>?<%= _q %>"><% } else { %><div class="ph-row"><% } %>
           <div class="ph-row__text">
             <strong><%= row.title %></strong>
-            <small><%= [row.subject, row.submittedAt ? 'Finished ' + new Date(row.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ') %></small>
+            <small><%= [row.subject, row.submittedAt ? 'Finished ' + (locals.schoolTime ? schoolTime.formatDate(row.submittedAt, { month: 'short', day: 'numeric' }) : new Date(row.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : ''].filter(Boolean).join(' · ') %></small>
           </div>
           <span class="ph-grade"><%= _grade(row) %></span>
           <% if (row.full) { %><span class="ph-chev" aria-hidden="true">›</span><% } %>

@@ -21,7 +21,7 @@ module.exports = [
         steps: [
           "Go to <a href=\"https://managira.com\" target=\"_blank\">managira.com</a> and select <strong>Get started</strong>. Choose a plan and how often to pay. Every plan starts with a free trial, and the plan decides which features your school has. You can change it later in <strong>Settings</strong>, <strong>Billing &amp; plan</strong>.",
           ["Under <strong>1 About you</strong>, enter your <strong>First name</strong> and <strong>Last name</strong>.", "setup-register.webp", "Create your school's account."],
-          ["Under <strong>2 Your school</strong>, enter the <strong>School name</strong> and a <strong>Short name</strong>. The short name becomes your web address, shown under it (for example <code>your-school.managira.com</code>). Then add the <strong>School address</strong>, <strong>Country</strong>, <strong>State or region</strong> and <strong>School phone</strong>."],
+          ["Under <strong>2 Your school</strong>, enter the <strong>School name</strong> and a <strong>Short name</strong>. The short name becomes your web address, shown under it (for example <code>your-school.managira.com</code>). Then add the <strong>School address</strong>, <strong>Country</strong>, <strong>State or region</strong> and <strong>School phone</strong>. Your country sets your school's time zone and date style; you can change them later in Settings."],
           ["Under <strong>3 Verify your school</strong>, choose a <strong>Proof of registration</strong>: a document that shows your school is registered, such as a state registration, an accreditation letter or a certificate (PDF, Word or image). <strong>Another document</strong> is optional."],
           "Under <strong>4 Your sign-in</strong>, enter your <strong>Work email</strong> twice, then a <strong>Password</strong> twice. The password needs 10 or more characters, an uppercase and a lowercase letter, a number and a symbol.",
           ["Check that you agree to the Terms of Service and Privacy Policy, then select <strong>Continue to payment</strong>."],
@@ -51,6 +51,7 @@ module.exports = [
             title: "3. Details",
             steps: [
               ["Fill in what's missing: <strong>School nickname</strong> (the short name shown for your school, 3 to 60 characters), <strong>Phone</strong>, <strong>State</strong> and <strong>Street address</strong>. These head report cards, transcripts and emails to families."],
+              ["If it asks for your <strong>Country</strong>, choose it. Your <strong>Time zone</strong> shows under it. A country with several time zones lets you pick yours."],
             ],
           },
           {
@@ -154,7 +155,8 @@ module.exports = [
         caption: "School profile: logo, details, short name and web address.",
         steps: [
           ["<strong>Logo</strong>: select <strong>Choose logo</strong> and pick a square image, at least 200 × 200 pixels (PNG or JPG). It shows in the header, on report cards, transcripts, receipts and your website."],
-          ["<strong>School details</strong>: change the <strong>School name</strong>, <strong>Address</strong> and <strong>Country</strong>. The currency follows the country."],
+          ["<strong>School details</strong>: change the <strong>School name</strong>, <strong>Address</strong> and <strong>Country</strong>. The currency and the time zone follow the country."],
+          ["<strong>Time zone</strong>: it shows under the country, for example <em>Time zone: New York (GMT-5)</em>. In a country with one time zone there is nothing to choose. In a country with several, such as the United States and Canada, pick your school's. Changing the country changes the time zone, and Managira asks before it does."],
           ["<strong>Short name and web address</strong>: the <strong>Short name</strong> is the name shown for your school in the header and emails (3 to 60 characters). Your <strong>Web address</strong> has a padlock. It was set when you signed up and can't be changed."],
           "Select <strong>Save changes</strong>.",
         ],
@@ -195,6 +197,8 @@ module.exports = [
       ["Will changing the short name break old links?", "No. The short name is only the name shown for your school. Your web address stays the same."],
       ["Who sees the logo and color?", "Everyone: staff, parents, students, and visitors to your school website."],
       ["Why is a weekend day still showing in attendance?", "Check <strong>Show weekends and holidays on the attendance sheet</strong> to see them grayed. Uncheck it to hide them."],
+      ["What does the school's time zone do?", "Everyone in your school sees the school's own day and time: staff, parents, students and drivers, wherever their phone is set. \"Today\" on attendance, due dates, the agenda and reminders all change at your school's midnight. A school with no country set uses UTC until you choose one."],
+      ["The wrong time zone is showing.", "Open <strong>Settings › Customize school › School profile</strong>, check the <strong>Country</strong> and pick the <strong>Time zone</strong> under it. Schools made before time zones existed may need the country set first."],
       ["I can't find Customize school.", "You need <strong>School Profile &amp; Branding</strong> under Settings, or the Manager role. Ask your school's manager."],
     ],
     related: ["register-a-school-and-complete-first-time-setup", "school-website", "configure-custom-student-ids", "class-settings"],

@@ -24,6 +24,8 @@
   }
   function pad(n) { return n < 10 ? '0' + n : String(n); }
   function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  // "Today" is the school's day (public/js/managiraTime.js).
+  function todayKey() { return window.ManagiraTime ? window.ManagiraTime.todayKey() : dayKey(new Date()); }
   function read(key) { try { return window.localStorage.getItem(key); } catch (_e) { return null; } }
   function write(key, value) { try { window.localStorage.setItem(key, value); } catch (_e) { /* private window: the choice just isn't kept */ } }
 
@@ -225,7 +227,7 @@
     var appliesGroup = dialog.querySelector('[data-cc-for-pop]');
     appliesGroup.querySelector('input[value="class"]').disabled = onlySubjects;
     appliesGroup.querySelector('[data-cc-whole]').textContent = 'The whole class';
-    form.date.value = item ? item.date : (opts.date || dayKey(new Date()));
+    form.date.value = item ? item.date : (opts.date || todayKey());
     form.title.value = item ? item.title : '';
     form.note.value = item ? (item.note || '') : '';
     form.dueTime.value = item && item.due && item.due.time ? item.due.time : '';
@@ -297,7 +299,7 @@
     if (typeof window.appConfirm === 'function') window.appConfirm('Remove this item from the agenda?').then(function (ok) { if (ok) run(); });
     else if (window.confirm('Remove this item from the agenda?')) run();
   }
-  if (addBtn) addBtn.addEventListener('click', function () { openDialog({ date: dayKey(new Date()) }); });
+  if (addBtn) addBtn.addEventListener('click', function () { openDialog({ date: todayKey() }); });
 
   (window.__spaCleanup = window.__spaCleanup || []).push(function () { if (state.agenda) state.agenda.destroy(); });
 })();

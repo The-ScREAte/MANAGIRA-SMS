@@ -1,8 +1,7 @@
-<%# Management › Class settings (feature class_settings, Every Class): every class in one table,
-    Take lunch and, for each item, who it's shared with (parents, students), with an "All
-    classes" row that sets a box for every class at once; then the school attendance calendar
-    (read only: it's changed in Settings). controllers/classSettingsController.js managementPage;
-    public/js/classSettings.js saves. %>
+<%# Management › Class settings (feature class_settings, Every Class): the weekly summary email's schedule first, then
+    one row per class (and "All classes", which sets every class at once), each opening to its settings in short groups
+    (views/partials/classSettingsGroups.ejs); padlocks appear only in "Manage locks". The school attendance calendar is
+    read only (it's changed in Settings). controllers/classSettingsController.js managementPage; public/js/classSettings.js saves. %>
 <link rel="stylesheet" href="<%= assetUrl('/css/classSettings.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>" />
 <script src="<%= assetUrl('/js/listPager.js') %>"></script>
@@ -18,8 +17,12 @@
   const _agree = (kind, field) => (rows.length && rows.every((x) => x.notices && x.notices[kind][field] === rows[0].notices[kind][field]) ? rows[0].notices[kind][field] : (field === 'on' ? true : 3));
   _allRow.notices = { absent: { on: _agree('absent', 'on'), count: _agree('absent', 'count') }, late: { on: _agree('late', 'on'), count: _agree('late', 'count') } };
   const _state = Object.fromEntries(rows.map((x) => [x.id, { on: x.on, locked: x.locked }]));
+  const _pills = [['attendance', 'Attendance'], ['lunch', 'Lunch'], ['portal', 'Portal']].filter((p) => classSwitches.some((s) => s.key === p[0]));
+  // A pill: on, off, or (All classes) mixed. Updated in the browser as switches change (public/js/classSettings.js).
+  const _pillState = (key, isAll, r) => (isAll ? (rows.length && rows.every((x) => x.on[key]) ? 'on' : (rows.some((x) => x.on[key]) ? 'mixed' : 'off')) : (r.on[key] ? 'on' : 'off'));
+  const _lockedCount = (isAll, r) => (isAll ? _keys.filter((k) => _allRow.locked[k]).length : _keys.filter((k) => r.locked[k]).length);
 %>
-<div class="cset-page" data-class-settings data-save-url="<%= saveUrl %>" data-from="management" data-rows-url="/common/class-settings/rows">
+<div class="cset-page" data-class-settings data-save-url="<%= saveUrl %>" data-from="management" data-rows-url="/common/class-settings/rows" data-can-lock="<%= locals.canLock ? '1' : '' %>">
   <div class="cset-page__head">
     <div>
       <h1 class="cset-page__title">Class &amp; notif. settings</h1>
@@ -27,166 +30,76 @@
     <p class="cset-status" data-cs-status role="status" aria-live="polite"></p>
   </div>
 
-  <% if (locals.canEditSchool && locals.svc) { const _svc = svc; %>
-  <%# What the school uses Managira for. A service turned off is left out of the classroom, report cards, portals, briefings and everything below. %>
-  <div class="cset-card" id="cset-school" data-school-url="/common/class-settings/school">
-    <div class="cset-card__head">
-      <h2 class="cset-card__title">School</h2>
-      <span class="cset-msg" data-school-msg role="status" aria-live="polite"></span>
-    </div>
-    <ul class="cset-list cset-list--first">
-      <% [['attendance', 'Attendance', 'Take attendance in Managira. Off if your school keeps it elsewhere.'], ['lunch', 'Lunch', 'Take lunch in Managira.']].forEach((row) => { %>
-      <li class="cset-row" data-cs-row>
-        <span style="flex:1;min-width:0;"><label class="cset-row__label" for="cset-school-<%= row[0] %>"><%= row[1] %></label><span class="cset-row__help"><%= row[2] %></span></span>
-        <span class="cset-cells"><span class="cset-cell">
-          <span class="cset-switch">
-            <input type="checkbox" role="switch" id="cset-school-<%= row[0] %>" data-school-key="<%= row[0] %>" <%= _svc[row[0]] ? 'checked' : '' %> />
-            <span class="cset-switch__track" aria-hidden="true"></span>
-          </span>
-        </span></span>
-        <span class="cset-lockslot"></span>
-      </li>
-      <% }) %>
-    </ul>
-    <% if (!_svc.attendance || !_svc.lunch) { %><p class="cset-card__sub" style="padding:10px 20px 14px;"><%= !_svc.attendance && !_svc.lunch ? 'Attendance and lunch are off, so they are left out everywhere.' : (!_svc.attendance ? 'Attendance is off, so it is left out everywhere, including report cards and portals.' : 'Lunch is off, so it is left out everywhere.') %></p><% } %>
-  </div>
-  <script nonce="<%= locals.cspNonce || '' %>">
-  (function () {
-    var card = document.getElementById('cset-school'); if (!card) return;
-    var msg = card.querySelector('[data-school-msg]');
-    card.addEventListener('change', function (e) {
-      var box = e.target.closest('[data-school-key]'); if (!box) return;
-      var body = {}; body[box.getAttribute('data-school-key')] = box.checked;
-      box.disabled = true; msg.className = 'cset-msg'; msg.textContent = 'Saving…';
-      fetch(card.getAttribute('data-school-url'), { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.success) throw new Error(j.message || ''); return j; }); })
-        .then(function () { msg.className = 'cset-msg is-saved'; msg.textContent = 'Saved'; setTimeout(function () { window.location.reload(); }, 350); })
-        .catch(function (err) { box.checked = !box.checked; box.disabled = false; msg.className = 'cset-msg is-error'; msg.textContent = (err && err.message) || 'Not saved'; });
-    });
-  })();
-  </script>
-  <% } %>
-
-  <div class="cset-card">
-    <div class="cset-card__head">
-      <h2 class="cset-card__title">Classes</h2>
-    </div>
-    <% if (!ready) { %>
-      <p class="cset-note" style="margin: 0 20px 18px;" role="status">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <span>Class settings are still being set up for your school. Every class keeps everything on and shared until then.</span>
-      </p>
-    <% } else if (!rows.length) { %>
-      <p class="cset-none">Your school has no classes yet. Add them in Management › Classes &amp; subjects.</p>
-    <% } else { %>
-      <% if (rows.length > 6) { %>
-      <div class="cset-toolbar">
-        <input type="search" class="cset-search" data-cs-search placeholder="Find a class" aria-label="Find a class" autocomplete="off" />
-        <span class="cset-count" data-cs-count data-total="<%= rows.length %>" data-total-text="<%= _totalText %>"><%= _totalText %></span>
-      </div>
-      <% } %>
-      <div class="cset-classes">
-        <div class="cset-colheads" aria-hidden="true">
-          <span class="cset-colheads__name">Class</span>
-          <% classSwitches.forEach((s) => { %><span class="cset-hcell"><span class="cset-hcell__label"><%= s.label %></span></span><% }) %>
-          <span class="cset-colheads__end"></span>
-        </div>
-        <% [{ all: true }].concat(rows).forEach((r, _i) => { const isAll = Boolean(r.all); const _on = (key) => isAll ? rows.every((x) => x.on[key]) : r.on[key]; const _locked = (key) => isAll ? rows.every((x) => x.locked[key]) : r.locked[key]; const _lockArgs = (keys) => ({ locked: keys.every(_locked), keys: keys, canLock: Boolean(locals.canLock), classId: isAll ? null : r.id, isAll: isAll }); const _label = isAll ? 'All classes' : r.name; %>
-        <div class="cset-crow" <% if (!isAll) { %>data-cs-name="<%= r.name %>" data-cs-find="<%= [r.name, r.lead, r.cohort].join(' ').toLowerCase() %>" data-cs-i="<%= _i - 1 %>"<%= _i - 1 >= 20 ? ' hidden' : '' %><% } %>>
-          <div class="cset-crow__head">
-            <div class="cset-crow__name">
-              <strong><%= _label %></strong>
-              <small><%= isAll ? 'Sets every class at once' : ((r.lead ? r.lead : 'No main teacher') + (r.cohort ? ' · ' + r.cohort : '')) %></small>
-            </div>
-            <% classSwitches.forEach((s) => { %>
-            <div class="cset-hcell">
-              <label class="cset-hcell__label" for="cs-<%= isAll ? 'all' : r.id %>-<%= s.key %>"><%= s.label %></label>
-              <span class="cset-switch">
-                <input type="checkbox" role="switch" id="cs-<%= isAll ? 'all' : r.id %>-<%= s.key %>" data-cs-key="<%= s.key %>" <%- isAll ? 'data-cs-all' : 'data-cs-class="' + Number(r.id) + '"' %> data-cs-what="<%= _whatFor[s.key] || 'has this setting' %>" aria-label="<%= s.label %>, <%= _label %>" <%= _on(s.key) ? 'checked' : '' %> />
-                <span class="cset-switch__track" aria-hidden="true"></span>
-              </span>
-              <%- include('../partials/classSettingsLock', _lockArgs([s.key])) %>
-            </div>
-            <% }) %>
-            <button type="button" class="cset-crow__toggle" data-cs-toggle aria-expanded="false" aria-label="Sharing for <%= _label %>">
-              <svg class="cset-crow__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-            </button>
-          </div>
-          <div class="cset-crow__body" hidden<%- isAll ? '' : ' data-cs-lazy="' + Number(r.id) + '"' %>>
-            <% if (isAll) { %>
-              <%- include('../partials/classSettingsRows', { r: _allRow, isAll: true, canLock: Boolean(locals.canLock), shareItems: shareItems, audiences: audiences, noticesOn: Boolean(locals.noticesOn) }) %>
-            <% } else { %>
-              <p class="cset-none" data-cs-lazy-note>Loading…</p>
-            <% } %>
-          </div>
-        </div>
-        <% }) %>
-        <p class="cset-none" data-cs-none hidden>No class matches.</p>
-        <% if (rows.length > 10) { %><div data-cs-pager></div><% } %>
-      </div>
-    <% } %>
-  </div>
-
-
-  <% if (locals.schoolBriefing) { const _b = schoolBriefing; %>
-  <%# The school's weekly briefing (was its own page): same rows as everything above. Save posts to /common/briefing. %>
-  <form class="cset-card" id="cset-brief-form" action="/common/briefing" method="post">
-    <div class="cset-card__head">
-      <h2 class="cset-card__title">Weekly briefing</h2>
+  <% if (locals.schoolBriefing && locals.summary) { const _b = schoolBriefing; const _w = summary; %>
+  <%# The weekly summary email: its schedule up here, where it is easy to find. Change opens the day, time and what it includes;
+      Save posts to /common/briefing. %>
+  <form class="cset-card cset-weekly" id="cset-brief-form" action="/common/briefing" method="post" data-cs-weekly>
+    <div class="cset-weekly__line">
+      <span class="cset-weekly__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+      <p class="cset-weekly__text"><strong>Weekly summary email</strong><span data-brief-line><%= _w.off ? 'Off' : _w.when + ' · ' + _w.zone %></span></p>
       <span class="cset-msg" data-brief-msg role="status" aria-live="polite"></span>
+      <button type="button" class="cset-link" data-brief-change aria-expanded="false" aria-controls="cset-brief-edit"><%= _w.off ? 'Turn on' : 'Change' %></button>
     </div>
-    <div class="cset-row cset-brief-when">
-      <span class="cset-row__label">Sent every</span>
-      <span class="cset-brief-selects">
-        <select name="day" aria-label="Day"><% _b.days.forEach((label, i) => { %><option value="<%= i %>" <%= _b.schedule.day === i ? 'selected' : '' %>><%= label %></option><% }) %></select>
-        <select name="hour" aria-label="Time"><% for (let h = 6; h <= 21; h += 1) { %><option value="<%= h %>" <%= _b.schedule.hour === h ? 'selected' : '' %>><%= _b.hourLabel(h) %></option><% } %></select>
-        <select name="timeZone" aria-label="Time zone">
-          <% if (!_b.timeZones.some(([z]) => z === _b.schedule.timeZone)) { %><option value="<%= _b.schedule.timeZone %>" selected><%= _b.schedule.timeZone %></option><% } %>
-          <% _b.timeZones.forEach(([z, label]) => { %><option value="<%= z %>" <%= _b.schedule.timeZone === z ? 'selected' : '' %>><%= label %></option><% }) %>
-        </select>
-      </span>
-    </div>
-    <ul class="cset-list">
-      <li class="cset-row cset-colhead"><span class="cset-row__label"></span><span class="cset-cells"><span class="cset-cell">Parents</span><span class="cset-cell">Students</span></span><span class="cset-lockslot"></span></li>
-      <li class="cset-row">
-        <span class="cset-row__label">Send the weekly briefing</span>
-        <span class="cset-cells">
-          <% ['parents', 'students'].forEach((a) => { %><label class="cset-cell"><span class="cset-switch"><input type="checkbox" role="switch" name="<%= a %>_on" aria-label="Send to <%= a %>" <%= _b.settings[a].on ? 'checked' : '' %> /><span class="cset-switch__track" aria-hidden="true"></span></span></label><% }) %>
-        </span><span class="cset-lockslot"></span>
-      </li>
-      <% _b.sections.forEach((section) => { %>
-      <li class="cset-row" title="<%= section.hint %>"<%- section.off ? ' hidden style="display:none"' : '' %>>
-        <span class="cset-row__label"><%= section.label %></span>
-        <span class="cset-cells">
-          <% ['parents', 'students'].forEach((a) => { %>
-            <% if (section.audiences.includes(a)) { %><label class="cset-cell"><span class="cset-switch"><input type="checkbox" role="switch" name="<%= a %>_<%= section.key %>" aria-label="<%= section.label %> for <%= a %>" <%= _b.settings[a].sections[section.key] ? 'checked' : '' %> /><span class="cset-switch__track" aria-hidden="true"></span></span></label>
-            <% } else { %><span class="cset-cell cset-cell--end cset-cell--na" aria-label="Not sent to <%= a %>">—</span><% } %>
+    <div class="cset-weekly__edit" id="cset-brief-edit" hidden>
+      <div class="cset-row cset-brief-when">
+        <span class="cset-row__label">Sent every</span>
+        <span class="cset-brief-selects">
+          <select name="day" aria-label="Day"><% _b.days.forEach((label, i) => { %><option value="<%= i %>" <%= _b.schedule.day === i ? 'selected' : '' %>><%= label %></option><% }) %></select>
+          <select name="hour" aria-label="Time"><% for (let h = 6; h <= 21; h += 1) { %><option value="<%= h %>" <%= _b.schedule.hour === h ? 'selected' : '' %>><%= _b.hourLabel(h) %></option><% } %></select>
+          <select name="timeZone" aria-label="Time zone">
+            <% if (!_b.timeZones.some(([z]) => z === _b.schedule.timeZone)) { %><option value="<%= _b.schedule.timeZone %>" selected><%= _w.zone %></option><% } %>
+            <% _b.timeZones.forEach(([z, label]) => { %><option value="<%= z %>" <%= _b.schedule.timeZone === z ? 'selected' : '' %>><%= label %></option><% }) %>
+          </select>
+        </span>
+      </div>
+      <details class="cset-fold">
+        <summary class="cset-fold__sum"><span class="cset-fold__title">What it includes</span><span class="cset-fold__hint">Parents and students</span></summary>
+        <ul class="cset-list">
+          <li class="cset-row cset-colhead"><span class="cset-row__label"></span><span class="cset-cells"><span class="cset-cell">Parents</span><span class="cset-cell">Students</span></span><span class="cset-lockslot"></span></li>
+          <li class="cset-row">
+            <span class="cset-row__label">Send the weekly summary</span>
+            <span class="cset-cells">
+              <% ['parents', 'students'].forEach((a) => { %><label class="cset-cell"><span class="cset-switch"><input type="checkbox" role="switch" name="<%= a %>_on" aria-label="Send to <%= a %>" <%= _b.settings[a].on ? 'checked' : '' %> /><span class="cset-switch__track" aria-hidden="true"></span></span></label><% }) %>
+            </span><span class="cset-lockslot"></span>
+          </li>
+          <% _b.sections.forEach((section) => { %>
+          <li class="cset-row" title="<%= section.hint %>"<%- section.off ? ' hidden style="display:none"' : '' %>>
+            <span class="cset-row__label"><%= section.label %></span>
+            <span class="cset-cells">
+              <% ['parents', 'students'].forEach((a) => { %>
+                <% if (section.audiences.includes(a)) { %><label class="cset-cell"><span class="cset-switch"><input type="checkbox" role="switch" name="<%= a %>_<%= section.key %>" aria-label="<%= section.label %> for <%= a %>" <%= _b.settings[a].sections[section.key] ? 'checked' : '' %> /><span class="cset-switch__track" aria-hidden="true"></span></span></label>
+                <% } else { %><span class="cset-cell cset-cell--end cset-cell--na" aria-label="Not sent to <%= a %>">—</span><% } %>
+              <% }) %>
+            </span><span class="cset-lockslot"></span>
+          </li>
           <% }) %>
-        </span><span class="cset-lockslot"></span>
-      </li>
-      <% }) %>
-    </ul>
-    <% if (_b.ownClasses.length) { %><p class="cset-card__sub" style="padding:10px 20px 0;">Own choices: <%= _b.ownClasses.join(', ') %> (change in each class's Class settings).</p><% } %>
-    <div class="cset-row cset-brief-preview">
-      <span class="cset-row__label">Preview</span>
-      <span class="cset-brief-selects">
-        <select data-brief-pclass aria-label="Class">
-          <option value="">Class</option>
-          <% (_b.classes || []).forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
-        </select>
-        <select data-brief-pstudent aria-label="Student" disabled><option value="">Student</option></select>
-        <select data-brief-paudience aria-label="For">
-          <option value="parents">Family</option>
-          <option value="students">Student</option>
-        </select>
-        <a class="cset-preview-open" data-brief-popen href="#" target="_blank" rel="noopener" aria-disabled="true">Open preview</a>
-      </span>
+        </ul>
+        <% if (_b.ownClasses.length) { %><p class="cset-card__sub" style="padding:10px 20px 0;">Own choices: <%= _b.ownClasses.join(', ') %> (change in each class's Class settings).</p><% } %>
+        <div class="cset-row cset-brief-preview">
+          <span class="cset-row__label">Preview</span>
+          <span class="cset-brief-selects">
+            <select data-brief-pclass aria-label="Class">
+              <option value="">Class</option>
+              <% (_b.classes || []).forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
+            </select>
+            <select data-brief-pstudent aria-label="Student" disabled><option value="">Student</option></select>
+            <select data-brief-paudience aria-label="For">
+              <option value="parents">Family</option>
+              <option value="students">Student</option>
+            </select>
+            <a class="cset-preview-open" data-brief-popen href="#" target="_blank" rel="noopener" aria-disabled="true">Open preview</a>
+          </span>
+        </div>
+      </details>
+      <div class="cset-card__foot"><button type="submit" class="cset-save" data-brief-save>Save</button></div>
     </div>
-    <div class="cset-card__foot"><button type="submit" class="cset-save" data-brief-save>Save</button></div>
   </form>
   <script nonce="<%= locals.cspNonce || '' %>">
   (function () {
     var f = document.getElementById('cset-brief-form'); if (!f) return;
+    var edit = document.getElementById('cset-brief-edit'), change = f.querySelector('[data-brief-change]');
+    function open(on) { edit.hidden = !on; change.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+    change.addEventListener('click', function () { open(edit.hidden); });
     // Preview: choose a class, then a student; opens what they'd get this week (nothing is sent).
     var pc = f.querySelector('[data-brief-pclass]'), ps = f.querySelector('[data-brief-pstudent]'), pa = f.querySelector('[data-brief-paudience]'), po = f.querySelector('[data-brief-popen]');
     function syncPreview() {
@@ -209,21 +122,125 @@
       pa.addEventListener('change', syncPreview);
       po.addEventListener('click', function (e) { if (po.getAttribute('aria-disabled') === 'true') e.preventDefault(); });
     }
-    // Opened from the page finder or an old weekly briefing link: bring this card into view.
-    if (/[?&]focus=briefing\b/.test(location.search)) setTimeout(function () { f.scrollIntoView({ block: 'start' }); }, 250);
-    var msg = f.querySelector('[data-brief-msg]'), btn = f.querySelector('[data-brief-save]');
+    // Opened from the page finder or an old weekly briefing link: open the schedule.
+    if (/[?&]focus=briefing\b/.test(location.search)) { open(true); setTimeout(function () { f.scrollIntoView({ block: 'start' }); }, 250); }
+    var msg = f.querySelector('[data-brief-msg]'), btn = f.querySelector('[data-brief-save]'), line = f.querySelector('[data-brief-line]');
+    function label(sel) { var o = sel.options[sel.selectedIndex]; return o ? o.textContent.trim() : ''; }
     f.addEventListener('submit', function (e) {
       e.preventDefault(); btn.disabled = true; msg.className = 'cset-msg'; msg.textContent = 'Saving…';
       fetch(f.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)).toString() })
-        .then(function (r) { if (!r.ok) throw new Error(); msg.className = 'cset-msg is-saved'; msg.textContent = 'Saved'; })
+        .then(function (r) {
+          if (!r.ok) throw new Error();
+          msg.className = 'cset-msg is-saved'; msg.textContent = 'Saved';
+          var off = !f.elements.parents_on.checked && !f.elements.students_on.checked;
+          line.textContent = off ? 'Off' : label(f.elements.day) + 's at ' + label(f.elements.hour) + ' · ' + label(f.elements.timeZone);
+          change.textContent = off ? 'Turn on' : 'Change';
+          open(false);
+        })
         .catch(function () { msg.className = 'cset-msg is-error'; msg.textContent = 'Not saved'; })
         .then(function () { btn.disabled = false; });
     });
   })();
   </script>
+  <% } else if (locals.summary) { %>
+  <%- include('../partials/classSettingsWeekly', { summary: summary, fromHub: true }) %>
   <% } %>
 
-  <%- include('../partials/classSettingsCalendar', { calendar, fromHub: true, svc: locals.svc }) %>
+  <% if (locals.canEditSchool && locals.svc) { const _svc = svc; %>
+  <%# What the school uses Managira for. A service turned off is left out of the classroom, report cards, portals, briefings and everything below. %>
+  <details class="cset-card cset-fold cset-fold--card" id="cset-school" data-school-url="/common/class-settings/school">
+    <summary class="cset-fold__sum"><span class="cset-fold__title">What your school uses</span><span class="cset-fold__hint">Attendance <%= _svc.attendance ? 'on' : 'off' %> · Lunch <%= _svc.lunch ? 'on' : 'off' %></span></summary>
+    <ul class="cset-list cset-list--first">
+      <% [['attendance', 'Attendance', 'Take attendance in Managira. Off if your school keeps it elsewhere.'], ['lunch', 'Lunch', 'Take lunch in Managira.']].forEach((row) => { %>
+      <li class="cset-row" data-cs-row>
+        <span style="flex:1;min-width:0;"><label class="cset-row__label" for="cset-school-<%= row[0] %>"><%= row[1] %></label><span class="cset-row__help"><%= row[2] %></span></span>
+        <span class="cset-msg" data-school-msg role="status" aria-live="polite"></span>
+        <span class="cset-cells cset-cells--one"><span class="cset-cell">
+          <span class="cset-switch">
+            <input type="checkbox" role="switch" id="cset-school-<%= row[0] %>" data-school-key="<%= row[0] %>" <%= _svc[row[0]] ? 'checked' : '' %> />
+            <span class="cset-switch__track" aria-hidden="true"></span>
+          </span>
+        </span></span>
+        <span class="cset-lockslot"></span>
+      </li>
+      <% }) %>
+    </ul>
+    <% if (!_svc.attendance || !_svc.lunch) { %><p class="cset-card__sub" style="padding:10px 20px 14px;"><%= !_svc.attendance && !_svc.lunch ? 'Attendance and lunch are off, so they are left out everywhere.' : (!_svc.attendance ? 'Attendance is off, so it is left out everywhere, including report cards and portals.' : 'Lunch is off, so it is left out everywhere.') %></p><% } %>
+  </details>
+  <script nonce="<%= locals.cspNonce || '' %>">
+  (function () {
+    var card = document.getElementById('cset-school'); if (!card) return;
+    card.addEventListener('change', function (e) {
+      var box = e.target.closest('[data-school-key]'); if (!box) return;
+      var msg = box.closest('[data-cs-row]').querySelector('[data-school-msg]');
+      var body = {}; body[box.getAttribute('data-school-key')] = box.checked;
+      box.disabled = true; msg.className = 'cset-msg'; msg.textContent = 'Saving…';
+      fetch(card.getAttribute('data-school-url'), { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.success) throw new Error(j.message || ''); return j; }); })
+        .then(function () { msg.className = 'cset-msg is-saved'; msg.textContent = 'Saved'; setTimeout(function () { window.location.reload(); }, 350); })
+        .catch(function (err) { box.checked = !box.checked; box.disabled = false; msg.className = 'cset-msg is-error'; msg.textContent = (err && err.message) || 'Not saved'; });
+    });
+  })();
+  </script>
+  <% } %>
+
+  <div class="cset-card">
+    <div class="cset-card__head">
+      <h2 class="cset-card__title">Classes</h2>
+      <% if (ready && rows.length && locals.canLock) { %><button type="button" class="cset-lockmode" data-cs-lockmode aria-pressed="false" title="Choose what teachers can't change">Manage locks</button><% } %>
+    </div>
+    <% if (ready && rows.length && locals.canLock) { %>
+    <p class="cset-lockbar" data-cs-lockbar hidden>Tap a padlock to stop a class's teachers changing that setting. Open a class to see its padlocks. Tap Done when finished.</p>
+    <% } %>
+    <% if (!ready) { %>
+      <p class="cset-note" style="margin: 0 20px 18px;" role="status">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Class settings are still being set up for your school. Every class keeps everything on and shared until then.</span>
+      </p>
+    <% } else if (!rows.length) { %>
+      <p class="cset-none">Your school has no classes yet. Add them in Management › Classes &amp; subjects.</p>
+    <% } else { %>
+      <% if (rows.length > 6) { %>
+      <div class="cset-toolbar">
+        <input type="search" class="cset-search" data-cs-search placeholder="Find a class" aria-label="Find a class" autocomplete="off" />
+        <span class="cset-count" data-cs-count data-total="<%= rows.length %>" data-total-text="<%= _totalText %>"><%= _totalText %></span>
+      </div>
+      <% } %>
+      <div class="cset-classes">
+        <% [{ all: true }].concat(rows).forEach((r, _i) => { const isAll = Boolean(r.all); const _label = isAll ? 'All classes' : r.name; const _n = _lockedCount(isAll, r); %>
+        <div class="cset-crow" <% if (!isAll) { %>data-cs-name="<%= r.name %>" data-cs-find="<%= [r.name, r.lead, r.cohort].join(' ').toLowerCase() %>" data-cs-i="<%= _i - 1 %>"<%= _i - 1 >= 20 ? ' hidden' : '' %><% } else { %>data-cs-allrow<% } %>>
+          <div class="cset-crow__head" data-cs-head>
+            <div class="cset-crow__name">
+              <strong><%= _label %></strong>
+              <small><%= isAll ? 'Sets every class at once' : ((r.lead ? r.lead : 'No main teacher') + (r.cohort ? ' · ' + r.cohort : '')) %></small>
+            </div>
+            <span class="cset-pills" data-cs-pills>
+              <% _pills.forEach((p) => { %><span class="cset-pill is-<%= _pillState(p[0], isAll, r) %>" data-cs-pill="<%= p[0] %>"><%= p[1] %></span><% }) %>
+              <% if (locals.canLock) { %><span class="cset-pill cset-pill--lock" data-cs-lockcount<%= _n ? '' : ' hidden' %>><%= _n %> locked</span><% } %>
+            </span>
+            <button type="button" class="cset-crow__toggle" data-cs-toggle aria-expanded="false" aria-label="Settings for <%= _label %>">
+              <svg class="cset-crow__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+          <div class="cset-crow__body" hidden<%- isAll ? '' : ' data-cs-lazy="' + Number(r.id) + '"' %>>
+            <% if (isAll) { %>
+              <%- include('../partials/classSettingsRows', { r: _allRow, isAll: true, canLock: Boolean(locals.canLock), classSwitches: classSwitches, shareItems: shareItems, audiences: audiences, noticesOn: Boolean(locals.noticesOn) }) %>
+            <% } else { %>
+              <p class="cset-none" data-cs-lazy-note>Loading…</p>
+            <% } %>
+          </div>
+        </div>
+        <% }) %>
+        <p class="cset-none" data-cs-none hidden>No class matches.</p>
+        <% if (rows.length > 10) { %><div data-cs-pager></div><% } %>
+      </div>
+    <% } %>
+  </div>
+
+  <details class="cset-card cset-fold cset-fold--card">
+    <summary class="cset-fold__sum"><span class="cset-fold__title"><%= locals.svc && !svc.attendance ? 'School calendar' : 'School attendance calendar' %></span><span class="cset-fold__hint"><%= calendar && calendar.summary && calendar.summary.term ? calendar.summary.term.name : 'Days off and weekends' %></span></summary>
+    <%- include('../partials/classSettingsCalendar', { calendar, fromHub: true, svc: locals.svc, bare: true }) %>
+  </details>
 </div>
 <script nonce="<%= locals.cspNonce || '' %>" type="application/json" data-cs-state><%- JSON.stringify(_state).replace(/</g, '\\u003c') %></script>
 <script src="<%= assetUrl('/js/classSettings.js') %>" defer></script>

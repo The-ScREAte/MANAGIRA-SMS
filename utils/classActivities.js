@@ -411,12 +411,22 @@ const joinNames = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", "
 // servers run the job. Run daily (jobs/scheduler.js).
 async function sendActivityReminders(db, { today = new Date() } = {}) {
   if (!(await hasExtras(db))) return { activities: 0, emails: 0 };
-  const tomorrow = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1)).toISOString().slice(0, 10);
-  const due = (await db.query(
-    `SELECT a.activity_id FROM class_activities a
-      WHERE a.remind_families AND a.reminded_at IS NULL AND a.activity_date = $1::date`,
-    [tomorrow]
+  // "The day before" is each school's own tomorrow (utils/schoolTime.js): at the job's hour a school in
+  // Ghana and one in New Zealand are on different dates. Ask for the two possible dates, then keep the
+  // activities whose own school's tomorrow it is.
+  const utcDay = today.toISOString().slice(0, 10);
+  const candidates = (await db.query(
+    `SELECT a.activity_id, a.organization_id, to_char(a.activity_date, 'YYYY-MM-DD') AS day FROM class_activities a
+      WHERE a.remind_families AND a.reminded_at IS NULL AND a.activity_date BETWEEN $1::date + 1 AND $1::date + 2`,
+    [utcDay]
   ).catch((error) => { if (error.code === TABLE_MISSING) return { rows: [] }; throw error; })).rows;
+  const schoolTime = require("./schoolTime");
+  try { await schoolTime.load([...new Set(candidates.map((row) => Number(row.organization_id)))], db); } catch (_e) { /* the server's day */ }
+  const due = candidates.filter((row) => {
+    let own;
+    try { own = schoolTime.addDays(schoolTime.todayKey(Number(row.organization_id), today), 1); } catch (_e) { own = schoolTime.addDays(utcDay, 1); }
+    return row.day === own;
+  });
   const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("./emailHelper");
   const { activeStudentSql } = require("./activeStudents");
   const base = String(process.env.BASE_URL_PRODUCTION || process.env.BASE_URL || "https://managira.com").replace(/\/$/, "");

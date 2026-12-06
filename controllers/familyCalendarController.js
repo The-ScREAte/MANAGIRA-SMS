@@ -38,6 +38,8 @@ const addDays = (key, n) => {
   day.setUTCDate(day.getUTCDate() + n);
   return day.toISOString().slice(0, 10);
 };
+// The school day a moment (a test closing, a deadline) falls on: the school's own zone, not UTC.
+const schoolDayOf = (organizationId, moment) => require("../utils/schoolTime").todayKey(organizationId, moment);
 const allowsQuestions = (list) => (list || []).some((name) => /set assessment questions|assessment questions/i.test(String(name)));
 const allowsTestingRoom = (list) => (list || []).some((name) => /testing room|set assessment questions|assessment questions/i.test(String(name)));
 
@@ -64,7 +66,7 @@ async function workForChildren(db, organizationId, children, from, to) {
   // The first alone: right after a restart it sets up what the others then use at once.
   const perChild = children.length ? [await workOf(children[0]), ...await Promise.all(children.slice(1).map(workOf))] : [];
   perChild.forEach(({ child, work }) => work.filter((row) => row.due).forEach((row) => {
-    const date = new Date(row.due).toISOString().slice(0, 10);
+    const date = schoolDayOf(organizationId, row.due);
     if (date < from || date >= to) return;
     // A test closes at a moment (feature due_markers): `due` carries it, and the calendar shows the same flag as every other deadline.
     out.push({ id: `work-${row.setId}-${child.id}`, kind: "work", title: row.title, date, details: row.subject, link: `/guardian/child/work/${row.setId}?studentId=${child.id}`, studentIds: [child.id], ...(deadlines.featureOn(organizationId) ? { due: deadlines.atInstant(row.due) } : {}) });
@@ -80,7 +82,7 @@ async function workForStudent(db, organizationId, studentId, classId, termId, fr
     id: `work-${row.assessment_id}`,
     kind: "work",
     title: row.title,
-    date: new Date(row.edit_window_end).toISOString().slice(0, 10),
+    date: schoolDayOf(organizationId, row.edit_window_end),
     details: row.subject_name || "",
     link: `/student/testing-room/${row.assessment_id}`,
     studentIds: [studentId],
@@ -232,8 +234,9 @@ module.exports = {
       const feed = await familyCalendar.findFeed(db, token);
       if (!feed) return res.status(404).send("Not found");
       const organizationId = feed.organization_id;
-      const from = addDays(new Date().toISOString().slice(0, 10), -60);
-      const to = addDays(new Date().toISOString().slice(0, 10), 365);
+      const schoolToday = require("../utils/schoolTime").todayKey(await require("../utils/schoolTime").zoneOf(organizationId));
+      const from = addDays(schoolToday, -60);
+      const to = addDays(schoolToday, 365);
       const text = await familyCalendar.icsFor(feed, token, async () => {
         const people = feed.owner_kind === "guardian"
           ? await childrenOf(db, organizationId, feed.owner_id)

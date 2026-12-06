@@ -342,6 +342,13 @@
               <% countries.forEach((c) => { %><option value="<%= c.code %>"<%= c.code === school.country ? ' selected' : '' %>><%= c.name %></option><% }) %>
             </select>
           </div>
+          <div class="fs-field" id="fsTzField">
+            <label for="fsTzSelect" id="fsTzLabel">Time zone</label>
+            <span id="fsTzLine"<%= timeZone.single ? '' : ' hidden' %>>Time zone: <strong><%= timeZone.label %></strong></span>
+            <select id="fsTzSelect"<%= timeZone.single ? ' hidden disabled' : ' name="timeZone"' %>>
+              <% timeZone.zones.forEach((z) => { %><option value="<%= z.zone %>"<%= z.zone === timeZone.zone ? ' selected' : '' %>><%= z.label %></option><% }) %>
+            </select>
+          </div>
           <% } %>
         </form>
       </section>

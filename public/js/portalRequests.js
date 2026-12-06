@@ -42,7 +42,7 @@
   function dueText(due) {
     if (!due) return '';
     var d = new Date(due + 'T23:59:59');
-    var left = Math.ceil((d - new Date()) / 86400000);
+    var left = window.ManagiraTime ? Math.round((new Date(due + 'T00:00:00Z') - new Date(window.ManagiraTime.todayKey() + 'T00:00:00Z')) / 86400000) : Math.ceil((d - new Date()) / 86400000);
     if (left < 0) return 'Was due ' + day(due);
     if (left === 0) return 'Due today';
     if (left === 1) return 'Due tomorrow';
@@ -59,7 +59,7 @@
     } else {
       meta.push((r.doneLabel || 'Sent') + ' ' + day(r.sentAt) + (r.sentBy ? ' by ' + r.sentBy : ''));
     }
-    var late = r.status === 'new' && r.dueDate && new Date(r.dueDate + 'T23:59:59') < new Date();
+    var late = r.status === 'new' && r.dueDate && (window.ManagiraTime ? r.dueDate < window.ManagiraTime.todayKey() : new Date(r.dueDate + 'T23:59:59') < new Date());
     var pill = r.status === 'new' ? '<span class="gdr-pill pr-pill--todo' + (late ? ' is-late' : '') + '">' + (late ? 'Overdue' : 'To do') + '</span>' : '<span class="gdr-pill gdr-pill--approved">' + esc(r.doneLabel || 'Sent') + '</span>';
     var action = r.href
       ? '<a class="pr-go' + (r.status === 'new' ? ' is-primary' : '') + '" href="' + esc(r.href) + '">' + esc(r.status === 'new' ? (r.actionLabel || 'Fill in') : 'View') + '</a>'

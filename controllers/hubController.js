@@ -649,7 +649,11 @@ const hubController = {
         });
       }
 
+      // The hub sees this school's dates in the school's own time zone.
+      let schoolTimeZone = 'UTC';
+      try { schoolTimeZone = await require('../utils/schoolTime').zoneOf(organization.organization_id, db); } catch (_e) { /* UTC */ }
       res.render('hub/organizationDetails', {
+        schoolTimeZone,
         title: `${organization.organization_name} | Hub`,
         hub,
         organization,
@@ -1879,7 +1883,13 @@ const hubController = {
       }
 
       if (!res.locals.drawer) return res.redirect(`/hub/organizations/${organizationId}?drawer=${encodeURIComponent(`/hub/organizations/edit/${organizationId}`)}`);
+      let timeZoneLabel = '';
+      try {
+        const entry = await require('../utils/schoolTime').entryFor(orgResult.rows[0].organization_id, db);
+        timeZoneLabel = require('../utils/countryTimeZones').label(entry.zone) + (entry.source === 'default' ? ' (no country set)' : '');
+      } catch (_e) { /* the form simply shows no zone */ }
       res.render('hub/forms/editSchool', {
+        timeZoneLabel,
         organization: orgResult.rows[0],
         contacts: await getContacts(db, hub.hub_id),
         hubPlans: await require('../utils/hubPlans').plansForHub(db, hub.hub_id),
@@ -1927,10 +1937,12 @@ const hubController = {
          SET organization_name = $1, organization_address = $2, organization_country = $3, organization_province = $4, organization_phone = $5,
              hub_contact_id = $7
          WHERE organization_id = $6`,
-        [organization_name, organization_address, organization_country || null, organization_province || null, organization_phone, organizationId,
+        [organization_name, organization_address, (require("../utils/countryTimeZones").normalizeCountry(organization_country) || organization_country || null), organization_province || null, organization_phone, organizationId,
          await hubContactIdFrom(hub.hub_id, req.body.hub_contact_id)]
       );
       require("../utils/schoolCountry").forgetSchoolCountry(organizationId);
+      // The school's time zone follows its country (a zone it holds in the new country stays).
+      if (organization_country) await require("../utils/schoolTime").applyCountry(db, organizationId, { country: organization_country, previousCountry: orgResult.rows[0].organization_country });
 
       // The plan the hub gives this school ('' = the hub's default plan).
       if (req.body.hub_plan_id !== undefined) {

@@ -29,6 +29,8 @@ function expectsJsonResponse(req) {
 // their own portal.
 const DRIVER_PAGES = [
     { permission: 'manage_transportation', pages: /^\/(transportation\/|common\/management|common\/ui-preferences)/ },
+    // A lead driver the school ticked Carpools for uses the school's Carpools tab (inside Transportation).
+    { permission: 'transport_carpools', pages: /^\/carpool\/admin\// },
     { permission: 'manage_employees', pages: /^\/common\/(management|ui-preferences|manageEmployees|createEmployee|modifyEmployee|deleteEmployee|enableEmployee|toggleHoldEmployee|employeeDetails|getSubjectsByClass)/ },
     { permission: 'reports_builder', pages: /^\/common\/(reports(\/|\?|$)|report-builder|ui-preferences)/ },
 ];

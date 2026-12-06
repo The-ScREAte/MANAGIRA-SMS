@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { secretsUnavailable, SecretsUnavailableError, isSecretsUnavailable, logOnce, UNREADABLE_MESSAGE } = require("./secretsUnavailable");
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
@@ -6,14 +7,15 @@ const IV_LENGTH = 12;
 function loadKey() {
   const raw = String(process.env.SETTINGS_ENCRYPTION_KEY || "").trim();
   if (!raw) {
-    throw new Error(
-      "SETTINGS_ENCRYPTION_KEY is not set. Generate one with `openssl rand -hex 32` and set it in the server environment."
+    // People get one calm sentence; the log gets the variable's name, once per process.
+    throw secretsUnavailable(
+      "SETTINGS_ENCRYPTION_KEY is not set. Generate one with `node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"` and set it in the server environment."
     );
   }
 
   const key = /^[0-9a-fA-F]{64}$/.test(raw) ? Buffer.from(raw, "hex") : Buffer.from(raw, "base64");
   if (key.length !== 32) {
-    throw new Error("SETTINGS_ENCRYPTION_KEY must decode to exactly 32 bytes (a 64-char hex string or base64).");
+    throw secretsUnavailable("SETTINGS_ENCRYPTION_KEY must decode to exactly 32 bytes (a 64-char hex string or base64).");
   }
 
   return key;
@@ -49,7 +51,7 @@ function decryptSecretStatus(storedValue) {
 
   const parts = value.split(":");
   if (parts.length !== 3) {
-    return { value: "", stored: true, readable: false, error: "Stored credential data is invalid." };
+    return { value: "", stored: true, readable: false, error: UNREADABLE_MESSAGE };
   }
 
   try {
@@ -64,11 +66,11 @@ function decryptSecretStatus(storedValue) {
     const plainText = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
     return { value: plainText.toString("utf8"), stored: true, readable: true, error: "" };
   } catch (error) {
-    const message = String(error?.message || "");
-    const errorMessage = message.includes("SETTINGS_ENCRYPTION_KEY")
-      ? message
-      : "Saved credential cannot be decrypted with this server encryption key.";
-    return { value: "", stored: true, readable: false, error: errorMessage };
+    // A missing or bad key already logged itself; a key that doesn't fit the saved value is logged here once.
+    if (!isSecretsUnavailable(error)) {
+      logOnce("A saved credential could not be decrypted with the current SETTINGS_ENCRYPTION_KEY (it was changed since the value was saved, or the value is damaged).");
+    }
+    return { value: "", stored: true, readable: false, error: UNREADABLE_MESSAGE };
   }
 }
 
@@ -79,9 +81,7 @@ function decryptSecret(storedValue) {
 function decryptSecretOrThrow(storedValue) {
   const result = decryptSecretStatus(storedValue);
   if (!result.readable) {
-    throw new Error(
-      `${result.error} Restore the original SETTINGS_ENCRYPTION_KEY or enter and save the credential again.`
-    );
+    throw new SecretsUnavailableError(result.error, UNREADABLE_MESSAGE);
   }
   return result.value;
 }
@@ -95,7 +95,15 @@ function maskSecret(plainText) {
   return `••••${value.slice(-4)}`;
 }
 
+// Why the key can't be used, for the server's log and /health/detail only: "ok", "missing" or "invalid".
+function settingsKeyState() {
+  const raw = String(process.env.SETTINGS_ENCRYPTION_KEY || "").trim();
+  if (!raw) return "missing";
+  return isSettingsEncryptionKeyConfigured() ? "ok" : "invalid";
+}
+
 module.exports = {
+  settingsKeyState,
   encryptSecret,
   decryptSecret,
   decryptSecretStatus,

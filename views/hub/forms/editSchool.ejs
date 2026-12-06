@@ -33,6 +33,7 @@
       <div class="hub-field">
         <label class="hub-label" for="dsCountry">Country</label>
         <input type="text" id="dsCountry" name="organization_country" value="<%= _org.organization_country || '' %>" placeholder="Country" />
+        <% if (locals.timeZoneLabel) { %><small style="display:block;color:#64748b;font-size:12px;margin-top:4px">Time zone: <%= timeZoneLabel %>. It follows the country; the school can change it in its Settings.</small><% } %>
       </div>
       <div class="hub-field">
         <label class="hub-label" for="dsRegion">Region / state</label>

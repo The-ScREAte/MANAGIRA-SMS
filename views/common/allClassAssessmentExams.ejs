@@ -598,6 +598,9 @@
       color: #991b1b;
     }
     .exam-pill.review-rejected svg { color: #dc2626; }
+    .exam-pill.review-attention { background: #fff7ed; color: #9a3412; }
+    .exam-pill.review-attention svg { color: #ea580c; }
+    .set-action-link.is-blocked { opacity: .55; }
 
     .exam-updated {
       font-size: 0.62rem;
@@ -3038,6 +3041,7 @@
                 <option value="pending">Pending</option>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
+                <% if ((typeof questionSets !== 'undefined' ? questionSets : []).some((item) => item.display_status === 'attention')) { %><option value="attention">Needs attention</option><% } %>
               </select>
             </div>
             <div class="field-group" data-simple-hide>
@@ -3209,7 +3213,7 @@
                         <% } %>
                         <div class="exam-grid">
                           <% assessmentGroup.sets.forEach(function(setItem) { %>
-                <% const reviewStatusKey = String(setItem.review_status || 'pending').toLowerCase(); %>
+                <% const reviewStatusKey = String(setItem.display_status || setItem.review_status || 'pending').toLowerCase(); %>
                 <article class="exam-card js-question-set-details"
                   data-class-id="<%= Number(setItem.class_id || 0) %>"
                   data-class-name="<%= String(setItem.class_name || '').toLowerCase() %>"
@@ -3224,7 +3228,7 @@
                   data-updated-at="<%= setItem.updated_at ? new Date(setItem.updated_at).getTime() : 0 %>"
                   data-set-title="<%= String(setItem.set_title || '').toLowerCase() %>">
             <div class="exam-summary">
-              <div class="exam-title" title="<%= setItem.set_title %>">
+              <div class="exam-title" title="<%= setItem.display_name || setItem.set_title %>">
                 <%# The subject is the heading above, so its name isn't repeated in the title. %>
                 <% const _plainTitle = (function () {
                   const title = String(setItem.set_title || '').trim();
@@ -3242,8 +3246,8 @@
                    const _aT = String(setItem.assessment_title || '').trim().toLowerCase();
                    const _nearSame = (t) => { const x = String(t || '').trim().toLowerCase(); return Boolean(_aT) && (x === _aT || (x.startsWith(_aT) && /^\s*[-·:]?\s*(questions?|question set|set|test)?\s*$/.test(x.slice(_aT.length)))); };
                    const _dupAssess = setItem.assessment_title && (_same(setItem.assessment_title, _shownTitle) || _same(setItem.assessment_title, setItem.set_title) || _nearSame(_shownTitle) || _nearSame(setItem.set_title)); %>
-                <strong><%= _shownTitle %></strong>
-                <% if (!_dupAssess) { %><span class="exam-assess" title="The assessment these questions belong to">Assessment: <%= setItem.assessment_title || 'not linked' %></span><% } %>
+                <strong><%= setItem.display_name || _shownTitle %></strong>
+                <% if (!_dupAssess && !setItem.display_name) { %><span class="exam-assess" title="The assessment these questions belong to">Assessment: <%= setItem.assessment_title || 'not linked' %></span><% } %>
               </div>
               <div class="exam-meta-row">
                 <div class="exam-meta-line">
@@ -3255,6 +3259,11 @@
                     <span class="exam-pill exam-pill--warn" title="Choice and true/false questions need a correct answer to be marked automatically. Open the set to add them.">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
                       <%= setItem.missing_answers %> need<%= Number(setItem.missing_answers) === 1 ? 's' : '' %> an answer
+                    </span>
+                  <% } %>
+                  <% if (Number(setItem.missing_points || 0) > 0) { %>
+                    <span class="exam-pill exam-pill--warn" title="Every question needs points. Open the set to add them.">
+                      <%= setItem.missing_points %> need<%= Number(setItem.missing_points) === 1 ? 's' : '' %> points
                     </span>
                   <% } %>
                   <span class="exam-pill">
@@ -3286,6 +3295,7 @@
                   </span>
                   <span class="exam-pill status-chip review-<%= reviewStatusKey %>"><%
                     if (reviewStatusKey === 'approved') { %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9"/></svg> Approved<%
+                    } else if (reviewStatusKey === 'attention') { %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg> <span title="<%= setItem.attention_text %>">Needs attention</span><%
                     } else if (reviewStatusKey === 'rejected') { %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg> Rejected<%
                     } else { %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Pending<%
                     } %></span>
@@ -3320,9 +3330,11 @@
                     <% if (canReviewQuestionSets && (setItem.review_status || '').toLowerCase() === 'pending') { %>
                       <a
                         href="#"
-                        class="set-action-link review-set-btn"
+                        class="set-action-link review-set-btn<%= setItem.approve_blocked ? ' is-blocked' : '' %>"
                         data-question-set-id="<%= setItem.question_set_id %>"
-                        data-review-action="approve"
+                        data-review-action="approve"<% if (setItem.approve_blocked) { %>
+                        data-blocked="<%= setItem.approve_blocked %>"
+                        title="Can't be approved yet: <%= setItem.approve_blocked %>"<% } %>
                       >Approve</a>
                       <a
                         href="#"
@@ -3342,14 +3354,14 @@
                       data-subject-name="<%= String(setItem.subject_name || '').replace(/"/g, '&quot;') %>"
                       data-term-id="<%= termId %>"
                       data-school-year-id="<%= selectedSchoolYearId %>"
-                      data-set-title="<%= String(setItem.set_title || '').replace(/"/g, '&quot;') %>"
+                      data-set-title="<%= String(setItem.set_title || '').replace(/"/g, '&quot;') %>" data-set-name="<%= String(setItem.display_name || setItem.set_title || '').replace(/"/g, '&quot;') %>"
                       data-assessment-title="<%= String(setItem.assessment_title || '').replace(/"/g, '&quot;') %>"
                     >Preview</a>
                     <a
                       href="#"
                       class="set-action-link students-set-btn"
                       data-question-set-id="<%= setItem.question_set_id %>"
-                      data-set-title="<%= String(setItem.set_title || '').replace(/"/g, '&quot;') %>"
+                      data-set-title="<%= String(setItem.set_title || '').replace(/"/g, '&quot;') %>" data-set-name="<%= String(setItem.display_name || setItem.set_title || '').replace(/"/g, '&quot;') %>"
                     >Review</a>
                     <a
                       href="#"
@@ -3378,14 +3390,14 @@
                       href="#"
                       class="set-action-link reuse-set-btn"
                       data-question-set-id="<%= setItem.question_set_id %>"
-                      data-set-title="<%= String(setItem.set_title || '').replace(/"/g, '&quot;') %>"
+                      data-set-title="<%= String(setItem.set_title || '').replace(/"/g, '&quot;') %>" data-set-name="<%= String(setItem.display_name || setItem.set_title || '').replace(/"/g, '&quot;') %>"
                       data-assessment-title="<%= String(setItem.assessment_title || '').replace(/"/g, '&quot;') %>"
                     >Reuse</a>
                     <a
                       href="#"
                       class="set-action-link delete-set-btn"
                       data-question-set-id="<%= setItem.question_set_id %>"
-                      data-set-title="<%= String(setItem.set_title || '').replace(/"/g, '&quot;') %>"
+                      data-set-title="<%= String(setItem.set_title || '').replace(/"/g, '&quot;') %>" data-set-name="<%= String(setItem.display_name || setItem.set_title || '').replace(/"/g, '&quot;') %>"
                     >Delete</a>
                   </div>
                 </div>
@@ -3753,6 +3765,7 @@
       var assessmentsForOrg = <%- JSON.stringify(assessmentsForOrg || []) %>;
       // Only the five fields the page reads (each test used to carry all of its marks and students: megabytes).
       var assessmentsForTermData = <%- JSON.stringify((assessmentsForTerm || []).map(function (a) { return [a.term_id, a.class_id, a.subject_id, a.assessment_id !== undefined ? a.assessment_id : a.assessmentId, a.max_score !== undefined ? a.max_score : a.maxScore]; })) %>.map(function (r) { return { term_id: r[0], class_id: r[1], subject_id: r[2], assessment_id: r[3], max_score: r[4] }; });
+      window.__setNamesOn = <%= locals.setNamesOn ? 'true' : 'false' %>;
       var questionSetsData = <%- JSON.stringify(questionSets || []) %>;
       var selectedSchoolYearId = Number("<%= selectedSchoolYearId || 0 %>");
       var selectedTermId = Number("<%= termId %>");
@@ -4676,7 +4689,9 @@
         latestStudentsPayload = payload;
         var scope = payload.scope || {};
         if (studentsModalTitle) {
-          studentsModalTitle.textContent = 'Review · ' + String(scope.assessmentTitle || scope.setTitle || 'Question Set');
+          var reviewName = String(scope.assessmentTitle || scope.setTitle || 'Question Set');
+          if (window.__setNamesOn && scope.subjectName && reviewName.toLowerCase().indexOf(String(scope.subjectName).toLowerCase()) !== 0) reviewName = scope.subjectName + ' - ' + reviewName;
+          studentsModalTitle.textContent = 'Review · ' + reviewName;
         }
         if (studentsModalSubtitle) {
           studentsModalSubtitle.textContent = [
@@ -5711,6 +5726,12 @@
           var opt = document.createElement('option');
           opt.value = String(assessmentId);
           opt.textContent = String(assessment.title || 'Test');
+          // The picker names a test with its subject: "Mathematics - Quiz 1" (feature question_set_complete).
+          if (window.__setNamesOn) {
+            var subjectOpt = questionSubjectSelect && questionSubjectSelect.options[questionSubjectSelect.selectedIndex];
+            var subjectLabel = subjectOpt && Number(subjectOpt.value) > 0 ? String(subjectOpt.textContent || '').trim() : String(assessment.subject_name || '').trim();
+            if (subjectLabel && opt.textContent.toLowerCase().indexOf(subjectLabel.toLowerCase()) !== 0) opt.textContent = subjectLabel + ' - ' + opt.textContent;
+          }
           questionAssessmentSelect.appendChild(opt);
         });
 
@@ -8390,6 +8411,13 @@
             return;
           }
 
+          // Approved means complete: say what is missing instead of asking the server first.
+          var blockedBy = button.getAttribute('data-blocked');
+          if (action === 'approve' && blockedBy) {
+            window.alert('This set can\u2019t be approved yet. ' + blockedBy);
+            return;
+          }
+
           var note = '';
           if (action === 'reject') {
             note = window.prompt('Optional rejection note:') || '';
@@ -8436,7 +8464,7 @@
           closeAllSetActionMenus();
           openReuseModal(
             button.getAttribute('data-question-set-id'),
-            button.getAttribute('data-set-title'),
+            button.getAttribute('data-set-name') || button.getAttribute('data-set-title'),
             button.getAttribute('data-assessment-title')
           );
         });
@@ -8449,7 +8477,7 @@
           closeAllSetActionMenus();
 
           var questionSetId = Number(button.getAttribute('data-question-set-id') || 0);
-          var setTitle = String(button.getAttribute('data-set-title') || 'this question set').trim();
+          var setTitle = String(button.getAttribute('data-set-name') || button.getAttribute('data-set-title') || 'this question set').trim();
           if (!questionSetId) return;
 
           var confirmed = await window.appConfirm('Delete "' + setTitle + '"? This will permanently remove all questions in the set.');
@@ -8572,6 +8600,8 @@
             }
 
             setReuseStatus(result.message || 'Question set reused successfully.', false);
+            // Opened from the side panel (new test, add questions): tell the page that opened this and stay in the panel.
+            if (window.QuestionBuilderFlow && window.QuestionBuilderFlow.afterSave({ message: result.message || 'Questions reused.' })) return;
             var nextUrl = '/common/allClassAssessmentExams?organizationId=' + encodeURIComponent(String(organizationId)) + '&termId=' + encodeURIComponent(String(targetTermId));
             if (Number(targetClassId) > 0) {
               nextUrl += '&classId=' + encodeURIComponent(String(targetClassId));

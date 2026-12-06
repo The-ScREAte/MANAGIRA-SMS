@@ -2929,6 +2929,11 @@
       .cz-label { display: block; font-size: 13px; font-weight: 600; color: inherit; }
       .cz-label .cz-hint { display: inline; margin-left: 4px; font-weight: 400; }
       .cz-label--sm { font-size: 12px; color: var(--muted, #64748b); }
+      .cz-tz-line { font-size: 14px; }
+      .cz-tz:not(:has(#cz-tz-select)) #cz-tz-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .cz-tz-confirm { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid rgba(15,23,42,.12); border-radius: 10px; font-size: 13px; }
+      .cz-tz-confirm[hidden], .cz-tz-line[hidden], #cz-tz-select[hidden] { display: none; }
+      .cz-tz-actions { display: flex; gap: 8px; justify-content: flex-end; }
       .cz-hint { display: block; font-size: 12.5px; line-height: 1.45; color: var(--muted, #64748b); margin: 0; }
       #customize .cz-body .form-input,
       #customize .cz-body .form-select { width: 100%; max-width: none; height: 42px; min-height: 42px; padding: 0 12px; font-size: 15px; line-height: 40px; border-radius: 9px; background-color: #fff; }
@@ -3311,7 +3316,7 @@
                     <label class="cz-label" for="cz-org-address">Address</label>
                     <input type="text" id="cz-org-address" name="orgAddress" value="<%= org?.organization_address || '' %>" class="form-input" placeholder="Street, city" />
                   </div>
-                  <% const selectedOrgCountryForCustomize = (org && org.organization_country ? String(org.organization_country).toUpperCase() : ''); %>
+                  <% const selectedOrgCountryForCustomize = (locals.schoolTimeInfo && schoolTimeInfo.country) || (org && org.organization_country ? String(org.organization_country).toUpperCase() : ''); %>
                   <div class="cz-field">
                     <label class="cz-label" for="cz-org-country">Country</label>
                     <select id="cz-org-country" name="orgCountry" class="form-select" required>
@@ -3324,6 +3329,30 @@
                     </select>
                     <span class="cz-hint">Currency: <strong><%= activeSettingsCurrencyCode %></strong>, set from the country.</span>
                   </div>
+                  <% if (locals.schoolTimeInfo) { const _tz = schoolTimeInfo; %>
+                  <div class="cz-field cz-tz" id="cz-tz" data-current-zone="<%= _tz.currentZone %>" data-current-label="<%= _tz.currentLabel %>" data-initial-country="<%= _tz.country %>">
+                    <span class="cz-label" id="cz-tz-title">Time zone</span>
+                    <% if (!_tz.known) { %>
+                      <span class="cz-tz-line" id="cz-tz-line">Time zone: <strong>UTC (GMT+0)</strong></span>
+                    <% } else if (_tz.single) { %>
+                      <span class="cz-tz-line" id="cz-tz-line">Time zone: <strong><%= _tz.label %></strong></span>
+                    <% } else { %>
+                      <span class="cz-tz-line" id="cz-tz-line" hidden>Time zone: <strong><%= _tz.label %></strong></span>
+                      <select id="cz-tz-select" name="timeZone" class="form-select" aria-labelledby="cz-tz-title">
+                        <% _tz.zones.forEach((z) => { %><option value="<%= z.zone %>" <%= z.zone === _tz.zone ? 'selected' : '' %>><%= z.label %></option><% }) %>
+                      </select>
+                    <% } %>
+                    <span class="cz-hint" id="cz-tz-hint"><%= !_tz.known ? 'Choose your country to set your time zone. Until then your school uses UTC.' : (_tz.single ? 'Set from your country. Dates and "today" follow it.' : 'Pick the zone your school is in. Dates and "today" follow it.') %></span>
+                    <div class="cz-tz-confirm" id="cz-tz-confirm" role="alert" hidden>
+                      <span id="cz-tz-confirm-text"></span>
+                      <span class="cz-tz-actions">
+                        <button type="button" class="btn-secondary" id="cz-tz-cancel">Cancel</button>
+                        <button type="button" class="btn-primary" id="cz-tz-go">Change</button>
+                      </span>
+                    </div>
+                  </div>
+                  <script src="<%= assetUrl('/js/schoolTimeZone.js') %>" defer></script>
+                  <% } %>
                   <button class="btn-primary btn-link" type="submit">Save details</button>
                 </form>
               </div>
@@ -3762,7 +3791,7 @@
             <h4>About me</h4>
             <small>A fun fact and up to two photos. Families see them on their child's Teachers page when your school shares them.</small>
             <p style="margin:10px 0 12px;color:#334155;"><%= _am.funFact ? _am.funFact : 'Nothing added yet.' %><% if (_am.photos && _am.photos.length) { %> · <%= _am.photos.length %> photo<%= _am.photos.length === 1 ? '' : 's' %><% } %></p>
-            <a class="btn-link" href="/account/update#about-me">Edit About me</a>
+            <a class="btn-link" href="/account/update#about-me" data-drawer="Update account" data-drawer-sub="About me, name, password" data-drawer-after="close">Edit About me</a>
           </div>
           <% } %>
         </section>
@@ -4211,9 +4240,10 @@
         <section id="integrations" class="settings-section<%= _integrationsPage ? ' is-default' : '' %>"<%= _integrationsPage ? '' : ' hidden' %>>
           <h1><i class="fa-solid fa-plug settings-h1-icon" aria-hidden="true"></i> Integrations</h1>
           <p class="lead">Connect the services your school uses.</p>
-          <% if (settingsEncryptionKeyConfigured === false) { %>
-          <div class="notice is-visible" role="alert" style="margin-bottom:16px;">
-            Integration credentials cannot be saved or checked. Set a valid <code>SETTINGS_ENCRYPTION_KEY</code> in the server environment and restart the app.
+          <% if (typeof secretsNotice !== 'undefined' && secretsNotice) { %>
+          <div class="notice is-visible" role="status" id="secretsNotice" style="margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+            <span><%= secretsNotice.message %></span>
+            <a class="btn" href="<%= secretsNotice.supportUrl %>" target="_blank" rel="noopener">Contact support</a>
           </div>
           <% } %>
 
@@ -4433,6 +4463,7 @@
             </h4>
             <small class="google-integration-description">
               Activate Transportation to unlock bus, route, stop assignment, and live tracking dashboards for students, guardians, and staff.
+              <% if (!tiActivated) { %><br><strong>While it is off, parents can't see the bus page or Carpool.</strong><% } %>
               <br>Map provider: <strong><%= ti.mapProvider || 'openstreetmap' %></strong>
               <%- integrationActivityLine('Transportation') %>
             </small>
@@ -5518,6 +5549,8 @@
         </div>
       </div>
     </div>
+    <%# Cards, parent payment accounts and the plan list are the school's billing: only sent to someone who holds Manage Billing. %>
+    <% if (_canBillingSettings) { %>
     <div class="modal-overlay" id="payment-method-modal">
       <div class="modal-card wide">
         <button class="modal-close" type="button" id="payment-method-close">x</button>
@@ -5959,7 +5992,11 @@
         </form>
       </div>
     </div>
-    <% const resolvedStripePublishableKey = typeof stripePublishableKey !== 'undefined' ? stripePublishableKey : ''; %>
+    <% } else { %>
+    <div class="modal-overlay" id="payment-method-modal"></div>
+    <div class="modal-overlay" id="plan-modal"></div>
+    <% } %>
+    <% const resolvedStripePublishableKey = _canBillingSettings && typeof stripePublishableKey !== 'undefined' ? stripePublishableKey : ''; %>
     <script nonce="<%= locals.cspNonce || '' %>">
       // Stripe.js (~270KB) is only needed once a card form opens, so it loads
       // then instead of with every Settings visit.

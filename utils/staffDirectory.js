@@ -51,6 +51,8 @@ async function syncOwner(db, orgId) {
 }
 
 async function build(db, orgId, nameFormat) {
+  // The school's own zone: a last sign-in is shown, and filtered by day, as the school's clock reads it (utils/schoolTime.js).
+  const zone = await require("./schoolTime").zoneOf(orgId, db).catch(() => null);
   const ownerEmail = await syncOwner(db, orgId);
   const labels = labelMap();
   const order = buildNameSortExpression(nameFormat, "u");
@@ -113,7 +115,7 @@ async function build(db, orgId, nameFormat) {
       account: p.account_type || "", roleName: schoolRoleNames.get(id) || "", title: p.org_role_title || "", status, removed: false, owner,
       photo: p.photo_url || "", joined: p.created_at || null, lastLogin,
       classes: classesOf(p.class_ids || [], subjectsByUser.get(id)), permissions,
-    }, signIn);
+    }, signIn, zone);
   });
 
   if (removed.length) {
@@ -140,18 +142,19 @@ async function build(db, orgId, nameFormat) {
         removedOn: u.removed_at || null, removedBy: u.removed_by_name || "",
         classes: classesOf((snap.classes || []).map((c) => c.class_id), rows),
         permissions: effectivePermissionsForRole(u.account_type, snap.permissions || []).filter((k) => labels[k]),
-      }, signIn));
+      }, signIn, zone));
     });
   }
   return { records, classes: classList, provider: signIn ? signIn.provider : null, builtAt: Date.now() };
 }
 
-function finish(rec, signIn) {
+function finish(rec, signIn, zone) {
+  rec.zone = zone || null;
   rec.signKey = signIn ? signIn.wayFor({ user_id: rec.id, email: rec.email }, { isOwner: rec.owner }) : "password";
   const lastSso = signIn ? signIn.lastSsoFor(rec.email) : null;
   rec.lastSso = lastSso;
   rec.lastLoginSso = Boolean(lastSso && (!rec.lastLogin || new Date(lastSso).getTime() >= new Date(rec.lastLogin).getTime() - 5000));
-  rec.lastDay = rec.lastLogin ? new Date(rec.lastLogin).toISOString().slice(0, 10) : "";
+  rec.lastDay = rec.lastLogin ? (zone ? require("./localDate").dateKeyIn(zone, new Date(rec.lastLogin)) : new Date(rec.lastLogin).toISOString().slice(0, 10)) : "";
   rec.search = `${rec.first} ${rec.last} ${rec.last} ${rec.first} ${rec.email}`.toLowerCase();
   return rec;
 }
@@ -161,8 +164,10 @@ function load(db, orgId, nameFormat) {
   return cacheManager.getOrFetch("organization", keyOf(orgId, nameFormat), () => build(db, orgId, nameFormat), { ttl: TTL_SECONDS, copy: false });
 }
 
-const fmtWhen = (v) => (v ? new Date(v).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "Never");
-const fmtDay = (v) => (v ? new Date(v).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
+// `zone`: the school's time zone, so a time is the school's clock (never the server's).
+const withZone = (zone) => (zone ? { timeZone: zone } : {});
+const fmtWhen = (v, zone) => (v ? new Date(v).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", ...withZone(zone) }) : "Never");
+const fmtDay = (v, zone) => (v ? new Date(v).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", ...withZone(zone) }) : "");
 
 function wayOf(rec, provider) {
   if (!provider) return null;
@@ -188,7 +193,7 @@ function rowOf(rec, view) {
     owner: rec.owner,
     locked: !view.canChangeManagers && (rec.account === "Manager" || rec.owner || String(rec.id) === String(view.viewerId)),
     photo: rec.photo ? view.imageUrl(rec.photo) : "",
-    when: fmtWhen(rec.lastLogin),
+    when: fmtWhen(rec.lastLogin, rec.zone),
     withSso: Boolean(rec.lastLogin && rec.lastLoginSso),
     classCount: rec.classes.length,
     subjectCount: subjectNames.size,
@@ -205,10 +210,10 @@ function detailOf(rec, view) {
     ...rowOf(rec, view),
     first: rec.first, last: rec.last, phone: rec.phone, title: rec.title,
     role: rec.roleName || rec.account,
-    joined: fmtDay(rec.joined),
-    removedOn: fmtDay(rec.removedOn), removedBy: rec.removedBy || "",
-    lastLogin: fmtWhen(rec.lastLogin) + (rec.lastLogin && rec.lastLoginSso ? ` · with ${(view.provider && view.provider.name) || "single sign-on"}` : ""),
-    lastSso: rec.lastSso && !rec.lastLoginSso ? fmtWhen(rec.lastSso) : "",
+    joined: fmtDay(rec.joined, rec.zone),
+    removedOn: fmtDay(rec.removedOn, rec.zone), removedBy: rec.removedBy || "",
+    lastLogin: fmtWhen(rec.lastLogin, rec.zone) + (rec.lastLogin && rec.lastLoginSso ? ` · with ${(view.provider && view.provider.name) || "single sign-on"}` : ""),
+    lastSso: rec.lastSso && !rec.lastLoginSso ? fmtWhen(rec.lastSso, rec.zone) : "",
     signIn: way ? way.long : "Managira password",
     classDetails: rec.classes.map((c) => ({ name: c.name, subjects: c.subjects })),
     perms: rec.permissions.filter((k) => main.has(k)).map((k) => labels[k] || k),

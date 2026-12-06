@@ -295,7 +295,7 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
     res.status(404).json({ success: false, message: "Installments aren’t available." });
     return false;
   };
-  const termsOf = (b) => installmentPlans.cleanTerms({ parts: b.parts, spacing: b.spacing, firstDue: b.first_due, feeKind: b.fee_kind, feeValue: b.fee_value });
+  const termsOf = (b, req) => installmentPlans.cleanTerms({ parts: b.parts, spacing: b.spacing, firstDue: b.first_due, feeKind: b.fee_kind, feeValue: b.fee_value }, { organizationId: orgOf(req) });
   // The requests waiting for the school (and offers waiting for a family), newest first.
   router.get("/finance/bills-api/installments.json", isAuthenticated, paygiraPage(BILLS), async (req, res) => {
     try {
@@ -316,7 +316,7 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
         if (!row) return res.status(404).json({ success: false, message: "That request wasn’t found." });
         ids = row.assignment_ids; ignore = Number(b.request_id);
       }
-      const q = await installmentPlans.quote(db, orgOf(req), { assignmentIds: ids, terms: termsOf(b), ignoreRequestId: ignore });
+      const q = await installmentPlans.quote(db, orgOf(req), { assignmentIds: ids, terms: termsOf(b, req), ignoreRequestId: ignore });
       const names = new Map(q.usable.map((c) => [Number(c.student_id), [c.first_name, c.last_name].filter(Boolean).join(" ")]));
       return res.set("Cache-Control", "no-store").json({
         success: true,

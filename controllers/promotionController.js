@@ -936,8 +936,7 @@ async function applyPromotionOverrides({ organizationId, termId, overrides }) {
 // already ran into the next term.
 const SUGGEST_AFTER = 0.9;
 
-async function termPromotionSuggestions(organizationId, terms, years, schedules) {
-  const today = new Date().toISOString().slice(0, 10);
+async function termPromotionSuggestions(organizationId, terms, years, schedules, today = require("../utils/localDate").dateKeyIn("UTC")) {
   const day = (value) => (value ? new Date(value).toISOString().slice(0, 10) : "");
   const ms = (value) => new Date(`${day(value)}T00:00:00Z`).getTime();
   const byStart = [...terms].filter((t) => day(t.start_date)).sort((a, b) => day(a.start_date).localeCompare(day(b.start_date)));
@@ -1091,7 +1090,7 @@ module.exports = {
         };
       });
 
-      const { suggestions, counts: termStudentCounts } = await termPromotionSuggestions(organizationId, allTermsResult.rows, allYearsResult.rows, scheduleResult.rows).catch((error) => {
+      const { suggestions, counts: termStudentCounts } = await termPromotionSuggestions(organizationId, allTermsResult.rows, allYearsResult.rows, scheduleResult.rows, require("../utils/localDate").todayKeyFor(req)).catch((error) => {
         console.error("[promotion] suggestions unavailable:", error.message);
         return { suggestions: [], counts: {} };
       });

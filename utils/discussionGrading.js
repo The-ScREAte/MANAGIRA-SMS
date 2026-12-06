@@ -321,11 +321,11 @@ async function roster(db, orgId, discussionId, link, onlyStudent = null) {
 const { BoundedMap } = require("./boundedMap");
 const viewCache = new BoundedMap(200);
 const forgetView = (orgId) => { for (const key of [...viewCache.keys()]) if (String(key).startsWith(`${orgId}:`)) viewCache.delete(key); };
-async function gradebookView(db, orgId, assessmentIds, studentIds) {
+async function gradebookView(db, orgId, assessmentIds, studentIds, { fresh = false } = {}) {
   const out = { discussions: new Map(), suggestions: new Map(), info: new Map() };
   if (!featureOn(orgId) || !assessmentIds.length || !studentIds.length || !(await ready(db))) return out;
   const key = `${orgId}:${assessmentIds.slice().sort((x, y) => x - y).join(",")}:${studentIds.length}`;
-  const hit = viewCache.get(key);
+  const hit = fresh ? null : viewCache.get(key);
   if (hit && Date.now() - hit.at < 8000) return hit.value;
   const del = (await require("./discussionVisibility").flags(db)).del;
   const { rows } = await db.query(
@@ -362,6 +362,49 @@ async function gradebookView(db, orgId, assessmentIds, studentIds) {
     out.suggestions.get(aid).set(Number(row.student_id), { value, posts: counts.posts, replies: counts.replies });
   }
   viewCache.set(key, { at: Date.now(), value: out });
+  return out;
+}
+
+// The gradebook's top Save also saves the suggested scores the page showed (the light italic ones), as real grades that wait to be posted.
+// The page only says WHICH cells ({ studentId: { assessmentId: true } }); the score is worked out here from the posts, the same way the
+// gradebook showed it, so a browser can't make one up. Parsed: positive whole ids only, at most 5,000 cells.
+function parseSuggestedFlags(raw) {
+  const out = new Map();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  let cells = 0;
+  for (const sKey of Object.keys(raw)) {
+    const sid = Number(sKey);
+    if (!Number.isInteger(sid) || sid <= 0 || !raw[sKey] || typeof raw[sKey] !== "object") continue;
+    for (const aKey of Object.keys(raw[sKey])) {
+      const aid = Number(aKey);
+      if (!Number.isInteger(aid) || aid <= 0 || raw[sKey][aKey] !== true || cells >= 5000) continue;
+      if (!out.has(sid)) out.set(sid, new Set());
+      out.get(sid).add(aid);
+      cells += 1;
+    }
+  }
+  return out;
+}
+// Which flagged cells may be saved: a graded discussion's assessment that is open for scores, a student who has counted posts, and no score
+// saved yet (a saved or posted grade is never overwritten, and a score the teacher typed wins). `canEdit(assessmentId)` is the sheet's own
+// open/locked rule; `typed(studentId, assessmentId)` says the teacher typed something there. Returns [{ studentId, assessmentId, value }].
+async function suggestedToSave(db, orgId, flags, { canEdit, typed }) {
+  if (!flags.size || !featureOn(orgId) || !(await ready(db))) return [];
+  const assessmentIds = [...new Set([...flags.values()].flatMap((set) => [...set]))].filter((id) => canEdit(id));
+  const studentIds = [...flags.keys()];
+  if (!assessmentIds.length) return [];
+  const view = await gradebookView(db, orgId, assessmentIds, studentIds, { fresh: true });
+  const { rows } = await db.query("SELECT student_id, assessment_id FROM assessment_results WHERE assessment_id = ANY($1::int[]) AND student_id = ANY($2::int[]) AND (score IS NOT NULL OR choice_label IS NOT NULL)", [assessmentIds, studentIds]);
+  const saved = new Set(rows.map((r) => `${r.student_id}:${r.assessment_id}`));
+  const out = [];
+  for (const [studentId, set] of flags) {
+    for (const assessmentId of set) {
+      if (!assessmentIds.includes(assessmentId) || saved.has(`${studentId}:${assessmentId}`) || typed(studentId, assessmentId)) continue;
+      const hint = view.suggestions.get(assessmentId) && view.suggestions.get(assessmentId).get(studentId);
+      if (!hint || !(hint.posts || hint.replies) || !Number.isFinite(hint.value)) continue;
+      out.push({ studentId, assessmentId, value: hint.value });
+    }
+  }
   return out;
 }
 
@@ -650,7 +693,7 @@ async function pendingBySubject(db, req, classId, termId) {
 const forgetAfter = (fn) => async (db, req, ...rest) => { try { return await fn(db, req, ...rest); } finally { forgetView(Number(req && req.session && req.session.organizationId)); } };
 
 module.exports = {
-  gradebookView, forgetView,
+  gradebookView, forgetView, parseSuggestedFlags, suggestedToSave,
   FEATURE, DEFAULT_RULES, DEFAULT_OUT_OF, LIMITS, featureOn, ready, normalizeRules, summary, suggested, mayGrade, options, plan, create, update, saveSetup: forgetAfter(saveSetup), windowSql, cutoffInfo,
   linkOf, linkOut, roster, progressFor, headerFor, refreshSuggestions, gradingAccess, marking, contribution, saveGrade: forgetAfter(saveGrade), suggestAll: forgetAfter(suggestAll), approveAll: forgetAfter(approveAll), reviewList, pendingBySubject,
 };

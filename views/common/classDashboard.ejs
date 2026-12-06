@@ -96,7 +96,7 @@
             <li>
               <button class="nav-link" type="button" data-nav-key="overview" data-onclick="common-classDashboard.1">
                 <span class="nav-icon" aria-hidden="true"><%- navIcon('classroom') %></span>
-                <span class="nav-link-label">Class Room</span>
+                <span class="nav-link-label">Overview</span>
               </button>
             </li>
 
@@ -683,6 +683,7 @@
                   name: [st.first_name, st.last_name].filter(Boolean).join(' ') || 'Student',
                   bus: ride && ride.routeId ? [ride.routeName, ride.stopName, pkTime(ride.dropoffTime) && ('Drop-off ' + pkTime(ride.dropoffTime))].filter(Boolean).join(' · ') : '',
                   family,
+                  carpool: (locals.classCarpoolPickup || {})[st.student_id] || null,
                   details: family.reduce((n, p) => n + p.sections.reduce((m, sec) => m + sec.items.length, 0), 0),
                 };
               }).sort((a, b) => a.name.localeCompare(b.name));
@@ -703,13 +704,20 @@
                       <span class="pk-avatar" aria-hidden="true"><%= st.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() %></span>
                       <span class="pk-main">
                         <strong><%= st.name %></strong>
-                        <span><%= st.bus ? 'Bus · ' + st.bus : (st.family.length ? 'Family pickup' : 'No family details yet') %></span>
+                        <span><%= st.carpool ? 'Carpool today · ' + st.carpool.driver + (st.carpool.time ? ' · ' + st.carpool.time : '') : (st.bus ? 'Bus · ' + st.bus : (st.family.length ? 'Family pickup' : 'No family details yet')) %></span>
                       </span>
+                      <% if (st.carpool) { %><span class="pk-tag pk-tag--bus">Carpool</span><% } %>
                       <% if (st.bus) { %><span class="pk-tag pk-tag--bus">Bus</span><% } %>
                       <% if (st.details) { %><span class="pk-tag"><%= st.details %> detail<%= st.details === 1 ? '' : 's' %></span><% } %>
                       <svg class="pk-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </summary>
                     <div class="pk-body">
+                      <% if (st.carpool) { %>
+                      <div class="pk-person">
+                        <strong><%= st.carpool.driver %></strong><span>Carpool driver · authorised today only</span>
+                        <p class="pk-empty"><%= st.carpool.carpool %><%= st.carpool.time ? ' · ' + st.carpool.time : '' %> · Not an authorised pickup on other days.</p>
+                      </div>
+                      <% } %>
                       <% if (!st.family.length) { %><p class="pk-empty">No parents or guardians are linked yet.</p><% } %>
                       <% st.family.forEach((p) => { %>
                       <div class="pk-person">
@@ -844,6 +852,9 @@
                 </div>
                 <% } %>
               </div>
+              <% if (locals.featureOn && featureOn('transport_carpools')) { %>
+              <div data-carpool-class="<%= classId %>"></div>
+              <% } %>
               <% if (tpRiderCount) { %>
               <% if (classTransportationMapRows.length) { %>
               <div class="tp-map">
@@ -1033,6 +1044,11 @@
         </div>
 
         <% if (transportActive) { %><script src="<%= assetUrl('/js/busRequest.js') %>" defer></script><% } %>
+        <% if (transportActive && locals.featureOn && featureOn('transport_carpools')) { %>
+        <link rel="stylesheet" href="<%= assetUrl('/css/carpool.css') %>" />
+        <script src="<%= assetUrl('/js/carpoolCore.js') %>" defer></script>
+        <script src="<%= assetUrl('/js/carpoolClass.js') %>" defer></script>
+        <% } %>
         <div class="transport-modal-overlay" id="studentTransportModal" data-onclick="common-classDashboard.34">
           <div class="transport-modal-box" role="dialog" aria-modal="true" aria-labelledby="studentTransportModalTitle">
             <div class="transport-modal-head">

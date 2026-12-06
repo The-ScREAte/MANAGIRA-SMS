@@ -200,7 +200,7 @@ module.exports = [
       {
         title: "What happens next",
         steps: [
-          "Your lead drivers read the report in Management › Transportation › Reports. See <a href=\"/legal/user-documentation/transportation-reports\">Driver reports and transportation reports</a>.",
+          "Your lead drivers read the report in Management › Transportation › Requests › Driver reports. See <a href=\"/legal/user-documentation/transportation-reports\">Driver reports and transportation reports</a>.",
           "Until a lead shares it, only you and the leads see it. A lead can share a report about a student with that student's parents or teachers.",
         ],
       },

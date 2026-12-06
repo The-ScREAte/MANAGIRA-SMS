@@ -959,6 +959,7 @@
       if (distM(fix, card.from) > LEAVE_STOP_M) settleBoarding(true);
     }
     function localDay() {
+      if (window.ManagiraTime) return window.ManagiraTime.todayKey();   // the school's day, as the server counts it
       var d = new Date();
       var two = function (n) { return (n < 10 ? '0' : '') + n; };
       return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());

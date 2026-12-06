@@ -1,3 +1,5 @@
+<%# In a drawer (Settings › About me) the drawer's own header carries the title. %>
+<% if (locals.isEmbeddedFrame) { %><style>.account-update-title { display: none; }</style><% } %>
 <h1 class="account-update-title">Update Account Information</h1>
 <%- include('../partials/flash') %> <% if (req.session && req.session.userRole
 !== 'Teacher' && req.session.userRole !== 'Supervisor') { %>

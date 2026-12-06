@@ -226,27 +226,27 @@ module.exports = [
       {
         title: "Set it for the school",
         steps: [
-          ["Go to <strong>Management › Class &amp; notif. settings</strong>."],
-          ["Scroll to the <strong>Weekly briefing</strong> card.", "briefing-school.webp", "The school's choices: when it goes, and what each audience gets."],
+          ["Go to <strong>Management › Class &amp; notif. settings</strong>. The <strong>Weekly summary email</strong> card is at the top and shows when it goes out."],
+          ["Select <strong>Change</strong> (or <strong>Turn on</strong> if it is off).", "briefing-school.webp", "The school's choices: when it goes, and what each audience gets."],
           ["Under <strong>Sent every</strong>, choose the <strong>day</strong>, the <strong>hour</strong> and the <strong>time zone</strong>."],
-          ["Switch each section on or off for <strong>Parents</strong> and for <strong>Students</strong>. Everything is on until you turn it off. <strong>Send the weekly briefing</strong> is the main switch for an audience.", "briefing-sections-zoom.webp", "One row per section, a column per audience."],
+          ["Open <strong>What it includes</strong> and switch each section on or off for <strong>Parents</strong> and for <strong>Students</strong>. Everything is on until you turn it off. <strong>Send the weekly summary</strong> is the main switch for an audience.", "briefing-sections-zoom.webp", "One row per section, a column per audience."],
           ["Select <strong>Save</strong>."],
         ],
       },
       {
         title: "Set it for one class",
         steps: [
-          "Open the class, then <strong>Class &amp; notif. settings</strong> in Class Tools. Scroll to <strong>Weekly briefing</strong>.",
+          "Open the class, then <strong>Class &amp; notif. settings</strong> in Class Tools. Open <strong>Weekly summary for this class</strong>.",
           ["Turn on <strong>Choose for this class</strong>. The rows below come alive."],
           "Switch each section on or off for parents and students. Each change saves as you make it, so there is no Save button.",
         ],
-        note: "Only managers see the Weekly briefing card.",
+        note: "Only managers see the class's weekly summary choices. Everyone who opens the page reads when it goes out.",
       },
       {
         title: "Preview a family's email",
         text: "See exactly what one family, or one student, would get this week. Nothing is sent.",
         steps: [
-          "In <strong>Management › Class &amp; notif. settings</strong>, scroll to the <strong>Preview</strong> row at the bottom of the <strong>Weekly briefing</strong> card.",
+          "In <strong>Management › Class &amp; notif. settings</strong>, select <strong>Change</strong> on the <strong>Weekly summary email</strong> card, open <strong>What it includes</strong> and use the <strong>Preview</strong> row.",
           "Choose a <strong>Class</strong>, then a <strong>Student</strong>. The student list fills in once a class is chosen.",
           "Under <strong>For</strong>, choose <strong>Family</strong> (what the parents get) or <strong>Student</strong> (what the student gets).",
           "Select <strong>Open preview</strong>. The email opens in a new tab, marked as a preview.",

@@ -58,7 +58,7 @@
   <div class="meta">
     <div><span>Student</span><strong><%= doc.studentName %></strong></div>
     <div><span>Class</span><strong><%= doc.className || '—' %></strong></div>
-    <div><span>Finished</span><strong><%= doc.submittedAt ? new Date(doc.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—' %></strong></div>
+    <div><span>Finished</span><strong><%= doc.submittedAt ? (locals.schoolTime ? schoolTime.formatDate(doc.submittedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : new Date(doc.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) : '—' %></strong></div>
     <div><span>Grade</span><strong class="grade"><%= doc.choice || (doc.score !== null ? Number(doc.score.toFixed(2)) + ' / ' + doc.maxScore : '—') %><%= doc.percent !== null && !doc.choice ? ' (' + doc.percent + '%)' : '' %></strong></div>
   </div>
   <% if (doc.questions.length) { %>
@@ -81,7 +81,7 @@
   <% } else { %>
   <p class="note">The teacher shared the grade for this test. The questions and answers aren’t shared.</p>
   <% } %>
-  <div class="foot">From <%= doc.studentName %>’s portfolio · <%= doc.schoolName %> · made <%= new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %></div>
+  <div class="foot">From <%= doc.studentName %>’s portfolio · <%= doc.schoolName %> · made <%= (locals.schoolTime ? schoolTime.formatDate(new Date(), { month: 'short', day: 'numeric', year: 'numeric' }) : new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) %></div>
 </main>
 </body>
 </html>

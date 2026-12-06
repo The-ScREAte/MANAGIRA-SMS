@@ -198,3 +198,128 @@ td.gb-cell--disc .gb-dot { left: 8px; right: auto; }
   .gb-th__row { flex-wrap: wrap; max-width: 100%; row-gap: 3px; }
   th.gb-col:has(.gb-open-grading) { min-width: 0; }
 }
+
+/* ---------- round 7: the score box centred in its column, its dot on the left and its message icon on the right ---------- */
+td.gb-cell { text-align: center; vertical-align: middle; }
+td.gb-cell > .gb-row { --gb-box: 100px; position: relative; display: inline-block; max-width: 100%; vertical-align: middle; line-height: 0; }
+td.gb-cell > .gb-row > input[type="number"], td.gb-cell > .gb-row > select.choice-input:not(.choice-input--tap) { display: block; width: var(--gb-box); max-width: var(--gb-box); margin: 0 auto; box-sizing: border-box; line-height: normal; }
+td.gb-cell > .gb-row > .choice-tap { line-height: normal; }
+td.gb-cell > .gb-row > .gb-dot { position: absolute; top: 50%; right: 100%; left: auto; margin: 0 8px 0 0; transform: translateY(-50%); }
+td.gb-cell--disc > .gb-row > .gb-dot { left: auto; }
+td.gb-cell--disc > .gb-row > input[type="number"] { margin-right: auto; }
+td.gb-cell > .gb-row > button.gb-msg { position: absolute; top: 50%; left: 100%; right: auto; margin: 0 0 0 6px; transform: translateY(-50%); line-height: 0; }
+td.gb-cell > .ans-chip { text-align: center; line-height: 1.2; }
+@media screen and (max-width: 768px) { td.gb-cell > .gb-row { --gb-box: 80px; } }
+@media screen and (max-width: 480px) { td.gb-cell > .gb-row { --gb-box: 65px; } }
+/* Headers sit over their columns: names and totals centred, the student name column left. */
+table th { text-align: center; vertical-align: middle; }
+table th.student-name-heading { text-align: left; }
+th.gb-col .gb-th__name, th.gb-col .gb-th__out { display: block; text-align: center; overflow-wrap: anywhere; }
+th.gb-col .gb-th__row { justify-content: center; }
+#students-table-body td[data-gb-sum] { text-align: center; vertical-align: middle; }
+#students-table-body td:nth-child(2) { overflow-wrap: anywhere; }
+
+/* ---------- posted grades are greyed out until the person chooses to change one ---------- */
+table td.gb-cell.gb-posted { background-color: #e9edf1; }
+table td.gb-cell.gb-posted input[type="number"], table td.gb-cell.gb-posted select.choice-input {
+  background: #dfe4ea; color: #6b7684; border-color: #cfd6de; cursor: pointer; box-shadow: none;
+}
+table td.gb-cell.gb-posted .choice-tap__btn { opacity: .55; cursor: pointer; }
+table td.gb-cell.gb-posted .gb-row > .ans-chip { color: #6b7684; }
+td.gb-cell--disc /* Room for the dot, the box and the pencil (or message icon) side by side. */
+th.gb-col, td.gb-cell { min-width: 132px; }
+td.gb-cell--disc { min-width: 190px; }
+
+/* ---------- round 8: one header structure for every column, so the controls line up ---------- */
+th.gb-col { vertical-align: middle; text-align: center; }
+th.gb-col, td.gb-cell, td.gb-cell--disc { width: 212px; min-width: 212px; }
+th.gb-col .gb-th__name { white-space: normal; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; min-height: 2.7em; max-height: 2.7em; margin: 0 auto 2px; overflow: hidden; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+th.gb-col .gb-th__meta { display: block; height: 1.4em; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; color: #64748b; font-size: .72rem; font-weight: 600; line-height: 1.4; }
+th.gb-col .gb-th__meta .gb-weight { font-size: inherit; opacity: 1; }
+th.gb-col .gb-th__kind { display: block; min-height: 1.4em; margin-bottom: 4px; text-align: center; }
+th.gb-col .gb-th__kind .choice-kind { margin: 0; }
+/* The controls: the lock chip (and a discussion's two icons) on the left, the ✓ pill at the right edge, all the same height. */
+th.gb-col .gb-th__controls { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: 28px; padding: 2px 0; }
+th.gb-col .gb-th__controls > .assessment-status { display: inline-flex; align-items: center; height: 24px; margin: 0; flex: none; }
+th.gb-col .gb-th__icons { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+th.gb-col .gb-th__post { display: inline-flex; align-items: center; justify-content: flex-end; flex: 1 1 auto; min-width: 46px; height: 24px; margin-left: auto; }
+th.gb-col .gb-approve { height: 24px; margin: 0; }
+.gb-dstate { position: relative; cursor: help; }
+.gb-dstate .gb-dstate__dot { position: absolute; right: 2px; bottom: 2px; width: 7px; height: 7px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 1.5px #fff; }
+.gb-dstate.is-closed { color: #64748b; }
+.gb-dstate.is-closed .gb-dstate__dot { background: #94a3b8; }
+th.gb-col .gb-th__out { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px solid #d5dce4; }
+@media (max-width: 640px) {
+  th.gb-col .gb-th__controls { flex-wrap: wrap; justify-content: center; min-height: 0; }
+  th.gb-col .gb-th__post { flex: none; margin-left: 0; min-width: 0; }
+}
+/* A long title never widens its column: the header text takes the column's width, it doesn't ask for its own. */
+th.gb-col .gb-th__name, th.gb-col .gb-th__meta, th.gb-col .gb-th__kind { width: 0; min-width: 100%; box-sizing: border-box; }
+@media (max-width: 640px) {
+  th.gb-col .gb-dstate { display: none; }
+  th.gb-col .gb-th__controls { flex-wrap: nowrap; }
+}
+
+/* ---------- round 9: wider columns, no spinner arrows, the discussion contribution as a plain number ---------- */
+th.gb-col, td.gb-cell { width: 204px; min-width: 204px; }
+th.gb-col--disc, td.gb-cell--disc { width: 236px; min-width: 236px; }
+td.gb-cell input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+td.gb-cell input[type="number"]::-webkit-outer-spin-button, td.gb-cell input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+td.gb-cell > .gb-row > button.gb-msg { position: absolute; top: 50%; left: 100%; right: auto; margin: 0 0 0 8px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; min-width: 26px; width: auto; height: 28px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; font: inherit; font-size: .92rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; }
+td.gb-cell > .gb-row > button.gb-msg--has { color: var(--primary, #01535b); }
+td.gb-cell > .gb-row > button.gb-msg--saved { color: #7b8794; font-weight: 600; }
+td.gb-cell > .gb-row > button.gb-msg--none { color: #c3cbd4; font-weight: 500; }
+td.gb-cell > .gb-row > button.gb-msg:hover { background: color-mix(in srgb, var(--primary, #01535b) 10%, transparent); color: var(--primary, #01535b); }
+td.gb-cell > .gb-row > button.gb-msg:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 1px; }
+.gb-save-n { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: .7rem; font-weight: 700; }
+.header-save-btn.has-suggested .unsaved-dot { display: inline-block; }
+@media (max-width: 640px) { .gb-save-n { display: none; } }
+/* On a phone a discussion column is a little wider than the others, so its number sits beside the box (the table scrolls sideways inside itself). */
+@media (max-width: 640px) {
+  html body main .table-container table th.gb-col--disc, html body main .table-container table td.gb-cell--disc { width: 124px !important; min-width: 124px !important; max-width: 124px !important; }
+  html body main .table-container table td.gb-cell--disc > .gb-row > button.gb-msg { margin-left: 4px; min-width: 20px; font-size: .85rem; }
+}
+
+/* Simple discussion column: a message icon with the number beside each score; the Filters button is its icon only. */
+td.gb-cell > .gb-row > button.gb-msg { gap: 4px; padding: 0 6px; }
+td.gb-cell > .gb-row > button.gb-msg .gb-msg__ico { flex: none; }
+td.gb-cell > .gb-row > button.gb-msg .gb-msg__num { font-variant-numeric: tabular-nums; }
+#gb-filter-btn .cw-filter-text, #gb-filter-btn .gb-range, #gb-filter-btn .cw-filter-chev { display: none !important; }
+#gb-filter-btn { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
+
+/* ---------- round 9: more room, centred headers, icon-only Open and Open grading ---------- */
+th.gb-col, td.gb-cell { width: 232px; min-width: 232px; }
+th.gb-col--disc, td.gb-cell--disc { width: 256px; min-width: 256px; }
+th.gb-col { padding-top: 14px; padding-bottom: 12px; }
+th.gb-col .gb-th__name { margin-bottom: 6px; }
+th.gb-col .gb-th__meta { display: flex; align-items: center; justify-content: center; height: auto; min-height: 2.5em; margin-bottom: 8px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.3; }
+th.gb-col .gb-th__controls { justify-content: center; gap: 8px; min-height: 32px; padding: 4px 0; }
+th.gb-col .gb-th__post { flex: none; margin-left: 0; min-width: 0; }
+th.gb-col .gb-th__post:not(:has(*)) { display: none; }
+th.gb-col .gb-th__out { margin-top: 8px; padding-top: 8px; }
+/* Open / Closed is just an icon: bold and easy to see; the words stay in its tooltip. */
+th.gb-col .gb-th__controls > .assessment-status { width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; }
+th.gb-col .assessment-status .gb-status__txt { display: none; }
+th.gb-col .assessment-status svg { width: 17px; height: 17px; stroke-width: 2.6; }
+th.gb-col .assessment-status.is-editable { color: #15803d; border-color: #bbf7d0; background: #f0fdf4; }
+th.gb-col .assessment-status.is-closed { color: #b45309; border-color: #fde68a; background: #fffbeb; }
+th.gb-col .gb-th__icons { gap: 8px; }
+th.gb-col .gb-iconbtn { width: 30px; height: 30px; border-radius: 8px; border-color: #cbd5e1; color: var(--primary, #01535b); }
+th.gb-col .gb-iconbtn svg { width: 17px; height: 17px; stroke-width: 2.6; }
+/* The totals: centred, and their words wrap. */
+thead th[data-gb-sum] { text-align: center; vertical-align: middle; white-space: normal; line-height: 1.3; padding-left: 14px; padding-right: 14px; min-width: 104px; overflow-wrap: anywhere; }
+thead th[data-gb-sum] .gb-sum-sub { display: block; margin-top: 3px; font-weight: 400; opacity: .75; }
+html body main table thead th[data-gb-sum] { text-align: center !important; white-space: normal !important; }
+html body main table thead th[data-gb-sum] .gb-sum-sub { text-transform: none; letter-spacing: 0; }
+
+/* ---------- round 10: compact headers, the important words bold, no word broken in the middle ---------- */
+html body main table th.gb-col { padding-top: 8px; padding-bottom: 8px; }
+th.gb-col .gb-th__name { display: block; min-height: 0; max-height: none; height: 1.35em; margin: 0 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; color: #0f172a; line-height: 1.35; }
+th.gb-col .gb-th__meta { min-height: 0; margin-bottom: 4px; font-weight: 700; color: #334155; font-size: .76rem; }
+th.gb-col .gb-th__meta .gb-weight { font-weight: 800; color: #0f172a; }
+th.gb-col .gb-th__kind { min-height: 0; margin-bottom: 2px; }
+th.gb-col .gb-th__controls { min-height: 0; padding: 2px 0; gap: 6px; }
+th.gb-col .gb-th__controls > .assessment-status, th.gb-col .gb-iconbtn { width: 28px; height: 28px; }
+th.gb-col .gb-th__out { margin-top: 4px; padding-top: 4px; font-weight: 800; color: #0f172a; }
+html body main table thead th[data-gb-sum] { overflow-wrap: normal !important; word-break: normal !important; hyphens: none; min-width: 124px; padding-top: 8px; padding-bottom: 8px; font-weight: 800; }
+html body main table thead th[data-gb-sum] .gb-sum-sub { margin-top: 1px; font-weight: 600; opacity: .8; }

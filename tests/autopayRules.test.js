@@ -67,7 +67,9 @@ test.after(async () => {
 });
 
 const tag = () => `${tagText}${Math.floor(Math.random() * 100000)}`;
-const today = new Date().toISOString().slice(0, 10);
+// The school's own day (these tests use school 63, a United States school), not the UTC day: after 7 pm in New York they differ.
+const schoolDay = (offset = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() + offset * 86400000));
+const today = schoolDay();
 async function setPsp(patch) {
   const current = (await db.query("SELECT data FROM finance_psp_settings WHERE organization_id = $1", [ORG])).rows[0];
   const data = { ...((current && current.data) || {}), ...patch };
@@ -152,7 +154,7 @@ test("a parent who had it on before (no choice made) pays every kind; the daily 
   // Never twice: the next runs charge nothing and ask Stripe for nothing.
   const asked = stripe.calls.filter((x) => x[0] === "paymentIntents.create").length;
   assert.equal((await run([mum])).paid, 0);
-  assert.equal((await run([mum], { today: new Date(Date.now() + 86400000).toISOString().slice(0, 10) })).paid, 0);
+  assert.equal((await run([mum], { today: schoolDay(1) })).paid, 0);
   assert.equal(stripe.calls.filter((x) => x[0] === "paymentIntents.create").length, asked);
   const state = await autopay.parentState(db, ORG, mum);
   assert.deepEqual(state.kinds.map((k) => [k.key, k.on, k.required]), [["one_time", true, false], ["recurring", true, false], ["installment", true, false], ["agreement", true, false]]);

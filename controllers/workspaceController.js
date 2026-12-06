@@ -678,7 +678,8 @@ module.exports = {
         organizationId: Number(req.session.organizationId),
         actor: resolveActor(req),
         start, end,
-        timeZone: String(req.query.tz || "").slice(0, 64) || "UTC",
+        // Outside events are drawn in the school's own zone (the page asks with the same zone; ?tz= only for a visitor with no school).
+        timeZone: req.schoolTimeZone || String(req.query.tz || "").slice(0, 64) || "UTC",
       });
       res.json({ success: true, items, errors });
     } catch (err) {

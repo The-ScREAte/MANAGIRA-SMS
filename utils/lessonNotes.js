@@ -172,7 +172,26 @@ const actorName = (req) => [req.session.firstName || (req.session.user && req.se
 // ---- reading a note ----------------------------------------------------------------------------------------------
 // The version an inspector opened: the note's last change to the microsecond.
 const VERSION = "floor(extract(epoch FROM n.updated_at) * 1000000)::bigint";
-const COLUMNS = `n.id, n.organization_id, n.class_id, n.subject_id, n.note_date, to_char(n.note_date, 'YYYY-MM-DD') AS day, to_char(n.end_date, 'YYYY-MM-DD') AS end_day, n.span, to_char(n.visible_from, 'YYYY-MM-DD') AS visible_day, n.to_students, n.to_parents, (n.visible_from IS NULL OR n.visible_from <= CURRENT_DATE) AS visible_now, n.title, n.objectives, n.body_html, n.homework,
+// "Today" in SQL is the school's own day (utils/schoolTime.js), not the database's: a plan whose visible-from day has
+// come shows to families from the start of that day in the school. The placeholder is filled when a query runs (qd),
+// with the school's zone written as a validated name, never anything a person typed.
+const TODAY = "<<SCHOOL_TODAY>>";
+function todaySql(organizationId) {
+  let zone = "UTC";
+  try {
+    const known = require("./schoolTime").zoneNow(organizationId);
+    if (require("./countryTimeZones").validZone(known)) zone = known;
+  } catch (_e) { zone = "UTC"; }
+  return `(NOW() AT TIME ZONE '${zone}')::date`;
+}
+async function qd(db, organizationId, sql, params) {
+  if (String(sql).includes(TODAY)) {
+    try { await require("./schoolTime").entryFor(organizationId, db); } catch (_e) { /* the zone known, or UTC */ }
+  }
+  return db.query(String(sql).split(TODAY).join(todaySql(organizationId)), params);
+}
+
+const COLUMNS = `n.id, n.organization_id, n.class_id, n.subject_id, n.note_date, to_char(n.note_date, 'YYYY-MM-DD') AS day, to_char(n.end_date, 'YYYY-MM-DD') AS end_day, n.span, to_char(n.visible_from, 'YYYY-MM-DD') AS visible_day, n.to_students, n.to_parents, (n.visible_from IS NULL OR n.visible_from <= ${TODAY}) AS visible_now, n.title, n.objectives, n.body_html, n.homework,
   n.status, n.review_status, n.created_by, n.created_by_name, n.posted_at, n.updated_at, ${VERSION} AS version`;
 
 function shape(row, { inspected = false } = {}) {
@@ -209,7 +228,7 @@ async function reviewsOf(db, organizationId, noteId) {
 }
 
 async function noteRow(db, organizationId, id) {
-  const { rows } = await db.query(
+  const { rows } = await qd(db, organizationId, 
     `SELECT ${COLUMNS}, c.class_name, s.subject_name
        FROM lesson_notes n
        JOIN classes c ON c.class_id = n.class_id AND c.organization_id = n.organization_id
@@ -260,7 +279,7 @@ async function list(db, scope, { mine = true, q = "", subjectId = null, status =
   const term = text(q, LIMITS.search);
   if (term) { params.push(like(term)); where.push(`(n.title ILIKE $${params.length} ESCAPE '\\' OR s.subject_name ILIKE $${params.length} ESCAPE '\\' OR n.objectives ILIKE $${params.length} ESCAPE '\\')`); }
   params.push(size, offset);
-  const { rows } = await db.query(
+  const { rows } = await qd(db, scope.organizationId, 
     `SELECT ${COLUMNS}, c.class_name, s.subject_name, COUNT(*) OVER()::int AS total,
             (SELECT COUNT(*)::int FROM lesson_note_files f WHERE f.note_id = n.id) AS files,
             (SELECT r.reviewer_name FROM lesson_note_reviews r WHERE r.note_id = n.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS reviewed_by
@@ -389,10 +408,10 @@ async function insertRow(db, target, req, { subjectId, period, fields, flags, st
   const inspected = status === "posted" && await classSettings.inspectsNotes(db, target.organizationId, target.classId);
   const reviewStatus = status === "posted" && inspected ? "waiting" : "none";
   const term = await currentTermId(db, target.organizationId);
-  const { rows } = await db.query(
+  const { rows } = await qd(db, target.organizationId, 
     `INSERT INTO lesson_notes (organization_id, class_id, subject_id, term_id, note_date, end_date, span, visible_from, to_students, to_parents, title, objectives, body_html, homework,
                                status, review_status, created_by, created_by_name, posted_at)
-     VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, COALESCE($8::date, CURRENT_DATE), $9, $10, $11, $12, $13, $14, $15::text, $16::text, $17, $18, CASE WHEN $15::text = 'posted' THEN NOW() END)
+     VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, COALESCE($8::date, ${TODAY}), $9, $10, $11, $12, $13, $14, $15::text, $16::text, $17, $18, CASE WHEN $15::text = 'posted' THEN NOW() END)
      RETURNING id`,
     [target.organizationId, target.classId, subjectId, term, period.start, period.end, period.span, flags.visibleFrom, flags.toStudents, flags.toParents, fields.title,
       fields.objectives || null, fields.html || null, fields.homework || null, status, reviewStatus, target.userId, actorName(req)]
@@ -433,12 +452,12 @@ async function save(db, scope, req, body = {}) {
   const inspected = fields.status === "posted" && await classSettings.inspectsNotes(db, scope.organizationId, scope.classId);
   const reviewStart = inspected ? "waiting" : "none";
   // One statement reads the note as it was and changes it, so two saves at once can't both think they queued it.
-  const { rows } = await db.query(
+  const { rows } = await qd(db, scope.organizationId, 
     `WITH old AS (
        SELECT id, status, review_status FROM lesson_notes
         WHERE id = $1 AND organization_id = $2 AND class_id = $3 AND (created_by = $4 OR $19::boolean) FOR UPDATE)
      UPDATE lesson_notes n
-        SET subject_id = $5, note_date = $6::date, end_date = $14::date, span = $15, visible_from = COALESCE($16::date, n.visible_from, CURRENT_DATE),
+        SET subject_id = $5, note_date = $6::date, end_date = $14::date, span = $15, visible_from = COALESCE($16::date, n.visible_from, ${TODAY}),
             to_students = $17, to_parents = $18, title = $7, objectives = $8, body_html = $9, homework = $10, status = $11::text,
             review_status = CASE WHEN $11::text = 'posted' THEN $12::text ELSE 'none' END,
             posted_at = CASE WHEN $11::text = 'posted' THEN COALESCE(n.posted_at, NOW()) ELSE NULL END,
@@ -650,11 +669,11 @@ async function familyItems(db, { organizationId, classId, start, end, student, a
   if (!featureOn(organizationId) || !(await ready(db))) return [];
   const takes = require("./studentSubjects").takesSql("$5::int", "n.subject_id", "$6");
   const flag = audience === "students" ? "n.to_students" : "n.to_parents";
-  const { rows } = await db.query(
+  const { rows } = await qd(db, organizationId, 
     `SELECT ${AGENDA_COLUMNS}
        FROM lesson_notes n LEFT JOIN subjects s ON s.subject_id = n.subject_id AND s.organization_id = n.organization_id
       WHERE n.organization_id = $1 AND n.class_id = $2 AND n.status = 'posted' AND ${OVERLAP}
-        AND ${flag} = TRUE AND (n.visible_from IS NULL OR n.visible_from <= CURRENT_DATE)
+        AND ${flag} = TRUE AND (n.visible_from IS NULL OR n.visible_from <= ${TODAY})
         AND (n.subject_id IS NULL OR ${takes})
       ORDER BY n.note_date, n.id LIMIT 300`,
     [organizationId, classId, start, end, student.id, student.termId || 0]
@@ -734,7 +753,7 @@ async function manageList(db, organizationId, filters = {}) {
   const term = text(filters.q, LIMITS.search);
   if (term) { params.push(like(term)); where.push(`(n.title ILIKE $${params.length} ESCAPE '\\' OR s.subject_name ILIKE $${params.length} ESCAPE '\\' OR c.class_name ILIKE $${params.length} ESCAPE '\\' OR n.created_by_name ILIKE $${params.length} ESCAPE '\\')`); }
   params.push(size, offset);
-  const { rows } = await db.query(
+  const { rows } = await qd(db, organizationId, 
     `SELECT ${COLUMNS}, c.class_name, s.subject_name, COUNT(*) OVER()::int AS total,
             (SELECT COUNT(*)::int FROM lesson_note_files f WHERE f.note_id = n.id) AS files
        FROM lesson_notes n
@@ -839,7 +858,7 @@ async function manageClasses(db, organizationId) {
 // A plan is theirs to read when ALL of these hold: it is posted, in the child's own class, for a subject the student takes (or none),
 // the teacher said yes to that audience, the class shares Lesson plans with that audience (Share with) and its visible-from day has come.
 // They read the title, subject, days, homework line, description and files; never the objectives, a review or the inspection.
-const familyWhere = (audience) => `n.status = 'posted' AND ${audience === "students" ? "n.to_students" : "n.to_parents"} = TRUE AND (n.visible_from IS NULL OR n.visible_from <= CURRENT_DATE)`;
+const familyWhere = (audience) => `n.status = 'posted' AND ${audience === "students" ? "n.to_students" : "n.to_parents"} = TRUE AND (n.visible_from IS NULL OR n.visible_from <= ${TODAY})`;
 async function classSharesWith(db, organizationId, classId, audience) {
   if (!featureOn(organizationId) || !classId) return false;
   const settings = await classSettings.settingsFor(db, organizationId, classId).catch(() => null);
@@ -863,9 +882,9 @@ async function familyPlans(db, { organizationId, student, audience, subjectId = 
   const filter = subject ? ` AND n.subject_id = $${params.push(subject)}` : "";
   params.push(size, offset);
   const [{ rows }, subjects] = await Promise.all([
-    db.query(`SELECT n.id, n.title, n.homework, n.subject_id, s.subject_name, n.span, to_char(n.note_date, 'YYYY-MM-DD') AS day, to_char(COALESCE(n.end_date, n.note_date), 'YYYY-MM-DD') AS end_day, COUNT(*) OVER()::int AS total
+    qd(db, organizationId, `SELECT n.id, n.title, n.homework, n.subject_id, s.subject_name, n.span, to_char(n.note_date, 'YYYY-MM-DD') AS day, to_char(COALESCE(n.end_date, n.note_date), 'YYYY-MM-DD') AS end_day, COUNT(*) OVER()::int AS total
               ${base}${filter} ORDER BY n.note_date DESC, n.id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params),
-    db.query(`SELECT DISTINCT s.subject_id, s.subject_name ${base} AND n.subject_id IS NOT NULL ORDER BY s.subject_name LIMIT 60`, params.slice(0, 4)),
+    qd(db, organizationId, `SELECT DISTINCT s.subject_id, s.subject_name ${base} AND n.subject_id IS NOT NULL ORDER BY s.subject_name LIMIT 60`, params.slice(0, 4)),
   ]);
   return { shared: true, plans: rows.map(planRow), total: rows.length ? Number(rows[0].total) : 0, page: Math.floor(offset / size) + 1, limit: size, subjects: subjects.rows.map((r) => ({ id: Number(r.subject_id), name: r.subject_name })) };
 }
@@ -873,7 +892,7 @@ async function familyPlan(db, { organizationId, noteId, student, audience }) {
   const id = idOf(noteId);
   if (!id || !student || !student.classId || !(await ready(db)) || !(await classSharesWith(db, organizationId, student.classId, audience))) return null;
   const takes = require("./studentSubjects").takesSql("$4::int", "n.subject_id", "$5");
-  const { rows } = await db.query(
+  const { rows } = await qd(db, organizationId, 
     `SELECT n.id, n.title, n.homework, n.body_html, n.subject_id, s.subject_name, n.span, to_char(n.note_date, 'YYYY-MM-DD') AS day, to_char(COALESCE(n.end_date, n.note_date), 'YYYY-MM-DD') AS end_day
        FROM lesson_notes n LEFT JOIN subjects s ON s.subject_id = n.subject_id AND s.organization_id = n.organization_id
       WHERE n.id = $1 AND n.organization_id = $2 AND n.class_id = $3 AND ${familyWhere(audience)} AND (n.subject_id IS NULL OR ${takes})`,
@@ -892,6 +911,7 @@ async function familyPlanFile(db, { organizationId, noteId, fileId, student, aud
 }
 
 module.exports = {
+  todaySql,
   privilegedScope,
   FEATURE, PERMISSION, LIMITS, PAGE_SIZES, REVIEW_LABELS, featureOn, ready, LessonNoteError, idOf, dayOf, cleanBody, plainOf, excerpt,
   scopeFor, canWrite, readable, subjectVisible, meta, targets, list, detail, save, duplicate, remove, addFiles, removeFile, fileFor,

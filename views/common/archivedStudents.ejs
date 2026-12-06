@@ -91,7 +91,7 @@
                       <% if (s.restore_block === 'permanent') { %>
                         <span class="ar-badge ar-badge--lock"><i class="fa-solid fa-lock" aria-hidden="true"></i> Permanent record</span>
                       <% } else if (s.canUndo) { %>
-                        <span class="ar-badge">Undo available until <%= new Date(s.undo_until).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) %></span>
+                        <span class="ar-badge">Undo available until <%= (locals.schoolTime ? schoolTime.formatDateTime(s.undo_until, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(s.undo_until).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) %></span>
                       <% } else if (s.restoreNote) { %>
                         <span class="ar-badge ar-badge--wait"><%= s.restoreNote %></span><% if (locals.isSupport) { %><span class="ar-by">Support can override</span><% } %>
                       <% } else { %>

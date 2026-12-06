@@ -70,13 +70,30 @@ function formatDisplayName(person = {}, nameDisplayFormat) {
   );
 }
 
-function formatDisplayDate(value, dateDisplayFormat) {
+// A calendar day (a date column, "2026-09-15") is that day wherever the server runs. A moment
+// (a timestamp such as created_at) is the day it was in the school's time zone, when the caller
+// passes it: a person who signed up at 23:30 in Accra signed up that day there, not the next day
+// in UTC. A Date at exactly the server's midnight is how a date column reaches us, so it counts as
+// a calendar day.
+function dayPartsOf(date, timeZone) {
+  const midnight = date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() === 0 && date.getMilliseconds() === 0;
+  if (timeZone && !midnight) {
+    try {
+      const p = require("./schoolTime").parts(timeZone, date);
+      return { year: p.year, month: p.month, day: p.day };
+    } catch (_e) { /* use the server's day below */ }
+  }
+  return { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() };
+}
+
+function formatDisplayDate(value, dateDisplayFormat, timeZone) {
   const date = normalizeDateInput(value);
   if (!date) return "";
 
-  const year = date.getFullYear();
-  const month = pad2(date.getMonth() + 1);
-  const day = pad2(date.getDate());
+  const parts = dayPartsOf(date, timeZone);
+  const year = parts.year;
+  const month = pad2(parts.month);
+  const day = pad2(parts.day);
   const effectiveFormat = normalizeDateDisplayFormat(dateDisplayFormat);
 
   if (effectiveFormat === "mm_dd_yyyy") return `${month}/${day}/${year}`;

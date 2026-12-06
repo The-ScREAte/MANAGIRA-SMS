@@ -56,7 +56,7 @@
       </p>
       <% if (_split && !assessment.open_book) { %><p class="ex-closes">Your teacher’s resources open beside the questions.</p><% } %>
       <% if (_notes) { %><div class="ex-notes"><strong>From your teacher</strong><p><%= _notes %></p></div><% } %>
-      <% if (assessment.edit_window_end) { %><p class="ex-closes">Closes <%= new Date(assessment.edit_window_end).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) %></p><% } %>
+      <% if (assessment.edit_window_end) { %><p class="ex-closes">Closes <%= (locals.schoolTime ? schoolTime.formatDateTime(assessment.edit_window_end, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(assessment.edit_window_end).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) %></p><% } %>
       <div class="ex-card__actions">
         <a class="ex-btn ex-btn--ghost" href="<%= _back %>">Cancel</a>
         <button type="button" class="ex-btn ex-btn--primary" id="ex-start">Start test</button>

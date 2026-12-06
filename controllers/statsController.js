@@ -223,7 +223,7 @@ const statsController = {
       res.setHeader("Content-Type", "text/csv; charset=utf-8");
       res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
       res.setHeader("Cache-Control", "no-store");
-      return res.send(`\uFEFF${statsToCsv(currentTerm, stats, { attendance: (res.locals.schoolServices || {}).attendance !== false })}`);
+      return res.send(`\uFEFF${statsToCsv(currentTerm, stats, { attendance: (res.locals.schoolServices || {}).attendance !== false, today: require("../utils/localDate").todayKeyFor(req) })}`);
     } catch (error) {
       console.error("[stats/exportOrganizationStats]", error);
       return res.status(500).send("Failed to export school stats.");
@@ -615,7 +615,7 @@ function csvCell(value) {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-function statsToCsv(term, stats, { attendance: attendanceOn = true } = {}) {
+function statsToCsv(term, stats, { attendance: attendanceOn = true, today = null } = {}) {
   const lines = [];
   const row = (...cells) => lines.push(cells.map(csvCell).join(","));
   const pct = (value) => (value === null || value === undefined ? "" : `${value}%`);
@@ -623,7 +623,7 @@ function statsToCsv(term, stats, { attendance: attendanceOn = true } = {}) {
   const a = stats.academic;
 
   row("School stats", termLabel(term));
-  row("Generated", new Date().toISOString().slice(0, 10));
+  row("Generated", today || new Date().toISOString().slice(0, 10));
   row();
   row("Summary", "Value");
   row("Enrolled students", k.enrolled);

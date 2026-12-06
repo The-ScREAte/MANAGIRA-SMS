@@ -169,6 +169,8 @@ module.exports = {
       showActivities: true,
       // The class may keep the bus from parents (Class settings).
       showTransport: Boolean(integration && integration.activated) && see.transport !== false,
+      // A Carpool tile where the school has carpools on (feature transport_carpools) and the class shares the bus and transport.
+      showCarpool: Boolean(integration && integration.activated) && see.transport !== false && await require("../utils/carpools").stateFor(db, req.session.organizationId).then((state) => state.on).catch(() => false),
       // Forms the school gave a tile of their own (read from the school's cached list).
       formTiles: await require("../utils/customForms").tilesFor(db, req.session.organizationId, "parent", { classId: child.classId }).catch(() => []),
       showTeachers: require("../utils/teacherCards").isOn(req.session.organizationId),
@@ -191,7 +193,7 @@ module.exports = {
       const child = await childFor(req, db);
       if (!child) return res.status(403).json({ success: false });
       const organizationId = req.session.organizationId;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = require("../utils/localDate").todayKeyFor(req);
       const see = await parentsSeeChild(db, organizationId, child.id);
       const [work, sets, upcoming, transport] = await Promise.all([
         hasQuestions(res) ? openWorkFor(db, organizationId, child) : [],
@@ -312,7 +314,7 @@ module.exports = {
 
   activities: guard(withChild(async (req, res, db, child) => {
     const all = await listActivities(db, req.session.organizationId, { classIds: child.classId ? [child.classId] : [] });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = require("../utils/localDate").todayKeyFor(req);
     res.render("guardian/childList", {
       title: "Activities",
       child,

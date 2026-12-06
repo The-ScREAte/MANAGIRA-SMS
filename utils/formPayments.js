@@ -16,7 +16,10 @@ const pay = require("./formPayAmount");
 
 const featureOn = (organizationId) => require("./shards/features").isOn("form_payments", { organizationId: Number(organizationId) });
 const ready = (db) => alreadyThere(db, { tables: ["form_payment_bills", "finance_bills", "finance_bill_assignments"] });
-const today = () => new Date().toISOString().slice(0, 10);
+// The school's own day (utils/schoolTime.js; the zone is read once and kept a minute), the server's UTC day if it can't be read.
+const today = (organizationId) => {
+  try { return require("./schoolTime").todayKey(organizationId); } catch (_e) { return new Date().toISOString().slice(0, 10); }
+};
 
 // Whether Payment fields and "Take payment" are offered to a school: the feature, and a way to receive money.
 async function offered(db, organizationId) {
@@ -76,7 +79,8 @@ async function afterSave(db, { organizationId, section, studentId, entryId, data
     } else if (!(amount > 0)) {
       out = { billed: false };
     } else {
-      const due = section.dueDate && section.dueDate >= today() ? section.dueDate : today();
+      await require("./schoolTime").entryFor(organizationId).catch(() => null);
+      const due = section.dueDate && section.dueDate >= today(organizationId) ? section.dueDate : today(organizationId);
       const { rows: [bill] } = await client.query(
         `INSERT INTO finance_bills (organization_id, title, description, amount, bill_type, applies_to, school_year_id, term_id, due_date,
                                     accepts_card, accepts_cash, accepts_transfer, notify_email, notify_sms, status, target_student_ids)

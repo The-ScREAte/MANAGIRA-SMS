@@ -238,7 +238,7 @@
     $('fpBill').disabled = true; $('fpBill').innerHTML = '<option value="">Choose a student first</option>'; $('fpBillHint').textContent = '';
     $('fpPayer').innerHTML = '<option value="">Don’t say who paid</option>';
     $('fpRecordErr').hidden = true;
-    $('fpDate').value = new Date().toISOString().slice(0, 10);
+    $('fpDate').value = window.ManagiraTime ? window.ManagiraTime.todayKey() : new Date().toISOString().slice(0, 10);
     $('fpDate').max = $('fpDate').value;
   }
   function openRecord(studentId, name) {

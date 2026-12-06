@@ -393,7 +393,9 @@
 <style>@media (max-width: 900px) { body .ws-root table.ws-cards tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ux-filter-toggle { margin: 0 0 10px; } body .ws-btn.ux-filter-toggle[hidden] { display: none; }</style>
 <script src="/js/manage.js" defer></script>
-<% if (locals.assessmentFlow) { %><link rel="stylesheet" href="<%= assetUrl('/css/assessmentFlow.css') %>" /><script src="<%= assetUrl('/js/assessmentFlow.js') %>" defer></script><% } %>
+<% if (locals.sharedTestOn) { %><link rel="stylesheet" href="<%= assetUrl('/css/dialogs.css') %>" /><link rel="stylesheet" href="<%= assetUrl('/css/sharedTest.css') %>" /><script src="<%= assetUrl('/js/sharedTest.js') %>"></script><% } %>
+<%# After a new test, "Add questions now?" and the questions builder open in a side panel of this page (public/js/assessmentFlow.js): never a page of their own. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/assessmentFlow.css') %>" /><script src="<%= assetUrl('/js/assessmentFlow.js') %>" defer></script>
 <div class="page-wrap ws-root">
 
   <header class="ws-head">
@@ -626,6 +628,9 @@
         }
       });
       get('uxLock').addEventListener('click', function () {
+        var sharedTest = window.ManagiraSharedTest && ((a.classes || []).length > 1 || (a.classes || []).some(function (c) { return (c.subjects || []).length > 1; }));
+        // A test shared by several classes asks in its own dialog (public/js/sharedTest.js), so it isn't asked twice.
+        if (sharedTest) { updateControl(a.id, ctOrganizationId, ctTermId, a.locked ? 'unlock' : 'lock'); return; }
         window.appConfirm((a.locked ? 'Unlock' : 'Lock') + ' "' + a.title + '" for every class?', { ok: a.locked ? 'Unlock' : 'Lock' }).then(function (yes) {
           if (yes) updateControl(a.id, ctOrganizationId, ctTermId, a.locked ? 'unlock' : 'lock');
         });
@@ -719,12 +724,22 @@
 
   async function updateControl(groupId, organizationId, termId, action) {
     try {
-      const res = await fetch('/common/updateAssessmentControl', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ groupId, organizationId, termId, action }),
-      });
-      const result = await res.json();
+      const payload = { groupId, organizationId, termId, action };
+      let res;
+      let result;
+      if (window.ManagiraSharedTest) {
+        const sent = await window.ManagiraSharedTest.send('/common/updateAssessmentControl', payload, { verb: 'lock' });
+        if (sent.cancelled) return;
+        res = sent.response;
+        result = sent.result;
+      } else {
+        res = await fetch('/common/updateAssessmentControl', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        result = await res.json();
+      }
       if (!res.ok) { alert(result.error || 'Failed to update.'); return; }
       window.location.reload();
     } catch (e) {

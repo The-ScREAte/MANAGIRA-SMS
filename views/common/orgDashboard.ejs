@@ -17,7 +17,7 @@
   // Quick actions: every page this person can open, in a sensible default order.
   // The browser re-orders them by how often this person uses them.
   const _actions = [];
-  const _addAction = (key, href, icon, label, compose) => _actions.push({ key, href, icon, label, compose });
+  const _addAction = (key, href, icon, label, compose, drawer) => _actions.push({ key, href, icon, label, compose, drawer });
   // Older icon names the insights and alerts still carry, drawn from the shared set.
   const _faNavMap = { 'fa-chalkboard-user': 'classroom', 'fa-envelope-open-text': 'mailroom', 'fa-user-lock': 'userLock', 'fa-inbox': 'applications', 'fa-clipboard-check': 'attendance', 'fa-wallet': 'paygira', 'fa-bus': 'transportation', 'fa-triangle-exclamation': 'alert', 'fa-pen-to-square': 'grading', 'fa-hourglass-half': 'hourglass', 'fa-list-check': 'tasks', 'fa-calendar-xmark': 'calendarX', 'fa-flag-checkered': 'flag', 'fa-calendar-check': 'calendarCheck' };
   const _faNav = (name) => _faNavMap[name] || String(name || 'alert');
@@ -29,11 +29,11 @@
   const _createOn = Boolean(locals.featureOn && featureOn('unified_create'));
   if (_wsMember) _addAction('new-task', '/common/calendar?new=task', 'task', _createOn ? 'Create' : 'New task', _createOn ? 'last' : 'task');
   _addAction('calendar', '/common/calendar', 'calendar', 'Calendar');
-  if (_perm('manage_students')) { _addAction('add-student', '/common/addStudent', 'addStudent', 'Add student'); _addAction('students', '/common/allStudents', 'students', 'All students'); }
+  if (_perm('manage_students')) { _addAction('add-student', '/common/addStudent', 'addStudent', 'Add student', undefined, 'Add student'); _addAction('students', '/common/allStudents', 'students', 'All students'); }
   // Held only while the school has transportation switched on.
   if (_perm('manage_transportation')) _addAction('transport', '/transportation/manage', 'transportation', 'Transportation');
   if (_perm('approve_admissions') && _feat('Student and Guardian Profile', 'Student and Guadian Profile')) _addAction('admissions', '/common/admissions', 'admissions', 'Admissions');
-  if (_perm('manage_employees')) { _addAction('add-staff', '/common/createEmployee', 'addStaff', 'Add user'); _addAction('management', '/common/management', 'management', 'Management Tools'); }
+  if (_perm('manage_employees')) { _addAction('add-staff', '/common/createEmployee', 'addStaff', 'Add user', undefined, 'Add user'); _addAction('management', '/common/management', 'management', 'Management Tools'); }
   if (_perm('publish_events_announcements')) _addAction('events', _eventsPanel(), 'announcements', 'Events, announcements & activities');
   if (_perm('paygira_workspace') && _feat('PayGira')) { _addAction('fees', '/account/settings/finance', 'paygira', 'Finance (PayGira)'); if (_perm('paygira_recovery')) _addAction('arrears', '/account/settings/finance/arrears', 'feeRecovery', 'Overdue fees'); }
   if (_perm('mailroom')) _addAction('mailroom', '/common/mailroom', 'mailroom', 'Mailroom');
@@ -510,7 +510,7 @@
           <div class="od-dd__title">Quick actions</div>
           <ul class="od-qa" data-od-qa>
             <% _actions.forEach(function(a, i) { %>
-              <li data-qa-key="<%= a.key %>" data-qa-index="<%= i %>"<%= i >= 6 ? ' class=od-qa--more' : '' %>><a href="<%= a.href %>"<% if (a.compose) { %> data-ws-compose="<%= a.compose %>"<% } %><% if (/^\/common\/management\?/.test(a.href)) { %> data-no-spa<% } %>><span class="od-qa__ico"><%- navIcon(a.icon) %></span><%= a.label %></a></li>
+              <li data-qa-key="<%= a.key %>" data-qa-index="<%= i %>"<%= i >= 6 ? ' class=od-qa--more' : '' %>><a href="<%= a.href %>"<% if (a.compose) { %> data-ws-compose="<%= a.compose %>"<% } %><% if (a.drawer) { %> data-drawer="<%= a.drawer %>"<% if (a.key === 'add-student') { %> data-drawer-after="close"<% } %><% } %><% if (/^\/common\/management\?/.test(a.href)) { %> data-no-spa<% } %>><span class="od-qa__ico"><%- navIcon(a.icon) %></span><%= a.label %></a></li>
             <% }) %>
           </ul>
           <% if (_actions.length > 6) { %><button type="button" class="od-qa__all" data-od-qa-all>Show all <%= _actions.length %></button><% } %>
@@ -583,7 +583,8 @@
 <%
   // ---- Term ----
   const _dayMs = 86400000;
-  const _today = new Date();
+  // "Today" is the school's own day and clock (utils/schoolTime.js), not the server's.
+  const _today = (locals.schoolTime ? (function () { const p = locals.schoolTime.parts(); return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); })() : new Date());
   const _termStart = new Date(currentTerm.start_date);
   const _termEnd = new Date(currentTerm.end_date);
   const daysUntilStart = Math.ceil((_termStart - _today) / _dayMs);
@@ -594,7 +595,7 @@
   const canManageTermSwitch = _perm('manage_records');
   const dashboardTodayLabel = (todayAttendanceStatus && todayAttendanceStatus.label)
     ? todayAttendanceStatus.label
-    : ([0, 6].includes(new Date().getDay()) ? 'Weekend' : 'School Day');
+    : ([0, 6].includes(_today.getDay()) ? 'Weekend' : 'School Day');
   const dashboardCountryFlagUrl = /^[A-Z]{2}$/.test(String(dashboardCountryCode || '').trim().toUpperCase())
     ? `https://flagcdn.com/24x18/${String(dashboardCountryCode).trim().toLowerCase()}.png`
     : '';
@@ -767,7 +768,7 @@
                           <%# Teachers but nobody in charge: said to whoever manages staff, who chooses one. %>
                           <% if (_canEditStaff && teachers.length && !teachers.some((emp) => emp.main)) { %><a class="od-nolead" href="/common/management?panel=employees&page=<%= encodeURIComponent('/common/manageEmployees?lead=' + cls.class_id) %>&label=<%= encodeURIComponent('Users / Employees') %>" title="No main teacher yet. Choose who is in charge of <%= cls.class_name %>" aria-label="No main teacher for <%= cls.class_name %>. Choose one"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i></a><% } %>
                           <% if (_canEditStaff) { %>
-                            <a class="od-crow__edit" href="/common/createEmployee?classId=<%= cls.class_id %>" title="<%= teachers.length ? 'Add another teacher to ' : 'Add a teacher to ' %><%= cls.class_name %>" aria-label="Add a teacher to <%= cls.class_name %>"><i class="fa-solid fa-pencil" aria-hidden="true"></i></a>
+                            <a class="od-crow__edit" href="/common/createEmployee?classId=<%= cls.class_id %>" data-drawer="Add a teacher" data-drawer-sub="<%= cls.class_name %>" title="<%= teachers.length ? 'Add another teacher to ' : 'Add a teacher to ' %><%= cls.class_name %>" aria-label="Add a teacher to <%= cls.class_name %>"><i class="fa-solid fa-pencil" aria-hidden="true"></i></a>
                           <% } %>
                         </li>
                       <% }) %>
@@ -785,7 +786,7 @@
             <p class="od-empty">
               No classes have been set up for this term yet.
               <% if (_perm('students_enrollment')) { %><a href="/enrollment/manageEnrollment">Enroll classes for this term</a><%= _perm('manage_classes_subjects') ? ', or' : '.' %><% } %>
-              <% if (_perm('manage_classes_subjects')) { %><a href="/common/manageClassSubjectAndGradYr"><%= _perm('students_enrollment') ? 'create classes' : 'Create classes' %> for your school</a><%= _perm('students_enrollment') ? " if you haven't done so already." : '.' %><% } %>
+              <% if (_perm('manage_classes_subjects')) { %><a href="/common/addClassSubject" data-drawer="Add classes and subjects" data-drawer-after="close"><%= _perm('students_enrollment') ? 'create classes' : 'Create classes' %> for your school</a><%= _perm('students_enrollment') ? " if you haven't done so already." : '.' %><% } %>
             </p>
           <% } %>
         </section>
@@ -966,7 +967,7 @@
           const _dueLabel = (t) => {
             if (!t.due_date) return '';
             const d = new Date(t.due_date);
-            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const today = (locals.schoolTime ? (function () { const p = locals.schoolTime.parts(); return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); })() : new Date()); today.setHours(0, 0, 0, 0);
             const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today) / 86400000);
             const day = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
             const time = t.due_time ? ' · ' + new Date('2000-01-01T' + String(t.due_time).slice(0, 5)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';

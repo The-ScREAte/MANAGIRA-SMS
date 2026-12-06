@@ -22,7 +22,7 @@
       <span class="ln-pill ln-pill--<%= { waiting: 'amber', reviewed: 'green', changes: 'red' }[note.reviewStatus] || 'slate' %>"><%= note.reviewLabel %></span>
       <span class="ln-pill ln-pill--slate"><%= note.toStudents || note.toParents ? 'Visible to ' + [note.toStudents ? 'students' : '', note.toParents ? 'parents' : ''].filter(Boolean).join(' and ') : 'Not shared with families' %></span>
       <% if ((note.toStudents || note.toParents) && note.visibleFrom) { %><span class="ln-pill ln-pill--slate">From <%= _d(note.visibleFrom, { month: 'short', day: 'numeric' }) %></span><% } %>
-      <% if (note.postedAt) { %><span class="ln-pill ln-pill--slate">Posted <%= new Date(note.postedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %></span><% } %>
+      <% if (note.postedAt) { %><span class="ln-pill ln-pill--slate">Posted <%= (locals.schoolTime ? schoolTime.formatDate(note.postedAt, { month: 'short', day: 'numeric' }) : new Date(note.postedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) %></span><% } %>
     </div>
 
     <% if (note.objectives) { %>
@@ -61,7 +61,7 @@
           <div class="ln-trail__top">
             <span class="ln-pill ln-pill--<%= r.decision === 'reviewed' ? 'green' : 'red' %>"><%= r.label %></span>
             <span class="ln-trail__who"><%= r.by %></span>
-            <span class="ln-trail__when"><%= new Date(r.at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %></span>
+            <span class="ln-trail__when"><%= (locals.schoolTime ? schoolTime.formatDateTime(r.at, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(r.at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })) %></span>
           </div>
           <p class="ln-trail__comment"><%= r.comment %></p>
         </li>

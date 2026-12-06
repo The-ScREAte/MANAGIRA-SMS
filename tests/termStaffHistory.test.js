@@ -16,6 +16,8 @@ async function withTransaction(fn) {
     await client.query("BEGIN");
     const { rows: [{ exists }] } = await client.query("SELECT to_regclass('public.term_staff_history') IS NOT NULL AS exists");
     assert.ok(exists, "run database/migrations/2027-01-24_term_staff_history.sql on the local copy first");
+    // This school's earlier history rows (an e2e run commits some) must not decide what "the first sync" is: gone inside the rolled-back transaction.
+    await client.query("DELETE FROM term_staff_history WHERE organization_id = $1", [ORG]);
     const make = async (label) => (await client.query(
       `INSERT INTO users (organization_id, first_name, last_name, email, account_type, username, password)
        VALUES ($1, 'ZT', $2, $3, 'Teacher', $3, 'x') RETURNING user_id`, [ORG, label, `zt-${label}-${Date.now()}@example.invalid`]

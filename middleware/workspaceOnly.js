@@ -7,6 +7,7 @@
 // a script or through the page-switcher nothing changes. The student page and Custom editor do the
 // same in their own controllers (utils/studentHome.js, customFormsController).
 const { studentHome } = require("../utils/studentHome");
+const { userHasPermission, sessionActor, PERMISSIONS } = require("./permissionMiddleware");
 
 const hub = (base, panel, label) => (req) => `${base}?panel=${panel}&page=${encodeURIComponent(req.originalUrl)}&label=${encodeURIComponent(label)}`;
 const management = (panel, label) => hub("/common/management", panel, label);
@@ -15,6 +16,9 @@ const roleOf = (req) => String(req.session?.userRole || req.session?.accountType
 // works on assessments, documents and the like from their class, so those pages go there. A driver
 // holds only driving permissions, and the pages those open go through Management's panels.
 const notTeacher = (fn) => (req, db, ...rest) => (roleOf(req) === "teacher" ? null : fn(req, db, ...rest));
+// A manager's own pages (Integrations, Mira, Service accounts) go into Management only for someone who holds them: anyone else
+// is left on the page's own guard, which answers with the usual refusal instead of a hub that silently opens another panel.
+const holding = (key, fn) => async (req, db, ...rest) => (await userHasPermission(db, sessionActor(req), key) ? fn(req, db, ...rest) : null);
 const admissions = (panel, label) => hub("/common/admissions", panel, label);
 const reports = (panel, label) => hub("/common/reports", panel, label);
 // A teacher's pages open in their class's workspace instead of Management.
@@ -30,7 +34,7 @@ const briefingHome = () => `/common/management?panel=class-settings&page=${encod
 
 const RULES = {
   // Integrations lives in Management (routes/accountRoute.js).
-  "/account/integrations": management("integrations", "Integrations"),
+  "/account/integrations": holding(PERMISSIONS.SETTINGS_INTEGRATIONS, management("integrations", "Integrations")),
   // Birthdays is a Management panel, open to every member of staff (teachers and drivers too).
   "/common/birthdays": management("birthdays", "Birthdays"),
   "/common/editStudent": async (req, db) => {
@@ -68,8 +72,7 @@ const RULES = {
   "/common/manageEmployees": notTeacher(management("employees", "Users / Employees")),
   "/common/createEmployee": notTeacher(management("employees", "Users / Employees")),
   "/common/guardians": notTeacher(management("guardians", "Parents & guardians")),
-  "/transportation/manage": notTeacher(management("transportation", "Transportation")),
-  "/account/mira": notTeacher(management("mira", "Mira")),
+  "/account/mira": holding(PERMISSIONS.SETTINGS_MIRA, management("mira", "Mira")),
   "/common/manageEventsAnnouncements": notTeacher(management("announcements-events", "Events, announcements & activities")),
   "/common/manageAnnouncements": notTeacher(management("announcements-events", "Events, announcements & activities")),
   "/common/createEventAnnouncement": notTeacher(management("announcements-events", "Events, announcements & activities")),
@@ -77,7 +80,7 @@ const RULES = {
   "/common/activities": notTeacher(management("announcements-events", "Events, announcements & activities")),
   "/account/managePublicContent": notTeacher(management("public-website", "School website")),
   "/common/migration": notTeacher(management("migration", "Data migration")),
-  "/api-access/service-accounts": notTeacher(management("service-accounts", "Service accounts")),
+  "/api-access/service-accounts": holding(PERMISSIONS.SETTINGS_SERVICE_ACCOUNTS, management("service-accounts", "Service accounts")),
   // The weekly briefing lives inside Class & notif. settings; the old address lands on its card.
   "/common/briefing": notTeacher((req) => briefingHome()),
   "/common/failedEmails": notTeacher(management("email-issues", "Email issues")),
@@ -117,6 +120,8 @@ const PATTERNS = [
   }],
   [/^\/documents\/(edit\/.*|\d+)$/, staffOrTeacher(management("documents", "Docs & sheets"), "docs")],
   [/^\/common\/lesson-notes\/manage\/(\d+)$/, (req, db, m) => management("lesson-notes", "Lesson plans")({ originalUrl: `/common/lesson-notes/manage?open=${m[1]}` })],
+  // A carpool opened in the drawer from Transportation › Carpools goes to that place in Transportation's own workspace.
+  [/^\/carpool\/admin\/carpool\/(\d+)\/view$/, notTeacher(() => "/transportation/manage?section=carpools")],
   [/^\/common\/briefing\/(preview|students)$/, notTeacher(() => briefingHome())],
   [/^\/common\/briefing\/class\/(\d+)$/, notTeacher((req, db, m) => `/common/classDashboard/${m[1]}/settings`)],
   [/^\/common\/migration\/(old-records|roles\/report)$/, notTeacher(management("migration", "Data migration"))],
@@ -149,3 +154,7 @@ module.exports = (db) => async (req, res, next) => {
   }
   return next();
 };
+
+// The rule for a path (null when the page may open on its own), for the tests that list which
+// pages a workspace hosts (tests/embeddedForms.test.js).
+module.exports.ruleFor = ruleFor;

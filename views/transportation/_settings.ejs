@@ -1,0 +1,130 @@
+<%# Transportation › Settings: one page in the Class settings look (public/css/classSettings.css): short groups with plain
+    headings, one row per setting with a switch in a fixed cell, closed folds for what needs more than a switch. Every
+    switch saves at once (public/js/transportSettings.js). Locals: transportAccess, parentConfirmArrival, distanceUnit,
+    schoolAddress, carpoolSettings (null unless the school has carpools and the person holds Carpools). %>
+<%
+  const _can = transportAccess;
+  const _cp = locals.carpoolSettings || null;
+  const _cpOn = Boolean(_cp && _cp.mode !== 'off');
+%>
+<link rel="stylesheet" href="<%= assetUrl('/css/classSettings.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/transportSettings.css') %>" />
+<div class="cset-page ts-page tx-settings" data-ts data-units-url="/transportation/manage/units" data-arrival-url="/transportation/manage/arrival-setting" data-school-url="/transportation/manage/school-destination" data-carpool-url="/carpool/admin/settings">
+  <header class="fs-head">
+    <div>
+      <h1>Settings</h1>
+      <p>How transportation works for your school. Each change saves as you make it.</p>
+    </div>
+    <p class="cset-status" data-ts-status role="status" aria-live="polite"></p>
+  </header>
+
+  <div class="cset-card">
+    <div class="cset-groups">
+      <% if (_can.settings || _can.reports) { %>
+      <section class="cset-group" aria-label="Parents">
+        <h4 class="cset-group__title">Parents</h4>
+        <ul class="cset-list">
+          <li class="cset-row">
+            <span class="cset-row__text"><label class="cset-row__label" for="ts-parent-confirm">Parents confirm arrival</label><span class="cset-row__help">After the driver's arrival check, parents confirm in their portal that their child arrived. A "not arrived" goes straight to Reports.</span></span>
+            <span class="cset-msg" data-ts-msg role="status" aria-live="polite"></span>
+            <span class="cset-cells cset-cells--one"><span class="cset-cell"><span class="cset-switch"><input type="checkbox" role="switch" id="ts-parent-confirm" data-ts-key="arrival"<%= locals.parentConfirmArrival ? ' checked' : '' %> /><span class="cset-switch__track" aria-hidden="true"></span></span></span></span>
+            <span class="cset-lockslot"></span>
+          </li>
+        </ul>
+      </section>
+      <% } %>
+
+      <% if (_can.settings) { %>
+      <section class="cset-group" aria-label="Buses and maps">
+        <h4 class="cset-group__title">Buses and maps</h4>
+        <ul class="cset-list">
+          <li class="cset-row">
+            <span class="cset-row__text"><label class="cset-row__label" for="ts-units">Distances and speeds</label><span class="cset-row__help">How they show to drivers and on live maps.</span></span>
+            <span class="cset-msg" data-ts-msg role="status" aria-live="polite"></span>
+            <span class="cset-cells cset-cells--one"><span class="cset-cell">
+              <select class="ts-select" id="ts-units" data-ts-key="units" aria-label="Distances and speeds">
+                <option value="km"<%= (distanceUnit || 'km') === 'km' ? ' selected' : '' %>>Kilometers</option>
+                <option value="mi"<%= distanceUnit === 'mi' ? ' selected' : '' %>>Miles</option>
+              </select>
+            </span></span>
+            <span class="cset-lockslot"></span>
+          </li>
+        </ul>
+      </section>
+      <% } %>
+
+      <% if (_cp) { %>
+      <section class="cset-group" aria-label="Carpools">
+        <h4 class="cset-group__title">Carpools</h4>
+        <ul class="cset-list">
+          <li class="cset-row">
+            <span class="cset-row__text"><label class="cset-row__label" for="ts-cp-on">Let families organise carpools</label><span class="cset-row__help">Parents see Carpool on their child's page and start or join a carpool there. You see every carpool and can pause one. Managira doesn't screen or insure drivers.</span></span>
+            <span class="cset-msg" data-ts-msg role="status" aria-live="polite"></span>
+            <span class="cset-cells cset-cells--one"><span class="cset-cell"><span class="cset-switch"><input type="checkbox" role="switch" id="ts-cp-on" data-ts-key="cp-on"<%= _cpOn ? ' checked' : '' %> /><span class="cset-switch__track" aria-hidden="true"></span></span></span></span>
+            <span class="cset-lockslot"></span>
+          </li>
+        </ul>
+        <% if (_cp.blockers && _cp.blockers.children > 0) { %>
+        <p class="ts-note" data-cp-blockers>Parents of <%= _cp.blockers.children %> <%= _cp.blockers.children === 1 ? 'child' : 'children' %><%= _cp.blockers.classes.length ? ' (' + _cp.blockers.classes.join(', ') + ')' : '' %> can't see Carpool, because their class doesn't share Bus &amp; transport with parents. Change it in Management › Class &amp; notif. settings › Share with.</p>
+        <% } %>
+        <div data-cp-sub<%= _cpOn ? '' : ' hidden' %>>
+          <ul class="cset-list">
+            <% [
+              ['cp-approval', 'School approves each carpool', 'A new carpool waits for your approval before it starts.', _cp.mode === 'approval'],
+              ['cp-approved', 'Only parents I’ve approved may drive', 'Other parents can still ride. Managira runs no background checks; the mark is your own.', _cp.approvedDriversOnly],
+              ['cp-location', 'Let drivers share live location', 'The driver chooses for each ride whether to share. Families in that carpool (and you) see the car on a map until the ride is Done. Nothing is saved.', _cp.allowLocation],
+              ['cp-class', 'Show carpools only to families in the same class', 'Otherwise a parent sees every carpool at the school, by neighbourhood only.', _cp.finderScope === 'class'],
+            ].forEach((r) => { %>
+            <li class="cset-row">
+              <span class="cset-row__text"><label class="cset-row__label" for="ts-<%= r[0] %>"><%= r[1] %></label><span class="cset-row__help"><%= r[2] %></span></span>
+              <span class="cset-msg" data-ts-msg role="status" aria-live="polite"></span>
+              <span class="cset-cells cset-cells--one"><span class="cset-cell"><span class="cset-switch"><input type="checkbox" role="switch" id="ts-<%= r[0] %>" data-ts-key="<%= r[0] %>"<%= r[3] ? ' checked' : '' %> /><span class="cset-switch__track" aria-hidden="true"></span></span></span></span>
+              <span class="cset-lockslot"></span>
+            </li>
+            <% }) %>
+          </ul>
+          <details class="cset-fold" data-cp-agreement>
+            <summary class="cset-fold__sum"><span class="cset-fold__title">Agreement and approved drivers</span><span class="cset-fold__hint" data-cp-version>Version <%= _cp.consentVersion %></span></summary>
+            <div class="ts-fold">
+              <label class="ts-label" for="ts-cp-text">What parents agree to before they start or join</label>
+              <textarea class="ts-text" id="ts-cp-text" data-cp-text maxlength="3000" rows="9"><%= _cp.consentText %></textarea>
+              <p class="cset-row__help">Changing the text asks every parent to agree again. Have your own advisers read it.</p>
+              <div class="ts-actions">
+                <button type="button" class="cset-link" data-cp-default data-text="<%= _cp.defaultText %>">Use Managira's text</button>
+                <button type="button" class="cset-link ts-save" data-cp-save>Save text</button>
+                <span class="cset-msg" data-ts-msg role="status" aria-live="polite"></span>
+              </div>
+              <label class="ts-label" for="ts-cp-find">Approved drivers</label>
+              <input class="cset-search ts-find" id="ts-cp-find" type="search" data-cp-find placeholder="Search for a parent" autocomplete="off" />
+              <ul class="cset-list ts-drivers" data-cp-drivers aria-live="polite"></ul>
+            </div>
+          </details>
+        </div>
+      </section>
+      <% } %>
+
+      <% if (_can.settings) { %>
+      <details class="cset-fold" data-ts-fold="school">
+        <summary class="cset-fold__sum"><span class="cset-fold__title">School location</span><span class="cset-fold__hint" data-ts-address><%= schoolAddress || 'Not set' %></span></summary>
+        <form class="ts-fold" data-ts-school>
+          <p class="cset-row__help">The final stop of routes that go to school. Type the address; the map spot is found for you.</p>
+          <label class="ts-label" for="schoolAddress">Address</label>
+          <input class="cset-search ts-find" id="schoolAddress" name="schoolAddress" required value="<%= schoolAddress || '' %>" placeholder="1746 W 400 N, Salt Lake City, UT" autocomplete="street-address" />
+          <label class="ts-check"><input type="checkbox" name="applyToSchoolRoutes" value="1" checked /> Use it for every route now</label>
+          <div class="ts-actions"><button type="submit" class="cset-link ts-save">Save location</button><span class="cset-msg" data-ts-msg role="status" aria-live="polite"></span></div>
+        </form>
+      </details>
+
+      <details class="cset-fold" data-ts-fold="map">
+        <summary class="cset-fold__sum"><span class="cset-fold__title">Map view</span><span class="cset-fold__hint">Where the overview map opens</span></summary>
+        <div class="ts-fold">
+          <input class="cset-search ts-find" id="tm-city-input" type="text" placeholder="City, like Salt Lake City" aria-label="City" />
+          <div class="ts-actions"><button id="tm-center-city" type="button" class="cset-link">Centre on the city</button><button id="tm-fit-stops" type="button" class="cset-link">Fit the bus stops</button></div>
+          <p class="cset-row__help" id="tm-map-status">The map is centred on the stops that have a position.</p>
+        </div>
+      </details>
+      <% } %>
+    </div>
+  </div>
+</div>
+<script src="<%= assetUrl('/js/transportSettings.js') %>" defer></script>

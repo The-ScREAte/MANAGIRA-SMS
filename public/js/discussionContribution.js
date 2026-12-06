@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   if (window.ManagiraDiscussionContribution) return;
-  var fmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  var fmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: window.ManagiraTime ? window.ManagiraTime.zone() : undefined });
   function h(tag, attrs, kids) {
     var node = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {

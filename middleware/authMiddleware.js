@@ -70,17 +70,23 @@ const isAuthenticated = async (req, res, next) => {
         }
 
         if (req.session && req.session.userRole === 'Student') {
+            // A page's script gets the refusal as JSON, not a redirect to a page it can't read.
+            if (wantsJson(req)) return res.status(403).json({ success: false, message: 'You do not have permission to access that page.' });
             safeFlash(req, 'error', 'You do not have permission to access that page.');
             return res.redirect('/student/dashboard');
         }
 
         if (req.session && req.session.userRole === 'Driver') {
+            // A page's script gets the refusal as JSON, not a redirect to a page it can't read.
+            if (wantsJson(req)) return res.status(403).json({ success: false, message: 'You do not have permission to access that page.' });
             safeFlash(req, 'error', 'You do not have permission to access that page.');
             return res.redirect('/driver/dashboard');
         }
 
         // Parents have their own door (isGuardianAuthenticated): never this staff one.
         if (req.session && req.session.userRole === 'Guardian') {
+            // A page's script gets the refusal as JSON, not a redirect to a page it can't read.
+            if (wantsJson(req)) return res.status(403).json({ success: false, message: 'You do not have permission to access that page.' });
             safeFlash(req, 'error', 'You do not have permission to access that page.');
             return res.redirect('/guardian/dashboard');
         }

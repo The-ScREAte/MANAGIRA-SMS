@@ -214,7 +214,7 @@
     if (editingActivity) tabs = tabs.filter(function (t) { return t.key === 'activity'; });
     if (!tabs.length) { toast('You can\'t add anything here.'); return; }
 
-    var start = opts.start ? new Date(opts.start) : (opts.date ? new Date(opts.date + 'T12:00:00') : new Date());
+    var start = opts.start ? new Date(opts.start) : (opts.date ? new Date(opts.date + 'T12:00:00') : (window.ManagiraTime ? window.ManagiraTime.wall() : new Date()));
     var end = opts.end ? new Date(opts.end) : null;
     var allDay = opts.allDay !== false;
     var startDay = dateKey(start);

@@ -1251,18 +1251,20 @@ async function loadOverviewStats(orgId, filters = {}) {
     recurringParams.push(tm);
   }
 
+  // "Due now" counts from the school's own today, not the database's.
+  const schoolToday = require("../utils/schoolTime").todayKey(orgId);
   const [oneTimeTotals, recurringTotals] = await Promise.all([
     db.query(
       `SELECT COALESCE(SUM(a.amount), 0)::numeric AS total_billed,
               COALESCE(SUM(a.amount_paid), 0)::numeric AS total_collected,
               COALESCE(SUM(GREATEST(a.amount + a.late_fee_applied - a.amount_paid, 0)), 0)::numeric AS outstanding,
-              COALESCE(SUM(CASE WHEN b.due_date IS NULL OR b.due_date <= CURRENT_DATE THEN GREATEST(a.amount + a.late_fee_applied - a.amount_paid, 0) ELSE 0 END), 0)::numeric AS due_now,
+              COALESCE(SUM(CASE WHEN b.due_date IS NULL OR b.due_date <= $${oneTimeIndex}::date THEN GREATEST(a.amount + a.late_fee_applied - a.amount_paid, 0) ELSE 0 END), 0)::numeric AS due_now,
               COUNT(*) FILTER (WHERE a.status = 'overdue')::int AS overdue_count,
               COUNT(*)::int AS total_assignments
          FROM finance_bill_assignments a
          JOIN finance_bills b ON b.bill_id = a.bill_id
         WHERE ${oneTimeWhere.join(' AND ')}`,
-      oneTimeParams
+      [...oneTimeParams, schoolToday]
     ),
     db.query(
       `SELECT a.assignment_id, a.amount, a.amount_paid, a.late_fee_applied, a.status,
@@ -1284,7 +1286,7 @@ async function loadOverviewStats(orgId, filters = {}) {
   const recurringPaid = await dueNow.occurrencePayments(db, orgId, recurringRows.map((row) => row.assignment_id));
   recurringRows.forEach((row) => { row.occurrence_payments = recurringPaid[String(row.assignment_id)] || {}; });
   const recurringSummary = recurringRows.reduce((accumulator, assignment) => {
-    accumulator.due_now += dueNow.sumDueNow([assignment]);
+    accumulator.due_now += dueNow.sumDueNow([assignment], schoolToday);
     accumulator.total_billed += Number(assignment.scheduled_billed_total || 0);
     accumulator.total_collected += Number(assignment.amount_paid || 0);
     accumulator.outstanding += Number(assignment.scheduled_outstanding_total || 0);
@@ -1430,7 +1432,7 @@ async function emailPaymentRequests(req, orgId, { billId = null, studentId = nul
   if (studentId) {
     // One student: a single email listing what is due now. Bills whose date hasn't come are listed as coming up
     // and left out of the total (a family isn't asked to pay June's installment in December).
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = require("../utils/localDate").todayKeyFor(req);
     const dayOf = (row) => (row.due_date ? new Date(row.due_date).toISOString().slice(0, 10) : "");
     const dueNowRows = owing.filter((row) => !dayOf(row) || dayOf(row) <= todayKey);
     const laterRows = owing.filter((row) => dayOf(row) && dayOf(row) > todayKey);
@@ -6731,7 +6733,7 @@ module.exports = {
           ORDER BY s.last_name, s.first_name`,
         [orgId, dateStr, billId, scopeClassId]
       );
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = require("../utils/localDate").todayKeyFor(req);
       const items = assignments.rows.map((row) => {
         const dueAmount = Number(row.amount || 0);
         const paidOnDate = Number(row.paid_this_day || 0);
@@ -6922,7 +6924,7 @@ module.exports = {
           hydratedChildren.forEach((child) => { child.paid_by_others = sharedView.paidByOthers.get(child.student_id) || 0; });
 
           // Per assignment, what is due today; the rest is scheduled for later (installments, agreements, repeating dates).
-          assignments = assignments.map((assignment) => ({ ...assignment, due_now_total: dueNow.sumDueNow([assignment]) }));
+          assignments = assignments.map((assignment) => ({ ...assignment, due_now_total: dueNow.sumDueNow([assignment], require("../utils/localDate").todayKeyFor(req)) }));
           const visibleAssignments = assignments.filter((assignment) => {
             const outstandingAmount = Number(
               assignment.scheduled_outstanding_total != null

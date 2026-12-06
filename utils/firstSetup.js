@@ -296,7 +296,9 @@ async function saveDetails(db, req, body) {
   if (has("address")) set("organization_address", clean(body.address, 250));
   if (has("state")) set("organization_province", clean(body.state, 100) || null);
   let country = null;
+  let previousCountry = null;
   if (has("country")) {
+    previousCountry = (await db.query("SELECT organization_country FROM organizations WHERE organization_id = $1", [organizationId])).rows[0]?.organization_country || null;
     country = clean(body.country, 2).toUpperCase();
     if (!/^[A-Z]{2}$/.test(country) || !COUNTRY_NAME_LOOKUP[country]) throw new SetupError("Choose your country.");
     const { getCurrencyForCountry, normalizeCurrencyCode } = require("./currencyLocalization");
@@ -309,7 +311,12 @@ async function saveDetails(db, req, body) {
     await db.query(`UPDATE organizations SET ${sets.join(", ")} WHERE organization_id = $${values.length}`, values);
   }
   if (name) req.session.organizationName = name;
-  if (country) require("./schoolCountry").forgetSchoolCountry(organizationId);
+  if (country) {
+    require("./schoolCountry").forgetSchoolCountry(organizationId);
+    // The school's time zone (and date style, until it chooses its own) follows its country; someone in a
+    // country with several zones may have picked one.
+    await require("./schoolTime").applyCountry(db, organizationId, { country, previousCountry, zone: typeof body.timeZone === "string" ? body.timeZone : undefined });
+  }
   if (has("address") || has("state") || country) {
     // The map pin follows the address, in the background (as Settings does).
     const row = (await db.query("SELECT organization_address, organization_province, organization_country FROM organizations WHERE organization_id = $1", [organizationId])).rows[0] || {};

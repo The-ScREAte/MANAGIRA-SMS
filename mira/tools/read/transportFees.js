@@ -51,7 +51,7 @@ module.exports = {
     readTool({
       name: "get_bus_requests",
       description:
-        "Families' and staff's requests for a bus for a student (Transportation > Rider List > Bus requests): the student, who asked, the route and stop they picked, and the decision. " +
+        "Families' and staff's requests for a bus for a student (Transportation > Requests): the student, who asked, the route and stop they picked, and the decision. " +
         "status pending (default) lists those waiting for a decision; all adds approved, declined and cancelled ones. Totals count every request by status. Read-only: approving happens on the page. " + ENVELOPE,
       parameters: {
         type: "object",

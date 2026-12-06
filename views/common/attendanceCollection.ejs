@@ -1235,7 +1235,7 @@
                 <% if (!(attendanceCalendarSummary && attendanceCalendarSummary.enabled)) { %>
                     <div class="att-calendar-note" role="note">
                         <span>No <%= locals.attendanceOn === false ? 'school' : 'attendance' %> calendar is set for this term, so every date is shown, weekends included.</span>
-                        <a href="/account/settings?section=customize&calendarTermId=<%= termId %>">Set up the calendar</a>
+                        <a href="/account/settings?section=customize&calendarTermId=<%= termId %>" data-drawer="School calendar" data-drawer-sub="School rules" data-drawer-after="close">Set up the calendar</a>
                     </div>
                 <% } %>
                 <div class="att-missed-note" id="attMissedNote" role="status" hidden>
@@ -1379,7 +1379,7 @@
                                             <span class="last-edited-icon" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="10" height="10"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
                                             </span><span class="last-edited-text">Last edited</span>
-                                            <span class="last-edited-hover-date" role="tooltip"><%= new Date(lastEditedMap[date]).toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %></span>
+                                            <span class="last-edited-hover-date" role="tooltip"><%= new Date(lastEditedMap[date]).toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: locals.schoolTimeZone || undefined }) %></span>
                                         <% } %>
                                     </div>
                                 </div>
@@ -1723,8 +1723,9 @@
         function ensureLocalToday() {
             var el = document.getElementById('filterControlsContent');
             if (!el || !el.dataset.today) return false;
+            // The school's own day (public/js/managiraTime.js), which is what the server counts "today" in.
             var n = new Date();
-            var local = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+            var local = window.ManagiraTime ? window.ManagiraTime.todayKey() : n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
             if (el.dataset.today === local) return false;
             try {
                 var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -1785,8 +1786,9 @@
         function ensureLocalToday() {
             var el = document.getElementById('filterControlsContent');
             if (!el || !el.dataset.today) return false;
+            // The school's own day (public/js/managiraTime.js), which is what the server counts "today" in.
             var n = new Date();
-            var local = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+            var local = window.ManagiraTime ? window.ManagiraTime.todayKey() : n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
             if (el.dataset.today === local) return false;
             try {
                 var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -1969,6 +1971,7 @@
 
         function formatLastEditedTime(value) {
             return new Date(value).toLocaleString('en-US', {
+                timeZone: window.ManagiraTime ? window.ManagiraTime.zone() : undefined,
                 month: 'numeric',
                 day: 'numeric',
                 year: 'numeric',
@@ -2179,7 +2182,7 @@
         // 30 minutes with the page open, unless the day is saved again (that save asks afresh) or answered.
         (function () {
             var CLASS = '<%= classId %>', timers = {}, answered = {}, overlay = null, openFor = null;
-            function todayKey() { var col = document.querySelector('th.today-col[data-date]'); if (col) return col.getAttribute('data-date'); var n = new Date(), p = function (v) { return String(v).padStart(2, '0'); }; return n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate()); }
+            function todayKey() { var col = document.querySelector('th.today-col[data-date]'); if (col) return col.getAttribute('data-date'); if (window.ManagiraTime) return window.ManagiraTime.todayKey(); var n = new Date(), p = function (v) { return String(v).padStart(2, '0'); }; return n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate()); }
             function ensure() {
                 if (overlay) return overlay;
                 var st = document.createElement('style');
