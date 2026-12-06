@@ -8,6 +8,8 @@ const { getWhatsappIntegrationStatus, getWhatsappMessagingCredentials, sendWhats
 const { toInternationalPhone, INVALID_PHONE_MESSAGE } = require("./phoneNumber");
 const { sendEmailSafely, renderCleanEmail, escapeHtml } = require("./emailHelper");
 const { isEmailEnabledForRecipient } = require("./emailPreferences");
+const { plainSendError } = require("./sendErrors");
+const { isSecretsUnavailable } = require("./secretsUnavailable");
 
 function safeString(value) {
   return String(value == null ? "" : value).trim();
@@ -244,8 +246,10 @@ async function sendGuardianMessages(dbClient, organizationId, options) {
         sentKeys.add(key);
         push({ phone, guardianName, success: true });
       } catch (error) {
-        if (error && error.fatal) stopped = { code: error.code, message: error.message };
-        push({ phone, guardianName, success: false, code: error?.code || "failed", error: error?.message || "Send failed." });
+        const reason = plainSendError(error?.message);
+        // A server that can't open the school's saved keys fails every text the same way: stop the batch there.
+        if (error && (error.fatal || isSecretsUnavailable(error) || /SETTINGS_ENCRYPTION_KEY/.test(String(error.message || "")))) stopped = { code: error.code || "unavailable", message: reason };
+        push({ phone, guardianName, success: false, code: error?.code || "failed", error: reason });
       }
     }
     return results;
@@ -300,7 +304,7 @@ async function sendGuardianMessages(dbClient, organizationId, options) {
         );
         push({ email, guardianName: recipient.guardianName || "", success: Boolean(sent), error: sent ? undefined : "Send failed." });
       } catch (error) {
-        push({ email, guardianName: recipient.guardianName || "", success: false, error: error?.message || "Send failed." });
+        push({ email, guardianName: recipient.guardianName || "", success: false, error: plainSendError(error?.message) });
       }
     }
     return results;
@@ -340,7 +344,7 @@ async function sendGuardianMessages(dbClient, organizationId, options) {
       }
       push({ phone, guardianName: recipient.guardianName || "", success: true });
     } catch (error) {
-      const reason = error?.response?.data?.error?.message || error?.message || "Send failed.";
+      const reason = plainSendError(error?.response?.data?.error?.message || error?.message);
       push({ phone, guardianName: recipient.guardianName || "", success: false, error: reason });
     }
   }

@@ -1171,6 +1171,7 @@ module.exports = {
         row,
         people,
         drawerId,
+        plainError: require("../utils/sendErrors").plainSendError,
       });
     } catch (error) {
       return res.status(500).send("This message could not be loaded.");
@@ -1785,7 +1786,7 @@ module.exports = {
 
       return res.json({
         success: result.success,
-        message: result.success ? (protection ? `Resent with a new code: ${protection.code}. Give it to the family; it is shown only now.` : "Resent.") : result.error || "Resend failed.",
+        message: result.success ? (protection ? `Resent with a new code: ${protection.code}. Give it to the family; it is shown only now.` : "Resent.") : require("../utils/sendErrors").plainSendError(result.error || "Resend failed."),
         ...(protection && result.success ? { protection: { code: protection.code } } : {}),
       });
     } catch (error) {

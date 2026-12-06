@@ -135,7 +135,7 @@ function buildSmsIntegrationStatus(row = {}) {
     senderId: safeString(row.sms_arkesel_sender_id),
     maskedApiKey: maskSecret(arkeselApiKey),
     lastStatus: safeString(row.sms_arkesel_last_status) || "idle",
-    lastError: safeString(row.sms_arkesel_last_error),
+    lastError: plainStoredError(row.sms_arkesel_last_error),
     lastTestedAt: row.sms_arkesel_last_tested_at || null,
     firstConnectedAt: row.sms_arkesel_first_connected_at || null,
   };
@@ -152,7 +152,7 @@ function buildSmsIntegrationStatus(row = {}) {
     sandbox: parseBoolean(row.sms_africastalking_sandbox, false),
     maskedApiKey: maskSecret(africasTalkingApiKey),
     lastStatus: safeString(row.sms_africastalking_last_status) || "idle",
-    lastError: safeString(row.sms_africastalking_last_error),
+    lastError: plainStoredError(row.sms_africastalking_last_error),
     lastTestedAt: row.sms_africastalking_last_tested_at || null,
     firstConnectedAt: row.sms_africastalking_first_connected_at || null,
   };
@@ -167,7 +167,7 @@ function buildSmsIntegrationStatus(row = {}) {
     fromNumber: safeString(row.sms_twilio_from_number),
     maskedAuthToken: maskSecret(twilioAuthToken),
     lastStatus: safeString(row.sms_twilio_last_status) || "idle",
-    lastError: safeString(row.sms_twilio_last_error),
+    lastError: plainStoredError(row.sms_twilio_last_error),
     lastTestedAt: row.sms_twilio_last_tested_at || null,
     firstConnectedAt: row.sms_twilio_first_connected_at || null,
   };
@@ -388,6 +388,11 @@ function normalizeRecipients(recipients) {
 // the same batch would fail the same way (no balance, bad key, refused sender), so a batch stops
 // there instead of repeating the failure for each parent.
 const PROVIDER_NAMES = { arkesel: "Arkesel", africastalking: "Africa's Talking", twilio: "Twilio" };
+// A saved failure is shown in plain words, whatever it was saved as (older ones were saved with the server's own words).
+function plainStoredError(raw) {
+  const text = safeString(raw);
+  return text ? require("./sendErrors").plainSendError(text) : "";
+}
 function friendlySmsError(provider, raw) {
   const name = PROVIDER_NAMES[provider] || "The text provider";
   const text = safeString(raw);
