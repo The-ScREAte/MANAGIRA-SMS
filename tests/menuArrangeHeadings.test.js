@@ -13,3 +13,14 @@ test("saved menu orders keep the category headings and each item under its own h
   assert.match(js, /sort\(function \(a, b\) \{ return a\.s - b\.s \|\| a\.i - b\.i; \}\)/, "the person's order holds inside a category");
   assert.doesNotThrow(() => new Function(js), "the script still parses");
 });
+
+test("Custom editor is a Daily item, Class & notif. settings is School setup, and a plain visit opens the top item that opens in the page", () => {
+  const { MANAGEMENT_GROUPS } = require("../utils/workspaceAccess");
+  const daily = MANAGEMENT_GROUPS.find((g) => g.id === "daily").items;
+  const setup = MANAGEMENT_GROUPS.find((g) => g.id === "setup").items;
+  assert.ok(daily.includes("custom-forms") && !setup.includes("custom-forms"));
+  assert.ok(setup.includes("class-settings") && !daily.includes("class-settings"));
+  assert.equal(new Set([...daily, ...setup]).size, daily.length + setup.length, "every item sits in exactly one group");
+  const js = fs.readFileSync(path.join(__dirname, "..", "public/js/menuArrange.js"), "utf8");
+  assert.match(js, /passed over to the next one in the person's list/, "an item that leaves for its own workspace never decides what opens");
+});

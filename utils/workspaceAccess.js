@@ -49,8 +49,8 @@ const paygiraPlaceOf = (pageId) => (PAYGIRA_MENU.find((place) => place.pages.som
 // finder (utils/pageFinder.js) both read this list, so they always agree. A group with nothing for
 // the person is left out, and the headings only show when both groups have something.
 const MANAGEMENT_GROUPS = [
-  { id: "daily", label: "Daily", items: ["announcements-events", "guardians", "employees", "lesson-notes", "assessment-scores", "assessment-questions", "documents", "transportation", "class-settings", "birthdays"] },
-  { id: "setup", label: "School setup", items: ["school-year", "graduation", "enrollment", "promotion", "public-website", "custom-forms", "integrations", "service-accounts", "mira", "migration", "email-issues"] },
+  { id: "daily", label: "Daily", items: ["announcements-events", "guardians", "employees", "lesson-notes", "assessment-scores", "assessment-questions", "documents", "custom-forms", "transportation", "birthdays"] },
+  { id: "setup", label: "School setup", items: ["school-year", "graduation", "enrollment", "promotion", "class-settings", "public-website", "integrations", "service-accounts", "mira", "migration", "email-issues"] },
 ];
 const managementGroupOf = (section) => (MANAGEMENT_GROUPS.find((group) => group.items.includes(section)) || {}).id || null;
 

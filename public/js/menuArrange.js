@@ -267,10 +267,20 @@
   // already asks for a particular section.
   function topItem(list) {
     if (!list || !list.classList.contains('is-custom-order') || /[?&](section|panel)=/.test(location.search)) return null;
-    var li = Array.prototype.find.call(list.children, function (n) { return n.dataset.arrangeKey && !n.hidden; });
+    // The first item that opens in the page's own panel (an item that leaves for a workspace of its own, like
+    // Transportation, is passed over to the next one in the person's list).
+    var li = null;
+    var link = null;
+    var target = null;
+    Array.prototype.some.call(list.children, function (n) {
+      if (!n.dataset.arrangeKey || n.hidden) return false;
+      var l = n.querySelector(':scope > .nav-link');
+      var t = l && l.dataset.embedUrl ? l : n.querySelector('.nav-sublink[data-embed-url]');
+      if (!t) return false;
+      li = n; link = l; target = t;
+      return true;
+    });
     if (!li) return null;
-    var link = li.querySelector(':scope > .nav-link');
-    var target = link && link.dataset.embedUrl ? link : li.querySelector('.nav-sublink[data-embed-url]');
     return {
       key: li.dataset.arrangeKey,
       section: (link && link.dataset.section) || '',
