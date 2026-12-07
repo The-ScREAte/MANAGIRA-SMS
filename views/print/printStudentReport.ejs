@@ -5028,6 +5028,49 @@ function updateClass(studentId) {
 
     // ===== SEND REPORT (post + notify, one flow) =====
     let sendReportContext = null;
+    let srAlreadySent = null;
+
+    // Tells the person this report card already went out and lets them choose how to send it again.
+    // Resolves 'message' (message only, nothing reposted), 'portal' (message and portal) or null (cancelled).
+    function askResend(prior) {
+        return new Promise((resolve) => {
+            const header = document.getElementById('top-header');
+            const top = header ? Math.round(header.getBoundingClientRect().bottom) : 64;
+            const ov = document.createElement('div');
+            ov.className = 'dlg-overlay';
+            ov.style.cssText = `position:fixed;left:0;right:0;bottom:0;top:${top}px;z-index:13000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);--rp-edge:#8ea3b6;--rp-bg:var(--ap-surface,#fff);--rp-text:var(--ap-text,#0f172a);--rp-accent:var(--primary,#01535b);`;
+            const box = document.createElement('div');
+            box.className = 'dlg dlg--md';
+            box.setAttribute('role', 'dialog');
+            box.setAttribute('aria-modal', 'true');
+            const head = document.createElement('div'); head.className = 'dlg-head';
+            const h = document.createElement('h3'); h.textContent = 'Report already sent'; head.appendChild(h);
+            const body = document.createElement('div'); body.className = 'dlg-body';
+            const p = document.createElement('p');
+            const who = prior.names && prior.names.length ? prior.names.join(', ') + (prior.count > prior.names.length ? ` and ${prior.count - prior.names.length} more` : '') : '';
+            const one = prior.count === 1 || (!prior.count && prior.posted === 1);
+            p.textContent = prior.count > 0
+                ? `This report card has already been sent to ${one ? 'this family' : 'these families'}${who ? ' (' + who + ')' : ''}. Do you want to send it again?`
+                : `This report card is already posted to the portal for ${one ? 'this student' : 'these students'}. Do you want to send it again?`;
+            const q = document.createElement('p'); q.textContent = 'Choose how to send it:';
+            body.appendChild(p); body.appendChild(q);
+            const foot = document.createElement('div'); foot.className = 'dlg-foot';
+            const done = (v) => { document.removeEventListener('keydown', onKey, true); ov.remove(); resolve(v); };
+            const mk = (label, v, primary) => {
+                const b = document.createElement('button'); b.type = 'button';
+                b.className = 'rp-btn' + (primary ? ' rp-btn--primary' : '');
+                b.textContent = label; b.addEventListener('click', () => done(v)); return b;
+            };
+            foot.appendChild(mk('Cancel', null, false));
+            foot.appendChild(mk('Message only', 'message', false));
+            foot.appendChild(mk('Message and portal', 'portal', true));
+            box.appendChild(head); box.appendChild(body); box.appendChild(foot);
+            ov.appendChild(box); document.body.appendChild(ov);
+            const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+            document.addEventListener('keydown', onKey, true);
+        });
+    }
+
 
     function countSmsSegmentsClient(text) {
         const isGsm7 = /^[\x00-\x7F]*$/.test(text);
@@ -5947,6 +5990,7 @@ function updateClass(studentId) {
         modal.querySelector('.rp-foot').style.removeProperty('display');
         modal.querySelector('#srChannelRow').innerHTML = '';
         srChannelInfo = null;
+        srAlreadySent = null;
         modal.querySelector('#srReach').hidden = true;
         modal.querySelector('#srCounter').style.display = 'none';
         modal.querySelector('#srSend').dataset.recipientCount = '0';
@@ -6000,6 +6044,7 @@ function updateClass(studentId) {
         const postToggle = modal.querySelector('#srPostToggle');
         const postLabel = modal.querySelector('#srPostLabel');
         postToggle.checked = true;
+        srAlreadySent = data.alreadySent || null;
         if (data.posted) {
             const lastPostedStr = data.postedAt
                 ? new Date(data.postedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -6034,7 +6079,8 @@ function updateClass(studentId) {
         const message = modal.querySelector('#srMessage').value.trim();
         const password = modal.querySelector('#srPassword').value;
         const channels = Array.from(modal.querySelectorAll('input[name="srChannel"]:checked')).map((el) => el.value);
-        const post = modal.querySelector('#srPostToggle').checked;
+        let post = modal.querySelector('#srPostToggle').checked;
+        let resend = false;
         const protectShown = modal.querySelector('#srProtect').style.display !== 'none';
         const protect = protectShown && modal.querySelector('#srProtectOn').checked;
         const codeMode = modal.querySelector('input[name="srCodeMode"]:checked').value;
@@ -6083,6 +6129,19 @@ function updateClass(studentId) {
         if (channels.length) actionParts.push(`send via ${channels.join(', ')}`);
         if (post) actionParts.push('post to the portal');
         if (protect) actionParts.push('protect the links with a code');
+        // This report card already went out: ask how to send it again (or not at all) before anything is sent.
+        const prior = srAlreadySent;
+        if (prior && (prior.count > 0 || prior.posted > 0)) {
+            const choice = await askResend(prior);
+            if (!choice) return;
+            resend = true;
+            post = choice === 'portal';
+            if (!channels.length && !post) { showSendReportError('srErrWhat', 'Pick Email, WhatsApp or Text message to send it again by message.'); return; }
+            actionParts.length = 0;
+            if (channels.length) actionParts.push(`send via ${channels.join(', ')}`);
+            if (post) actionParts.push('post to the parent and student portal');
+            if (protect) actionParts.push('protect the links with a code');
+        }
         const confirmMsg = `Confirm: ${actionParts.join(' and ')} to ${scopeText}${editedNote}?`;
         if (!await window.appConfirm(confirmMsg)) return;
 
@@ -6096,7 +6155,7 @@ function updateClass(studentId) {
             const res = await fetch('/account/messaging/broadcast', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ ...sendReportContext, channels, password, message, post, emailOverrides, phoneOverrides, ...(protectShown ? { protect, codeMode, accessCode: codeMode === 'own' ? ownCode : '', includeCode } : {}) }),
+                body: JSON.stringify({ ...sendReportContext, channels, password, message, post, resend, emailOverrides, phoneOverrides, ...(protectShown ? { protect, codeMode, accessCode: codeMode === 'own' ? ownCode : '', includeCode } : {}) }),
             });
             const data = await res.json().catch(() => ({}));
             // A send that got as far as trying shows what happened to each way, line by line, and stays open until read.
