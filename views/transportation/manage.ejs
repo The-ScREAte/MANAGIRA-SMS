@@ -923,6 +923,7 @@
           LeafletRef.DomEvent.disableClickPropagation(container);
           LeafletRef.DomEvent.on(button, 'click', (event) => {
             LeafletRef.DomEvent.preventDefault(event);
+            if (typeof window.__txMapMoved === 'function') window.__txMapMoved();
             if (isZoomedIn) {
               mapInstance.flyTo(overviewState.center, overviewState.zoom);
               isZoomedIn = false;
@@ -992,6 +993,7 @@
       keyboard: false,
       minZoom: 4,
       maxZoom: 18,
+      preferCanvas: true,
     }).setView(mapDefaultCenter, mapDefaultZoom);
     // A panel warming up out of sight draws nothing until it is actually shown.
     let tilesAdded = false;
@@ -1011,6 +1013,7 @@
     // watch for the container actually getting real dimensions and fix it
     // up then, instead of only on the few explicit spots that already call
     // invalidateSize().
+    let refitTimer = null;
     if (typeof ResizeObserver !== 'undefined') {
       let lastKnownSize = 0;
       let hasFitSinceVisible = false;
@@ -1022,7 +1025,13 @@
           addTilesWhenShown();
           const wasZero = lastKnownSize === 0;
           lastKnownSize = size;
-          map.invalidateSize();
+          map.invalidateSize({ animate: false });
+          // Kept fitted: when the box changes size (the page settling, a window resize, a menu opening) and nobody has moved the
+          // map themselves, the same whole view is fitted again, instead of staying wherever the old size left it.
+          if (!wasZero && lastFitBounds && !userMovedMap) {
+            clearTimeout(refitTimer);
+            refitTimer = setTimeout(() => { if (!userMovedMap) map.fitBounds(lastFitBounds, { padding: [36, 36], maxZoom: 15, animate: false }); }, 150);
+          }
           // The very first time the container goes from zero size (hidden
           // background preload) to real size, the initial fitToStops() call
           // ran against that zero-size box and computed a useless fit (or
@@ -1039,6 +1048,7 @@
       window.addEventListener('pagehide', () => mapResizeObserver.disconnect(), { once: true });
     }
 
+    window.__txMapMoved = () => { userMovedMap = true; };
     attachSmartMapControls(map, L, {
       getLiveLatLng: () => (busLayer && busLayer.getLayers().length ? busLayer.getLayers()[0].getLatLng() : null),
     });
@@ -1926,9 +1936,16 @@
       });
     }
 
+    // Which size step the lines were last drawn for, whether someone moved the map themselves, and the view the fit chose.
+    const zoomKeyOf = (z) => [z >= 15, z >= 13, z >= 12, z >= 11].join();
+    let drawnZoomKey = null;
+    let userMovedMap = false;
+    let lastFitBounds = null;
+
     async function drawLayers() {
       const currentRevision = ++drawRevision;
-      mapLayer.clearLayers();
+      // Draw into a fresh group and swap it in when it is complete: clearing the live map first left it blank (and flickering) on every redraw.
+      const nextMapLayer = L.layerGroup();
       busLayer.clearLayers();
       if (typeof liveBusMarkers !== 'undefined') {
         liveBusMarkers.clear();
@@ -1967,7 +1984,7 @@
           '<strong>School Hub</strong>' +
           '<br/>Address: ' + esc(schoolDestination.address || '-')
         );
-        schoolMarker.addTo(mapLayer);
+        schoolMarker.addTo(nextMapLayer);
         points.push([schoolLat, schoolLng]);
       }
       const filteredStops = routeFilterId
@@ -1990,7 +2007,7 @@
           '<br/>Address: ' + esc(stop.stopAddress || '-')
         );
 
-        marker.addTo(mapLayer);
+        marker.addTo(nextMapLayer);
 
         if (!grouped[stop.routeId]) grouped[stop.routeId] = [];
         grouped[stop.routeId].push(stop);
@@ -2020,12 +2037,12 @@
                 color: '#ffffff',
                 weight: mainRouteCasingWeight,
                 opacity: 0.95,
-              }).addTo(mapLayer);
+              }).addTo(nextMapLayer);
               L.polyline(roadLatlngs, {
                 color: colorForRoute(routeId),
                 weight: mainRouteInnerWeight,
                 opacity: 0.98,
-              }).addTo(mapLayer);
+              }).addTo(nextMapLayer);
             })()
           );
         }
@@ -2056,14 +2073,14 @@
                     color: '#ffffff',
                     weight: customLegWeight + 2,
                     opacity: 0.9,
-                  }).addTo(mapLayer);
+                  }).addTo(nextMapLayer);
 
                   L.polyline(roadLeg, {
                     color: colorForRoute(routeId),
                     weight: customLegWeight,
                     opacity: 0.92,
                     dashArray: '6,6',
-                  }).addTo(mapLayer);
+                  }).addTo(nextMapLayer);
                 }
 
                 L.circleMarker(destinationPoint, {
@@ -2078,7 +2095,7 @@
                     '<br/>Route: ' + esc(routeNameById[numericRouteId] || ('#' + String(numericRouteId))) +
                     '<br/>Address: ' + esc(destinationAddress)
                   )
-                  .addTo(mapLayer);
+                  .addTo(nextMapLayer);
               })()
             );
           }
@@ -2134,8 +2151,21 @@
         };
       }
 
+      // One step: the finished drawing replaces the old one, so the map is never blank in between.
+      mapLayer.clearLayers();
+      let routeBounds = null;
+      nextMapLayer.eachLayer((layer) => {
+        mapLayer.addLayer(layer);
+        if (typeof layer.getBounds === 'function') {
+          const b = layer.getBounds();
+          if (b && b.isValid()) routeBounds = routeBounds ? routeBounds.extend(b) : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
+        }
+      });
+      drawnZoomKey = zoomKeyOf(currentZoom);
+
       return {
         points,
+        routeBounds,
         busCount: busLayer.getLayers().length,
       };
     }
@@ -2157,9 +2187,14 @@
       }
 
       const bounds = L.latLngBounds(points);
+      // The whole of every route line counts, not only its stops, so nothing a route drives is left off the edge.
+      if (drawState.routeBounds && drawState.routeBounds.isValid()) bounds.extend(drawState.routeBounds);
       const hasSpread = bounds.getNorthEast().distanceTo(bounds.getSouthWest()) > 50;
+      userMovedMap = false;
       if (hasSpread) {
-        map.fitBounds(bounds.pad(0.18), { maxZoom: 16 });
+        lastFitBounds = bounds;
+        map.invalidateSize({ animate: false });
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15, animate: false });
       } else {
         // A single point (or several on top of each other) — fitBounds on
         // that alone can leave Leaflet at its default/minimum zoom, so
@@ -2316,9 +2351,11 @@
       map.invalidateSize();
     }, 120);
 
+    // Line widths and stop sizes step with the zoom; draw again only when a step is crossed (not on every zoom, and not for the fit).
     map.on('zoomend', () => {
-      void drawLayers();
+      if (zoomKeyOf(map.getZoom()) !== drawnZoomKey) void drawLayers();
     });
+    map.on('dragstart', () => { userMovedMap = true; });
 
     // Showing the Overview again: the map measures itself and fits the stops.
     document.addEventListener('tx:pane', (event) => {

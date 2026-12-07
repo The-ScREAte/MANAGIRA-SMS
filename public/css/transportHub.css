@@ -76,7 +76,7 @@ html body .tx-pane .fs-btn.tx-ico { width: 40px; height: 40px; }
 .tx-tile span { color: var(--fs-muted); font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .tx-tile b { font-size: 1.7rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .tx-tile small { color: var(--fs-muted); font-size: .86rem; font-weight: 500; }
-.tx-mapcard { border: 1px solid var(--fs-line); border-radius: 12px; overflow: hidden; background: #fff; }
+.tx-mapcard { border: 1px solid var(--fs-line); border-radius: 12px; overflow: hidden; background: #fff; isolation: isolate; contain: paint; }
 .tx-mapbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--fs-line); }
 .tx-mapbar select { width: auto; min-width: 200px; height: 40px; margin: 0; border: 1px solid var(--fs-line); border-radius: 10px; padding: 0 10px; font: inherit; font-size: .92rem; background: #fff; color: var(--fs-fg); }
 .tx-live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, #16a34a 12%, transparent); color: #15803d; font-size: .82rem; font-weight: 700; }
@@ -84,7 +84,7 @@ html body .tx-pane .fs-btn.tx-ico { width: 40px; height: 40px; }
 .tx-live[hidden] { display: none; }
 .tx-warn { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, #f59e0b 14%, transparent); color: #b45309; font-size: .82rem; font-weight: 600; }
 .tm-map-frame { position: relative; }
-#tm-route-map { width: 100%; height: clamp(320px, calc(var(--app-vh, 100vh) - 420px), 640px); background: #eef5fb; }
+#tm-route-map { width: 100%; height: clamp(320px, calc(var(--app-vh, 100vh) - 420px), 700px); background: #eef5fb; isolation: isolate; }
 .tm-map-maximize { position: absolute; top: 10px; right: 10px; z-index: 500; width: 36px; height: 36px; margin: 0; padding: 0; border-radius: 9px; border: 1px solid var(--fs-line, #e3e9ea); background: #fff; color: #0f1b1d; font-size: 16px; line-height: 1; cursor: pointer; box-shadow: 0 4px 10px rgba(15, 23, 42, .12); }
 .tm-map-frame.is-fullscreen { position: fixed; top: var(--header-height, 64px); left: 0; right: 0; bottom: 0; z-index: 900; background: #fff; padding: 10px; box-sizing: border-box; }
 .tm-map-frame.is-fullscreen #tm-route-map { height: 100% !important; }

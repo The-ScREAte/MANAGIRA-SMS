@@ -565,7 +565,7 @@
         <% } %>
         <% group.items.forEach(function (key) { const it = _mgmtItems[key]; %>
         <li>
-          <a class="nav-link<%= key === _mgmtFirst ? ' active' : '' %>" href="<%= it.href %>" data-no-spa data-section="<%= key %>"<% if (!it.leave) { %> data-embed-url="<%= it.href %>" data-embed-label="<%= it.embed || it.label %>"<% } %>>
+          <a class="nav-link<%= key === _mgmtFirst ? ' active' : '' %>" href="<%= it.href %>" data-no-spa data-section="<%= key %>"<% if (it.leave) { %> target="_blank" rel="noopener" title="Opens in a new tab"<% } %><% if (!it.leave) { %> data-embed-url="<%= it.href %>" data-embed-label="<%= it.embed || it.label %>"<% } %>>
             <span class="nav-link-icon"><%- navIcon(it.icon) %></span>
             <span<%- it.wrap ? ' class="nav-link-wrap"' : '' %>><%= it.label %><% if (key === 'email-issues' && failedEmailCount > 0) { %> <span data-email-issues-count style="display:inline-block;background:#dc2626;color:#fff;font-size:0.7rem;font-weight:700;border-radius:20px;padding:0 6px;vertical-align:middle;line-height:1.6"><%= failedEmailCount %></span><% } %></span>
           </a>
