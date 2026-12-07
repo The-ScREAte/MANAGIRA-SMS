@@ -68,7 +68,14 @@ async function getBrowser() {
   }
 
   // puppeteer is an ES module: import() loads it on every Node version (require() needs Node 20.19+).
-  browserPromise = import("puppeteer").then((mod) => (mod.default || mod).launch({ headless: true, args: BROWSER_ARGS }));
+  // Chrome sometimes fails to start the first time (memory spike, a stale process still closing):
+  // wait a moment and try once more. The real reason is always logged.
+  const launchOnce = () => import("puppeteer").then((mod) => (mod.default || mod).launch({ headless: true, args: BROWSER_ARGS }));
+  browserPromise = launchOnce().catch(async (firstError) => {
+    console.error("[pdfService] Chrome did not start, retrying once:", firstError && firstError.message);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return launchOnce();
+  });
   try {
     const browser = await browserPromise;
     browser.on("disconnected", () => {
@@ -77,6 +84,7 @@ async function getBrowser() {
     return browser;
   } catch (error) {
     browserPromise = null;
+    console.error("[pdfService] Chrome could not be started:", error && error.message);
     throw error;
   }
 }

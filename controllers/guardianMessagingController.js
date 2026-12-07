@@ -420,6 +420,48 @@ async function getAllGuardianContacts(dbClient, organizationId) {
   }));
 }
 
+// Which of the chosen students already had this term's report card sent (a message that went out) or
+// posted. Read only; counts and a few names, so the Send dialog can ask before sending again.
+async function alreadySentFor(dbClient, orgId, body, recipients) {
+  const none = { count: 0, names: [], posted: 0 };
+  try {
+    if (safeString(body.context).toLowerCase() !== "report") return none;
+    const classId = Number(body.classId);
+    const termId = Number(body.termId);
+    const ids = [...new Set((recipients || []).map((r) => Number(r.studentId)).filter(Boolean))];
+    if (!ids.length || !classId || !termId) return none;
+    const keys = ids.map((id) => `${classId}:${termId}:${id}`);
+    // A message that went out through any route: this dialog, the Mail Room's report sends or the older
+    // email batch. Each part is read on its own so a missing table never hides the others.
+    const soft = (q, a) => dbClient.query(q, a).then((r) => r.rows).catch(() => []);
+    const [logged, audited, emailed, posted] = await Promise.all([
+      soft(`SELECT DISTINCT context_key FROM guardian_message_log
+            WHERE organization_id = $1 AND context = 'report' AND context_key = ANY($2::text[])`, [orgId, keys]),
+      soft(`SELECT DISTINCT student_id FROM delivery_audit_history
+            WHERE organization_id = $1 AND class_id = $2 AND term_id = $3 AND student_id = ANY($4::int[])
+              AND status = 'sent' AND event_name IN ('report_notify_sent','report_whatsapp_sent','report_sms_sent')`, [orgId, classId, termId, ids]),
+      soft(`SELECT DISTINCT student_id FROM email_history
+            WHERE organization_id = $1 AND class_id = $2 AND term_id = $3 AND student_id = ANY($4::int[]) AND status = 'sent'`, [orgId, classId, termId, ids]),
+      dbClient.query(
+        `SELECT COUNT(DISTINCT student_id)::int AS n FROM posted_report_cards
+         WHERE organization_id = $1 AND class_id = $2 AND term_id = $3 AND student_id = ANY($4::int[])`,
+        [orgId, classId, termId, ids]
+      ),
+    ]);
+    const nameOf = new Map((recipients || []).map((r) => [Number(r.studentId), safeString(r.studentName)]));
+    const sentSet = new Set([
+      ...logged.map((r) => Number(String(r.context_key).split(":")[2])),
+      ...audited.map((r) => Number(r.student_id)),
+      ...emailed.map((r) => Number(r.student_id)),
+    ].filter((id) => ids.includes(id)));
+    const sentIds = [...sentSet];
+    const names = sentIds.map((id) => nameOf.get(id) || `Student ${id}`);
+    return { count: sentIds.length, names: names.slice(0, 5), posted: posted.rows[0]?.n || 0 };
+  } catch (_) {
+    return none;
+  }
+}
+
 async function getGuardiansForSelectedStudents(dbClient, organizationId, studentIds, classId, termId) {
   const ids = (Array.isArray(studentIds) ? studentIds : []).map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0);
   if (!ids.length) return [];
@@ -1291,6 +1333,7 @@ module.exports = {
         schoolName: schoolName || "",
         posted: Boolean(posted),
         postedAt: postedAt || null,
+        alreadySent: await alreadySentFor(db, orgId, req.body || {}, recipients),
         ...(layout !== undefined ? { layout: layout || "Standard report card" } : {}),
         channels: {
           sms: channelStatus.sms,
@@ -1350,6 +1393,8 @@ module.exports = {
       // notify guardians without (re)posting, or post without notifying.
       // Default true for every other context, where posting never applied.
       const shouldPost = context === "report" ? req.body?.post !== false : true;
+      // The sender saw "already sent" and chose to send again: earlier sends no longer hold a contact back.
+      const resend = context === "report" && req.body?.resend === true;
 
       // generatePdf: true here is the "post" step — for a report, this is
       // where any not-yet-posted student's PDF actually gets generated.
@@ -1357,7 +1402,7 @@ module.exports = {
         db,
         req,
         req.body || {},
-        { generatePdf: context === "report" ? shouldPost : true }
+        { generatePdf: context === "report" ? (shouldPost || channels.length > 0) : true }
       );
       const { schoolName, posted, pdfFailedStudentIds, studentMetaById, pdfFailureReasons } = resolved;
       let recipients = resolved.recipients;
@@ -1365,7 +1410,7 @@ module.exports = {
       // One student's card failing never stops the rest: that student is left out and named in the answer.
       let leftOutNote = "";
       const failedPdfIds = new Set((pdfFailedStudentIds || []).map(Number));
-      if (context === "report" && shouldPost && failedPdfIds.size) {
+      if (context === "report" && (shouldPost || channels.length > 0) && failedPdfIds.size) {
         const requested = new Set((Array.isArray(req.body?.studentIds) ? req.body.studentIds : String(req.body?.studentIds || "").split(",")).map(Number).filter(Boolean));
         const names = [...failedPdfIds].map((id) => (studentMetaById[String(id)] || {}).studentName || `Student ${id}`);
         // A few names, then a count: a whole class listed by name filled the screen.
@@ -1476,7 +1521,7 @@ module.exports = {
         // filtered here. This is what stops an accidental double-send when someone just hits "Send Report"
         // again: the person is told exactly which contact already received it, and when.
         let skippedAlreadySent = 0;
-        if (context === "report" && !usingOverride && classId && termId) {
+        if (context === "report" && !usingOverride && !resend && classId && termId) {
           const contextKeys = channelRecipients.map((r) => `${classId}:${termId}:${r.studentId}`);
           // eslint-disable-next-line no-await-in-loop
           const sentMap = await getSentRecipientMap(db, { organizationId: orgId, context: "report", contextKeys, channel });
