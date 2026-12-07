@@ -69,6 +69,16 @@
       var index = Number(cell.getAttribute('data-gb-col'));
       cell.classList.toggle('gb-off', only !== null ? index !== only : index < hideBefore);
     });
+    // Every assessment that feeds the totals says so when its column is hidden by the Show filter.
+    var note = document.getElementById('gb-hidden-note');
+    if (note) {
+      var hidden = only !== null ? columnCount - 1 : hideBefore;
+      var text = note.querySelector('.gb-hidden-note__text');
+      if (hidden > 0 && text) {
+        text.textContent = hidden + (hidden === 1 ? ' assessment is' : ' assessments are') + ' hidden by your Show filter. ' + (hidden === 1 ? 'It still counts' : 'They still count') + ' in every total.';
+      }
+      note.hidden = !(hidden > 0);
+    }
     syncFilter();
   }
   function syncFilter() {
@@ -111,6 +121,8 @@
     requestAnimationFrame(showNewest);
   }
   buildShow();
+  var showAllBtn = document.getElementById('gb-hidden-showall');
+  if (showAllBtn) showAllBtn.addEventListener('click', function () { chooseShow('all'); });
   if (filterBtn && filterMenu) {
     filterBtn.addEventListener('click', function (event) {
       event.stopPropagation();

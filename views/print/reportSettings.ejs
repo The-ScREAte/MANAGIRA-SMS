@@ -1977,6 +1977,9 @@
     }
 
     /* Report Settings › Advanced: the Custom editor sections a class prints (feature report_remarks_forms) */
+    .rs-gpa-pointer { margin: -2px 8px 4px 34px; color: var(--muted); font-size: 0.78rem; }
+    .rs-gpa-pointer[hidden] { display: none; }
+    .rs-cat-none { display: block; margin: 2px 0 0 26px; color: var(--muted); font-size: 0.76rem; font-weight: 400; }
     .ds-adv-cfgroup { display: flex; flex-direction: column; gap: 2px; }
     .ds-adv-cfgroup .ds-adv-sub-lbl small { margin-left: 4px; color: var(--muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
     .ds-adv-cflist { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px 24px; }
@@ -2384,6 +2387,21 @@
     #classList .class-button:hover { background: #f8fafc; }
     #classList .class-button.active, #classList .class-button[aria-current="true"] { border-color: var(--primary); background: rgba(15,90,102,0.07); }
     .rs-cls-status { flex: none; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: 11px; font-weight: 600; }
+    .rs-cls-status { white-space: normal; text-align: right; }
+    .rs-cls-status.is-partial { background: #fef3c7; color: #92400e; }
+    .rs-promo-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; padding: 10px 14px; border: 1px solid #fde68a; border-radius: 12px; background: #fffbeb; color: #78350f; font-size: 0.88rem; }
+    .rs-promo-note[hidden] { display: none; }
+    .rs-promo-note__btn { width: auto !important; flex: none; margin: 0; padding: 4px 12px; border: 1px solid #d97706; border-radius: 8px; background: #fff; color: #92400e; font: inherit; font-weight: 600; cursor: pointer; }
+    .rs-promo-copy { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .rs-promo-copy > summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: 0.88rem; }
+    .rs-promo-copy__body { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
+    .rs-promo-copy__from { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.88rem; }
+    .rs-promo-copy__from select { max-width: 260px; }
+    .rs-promo-copy__all { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 600; }
+    .rs-promo-copy__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 14px; max-height: 220px; overflow-y: auto; padding: 4px 2px; }
+    .rs-promo-copy__list label { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; padding: 3px 0; }
+    .rs-promo-copy__help { margin: 0; color: var(--muted); font-size: 0.8rem; }
+    .rs-promo-copy__foot { display: flex; align-items: center; gap: 12px; }
     .rs-cls-status.is-set { background: rgba(22,101,52,0.1); color: #166534; }
     .rs-psec { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
     .rs-psec__title { margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
@@ -2763,15 +2781,24 @@
         <div class="class-list" id="classList">
           <div class="rs-classlist-head">Classes</div>
           <% if ((enrolledClasses || []).length > 8) { %><input type="search" class="rs-class-search" id="rsClassSearch" placeholder="Find a class" aria-label="Find a class" autocomplete="off"><% } %>
-          <% enrolledClasses.forEach((cls, idx) => { const hasSetting = groupedStatusSettings.some(s => s.classes && s.classes.includes(cls.class_id) && (s.promoted_class || s.repeated_class || (s.cut_off_point !== null && s.cut_off_point !== undefined) || s.school_reopen_date)); %>
-            <button type="button" class="class-button" data-class-id="<%= cls.class_id %>"<% if (idx === 0) { %> aria-current="true"<% } %>>
+          <% const _copyOn = locals.promotionCopyOn === true; %>
+          <% enrolledClasses.forEach((cls, idx) => {
+            const _row = groupedStatusSettings.find(s => s.classes && s.classes.includes(cls.class_id));
+            const hasSetting = !!(_row && (_row.promoted_class || _row.repeated_class || (_row.cut_off_point !== null && _row.cut_off_point !== undefined) || _row.school_reopen_date));
+            const needsNext = _copyOn && hasSetting && !(_row.promoted_class);
+            const _word = !_copyOn ? (hasSetting ? 'Set' : 'Not set') : (!hasSetting ? 'No rule yet' : needsNext ? 'Choose the next class' : 'Set');
+            const _tip = !_copyOn ? (hasSetting ? 'Promotion is set for this class' : 'Promotion isn\'t set for this class yet') : (!hasSetting ? 'No promotion rule yet for this class' : needsNext ? 'This class has a rule but no class to move up to yet' : 'Promotion is set for this class'); %>
+            <button type="button" class="class-button" data-class-id="<%= cls.class_id %>"<% if (currentClass ? String(currentClass.class_id) === String(cls.class_id) : idx === 0) { %> aria-current="true"<% } %>>
               <span><%= cls.class_name %></span>
-              <span class="rs-cls-status<%= hasSetting ? ' is-set' : '' %>" title="<%= hasSetting ? 'Promotion is set for this class' : 'Promotion isn\'t set for this class yet' %>"><%= hasSetting ? 'Set' : 'Not set' %></span>
+              <span class="rs-cls-status<%= hasSetting ? ' is-set' : '' %><%= needsNext ? ' is-partial' : '' %>" title="<%= _tip %>"><%= _word %></span>
             </button>
           <% }); %>
         </div>
 
         <div class="class-panel">
+          <% if (_copyOn) { %>
+          <div class="rs-promo-note" id="rsPromoNote" role="status" hidden><span id="rsPromoNoteText"></span><button type="button" class="rs-promo-note__btn" id="rsPromoSetUp">Set up promotion</button></div>
+          <% } %>
           <section class="rs-fold" data-fold="promotion">
             <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">Promotion</span><span class="rs-fold__sum" data-fold-sum="promotion"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
             <div class="rs-fold__body" hidden>
@@ -2932,6 +2959,18 @@
               <div id="currentSettingsDisplay" class="status-overview-grid"></div>
             </div>
           </div>
+          <% if (_copyOn) { %>
+          <details class="rs-promo-copy" id="rsPromoCopy">
+            <summary>Copy promotion rules to classes that have none</summary>
+            <div class="rs-promo-copy__body">
+              <label class="rs-promo-copy__from">Copy the cut-off from <select id="rsPromoCopyFrom"></select></label>
+              <label class="rs-promo-copy__all"><input type="checkbox" id="rsPromoCopyAll"> <span id="rsPromoCopyAllText">Select all</span></label>
+              <div class="rs-promo-copy__list" id="rsPromoCopyList"></div>
+              <p class="rs-promo-copy__help">Only the cut-off and how it is measured (percentage or overall score) are copied. Each class moves up to a different class, so the promoted and repeated class stay empty for you to choose. Classes that already have a rule are never changed.</p>
+              <div class="rs-promo-copy__foot"><button type="button" class="btn" id="rsPromoCopyGo" disabled>Copy</button><span id="rsPromoCopyMsg" role="status"></span></div>
+            </div>
+          </details>
+          <% } %>
             </div>
           </section>
 
@@ -5293,6 +5332,7 @@
     function loadClassSettings(classId){
       closeGradeNumericConfigModal();
       classIdField.value = classId;
+      try { if (classId) sessionStorage.setItem('mg-report-class', String(classId)); } catch (_) { /* optional */ }
       if (selectedStatusClasses) {
         selectedStatusClasses.value = String(classId || '');
       }
@@ -5303,6 +5343,7 @@
       applyGradePresentationStateToControls(gradeState);
 
       focusStatusRow(classId);
+      if (window.rsPromoNoteUpdate) window.rsPromoNoteUpdate(classId);
       classButtons.forEach((btn) => {
         const chosen = btn.dataset.classId === String(classId);
         btn.classList.toggle('active', chosen);
@@ -6861,7 +6902,28 @@
     // a class-specific rendering issue happens for some users.
     if (classButtons.length) {
       try {
-        loadClassSettings(classIdField.value || classButtons[0].dataset.classId);
+        // Opens on the class the person was last working on in this tab (Terminal reports and this page remember it)
+        // when the address says remember=1 (the menu's own link); a link naming a class opens that class.
+        let startClass = classIdField.value || classButtons[0].dataset.classId;
+        try {
+          const wanted = new URLSearchParams(location.search).get('remember') === '1' ? sessionStorage.getItem('mg-report-class') : null;
+          if (wanted && Array.from(classButtons).some((btn) => btn.dataset.classId === wanted)) startClass = wanted;
+          if (new URLSearchParams(location.search).has('remember')) {
+            const clean = new URL(location.href); clean.searchParams.delete('remember');
+            history.replaceState(history.state, '', clean.pathname + clean.search + clean.hash);
+          }
+        } catch (_) { /* no remembered class: the page's own */ }
+        loadClassSettings(startClass);
+        // Terminal reports (another panel of this tab) tells this page which class the person moved to; it follows
+        // unless something here is half edited.
+        window.addEventListener('storage', (event) => {
+          if (event.key !== 'mg-report-class' || !event.newValue || event.newValue === String(classIdField.value)) return;
+          if (!Array.from(classButtons).some((btn) => btn.dataset.classId === event.newValue)) return;
+          try { if (getDirtyStatusRows().length) return; } catch (_) { /* nothing to protect */ }
+          loadClassSettings(event.newValue);
+        });
+        const startButton = Array.from(classButtons).find((btn) => btn.dataset.classId === String(startClass));
+        if (startButton && startButton.scrollIntoView) startButton.scrollIntoView({ block: 'nearest' });
       } catch (err) {
         console.error('Report settings initialization failed:', err);
       }
@@ -7745,6 +7807,7 @@
           <label class="ds-adv-lbl" data-onclick="print-reportSettings.10">
             <input type="checkbox" class="ds-adv-master" data-cat="${cat}" style="accent-color:var(--primary);cursor:pointer;" ${masterOn ? 'checked' : ''}>
             <span>${dsEsc(label)}</span>
+            <small class="rs-cat-none">No assessments in this category this term, so it is left off report cards.</small>
           </label>
         </div></div>`;
       }
@@ -8120,18 +8183,26 @@
           </div>
         </div>`;
       const gpaHtml = gpaWeightsHtml(classId);
+      // Remarks: one row that ticks them all, and each remark under it (the same switches as before).
+      const remarkKeys = ['teacherRemarks', 'conductRemarks', 'attitudeRemarks', 'interestRemarks'];
+      const remarkRowsHtml = remarkKeys.map((key) => secRow(key)).join('') + customRows;
+      const remarksHtml = remarkRowsHtml.trim() ? `<div class="ds-adv-cfgroup ds-adv-remarkgroup">
+          <label class="ds-adv-flat-lbl rs-opt"><input type="checkbox" class="ds-adv-remarks-all"> <span class="rs-opt__text"><b>Remarks</b><small>Select all, or only the remarks that should print.</small></span></label>
+          <div class="ds-adv-cflist">${remarkRowsHtml}</div>
+        </div>` : '';
+      // One list for everything that prints besides the scores table (no second "also on the report card").
+      const onCardHtml = activatePromotionRow + secRow('promotion')
+        + secRow('attendance') + secRow('lunch') + attendanceManualRow
+        + remarksHtml
+        + secRow('gradeKey') + secRow('choiceResults') + secRow('gpa') + (gpaHtml ? '<p class="rs-gpa-pointer" data-gpa-pointer>GPA is off. Turn it on to set the Honors and AP / IB weights and each subject\'s credits.</p>' : '') + secRow('customSections') + cfSectionsHtml
+        + teachersHtml;
       panel.innerHTML = `
         <div class="rs-groups">
           <div class="rs-col">
-            ${group('Scores', 'The columns of the scores table.', scoresHtml)}
-            ${group('Assessment weights', '', uniformScalingHtml)}
+            ${group('Scores', 'The columns of the scores table.', scoresHtml + uniformScalingHtml)}
           </div>
           <div class="rs-col">
-            ${group('Promotion', '', activatePromotionRow + secRow('promotion'))}
-            ${group('Attendance &amp; lunch', '', secRow('attendance') + secRow('lunch') + attendanceManualRow)}
-            ${group('Remarks', 'Which remarks print.', secRow('teacherRemarks') + secRow('conductRemarks') + secRow('attitudeRemarks') + secRow('interestRemarks') + customRows)}
-            ${group('Teachers', '', teachersHtml)}
-            ${group('Also on the report card', '', secRow('gradeKey') + secRow('choiceResults') + secRow('gpa') + secRow('customSections') + cfSectionsHtml)}
+            ${group('On the report card', '', onCardHtml)}
           </div>
         </div>
         ${String(paygiraHtml).trim() ? `
@@ -8148,7 +8219,16 @@
       const gpaRoot = document.getElementById('gpaFoldPanel');
       const gpaFold = document.getElementById('gpaFold');
       if (gpaRoot) gpaRoot.innerHTML = gpaHtml || '';
-      if (gpaFold) gpaFold.hidden = !gpaHtml;
+      // GPA weights & credits only matter while GPA prints: hidden while it is off (what was saved stays), with a one-line pointer.
+      const gpaTick = panel.querySelector('.ds-adv-sec[data-key="gpa"]');
+      const gpaPointer = panel.querySelector('[data-gpa-pointer]');
+      const syncGpaFold = () => {
+        const on = !!(gpaTick && gpaTick.checked);
+        if (gpaFold) gpaFold.hidden = !gpaHtml || !on;
+        if (gpaPointer) gpaPointer.hidden = on || !gpaHtml;
+      };
+      gpaTick?.addEventListener('change', syncGpaFold);
+      syncGpaFold();
       window.rsFoldSummaries && window.rsFoldSummaries();
 
       // GPA weights save on their own (the school's bonuses, this class's subject levels).
@@ -8186,6 +8266,19 @@
       cfAll?.addEventListener('change', () => { cfTicks.forEach((cb) => { cb.checked = cfAll.checked; }); cfAll.indeterminate = false; });
       cfTicks.forEach((cb) => cb.addEventListener('change', syncCfAll));
       syncCfAll();
+
+      // Remarks: the first row ticks every remark that can be ticked, and shows ticked when all are.
+      const rmAll = panel.querySelector('.ds-adv-remarks-all');
+      const rmTicks = Array.from(panel.querySelectorAll('.ds-adv-remarkgroup .ds-adv-cflist input[type="checkbox"]:not(:disabled)'));
+      const syncRmAll = () => {
+        if (!rmAll) return;
+        const on = rmTicks.filter((cb) => cb.checked).length;
+        rmAll.checked = rmTicks.length > 0 && on === rmTicks.length;
+        rmAll.indeterminate = on > 0 && on < rmTicks.length;
+      };
+      rmAll?.addEventListener('change', () => { rmTicks.forEach((cb) => { cb.checked = rmAll.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); }); rmAll.indeterminate = false; });
+      rmTicks.forEach((cb) => cb.addEventListener('change', syncRmAll));
+      syncRmAll();
 
       // Wire master toggles
       panel.querySelectorAll('.ds-adv-master').forEach(masterCb => {
@@ -9597,6 +9690,103 @@
 
   </script>
   <% } %>
+<% if (locals.promotionCopyOn === true && !locals.setupRequired) { %>
+<script nonce="<%= locals.cspNonce || '' %>">
+// Promotion rules (feature promotion_rules_copy): which classes have no rule, a way into setting one up, and copying a
+// cut-off to classes that have none. What a class has is what the server drew; nothing is saved without a press.
+(function () {
+  var rules = <%- JSON.stringify((enrolledClasses || []).map(function (c) {
+    var row = (groupedStatusSettings || []).find(function (s) { return s.classes && s.classes.includes(c.class_id); }) || null;
+    var has = !!(row && (row.promoted_class || row.repeated_class || (row.cut_off_point !== null && row.cut_off_point !== undefined) || row.school_reopen_date));
+    return { id: String(c.class_id), name: c.class_name, has: has, cutOff: !!(row && row.cut_off_point !== null && row.cut_off_point !== undefined), next: !!(row && row.promoted_class) };
+  })) %>;
+  var termId = <%- JSON.stringify(String(termId || '')) %>;
+  var byId = {}; rules.forEach(function (r) { byId[r.id] = r; });
+  var note = document.getElementById('rsPromoNote');
+  var noteText = document.getElementById('rsPromoNoteText');
+  var setUp = document.getElementById('rsPromoSetUp');
+
+  window.rsPromoNoteUpdate = function (classId) {
+    var r = byId[String(classId)];
+    if (!note || !r) return;
+    if (!r.has) { noteText.textContent = 'No promotion rule yet for ' + r.name + '.'; setUp.textContent = 'Set up promotion'; note.hidden = false; }
+    else if (!r.next) { noteText.textContent = r.name + ' has a rule but no class to move up to yet.'; setUp.textContent = 'Choose the next class'; note.hidden = false; }
+    else note.hidden = true;
+  };
+  setUp && setUp.addEventListener('click', function () {
+    var head = document.querySelector('.rs-fold[data-fold="promotion"] > .rs-fold__head');
+    if (head && head.getAttribute('aria-expanded') !== 'true') head.click();
+    var overview = document.getElementById('settingsOverviewContainer');
+    var edit = document.getElementById('bulkStatusSettingsBtn');
+    if (overview && overview.style.display !== 'none' && edit) edit.click();
+    setTimeout(function () {
+      var row = document.querySelector('.status-row-item.is-active');
+      var field = row && row.querySelector('select[name="statusRowPromotedClass[]"]');
+      if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (field) field.focus({ preventScroll: true });
+    }, 60);
+  });
+
+  // Copy a cut-off to classes that have none.
+  var from = document.getElementById('rsPromoCopyFrom');
+  var list = document.getElementById('rsPromoCopyList');
+  var all = document.getElementById('rsPromoCopyAll');
+  var allText = document.getElementById('rsPromoCopyAllText');
+  var go = document.getElementById('rsPromoCopyGo');
+  var msg = document.getElementById('rsPromoCopyMsg');
+  var targets = rules.filter(function (r) { return !r.has; });
+  var sources = rules.filter(function (r) { return r.cutOff; });
+  function el(tag, text) { var n = document.createElement(tag); if (text !== undefined) n.textContent = text; return n; }
+  function boxes() { return Array.prototype.slice.call(list.querySelectorAll('input[type=checkbox]')); }
+  function refresh() {
+    var n = boxes().filter(function (b) { return b.checked; }).length;
+    go.disabled = !n || !from.value;
+    go.textContent = n ? 'Copy to ' + n + (n === 1 ? ' class' : ' classes') : 'Copy';
+    all.checked = n > 0 && n === boxes().length;
+  }
+  if (from && list) {
+    if (!sources.length) {
+      from.parentNode.textContent = 'No class has a cut-off yet. Set one up first, then copy it here.';
+      all.parentNode.hidden = true;
+    } else if (!targets.length) {
+      from.parentNode.textContent = 'Every class already has a promotion rule.';
+      all.parentNode.hidden = true;
+    } else {
+      sources.forEach(function (r) { var o = el('option', r.name); o.value = r.id; from.appendChild(o); });
+      var active = document.getElementById('statusClassId');
+      if (active && byId[active.value] && byId[active.value].cutOff) from.value = active.value;
+      allText.textContent = 'Select all ' + targets.length + ' classes with no rule';
+      targets.forEach(function (r) {
+        var label = el('label'); var box = el('input'); box.type = 'checkbox'; box.value = r.id;
+        label.appendChild(box); label.appendChild(el('span', r.name)); list.appendChild(label);
+      });
+      list.addEventListener('change', refresh);
+      from.addEventListener('change', refresh);
+      all.addEventListener('change', function () { boxes().forEach(function (b) { b.checked = all.checked; }); refresh(); });
+      go.addEventListener('click', async function () {
+        var ids = boxes().filter(function (b) { return b.checked; }).map(function (b) { return Number(b.value); });
+        go.disabled = true; msg.style.color = ''; msg.textContent = 'Copying…';
+        try {
+          var response = await fetch('/print/copyPromotionRules', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ termId: termId, sourceClassId: Number(from.value), classIds: ids }) });
+          var result = await response.json().catch(function () { return {}; });
+          if (!response.ok || !result.success) throw new Error(result.message || 'Not copied.');
+          msg.textContent = result.message;
+          // The page draws what is saved: come back to the class that was open, with the Promotion part open.
+          var next = new URL(location.href); var current = document.getElementById('statusClassId');
+          if (current && current.value) next.searchParams.set('classId', current.value);
+          next.searchParams.delete('remember');
+          setTimeout(function () { location.href = next.pathname + next.search; }, 1400);
+        } catch (error) { msg.style.color = '#b91c1c'; msg.textContent = error.message || 'Not copied.'; refresh(); }
+      });
+      refresh();
+    }
+  }
+  var start = document.getElementById('statusClassId');
+  if (start && start.value) window.rsPromoNoteUpdate(start.value);
+})();
+</script>
+<% } %>
 <script nonce="<%= locals.cspNonce || '' %>">
 // 80 classes x 2 pickers x 80 options was most of this page. Each picker holds only its chosen class until it's
 // opened; the shared list below fills the rest then.

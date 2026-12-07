@@ -49,6 +49,11 @@ test("the gradebook, the report card and the merit sheet give the same number fo
   assert.equal(reportCard.total, gradebook.total);
   assert.equal(reportCard.percentage, gradebook.percentage);
   assert.equal(Math.round(gradebook.percentage * 100) / 100, 63.33);
+  // The subject's score is the one weighted formula (utils/subjectScore.js), which every page now reads.
+  const weighted = require("../utils/subjectScore").compute({
+    assessments: sample.map((i) => ({ assessment_id: i.id, max_score: i.max, weight: i.weight })),
+    scoreFor: (assessment) => sample.find((i) => i.id === assessment.assessment_id).score,
+  });
 
   // The merit sheet, run on the same data (the blank is not a row in assessment_results).
   const db = {
@@ -71,9 +76,9 @@ test("the gradebook, the report card and the merit sheet give the same number fo
   };
   const merit = await buildMeritSheetData(db, { organizationId: 1, classId: 2, termId: 3, subjectIds: [7], assessmentIds: [1, 2, 3] });
   const row = merit.meritSheet[0];
-  assert.equal(row.percentage, "63.33%");
-  assert.equal(row.totalScore, "38.00");
-  assert.equal(row.averageScore, "38.00");
+  assert.equal(row.percentage, `${weighted.percent.toFixed(2)}%`);
+  assert.equal(row.totalScore, weighted.score.toFixed(2));
+  assert.equal(row.averageScore, weighted.score.toFixed(2));
   assert.equal(row.scores[0].assessments[2].score, "-");
   assert.equal(row.scores[0].entered, 2);
 });
@@ -93,16 +98,18 @@ test("weighted subjects: a blank drops from the numerator and the weights", () =
   const zero = forAll({ 1: 8, 2: 30, 3: 0 });
   assert.ok(Math.abs(zero.totalScore - (0.8 * 20 + 0.6 * 30)) < 1e-9);
   // Nothing entered: nothing counted.
-  assert.deepEqual(forAll({}), { totalScore: 0, maxScore: 0, categoryScores: {} });
+  const nothing = forAll({});
+  assert.deepEqual([nothing.totalScore, nothing.maxScore, nothing.categoryScores], [0, 0, {}]);
 });
 
 test("the report card, the gradebook and the report builder all count entered scores only", () => {
   const print = read("controllers", "printController.js");
   assert.doesNotMatch(print, /COALESCE\(ar\.score, 0\)/);
-  assert.match(print, /termTotals\.subjectTotals\(getScoredItems/);
+  // The score itself is the one formula (utils/subjectScore.js), which leaves a blank out.
+  assert.match(print, /subjectScore\.compute\(/);
   const common = read("controllers", "commonController.js");
-  assert.equal((common.match(/termTotals\.subjectTotals\(/g) || []).length, 2);
-  assert.match(read("utils", "meritSheetData.js"), /termTotals\.subjectTotals/);
+  assert.match(common, /subjectScore\.compute\(/);
+  assert.match(read("utils", "meritSheetData.js"), /subjectScore"\)\.compute/);
   const builder = read("utils", "reportBuilder.js");
   assert.match(builder, /ar\.score IS NOT NULL/);
   assert.doesNotMatch(builder, /SUM\(a3\.max_score\)/);

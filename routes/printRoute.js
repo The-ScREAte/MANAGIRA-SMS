@@ -33,6 +33,7 @@ module.exports = (db) => {
     router.get('/printStudentReport', checkFeatureAccess, isAuthenticated, canOpenReportCards, printController.printStudentReport); // Fetch student report
     router.get('/reportSettings', checkFeatureAccess, isAuthenticated, canManageReports, printController.reportSettingsPage); // Render report settings page
     router.post('/savePromotionSettings', isAuthenticated, canManageReports, printController.savePromotionSettings); // Save promotion settings
+    router.post('/copyPromotionRules', isAuthenticated, canManageReports, express.json(), printController.copyPromotionRules); // Copy a class's cut-off to classes with no rule
     router.post('/saveReportTemplates', isAuthenticated, canManageReports, express.json(), printController.saveReportTemplates);
     // Transcript designs (utils/transcriptDesign.js): the school's choice, and a preview of each
     // with a made-up student (no real record is opened here).

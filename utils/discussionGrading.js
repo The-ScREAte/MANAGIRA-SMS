@@ -650,8 +650,9 @@ async function approveAll(db, req, discussionId) {
 }
 
 // ── The Review list ───────────────────────────────────────────────────────────────────────────
-// Graded discussions of a class and term that still have students to grade (X of Y graded), for the teacher's scope.
-async function reviewList(db, req, classId, termId, { all = false } = {}) {
+// Graded discussions of a class and term that still have students to grade (X of Y graded), for the teacher's scope
+// (and, with subjectId, of that subject only).
+async function reviewList(db, req, classId, termId, { all = false, subjectId = null } = {}) {
   const orgId = Number(req.session && req.session.organizationId);
   if (!orgId || !featureOn(orgId) || !(await ready(db)) || !(await mayGrade(db, req))) return [];
   const classScope = require("./classScope");
@@ -675,6 +676,7 @@ async function reviewList(db, req, classId, termId, { all = false } = {}) {
   const out = [];
   for (const row of rows) {
     if (scope && !(await classScope.withinScope(db, orgId, scope, { classId: Number(row.class_id), subjectId: Number(row.subject_id) }))) continue;
+    if (subjectId && Number(row.subject_id) !== Number(subjectId)) continue; // Review opened from one subject's gradebook lists that subject only.
     if (!all && row.graded >= row.total) continue;
     out.push({ discussionId: Number(row.discussion_id), assessmentId: Number(row.assessment_id), name: row.assessment_title, discussion: row.discussion_title, subject: row.subject_name || "", subjectId: Number(row.subject_id), outOf: Number(row.max_score), graded: row.graded, total: row.total, status: row.status });
   }

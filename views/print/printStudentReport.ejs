@@ -2920,6 +2920,8 @@
                             </tbody>
                         </table>
                     </div>
+                    <% if (student.gradingNote) { %><p class="rc-basis" style="margin:4px 2px 0;font-size:11px;color:#64748b;"><%= student.gradingNote %></p><% } %>
+                    <% if (student.frozen && student.frozen.changed && !locals.isPrintRender) { %><p class="rc-frozen no-print" style="margin:6px 2px 0;padding:6px 10px;border-radius:8px;background:#fef9c3;color:#713f12;font-size:12px;">Posted <%= student.frozen.postedOn %>. These numbers are as posted. Scores have changed since; post again to update them, or <a href="?<%= student.frozen.liveQuery %>">see the live numbers</a>.</p><% } %>
 
                     <% const _choiceRows = Array.isArray(student.choiceRows) ? student.choiceRows : (student.choiceResults || []); %>
                     <% if (displaySettings.sections.choiceResults !== false && _choiceRows.length) { %>
@@ -3421,6 +3423,8 @@
         const billingStudentOptions = <%- JSON.stringify(reportStudentOptions || []) %>;
         const billingClassOptions = <%- JSON.stringify(reportClassOptions || []) %>;
         const currentBillingClassId = <%- JSON.stringify(Number(classId)) %>;
+        // Report Settings opens on this class next (public pages never read it: it lives in this tab only).
+        try { sessionStorage.setItem('mg-report-class', String(currentBillingClassId)); } catch (_) { /* optional */ }
         let activeBillingEditStudentId = null;
         let billingDraftDirty = false;
 

@@ -11,11 +11,21 @@ const cleanName = (value) => String(value || "").trim().replace(/\s+/g, " ");
 // Only the categories the form offers: anything else would be missing from the report card's columns.
 const normalizeCategory = (category) => (CATEGORIES.includes(category) ? category : "Class Assessment");
 
+// What a new assessment counts for until the teacher types their own: the weights schools use for a continuous
+// assessment (15) and an exam (40); anything else starts at 1. Only a new assessment takes it: an existing one
+// keeps what it has. The create form shows the same numbers (CATEGORY_WEIGHTS is sent to it).
+const CATEGORY_WEIGHTS = Object.freeze({ "Class Assessment": 15, "Exams Assessment": 40, Other: 1 });
+const defaultWeight = (category) => CATEGORY_WEIGHTS[normalizeCategory(category)];
+// A weight is relative (15 against 40); nothing a school uses is near this, and a number past it only breaks totals.
+const MAX_WEIGHT = 1000;
+const weightMissing = (value) => value === undefined || value === null || (typeof value === "string" && value.trim() === "");
+
 // The sentence for a weight or a "Marked out of" that can't be used, or null.
 function scoreProblem({ weight, outOf }, name) {
   const w = Number(weight);
   const o = Number(outOf);
   if (!Number.isFinite(w) || w <= 0) return `"${name}": enter a weight above 0.`;
+  if (w > MAX_WEIGHT) return `"${name}": the weight can be at most ${MAX_WEIGHT}.`;
   if (!Number.isFinite(o) || o <= 0) return `"${name}": enter the score it is out of.`;
   return null;
 }
@@ -112,4 +122,4 @@ function takenProblem(title, rows) {
   return { where, message: `${name} is already used in ${shown} this term. Choose another name, for example ${nextFreeName(name, rows)}.`, next: nextFreeName(name, rows) };
 }
 
-module.exports = { titlesInUse, nextFreeName, takenProblem, CATEGORIES, cleanName, normalizeCategory, scoreProblem, schoolProblem, uniqueName, insertAssessment, nextGroupId };
+module.exports = { MAX_WEIGHT, CATEGORY_WEIGHTS, defaultWeight, weightMissing, titlesInUse, nextFreeName, takenProblem, CATEGORIES, cleanName, normalizeCategory, scoreProblem, schoolProblem, uniqueName, insertAssessment, nextGroupId };

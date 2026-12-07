@@ -336,7 +336,7 @@ function pdfOptions(scale) {
   };
 }
 
-function buildReportPath({ classId, termId, studentIds }) {
+function buildReportPath({ classId, termId, studentIds, freeze }) {
   const params = new URLSearchParams({
     classId: String(classId),
     termId: String(termId),
@@ -345,6 +345,8 @@ function buildReportPath({ classId, termId, studentIds }) {
   if (Array.isArray(studentIds) && studentIds.length) {
     params.set("studentIds", studentIds.join(","));
   }
+  // The post route's one-time capture token (utils/reportSnapshots.js).
+  if (freeze) params.set("freeze", String(freeze));
   return `/print/printStudentReport?${params.toString()}`;
 }
 
@@ -369,9 +371,9 @@ async function loadReportCards(page, options) {
 }
 
 // One PDF containing every selected student's report card, one per page.
-async function renderReportCardsPdf({ baseUrl, sessionCookie, classId, termId, studentIds }) {
+async function renderReportCardsPdf({ baseUrl, sessionCookie, classId, termId, studentIds, freeze }) {
   return withPage(async (page) => {
-    const reports = await loadReportCards(page, { baseUrl, sessionCookie, classId, termId, studentIds });
+    const reports = await loadReportCards(page, { baseUrl, sessionCookie, classId, termId, studentIds, freeze });
     const scale = reportScaleFor(reports.map((report) => report.height));
     const pdf = await page.pdf(pdfOptions(scale));
     return { buffer: Buffer.from(pdf), reportCount: reports.length };
@@ -383,11 +385,11 @@ async function renderReportCardsPdf({ baseUrl, sessionCookie, classId, termId, s
 // onReport(studentId, buffer) is awaited for each student in turn; a failure
 // for one student is reported through onError and does not stop the rest.
 async function renderReportCardsPerStudent(
-  { baseUrl, sessionCookie, classId, termId, studentIds },
+  { baseUrl, sessionCookie, classId, termId, studentIds, freeze },
   { onReport, onError }
 ) {
   return withPage(async (page) => {
-    const reports = await loadReportCards(page, { baseUrl, sessionCookie, classId, termId, studentIds });
+    const reports = await loadReportCards(page, { baseUrl, sessionCookie, classId, termId, studentIds, freeze });
     const renderedIds = new Set();
 
     for (const report of reports) {

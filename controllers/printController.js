@@ -36,6 +36,8 @@ const { normalizeWhatsappPhoneNumber } = require("../utils/phoneNumber");
 const { ensureStudentContactMethodsSchema } = require("../utils/studentContactMethods");
 const { ensureObsoleteSchema, usesOf, inUseMessage, obsoleteSignaturePaths, setSignatureObsolete, signatureStillUsed, wantsJson } = require("../utils/obsolete");
 const { REPORT_SIGNATURE_TERM_ID, ensurePersistentReportSignatures } = require("../utils/reportSignature");
+const subjectScore = require("../utils/subjectScore");
+const reportSnapshots = require("../utils/reportSnapshots");
 const { UNIFORM_SUBJECT_SCALING_TERM_ID, normalizeUniformSubjectScaling, calculateUniformSubjectScores } = require("../utils/uniformSubjectScaling");
 const termTotals = require("../utils/termTotals");
 const reportClassTeachers = require("../utils/reportClassTeachers");
@@ -1927,6 +1929,9 @@ const printController = (db) => ({
       const enabledClassIds = buildEnabledSet(displaySettings.columns.classScore, colVis.classScore_items || {}, CLASS_CATS);
       const enabledExamsIds = buildEnabledSet(displaySettings.columns.examsScore, colVis.examsScore_items || {}, EXAMS_CATS);
       const enabledOtherIds = buildEnabledSet(displaySettings.columns.otherScore, colVis.otherScore_items || {}, OTHER_CATS);
+      // Other score is a column only for a class and term with an assessment in that category: otherwise every
+      // card would print "-" under it. Decided here, at render, never saved (the school's tick stays as it is).
+      if (!allAssessments.some((assessment) => OTHER_CATS.includes(assessment.category))) displaySettings.columns.otherScore = false;
 
       // This student's scores for a subject's enabled assessments, each with the maximum it is out of.
       // A score that was never entered is null: it leaves the total and the maximum alike, the way the
@@ -2187,51 +2192,38 @@ const printController = (db) => ({
 
         student.subjects = allSubjects.map((subject) => {
           const enabledAllIds = new Set([...enabledClassIds, ...enabledExamsIds, ...enabledOtherIds]);
-          const classTotals = termTotals.subjectTotals(getScoredItems(student.student_id, subject.subject_id, enabledClassIds));
-          const examsTotals = termTotals.subjectTotals(getScoredItems(student.student_id, subject.subject_id, enabledExamsIds));
-          const otherTotals = termTotals.subjectTotals(getScoredItems(student.student_id, subject.subject_id, enabledOtherIds));
-          const allTotals = termTotals.subjectTotals(getScoredItems(student.student_id, subject.subject_id, enabledAllIds));
-          let classScore = classTotals.total;
-          let examsScore = examsTotals.total;
-          let otherScore = otherTotals.total;
-          let totalScore = classScore + examsScore + otherScore;
-          let filteredMaxScore = allTotals.max;
+          // The one formula (utils/subjectScore.js), the same the gradebook and the stored totals use:
+          // graded assessments only, each by its weight, on the subject's base (the school's "Each subject
+          // out of" with Subject scaling, else the subject's own scale, 100 unless set). Class Score and
+          // Exam Score are what those categories contribute to that score, so they add up to it.
+          const scaleBaseForSubject = uniformSubjectScaling.enabled
+            ? uniformSubjectScaling.baseMaxScore
+            : (scaleBasesMap[subject.subject_id] || 100);
+          const subjectAssessments = allAssessments.filter((assessment) =>
+            assessment.subject_id === subject.subject_id && enabledAllIds.has(assessment.assessment_id));
+          const scored = subjectScore.compute({
+            assessments: subjectAssessments,
+            scoreFor: (assessment) => {
+              const key = `${student.student_id}_${assessment.assessment_id}`;
+              return Object.prototype.hasOwnProperty.call(indivScoresMap, key) ? indivScoresMap[key] : null;
+            },
+            base: scaleBaseForSubject,
+            categoryOf: (assessment) => CLASS_CATS.includes(assessment.category)
+              ? "class"
+              : EXAMS_CATS.includes(assessment.category)
+                ? "exams"
+                : "other",
+          });
+          const classScore = scored.categoryScores.class || 0;
+          const examsScore = scored.categoryScores.exams || 0;
+          const otherScore = scored.categoryScores.other || 0;
+          const totalScore = scored.score;
+          const filteredMaxScore = scored.maxScore;
           // What was scored: a "-" is a blank, not a zero.
-          let classEntered = classTotals.entered > 0;
-          let examsEntered = examsTotals.entered > 0;
-          let otherEntered = otherTotals.entered > 0;
-          let hasScores = allTotals.entered > 0;
-
-          if (uniformSubjectScaling.enabled) {
-            const subjectAssessments = allAssessments.filter((assessment) =>
-              assessment.subject_id === subject.subject_id
-              && enabledAllIds.has(assessment.assessment_id)
-              && assessment.entry_mode !== "choice"
-            );
-            const scaled = calculateUniformSubjectScores(
-              subjectAssessments,
-              (assessment) => {
-                const key = `${student.student_id}_${assessment.assessment_id}`;
-                return Object.prototype.hasOwnProperty.call(indivScoresMap, key) ? indivScoresMap[key] : null;
-              },
-              uniformSubjectScaling.baseMaxScore,
-              (assessment) => CLASS_CATS.includes(assessment.category)
-                ? "class"
-                : EXAMS_CATS.includes(assessment.category)
-                  ? "exams"
-                  : "other"
-            );
-            classScore = scaled.categoryScores.class || 0;
-            examsScore = scaled.categoryScores.exams || 0;
-            otherScore = scaled.categoryScores.other || 0;
-            totalScore = scaled.totalScore;
-            filteredMaxScore = scaled.maxScore;
-            // The same blanks: a category or subject with nothing scored stays "-".
-            classEntered = "class" in scaled.categoryScores;
-            examsEntered = "exams" in scaled.categoryScores;
-            otherEntered = "other" in scaled.categoryScores;
-            hasScores = classEntered || examsEntered || otherEntered;
-          }
+          const classEntered = "class" in scored.categoryScores;
+          const examsEntered = "exams" in scored.categoryScores;
+          const otherEntered = "other" in scored.categoryScores;
+          const hasScores = scored.hasScores;
 
           // Recalculate percentage from enabled max scores
           // Two decimals (halves up) like the gradebook, merit sheet and report builder; the grade follows.
@@ -2251,9 +2243,7 @@ const printController = (db) => ({
           // Recalculate remarks column
           const remarks = hasScores ? (matchingRule ? matchingRule.remark : "-") : "-";
 
-          const scaleBase = uniformSubjectScaling.enabled
-            ? uniformSubjectScaling.baseMaxScore
-            : (scaleBasesMap[subject.subject_id] || 100);
+          const scaleBase = scaleBaseForSubject;
           const scaledScore = hasScores
             ? `${(totalPercentage / 100 * scaleBase).toFixed(2)} / ${scaleBase}` : "-";
 
@@ -2285,18 +2275,16 @@ const printController = (db) => ({
             position: hasScores && subjectPos
               ? `${subjectPos}${getOrdinalSuffix(subjectPos)}`
               : "-",
-            scaledPercent: uniformSubjectScaling.enabled && hasScores ? totalPercentage : null,
+            scaledPercent: hasScores ? totalPercentage : null,
+            // How it was worked out, for the page ("Based on 85% of the term graded").
+            gradedShare: scored.gradedShare,
+            gradedCount: scored.gradedCount,
+            eligibleCount: scored.eligibleCount,
+            basisNote: subjectScore.basisNote(scored),
             maxScore: hasScores && filteredMaxScore > 0 ? Number(filteredMaxScore).toFixed(2) : null,
             // What the subject is out of once its assessments are scored (each subject's base with Subject
             // scaling, else its scored assessments' maximums), known before anything is entered.
-            possibleMax: (() => {
-              const scored = allAssessments.filter((assessment) => assessment.subject_id === subject.subject_id
-                && enabledAllIds.has(assessment.assessment_id) && assessment.entry_mode !== "choice" && Number(assessment.max_score) > 0);
-              if (!scored.length) return 0;
-              return uniformSubjectScaling.enabled
-                ? Number(uniformSubjectScaling.baseMaxScore) || 0
-                : scored.reduce((sum, assessment) => sum + Number(assessment.max_score), 0);
-            })(),
+            possibleMax: scored.eligibleCount > 0 ? Number(scaleBaseForSubject) || 0 : 0,
           };
         });
 
@@ -2355,6 +2343,16 @@ const printController = (db) => ({
         // yet or not: a subject with nothing entered adds 0 to the total and its full maximum to what the
         // overall is out of, so "0 / 1000" before any score and a missing subject costs what it's worth.
         // A subject that is scored keeps the maximum of what was scored in it, as the subject's own % does.
+        // One line on the card about what the scores are based on: a blank assessment is not graded yet and
+        // is left out, never counted as 0 (utils/subjectScore.js).
+        {
+          const partial = student.subjects.filter((sub) => Number.isFinite(sub.gradedShare) && sub.gradedShare < 100 && sub.totalScore !== "-");
+          const anyScored = student.subjects.some((sub) => sub.totalScore !== "-");
+          student.gradingNote = !anyScored ? ""
+            : partial.length
+              ? `Based on the assessments graded so far (${partial.slice(0, 3).map((sub) => `${sub.subject_name} ${sub.gradedShare}%`).join(", ")}${partial.length > 3 ? ` and ${partial.length - 3} more` : ""} of the term's weight). Assessments not yet graded are left out, not counted as 0.`
+              : "Based on 100% of the term's assessments graded.";
+        }
         student.overallPossible = Number(student.subjects.reduce((sum, sub) => sum + (Number(sub.possibleMax) || 0), 0).toFixed(2));
         const everySubjectMax = student.subjects.reduce((sum, sub) => sum + (sub.maxScore !== null && sub.maxScore !== undefined ? Number(sub.maxScore) : (Number(sub.possibleMax) || 0)), 0);
         if (everySubjectMax > 0) totalMaxScoreSum = everySubjectMax;
@@ -2563,7 +2561,7 @@ const printController = (db) => ({
       // With Subject scaling on, a subject's position ranks the scaled numbers this card prints (ties share
       // a place, as the class position below does); without it the stored ranking stands, the same one
       // the rest of the app shows.
-      if (uniformSubjectScaling.enabled) {
+      {
         allSubjects.forEach((subject) => {
           const rows = students
             .map((s) => (s.subjects || []).find((row) => row.subject_id === subject.subject_id))
@@ -2625,6 +2623,34 @@ const printController = (db) => ({
           if (!requestedIdSet.has(Number(students[index].student_id))) {
             students.splice(index, 1);
           }
+        }
+      }
+
+      // Posted cards keep their numbers (feature frozen_report_cards). A render the post route asked for
+      // hands what it printed back to be kept; any other render of a posted card shows what was kept
+      // (?live=1 shows a fresh calculation).
+      const captureRecord = reportSnapshots.captureFor(req.query.freeze, { organizationId, classId: parsedClassId, termId: parsedTermId });
+      if (captureRecord) {
+        students.forEach((student) => {
+          if (captureRecord.studentIds.has(Number(student.student_id))) captureRecord.captured.set(Number(student.student_id), reportSnapshots.extract(student));
+        });
+      } else if (students.length && reportSnapshots.featureOn(organizationId)) {
+        try {
+          const kept = await reportSnapshots.load(db, { organizationId, classId: parsedClassId, termId: parsedTermId, studentIds: studentFilterIds ? Array.from(studentFilterIds) : null });
+          if (kept.size) {
+            const showLive = String(req.query.live || "") === "1";
+            const liveQuery = new URLSearchParams({ ...req.query, live: "1" }).toString();
+            students.forEach((student) => {
+              const snap = kept.get(Number(student.student_id));
+              if (!snap) return;
+              const changed = reportSnapshots.differs(reportSnapshots.extract(student), snap.data);
+              if (showLive) return;
+              reportSnapshots.apply(student, snap.data);
+              student.frozen = { changed, postedOn: formatDisplayDate(snap.postedAt, orgDateDisplayFormat, req.schoolTimeZone), liveQuery };
+            });
+          }
+        } catch (error) {
+          console.error("[printStudentReport] Could not read the posted numbers:", error.message);
         }
       }
 
@@ -2941,7 +2967,7 @@ const printController = (db) => ({
 
       if (!resolvedClassId || isNaN(resolvedClassId) || !resolvedTermId || isNaN(resolvedTermId)) {
         return res.redirect(
-          `/print/reportSettings?classId=${organizationClasses[0].class_id}&termId=${fallbackTermId}${isEmbedded ? "&embed=workspace" : ""}`,
+          `/print/reportSettings?classId=${organizationClasses[0].class_id}&termId=${fallbackTermId}&remember=1${isEmbedded ? "&embed=workspace" : ""}`,
         );
       }
 
@@ -2951,7 +2977,7 @@ const printController = (db) => ({
       // Validate that classId belongs to current organization
       if (!organizationClasses.some((cls) => Number(cls.class_id) === parsedClassId)) {
         // ClassId doesn't belong to this org, redirect to fallback
-        return res.redirect(`/print/reportSettings?classId=${organizationClasses[0].class_id}&termId=${parsedTermId}${isEmbedded ? "&embed=workspace" : ""}`);
+        return res.redirect(`/print/reportSettings?classId=${organizationClasses[0].class_id}&termId=${parsedTermId}&remember=1${isEmbedded ? "&embed=workspace" : ""}`);
       }
   
       // Fetch all classes with saved status settings for the given term
@@ -3537,6 +3563,7 @@ const printController = (db) => ({
         allDisplaySettingsMap,
         allSubjectsByClassMap,
         allAssessmentsByCategoryMap,
+        promotionCopyOn: require("../utils/shards/features").isOn("promotion_rules_copy", { organizationId }),
         messages: req.flash(),
       });
     } catch (error) {
@@ -4360,6 +4387,35 @@ const printController = (db) => ({
     }
   },
   
+
+  // Copies one class's promotion cut-off and basis to classes that have no rule yet (feature promotion_rules_copy).
+  // Same door as saving promotion settings (Report Settings); a teacher only between their own classes.
+  copyPromotionRules: async (req, res) => {
+    const organizationId = req.session.organizationId;
+    try {
+      if (!require("../utils/shards/features").isOn("promotion_rules_copy", { organizationId })) {
+        return res.status(404).json({ success: false, message: "Not available." });
+      }
+      await ensureStatusSettingsPromotionBasisColumn(db);
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const allowed = await require("../utils/classScope").listScope(db, req);
+      const result = await require("../utils/promotionSettings").copyRules(db, {
+        organizationId,
+        termId: body.termId,
+        sourceClassId: body.sourceClassId,
+        classIds: body.classIds,
+        allowed,
+      });
+      if (result.error) return res.status(400).json({ success: false, message: result.error });
+      const message = result.copied.length
+        ? `Copied the cut-off to ${result.copied.length} ${result.copied.length === 1 ? "class" : "classes"}.${result.skipped ? ` ${result.skipped} already had a rule and were left as they are.` : ""} Choose the next class for each.`
+        : "Nothing was copied: every class chosen already has a rule.";
+      return res.json({ success: true, message, copied: result.copied, skipped: result.skipped });
+    } catch (error) {
+      console.error("[copyPromotionRules] error", error);
+      return res.status(500).json({ success: false, message: "The cut-off couldn't be copied. Try again." });
+    }
+  },
 
   saveRemarks: async (req, res) => {
     const organizationId = req.session.organizationId;
@@ -6992,6 +7048,7 @@ const printController = (db) => ({
           });
 
           const studentsQueue = [...studentsToGenerate];
+          let freezeToken = null;
 
           const uploadStudentPdf = async (student, pdfBuffer) => {
             try {
@@ -7027,6 +7084,10 @@ const printController = (db) => ({
             }
 
             const studentById = new Map(studentsToGenerate.map((student) => [Number(student.student_id), student]));
+            // What these cards print is kept with the posted record (feature frozen_report_cards).
+            if (reportSnapshots.featureOn(organizationId)) {
+              freezeToken = reportSnapshots.begin({ organizationId, classId, termId, studentIds: Array.from(studentById.keys()) });
+            }
             // All report cards come from one page load; uploads run while the
             // next PDFs render, a few at a time.
             let pendingUploads = [];
@@ -7037,6 +7098,7 @@ const printController = (db) => ({
                 classId,
                 termId,
                 studentIds: Array.from(studentById.keys()),
+                freeze: freezeToken,
               },
               {
                 onReport: async (studentId, pdfBuffer) => {
@@ -7100,6 +7162,13 @@ const printController = (db) => ({
                 postedRecords.map((item) => item.postedBy),
               ]
             );
+          }
+
+          if (freezeToken) {
+            const captured = reportSnapshots.finish(freezeToken);
+            const savedFor = postedRecords.map((r) => r.studentId).filter((id) => captured.has(id));
+            await reportSnapshots.save(db, { organizationId, classId, termId, postedBy, captured, studentIds: savedFor })
+              .catch((error) => console.error("[postReportCards] Could not keep the posted numbers:", error.message));
           }
 
           if (postedRecords.length) {

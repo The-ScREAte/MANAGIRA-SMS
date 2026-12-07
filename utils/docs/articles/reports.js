@@ -185,7 +185,7 @@ module.exports = [
         title: "Pick a class",
         steps: [
           ["Open <strong>Grading &amp; promotion by class</strong>. Every class is listed on the left. <strong>Set</strong> means the class has promotion settings; <strong>Not set</strong> means it has none yet. With more than eight classes, a <strong>Find a class</strong> box appears above the list: type in it to narrow the list.", "reports-settings-class.webp", "Classes on the left, the chosen class on the right."],
-          ["Select a class. Everything on the right is for that class. It has four closed parts: <strong>Promotion</strong>, <strong>Grade scale</strong>, <strong>What prints on report cards</strong> and <strong>GPA weights &amp; credits</strong>. Select a part's header to open it."],
+          ["Select a class. Everything on the right is for that class. It has closed parts: <strong>Promotion</strong>, <strong>Grade scale</strong> and <strong>What prints on report cards</strong>, and <strong>GPA weights &amp; credits</strong> once GPA is on. Select a part's header to open it."],
         ],
         tip: "Set up one class completely and check its report card. Then copy the choices to the others with the <strong>Apply to all classes</strong> and <strong>Select classes</strong> options that appear beside the promotion and subject scaling choices.",
       },
@@ -194,7 +194,7 @@ module.exports = [
         steps: [
           ["Open <strong>What prints on report cards</strong>.", "reports-settings-prints.webp", "The part opens with its choices in groups."],
           ["Check the columns in <strong>Scores</strong>: <strong>Class score</strong>, <strong>Exam score</strong>, <strong>Other score</strong>, <strong>Total score</strong>, <strong>Scaled score</strong>, <strong>Subject %</strong>, <strong>Grade</strong>, <strong>Position</strong> and <strong>Subject remark</strong>. The arrows beside Class score and Exam score choose which assessments count there."],
-          ["Check what you want in <strong>Promotion</strong>, <strong>Attendance &amp; lunch</strong>, <strong>Remarks</strong> and <strong>Also on the report card</strong>."],
+          ["Check what you want in <strong>On the report card</strong>: promotion, attendance, overall lunch, remarks, the grade key, GPA and the school's forms are all in that one list."],
           ["Select <strong>Save</strong> at the bottom of the part. Check one student's card before you roll it out."],
         ],
         note: "<strong>Assessment weights</strong> sits under <strong>Scores</strong>, and <strong>Fees</strong> under <strong>Advanced</strong>, a closed line above <strong>Save</strong>. The same <strong>Save</strong> saves them.",
@@ -279,7 +279,7 @@ module.exports = [
         text: "If your school takes lunch on the attendance page, the card can show each student's lunch for the term.",
         steps: [
           ["Choose the class and open <strong>What prints on report cards</strong>."],
-          ["Check <strong>Overall lunch</strong> under <strong>Attendance &amp; lunch</strong>."],
+          ["Check <strong>Overall lunch</strong> under <strong>On the report card</strong>."],
           ["Select <strong>Save</strong>."],
         ],
       },
@@ -287,7 +287,7 @@ module.exports = [
     faq: [
       ["A change doesn't show on the report cards.", "Settings are saved per class. Check you chose the right class, selected Save, and then reopened the report cards."],
       ["Why can't a teacher open Report settings?", "A new teacher's default permissions leave out Report Settings. A manager can give it on the staff form."],
-      ["Where do I turn on GPA?", "Under Also on the report card, in What prints on report cards: " + link("gpa-on-report-cards-and-transcripts", "GPA") + "."],
+      ["Where do I turn on GPA?", "Under On the report card, in What prints on report cards: " + link("gpa-on-report-cards-and-transcripts", "GPA") + "."],
       ["Where are Assessment weights and Fees?", "In What prints on report cards: Assessment weights under Scores, Fees under Advanced, above Save."],
       ["A new term's report cards look different.", "A new term starts from the term before it only for a class with nothing saved in the new term yet. If the class already had choices saved there, open the class in the new term and change them. Assessment weights and signatures carry over by themselves."],
       ["How do I make every subject out of 100?", "Scaled score already shows each subject out of 100. To count assessments by their weights instead of their points, check Use assessment weights under Scores and keep 100."],
@@ -1260,7 +1260,7 @@ module.exports = [
         title: "Show GPA on report cards",
         steps: [
           ["Open <strong>Reports</strong>, <strong>Term reports</strong>, <strong>Report settings</strong>, then <strong>Grading &amp; promotion by class</strong>. Choose the class."],
-          ["Open <strong>What prints on report cards</strong>, and check <strong>GPA</strong> under <strong>Also on the report card</strong>.", "reports-settings-gpa-switch-zoom.webp", "GPA is off until you check it."],
+          ["Open <strong>What prints on report cards</strong>, and check <strong>GPA</strong> under <strong>On the report card</strong>. The Honors and AP / IB weights and each subject's credits appear in <strong>GPA weights &amp; credits</strong> once GPA is on.", "reports-settings-gpa-switch-zoom.webp", "GPA is off until you check it."],
           ["Select <strong>Save</strong>. The class's report cards now show the term GPA. A custom layout prints it with <code>{{grades.gpa}}</code> and <code>{{grades.gpa_weighted}}</code>."],
         ],
       },

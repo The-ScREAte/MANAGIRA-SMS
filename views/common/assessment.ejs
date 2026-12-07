@@ -1665,7 +1665,8 @@ input[type="number"].score-input-invalid {
                   <%# One structure for every column, so they line up: the title, "TYPE · Weight N", (the kind of answer, where any column has one), one row of controls, and "Score out of". %>
                   <% const _gbIsDisc = assessment.source === 'discussion' && assessment.discussion_id; %>
                   <span class="gb-th__name" title="<%= assessment.title %>"<%- _isObsolete ? ' style="text-decoration:line-through;opacity:.65"' : '' %>><%= assessment.title %></span>
-                  <span class="gb-th__meta"><%= _gbIsDisc ? 'Discussion' : assessment.category %><% if (!assessment.is_choice || assessment.choice_counts) { %> <small class="gb-weight" title="How much it counts toward the subject total on a report card that scales subjects (Report Settings). Weights are relative: weight 2 counts twice as much as weight 1.">· Weight <%= assessment.weight %></small><% } %></span>
+                  <span class="gb-th__meta"><%= _gbIsDisc ? 'Discussion' : assessment.category %><% if (!assessment.is_choice || assessment.choice_counts) { %> <small class="gb-weight" title="Weight <%= assessment.weight %>. This assessment counts <%= assessment.weight_percent !== null && assessment.weight_percent !== undefined ? assessment.weight_percent + '%' : '' %> of the subject score when everything is graded. Weights are relative: weight 2 counts twice as much as weight 1."><% if (assessment.weight_percent !== null && assessment.weight_percent !== undefined) { %>· <%= assessment.weight_percent %>%<% } else { %>· Weight <%= assessment.weight %><% } %></small><% } %></span>
+                  <% if (assessment.weight_percent !== null && assessment.weight_percent !== undefined && !(assessment.graded_count > 0)) { %><span class="gb-th__ungraded" title="Nobody has a score in this assessment yet. It is left out of every total (it is not counted as 0) until a score is entered.">Not graded · left out</span><% } %>
                   <% if (_gbAnyKind) { %><span class="gb-th__kind"><% if (assessment.is_banded) { %><small class="choice-kind" title="The score also gives an answer: <%= assessment.bands.map(function (b) { return b.label + ' ' + b.from + '–' + b.to + '%'; }).join(', ') %>"><%= assessment.bands.slice().sort(function (a, b) { return b.from - a.from; }).map(function (b) { return b.label; }).join(' / ') %> from the score</small><% } %><% if (assessment.is_choice) { %><small class="choice-kind" title="<%= assessment.choice_counts ? 'Each choice has points that count in the total' : 'Recorded as a choice; doesn’t change the total' %>"><%= assessment.choice_labels.join(' / ') %><%= assessment.choice_counts ? '' : ' · not in total' %></small><% } %></span><% } %>
                   <%
                     // Plain-English status: "Open" or "Closed" with the reason.
@@ -1718,7 +1719,7 @@ input[type="number"].score-input-invalid {
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                   </a>
                   <% } %>
-                  <% if (assessment.is_choice && !assessment.choice_counts) { %><span class="gb-th__out">Choice only</span><% } else { %><span class="gb-th__out"><span class="gb-out-long">Score out of: </span><span class="gb-out-short">Out of </span><%= assessment.max_score %></span><% } %>
+                  <% if (assessment.is_choice && !assessment.choice_counts) { %><span class="gb-th__out">Choice only</span><% } else { %><span class="gb-th__out"><span class="gb-out-long">Out of </span><span class="gb-out-short">/</span><%= assessment.max_score %></span><% } %>
                 </th>
                 <% }); %>
                 <%# Totals the person hid; at least one always shows, since its header holds the ≡ (top right of the last one shown). %>
@@ -1728,8 +1729,8 @@ input[type="number"].score-input-invalid {
                 <% const _gbSumHost = _gbSumKeys.filter((key) => !_gbHidden.includes(key)).pop(); %>
                 <% const _gbSum = (key) => ` data-gb-sum="${key}"${_gbHidden.includes(key) ? ' class="gb-off"' : (key === _gbSumHost ? ' class="gb-sum-host"' : '')}`; %>
                 <% const _gbSumBtn = (key) => key === _gbSumHost ? '<button type="button" class="gb-sum-btn" id="gb-sum-btn" aria-haspopup="true" aria-expanded="false" title="Choose the totals you see" aria-label="Choose the totals you see"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>' : ''; %>
-                <th<%- _gbSum('raw') %>>Total Subject Score<small class="gb-sum-sub">Raw Score</small><%- _gbSumBtn('raw') %></th>
-                <th<%- _gbSum('scaled') %>>Scaled Score<small class="gb-sum-sub">/ <%= scaleBase %></small><%- _gbSumBtn('scaled') %></th>
+                <th<%- _gbSum('raw') %>>Points earned<small class="gb-sum-sub">graded only</small><%- _gbSumBtn('raw') %></th>
+                <th<%- _gbSum('scaled') %> title="Weighted score: each graded assessment counts by its weight. A blank assessment is not graded yet and is left out, not counted as 0.">Subject score<small class="gb-sum-sub">weighted, / <%= scaleBase %></small><%- _gbSumBtn('scaled') %></th>
                 <th<%- _gbSum('percent') %>>Total Percentage<%- _gbSumBtn('percent') %></th>
                 <th<%- _gbSum('grade') %>>Grade<%- _gbSumBtn('grade') %></th>
                 <th<%- _gbSum('position') %>>Position<%- _gbSumBtn('position') %></th>
@@ -1758,7 +1759,7 @@ input[type="number"].score-input-invalid {
                 <% const _gbDisc = assessment.source === 'discussion' && assessment.discussion_id ? Number(assessment.discussion_id) : 0; %>
                 <% const _gbSug = _gbDisc && student.suggested ? student.suggested[assessment.assessment_id] : null; %>
                 <% if (!_gbState && _gbSug) _gbState = 'suggested'; %>
-                <% const _gbTitle = _gbState === 'posted' ? 'Posted: parents and the student see it' : (_gbState === 'new' ? 'New from the online test: waiting for your approval' : (_gbState === 'suggested' ? 'Suggested from posts and replies. Not saved yet' : 'Waiting for your approval: parents don’t see it yet')); %>
+                <% const _gbTitle = _gbState === 'posted' ? 'Posted: parents and the student see it' : (_gbState === 'new' ? 'New from the online test: waiting for your approval' : (_gbState === 'suggested' ? 'Suggested, not in the total until saved' : 'Waiting for your approval: parents don’t see it yet')); %>
                 <td class="gb-cell<%= _gbIndex < _gbHideBefore ? ' gb-off' : '' %><%= _gbDisc ? ' gb-cell--disc' : '' %>" data-gb-col="<%= _gbIndex %>" data-gb-state="<%= _gbState || '' %>"<% if (_gbDisc) { %> data-gb-popup="<%= _gbDisc %>" data-gb-student="<%= student.student_id %>" data-gb-name="<%= assessmentStudentName %>" data-gb-assessment="<%= assessment.assessment_id %>"<%= assessment.can_edit_scores ? '' : ' data-gb-locked="1"' %><% } %>>
                   <%# The box, with its state dot on its left and (for a discussion) its message icon on its right, all centred in the column. %>
                   <div class="gb-row">
@@ -1786,7 +1787,7 @@ input[type="number"].score-input-invalid {
                     max="<%= assessment.max_score + 10 %>"
                     step="0.1"
                     value="<%= student.scores ? student.scores[assessment.assessment_id] : '' %>"
-                    <% if (_gbState === 'suggested' && _gbSug) { %>placeholder="<%= Math.round(_gbSug.value * 100) / 100 %>" class="gb-suggested" title="Suggested from posts and replies. Not saved yet"<% } %>
+                    <% if (_gbState === 'suggested' && _gbSug) { %>placeholder="<%= Math.round(_gbSug.value * 100) / 100 %>" class="gb-suggested" title="Suggested from posts and replies. Not in the total until saved"<% } %>
                     <% if (assessment.is_banded) { %>data-bands="<%= JSON.stringify(assessment.bands) %>" data-max="<%= Number(assessment.max_score) %>"<% } %>
                     <%= assessment.can_edit_scores ? '' : 'disabled' %>
                   />
@@ -1798,11 +1799,14 @@ input[type="number"].score-input-invalid {
 
                 <% const _hasScores = Number.isFinite(parseFloat(student.total_percentage)); %>
                 <% const _position = parseInt(student.position, 10); %>
-                <td<%- _gbSum('raw') %>>
-                  <%= _hasScores && Number.isFinite(parseFloat(student.total_subject_score)) ? parseFloat(student.total_subject_score).toFixed(2) : '-' %>
+                <% const _how = student.how; %>
+                <% const _howText = _hasScores && _how ? `${parseFloat(student.total_percentage).toFixed(2)}% = each graded assessment counts by its weight. ${_how.gradedCount} of ${_how.eligibleCount} graded` + (_how.gradedShare !== null && _how.gradedShare < 100 ? `, ${Number(_how.gradedShare.toFixed(1))}% of the term's weight. The rest is left out, not counted as 0` : ', all of the term') + `. Points earned: ${_how.rawEarned} of ${_how.rawMax}.` : ''; %>
+                <td<%- _gbSum('raw') %> title="Points earned on the graded assessments, out of their total. The percentage uses weights, so it can differ from points / out of.">
+                  <%= _hasScores && _how ? `${Number(_how.rawEarned).toFixed(2)} / ${Number(_how.rawMax).toFixed(2)}` : '-' %>
                 </td>
-                <td<%- _gbSum('scaled') %>>
+                <td<%- _gbSum('scaled') %><% if (_howText) { %> title="<%= _howText %>"<% } %>>
                   <%= _hasScores ? `${(parseFloat(student.total_percentage) / 100 * scaleBase).toFixed(2)} / ${scaleBase}` : '-' %>
+                  <% if (_hasScores && _how && _how.gradedShare !== null && _how.gradedShare < 100) { %><small class="gb-basis">Based on <%= Number(_how.gradedShare.toFixed(1)) %>% of the term graded</small><% } %>
                 </td>
                 <td<%- _gbSum('percent') %>>
                   <%= _hasScores ? `${parseFloat(student.total_percentage).toFixed(2)} %` : '-' %>
@@ -1816,6 +1820,11 @@ input[type="number"].score-input-invalid {
             </tbody>
           </table>
         </div>
+        <% const _sugN = students.reduce(function (n, st) { return n + (st.suggested ? Object.keys(st.suggested).filter(function (k) { const v = st.scores ? st.scores[k] : null; return v === null || v === undefined || v === ''; }).length : 0); }, 0); %>
+        <% if (_sugN > 0) { %><p class="gb-how gb-how--suggested" role="status"><strong><%= _sugN %> suggested score<%= _sugN === 1 ? '' : 's' %></strong> (in italics) <%= _sugN === 1 ? 'is' : 'are' %> not in any total until you save <%= _sugN === 1 ? 'it' : 'them' %> as grades.</p><% } %>
+        <% if (assessments.length) { %>
+        <p class="gb-how" id="gb-how">How the subject score is worked out: each graded assessment counts by its weight (shown in its column as a share of the term). A blank assessment is <strong>not graded yet</strong> and is left out of the total, not counted as 0; a 0 you enter counts as 0. Suggested scores (in italics) are not in the total until you save them. It is the same score the report card prints.</p>
+        <% } %>
         <% if (!assessments.length) { %>
           <p style="margin: 10px 0; color: var(--muted, #64748b); font-weight: 600; text-align:center;">
             No assessments yet. Press <strong>+ Assessment</strong> to add one.

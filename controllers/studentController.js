@@ -1117,10 +1117,17 @@ module.exports = {
             position: positionBySubject[row.subject_id] || "-",
             has_entered_score: false,
             assessment_scores: {},
+            _assessments: new Map(),
+            _scores: new Map(),
           });
         }
 
         const summary = subjectGradeMap.get(row.subject_id);
+        // The subject's assessments and the scores this student may see: the one formula works on them below.
+        if (row.assessment_id) {
+          summary._assessments.set(Number(row.assessment_id), { assessment_id: Number(row.assessment_id), max_score: row.max_score, weight: row.weight });
+          if (row.score !== null && row.score !== undefined && Number.isFinite(Number(row.score))) summary._scores.set(Number(row.assessment_id), Number(row.score));
+        }
         if (Number.isFinite(Number(row.scale_base))) {
           summary.scale_base = Number(row.scale_base);
         }
@@ -1159,15 +1166,31 @@ module.exports = {
       });
 
       const subjectSummaries = Array.from(subjectGradeMap.values());
-      const needsGrades = subjectSummaries.some((summary) => summary.has_entered_score && summary.total_max_score > 0);
+      // One formula for a subject's score (utils/subjectScore.js), on the scores this student may see.
+      const subjectScoreFormula = require("../utils/subjectScore");
+      subjectSummaries.forEach((summary) => {
+        const counted = subjectScoreFormula.compute({
+          assessments: Array.from(summary._assessments.values()),
+          scoreFor: (assessment) => (summary._scores.has(assessment.assessment_id) ? summary._scores.get(assessment.assessment_id) : null),
+        });
+        summary._counted = counted;
+        summary.total_subject_score = counted.hasScores ? counted.rawEarned : null;
+        summary.total_max_score = counted.rawMax;
+        summary.has_entered_score = counted.hasScores;
+        delete summary._assessments;
+        delete summary._scores;
+      });
+      const needsGrades = subjectSummaries.some((summary) => summary.has_entered_score);
       const gradeFor = needsGrades ? await loadGradeBands(db, organizationId, effectiveClassId, selectedTerm.term_id) : null;
       const assessmentGrades = await Promise.all(
         subjectSummaries.map(async (summary) => {
-          if (!summary.has_entered_score || summary.total_max_score <= 0) {
+          const counted = summary._counted;
+          delete summary._counted;
+          if (!counted || !counted.hasScores) {
             return summary;
           }
 
-          const percentage = (Number(summary.total_subject_score) / Number(summary.total_max_score)) * 100;
+          const percentage = counted.percent;
           const scaledScore = (percentage / 100) * Number(summary.scale_base || 100);
           const grade = gradeFor(percentage);
 

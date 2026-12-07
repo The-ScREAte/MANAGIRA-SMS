@@ -58,13 +58,22 @@ async function ensureReportPdfLink(dbClient, req, { studentId, classId, termId, 
   }
 
   try {
-    const { buffer } = await renderReportCardsPdf({
-      baseUrl: `${String(req.protocol || "https").trim()}://${String(req.get("host") || "").trim()}`,
-      sessionCookie,
-      classId,
-      termId,
-      studentIds: [studentId],
-    });
+    const reportSnapshots = require("./reportSnapshots");
+    const freeze = reportSnapshots.featureOn(organizationId) ? reportSnapshots.begin({ organizationId, classId, termId, studentIds: [studentId] }) : null;
+    let buffer;
+    try {
+      ({ buffer } = await renderReportCardsPdf({
+        baseUrl: `${String(req.protocol || "https").trim()}://${String(req.get("host") || "").trim()}`,
+        sessionCookie,
+        classId,
+        termId,
+        studentIds: [studentId],
+        freeze,
+      }));
+    } catch (error) {
+      if (freeze) reportSnapshots.finish(freeze);
+      throw error;
+    }
 
     const safeStudentName = safeFileSegment(studentName, `student_${studentId}`);
     const pdfKey = `report-cards/org_${organizationId}/term_${termId}/class_${classId}/student_${studentId}_${Date.now()}_${safeStudentName}.pdf`;
@@ -78,6 +87,9 @@ async function ensureReportPdfLink(dbClient, req, { studentId, classId, termId, 
       [organizationId, classId, termId, studentId, pdfKey, pdfUrl]
     ).catch(() => {});
     await recordLayout(dbClient, { organizationId, classId, termId, studentIds: [studentId], layoutTitle: await layoutTitleFor(dbClient, organizationId, classId) });
+    if (freeze) {
+      await reportSnapshots.save(dbClient, { organizationId, classId, termId, postedBy: req.session && (req.session.userId || (req.session.user && req.session.user.user_id)), captured: reportSnapshots.finish(freeze), studentIds: [studentId] }).catch(() => {});
+    }
 
     return pdfUrl;
   } catch (error) {
@@ -151,9 +163,12 @@ async function ensureReportPdfLinks(dbClient, req, { classId, termId, students }
   // more on its own before its students are reported.
   const renderBatch = async (ids) => {
     const problems = new Map();
+    const reportSnapshots = require("./reportSnapshots");
+    const freeze = reportSnapshots.featureOn(organizationId) ? reportSnapshots.begin({ organizationId, classId, termId, studentIds: ids }) : null;
+    const madeIds = [];
     try {
       await renderReportCardsPerStudent(
-        { baseUrl, sessionCookie, classId, termId, studentIds: ids },
+        { baseUrl, sessionCookie, classId, termId, studentIds: ids, freeze },
         {
           onReport: async (studentId, buffer) => {
             try {
@@ -169,6 +184,7 @@ async function ensureReportPdfLinks(dbClient, req, { classId, termId, students }
               );
               urls.set(studentId, pdfUrl);
               stored.push(studentId);
+              madeIds.push(studentId);
             } catch (error) {
               problems.set(studentId, error);
             }
@@ -178,6 +194,9 @@ async function ensureReportPdfLinks(dbClient, req, { classId, termId, students }
       );
     } catch (error) {
       ids.forEach((id) => { if (!urls.has(id) && !problems.has(id)) problems.set(id, error); });
+    }
+    if (freeze) {
+      await reportSnapshots.save(dbClient, { organizationId, classId, termId, postedBy: req.session && (req.session.userId || (req.session.user && req.session.user.user_id)), captured: reportSnapshots.finish(freeze), studentIds: madeIds }).catch(() => {});
     }
     return problems;
   };

@@ -2,7 +2,7 @@
     one Filter at the far right (students, and how many assessments show), and the legend for
     the dots. gbPlace: start | end | legend. %>
 <% if (gbPlace === 'start') { %>
-  <button type="button" class="gb-add" id="gb-add-assessment" title="Add an assessment (questions optional)">
+  <button type="button" class="gb-add" id="gb-add-assessment" title="New assessment (questions optional)">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     <span>Assessment</span>
   </button>
@@ -48,6 +48,8 @@
     <button type="button" class="gb-legend__item" data-gb-legend="new" aria-pressed="false" title="New online result: waiting for your approval"><i class="gb-dot gb-dot--new"></i><span>New</span></button>
     <button type="button" class="gb-legend__clear" id="gb-legend-clear" hidden>Clear</button>
   </div>
+  <%# Says so when the Show filter hides a column that still counts in the totals (public/js/gradebookFlow.js). %>
+  <div class="gb-hidden-note" id="gb-hidden-note" hidden role="status"><span class="gb-hidden-note__text"></span> <button type="button" class="gb-hidden-note__btn" id="gb-hidden-showall">Show all</button></div>
   <div class="gb-sum-pop" id="gb-sum-pop" role="menu" hidden>
     <p class="gb-menu__title">Totals to show</p>
     <% [['raw', 'Total subject score'], ['scaled', 'Scaled score'], ['percent', 'Total percentage'], ['grade', 'Grade'], ['position', 'Position']].forEach(function (col) { %>

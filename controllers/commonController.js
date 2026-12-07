@@ -3456,39 +3456,37 @@ function computeAssessmentEditability(control, now = new Date()) {
 }
 
 async function recomputeSubjectTotalsForStudent(db, { studentId, subjectId, classId, termId, organizationId }) {
-  const resultsRes = await db.query(
-    `SELECT ar.score, COALESCE(a.category, ar.category) AS category, a.max_score
-     FROM assessment_results ar
-     JOIN assessments a ON a.assessment_id = ar.assessment_id
-     WHERE ar.student_id = $1 AND ar.subject_id = $2 AND ar.term_id = $3 AND ar.class_id = $4
-       AND ar.score IS NOT NULL`,
-    [studentId, subjectId, termId, classId]
-  );
-
-  let totalScore = 0;
-  let maxTotalScore = 0;
-  const categoryScoresMap = {};
-  resultsRes.rows.forEach((row) => {
-    const score = parseFloat(row.score) || 0;
-    totalScore += score;
-    maxTotalScore += parseFloat(row.max_score) || 0;
-    const category = row.category || "Uncategorized";
-    categoryScoresMap[category] = (categoryScoresMap[category] || 0) + score;
-  });
-
-  // Two decimals, as kept and shown everywhere; the grade is looked up from that number.
-  const totalPercentage = termTotals.percentOf(totalScore, maxTotalScore);
+  // The stored total, percentage and grade come from the one formula (utils/subjectScore.js); the
+  // class's places are refreshed by updateStudentPositions, which every caller runs next.
+  const ctx = { organizationId, classId, subjectId, termId };
+  const store = require("../utils/subjectScoreStore");
+  const { assessments, byStudent } = await store.loadSubject(db, { ...ctx, studentIds: [Number(studentId)] });
+  const scores = byStudent.get(Number(studentId)) || null;
+  const result = store.totalsFor(assessments, scores);
   const grade =
-    totalPercentage !== null
-      ? await getGradeLabelFromScoreRemark(db, organizationId, classId, termId, totalPercentage)
+    result.percent !== null
+      ? await getGradeLabelFromScoreRemark(db, organizationId, classId, termId, result.percent)
       : "-";
 
   await db.query(
     `UPDATE assessment_results
      SET total_subject_score = $1, total_percentage = $2, grade = $3
      WHERE student_id = $4 AND subject_id = $5 AND term_id = $6 AND class_id = $7`,
-    [termTotals.round2(totalScore), totalPercentage, grade, studentId, subjectId, termId, classId]
+    [result.rawEarned, result.percent, grade, studentId, subjectId, termId, classId]
   );
+
+  // Category totals stay the plain points earned in each category.
+  const categoryScoresMap = {};
+  const rowsRes = await db.query(
+    `SELECT ar.score, COALESCE(a.category, ar.category) AS category
+       FROM assessment_results ar JOIN assessments a ON a.assessment_id = ar.assessment_id
+      WHERE ar.student_id = $1 AND ar.subject_id = $2 AND ar.term_id = $3 AND ar.class_id = $4 AND ar.score IS NOT NULL`,
+    [studentId, subjectId, termId, classId]
+  );
+  rowsRes.rows.forEach((row) => {
+    const category = row.category || "Uncategorized";
+    categoryScoresMap[category] = (categoryScoresMap[category] || 0) + (parseFloat(row.score) || 0);
+  });
 
   for (const category in categoryScoresMap) {
     await db.query(
@@ -11668,7 +11666,6 @@ const commonController = {
 
       // Organize the scores by student and populate total scores and other details
       const studentScores = {};
-      const scoredItemsByStudent = new Map();
       results.forEach((result) => {
         if (!studentScores[result.student_id]) {
           studentScores[result.student_id] = {
@@ -11685,16 +11682,30 @@ const commonController = {
         studentScores[result.student_id].assessments[result.assessment_id] = result.score;
         studentScores[result.student_id].states[result.assessment_id] = assessmentApproval.cellState(result);
         if (result.choice_label) studentScores[result.student_id].choices[result.assessment_id] = result.choice_label;
-        if (!scoredItemsByStudent.has(result.student_id)) scoredItemsByStudent.set(result.student_id, []);
-        scoredItemsByStudent.get(result.student_id).push({ score: result.score, max: maxScoreByAssessmentId.get(Number(result.assessment_id)) || 0 });
       });
-      // The total a student has so far: only scores that were entered count (utils/termTotals.js).
-      scoredItemsByStudent.forEach((items, studentKey) => {
-        const counted = termTotals.subjectTotals(items);
-        studentScores[studentKey].total_subject_score = counted.total;
-        studentScores[studentKey].max_total_score = counted.max;
+      // The one formula (utils/subjectScore.js), the same as the report card's and the stored totals':
+      // graded assessments only, each by its weight. A score that was never entered is "not graded yet"
+      // and is left out of the total and of the weights; a 0 that was entered counts.
+      const subjectScore = require("../utils/subjectScore");
+      const termWeightTotal = assessments.reduce((sum, a) => sum + (Number(a.max_score) > 0 && Number(a.weight) > 0 ? Number(a.weight) : 0), 0);
+      const gradedPerAssessment = new Map();
+      for (const summary of Object.values(studentScores)) {
+        const counted = subjectScore.compute({
+          assessments,
+          scoreFor: (assessment) => (Object.prototype.hasOwnProperty.call(summary.assessments, assessment.assessment_id) ? summary.assessments[assessment.assessment_id] : null),
+        });
+        summary.counted = counted;
+        summary.total_subject_score = counted.rawEarned;
+        summary.max_total_score = counted.rawMax;
+        Object.entries(summary.assessments).forEach(([assessmentId, value]) => {
+          if (!termTotals.isBlank(value)) gradedPerAssessment.set(Number(assessmentId), (gradedPerAssessment.get(Number(assessmentId)) || 0) + 1);
+        });
+      }
+      assessments.forEach((row) => {
+        // Its share of the term grade, and whether anyone has a mark in it yet.
+        row.weight_percent = termWeightTotal > 0 && Number(row.max_score) > 0 && Number(row.weight) > 0 ? termTotals.round2((Number(row.weight) / termWeightTotal) * 100) : null;
+        row.graded_count = gradedPerAssessment.get(Number(row.assessment_id)) || 0;
       });
-
       const resolveGradeLabel = await loadGradeLabelResolver(
         db,
         organizationId,
@@ -11702,11 +11713,16 @@ const commonController = {
         currentTerm.term_id
       );
       for (const summary of Object.values(studentScores)) {
-        if (summary.max_total_score > 0) {
-          // Two decimals, as kept with the scores and shown on every page; the grade follows that number.
-          summary.total_percentage = termTotals.percentOf(summary.total_subject_score, summary.max_total_score);
+        if (summary.counted.hasScores) {
+          summary.total_percentage = summary.counted.percent;
           summary.grade = resolveGradeLabel(summary.total_percentage);
         }
+      }
+      // The place follows the same percentage (equal percentages share a place), so the page never
+      // shows a position worked out another way than the score beside it.
+      const livePlaces = subjectScore.rank(Object.entries(studentScores).map(([id, summary]) => ({ id: Number(id), percent: summary.counted.percent })));
+      for (const [id, summary] of Object.entries(studentScores)) {
+        summary.position = livePlaces.has(Number(id)) ? livePlaces.get(Number(id)) : null;
       }
 
       students.forEach((student) => {
@@ -11728,6 +11744,15 @@ const commonController = {
         student.grade = studentScores[student.student_id]
           ? studentScores[student.student_id].grade
           : "-";
+        // How the score was worked out, for the page ("Based on 85% of the term graded").
+        student.how = studentScores[student.student_id] && studentScores[student.student_id].counted ? {
+          gradedShare: studentScores[student.student_id].counted.gradedShare,
+          gradedCount: studentScores[student.student_id].counted.gradedCount,
+          eligibleCount: studentScores[student.student_id].counted.eligibleCount,
+          rawEarned: studentScores[student.student_id].counted.rawEarned,
+          rawMax: studentScores[student.student_id].counted.rawMax,
+          note: subjectScore.basisNote(studentScores[student.student_id].counted),
+        } : null;
         student.position = studentScores[student.student_id]
           ? studentScores[student.student_id].position
           : "-";
@@ -11883,6 +11908,9 @@ const commonController = {
     }
   },
 
+  // Totals, grades and places of one subject in a class and term, from the one formula
+  // (utils/subjectScore.js): a student's place follows their weighted percentage of what was
+  // graded, equal percentages share a place, and a student with nothing graded has none.
   updateStudentPositions: async function (
     db,
     subjectId,
@@ -11890,64 +11918,12 @@ const commonController = {
     classId,
     termId
   ) {
-    const updateQuery = `
-            WITH RankedScores AS (
-                -- Rank within this class and term only; readers look positions
-                -- up by term, so mixing terms produced wrong positions.
-                -- Ranked by the percentage (two decimals, as shown) of what each student was
-                -- scored on: a score that was never entered is left out of the total and of
-                -- what it is out of (utils/termTotals.js), so it must not cost anyone a place.
-                -- Equal percentages share a place.
-                SELECT
-                    ar.student_id,
-                    ar.subject_id,
-                    SUM(ar.score) AS total_subject_score,
-                    RANK() OVER (
-                        PARTITION BY ar.subject_id
-                        ORDER BY ROUND(SUM(ar.score) * 100 / NULLIF(SUM(a.max_score), 0), 2) DESC NULLS LAST
-                    ) AS position
-                FROM assessment_results ar
-                JOIN assessments a ON a.assessment_id = ar.assessment_id
-                WHERE ar.subject_id = $1 AND ar.organization_id = $2 AND ar.class_id = $3 AND ar.term_id = $4
-                  AND ar.score IS NOT NULL
-                GROUP BY ar.student_id, ar.subject_id
-            )
-            INSERT INTO student_positions (student_id, subject_id, organization_id, total_subject_score, position, class_id, term_id)
-            SELECT 
-                rs.student_id,
-                rs.subject_id,
-                $2,
-                rs.total_subject_score,
-                rs.position,
-                $3,
-                $4
-            FROM RankedScores rs
-            ON CONFLICT (student_id, subject_id) DO UPDATE
-            SET 
-                total_subject_score = EXCLUDED.total_subject_score,
-                position = EXCLUDED.position,
-                class_id = EXCLUDED.class_id,
-                term_id = EXCLUDED.term_id;
-        `;
-
-    try {
-      await db.query(updateQuery, [subjectId, organizationId, classId, termId]);
-      // A student whose scores were all taken back no longer holds a place.
-      for (const table of ["student_positions", "student_term_positions"]) {
-        await db.query(
-          `DELETE FROM ${table} sp
-            WHERE sp.subject_id = $1 AND sp.organization_id = $2 AND sp.class_id = $3 AND sp.term_id = $4
-              AND NOT EXISTS (
-                SELECT 1 FROM assessment_results ar
-                 WHERE ar.student_id = sp.student_id AND ar.subject_id = sp.subject_id
-                   AND ar.class_id = sp.class_id AND ar.term_id = sp.term_id AND ar.score IS NOT NULL
-              )`,
-          [subjectId, organizationId, classId, termId]
-        ).catch(() => {});
-      }
-    } catch (error) {
-            throw error;
-    }
+    const resolveGrade = await loadGradeLabelResolver(db, organizationId, classId, termId);
+    await require("../utils/subjectScoreStore").refresh(
+      db,
+      { organizationId, classId, subjectId, termId },
+      { resolveGrade }
+    );
   },
 
   saveAllScores: async function (req, res, db) {
@@ -12208,7 +12184,7 @@ const commonController = {
               `
                 SELECT ar.student_id, ar.assessment_id, ar.score, ar.choice_label,
                        ar.category AS stored_category,
-                       a.max_score, a.category
+                       a.max_score, a.weight, a.category
                 FROM assessment_results ar
                 JOIN assessments a ON a.assessment_id = ar.assessment_id
                 WHERE ar.student_id = ANY($1::int[])
@@ -12228,6 +12204,7 @@ const commonController = {
             score: row.score === null ? null : Number(row.score),
             choice: row.choice_label || null,
             maxScore: Number(row.max_score || 0),
+            weight: Number(row.weight),
             category: row.category,
             storedCategory: row.stored_category,
           });
@@ -12282,6 +12259,7 @@ const commonController = {
               score: newScore,
               choice: newChoice,
               maxScore: Number(control.max_score || 0),
+              weight: Number(control.weight),
               category: control.category,
             });
             changedStudentIds.add(studentId);
@@ -12302,19 +12280,20 @@ const commonController = {
           );
           const totalsByStudent = new Map();
           for (const studentId of changedStudentIds) {
-            // Only scores that were entered count, in the total and in what it is out of (utils/termTotals.js):
-            // the report card, the merit sheet and the report builder count the same way.
-            const { total, max, categories } = termTotals.subjectTotals(
-              Array.from(sheetByStudent.get(studentId).values()).map((cell) => ({ score: cell.score, max: cell.maxScore, category: cell.category }))
-            );
-            // Round like the NUMERIC(…,2) columns so unchanged totals compare
-            // equal and are not rewritten. The grade is looked up from the percentage as kept
-            // and shown (two decimals), so 89.995 shown as 90.00 gets the grade of 90.00.
+            // The one formula (utils/subjectScore.js): graded assessments only, weighted; the raw
+            // points stay as the stored total, and each category keeps the points earned in it.
+            const cells = Array.from(sheetByStudent.get(studentId).entries());
+            const { categories } = termTotals.subjectTotals(cells.map(([, cell]) => ({ score: cell.score, max: cell.maxScore, category: cell.category })));
+            const scored = require("../utils/subjectScore").compute({
+              assessments: cells.map(([id, cell]) => ({ assessment_id: id, max_score: cell.maxScore, weight: cell.weight })),
+              scoreFor: (assessment) => sheetByStudent.get(studentId).get(Number(assessment.assessment_id))?.score ?? null,
+            });
+            const total = scored.rawEarned;
             const round2 = termTotals.round2;
             for (const [category, categoryScore] of categories) {
               categories.set(category, round2(categoryScore));
             }
-            const roundedPercentage = termTotals.percentOf(total, max);
+            const roundedPercentage = scored.percent;
             totalsByStudent.set(studentId, {
               total: round2(total),
               percentage: roundedPercentage,
@@ -14647,7 +14626,7 @@ NUMBERING:
       const reviewRequired = await require("../utils/assessmentReview").required(db, organizationId).catch(() => false);
       // Review also lists the graded class discussions that still have students to grade (feature discussion_grading).
       const gradedDiscussions = toMarkOnly && scopedClassId
-        ? await require("../utils/discussionGrading").reviewList(db, req, scopedClassId, termId).catch(() => [])
+        ? await require("../utils/discussionGrading").reviewList(db, req, scopedClassId, termId, { subjectId: Number.parseInt(req.query.subjectId, 10) || null }).catch(() => [])
         : [];
       return res.render("common/allClassAssessmentExams", {
         setNamesOn: require("../utils/questionSetHealth").featureOn(organizationId),
@@ -16345,6 +16324,10 @@ NUMBERING:
       return res.status(400).json({ error: why });
     }
 
+    if (Number(weightValue) > assessmentCreate.MAX_WEIGHT) {
+      return res.status(400).json({ error: `The weight can be at most ${assessmentCreate.MAX_WEIGHT}.` });
+    }
+
     const normalizedClassIds = (Array.isArray(classes) ? classes : [classes])
       .map((value) => Number(value))
       .filter((value) => Number.isInteger(value) && value > 0);
@@ -16488,7 +16471,7 @@ NUMBERING:
 
       const existingAssessmentsResult = await client.query(
         `
-          SELECT a.assessment_id, a.class_id, a.subject_id, a.max_score, a.category, a.scale_base,
+          SELECT a.assessment_id, a.class_id, a.subject_id, a.max_score, a.weight, a.category, a.scale_base,
                  EXISTS (
                    SELECT 1
                    FROM assessment_results ar
@@ -16594,108 +16577,12 @@ NUMBERING:
           [assignment.subjectId, assignment.classId, organizationId, termId]
         );
 
-        await queryable.query(
-          `
-            WITH summarized AS (
-              SELECT
-                ar.student_id,
-                ar.subject_id,
-                ar.class_id,
-                ar.term_id,
-                SUM(CASE WHEN ar.score IS NULL THEN 0 ELSE ar.score END)::numeric AS total_subject_score,
-                SUM(CASE WHEN ar.score IS NULL THEN 0 ELSE a.max_score END)::numeric AS max_total_score
-              FROM assessment_results ar
-              JOIN assessments a ON a.assessment_id = ar.assessment_id
-              WHERE ar.subject_id = $1
-                AND ar.class_id = $2
-                AND ar.organization_id = $3
-                AND ar.term_id = $4
-              GROUP BY ar.student_id, ar.subject_id, ar.class_id, ar.term_id
-            ),
-            decorated AS (
-              SELECT
-                s.student_id,
-                s.subject_id,
-                s.class_id,
-                s.term_id,
-                s.total_subject_score,
-                CASE
-                  WHEN s.max_total_score > 0 THEN ROUND((s.total_subject_score / s.max_total_score) * 100, 2)
-                  ELSE NULL
-                END AS total_percentage
-              FROM summarized s
-            )
-            UPDATE assessment_results ar
-            SET total_subject_score = d.total_subject_score,
-                total_percentage = d.total_percentage,
-                grade = COALESCE(
-                  (
-                    SELECT NULLIF(TRIM(sr.grade_label), '')
-                    FROM score_remarks sr
-                    WHERE sr.organization_id = $3
-                      AND sr.class_id = $2
-                      AND sr.term_id = $4
-                      AND d.total_percentage IS NOT NULL
-                      AND NULLIF(TRIM(sr.grade_label), '') IS NOT NULL
-                    -- The band holding the percentage, else the nearest one (as when scores are saved).
-                    ORDER BY CASE
-                               WHEN d.total_percentage BETWEEN sr.from_percentage AND sr.to_percentage THEN 0
-                               WHEN d.total_percentage < sr.from_percentage THEN sr.from_percentage - d.total_percentage
-                               ELSE d.total_percentage - sr.to_percentage
-                             END ASC,
-                             sr.from_percentage DESC
-                    LIMIT 1
-                  ),
-                  CASE
-                    WHEN d.total_percentage IS NULL THEN '-'
-                    WHEN d.total_percentage >= 90 THEN 'A'
-                    WHEN d.total_percentage >= 80 THEN 'B'
-                    WHEN d.total_percentage >= 70 THEN 'C'
-                    WHEN d.total_percentage >= 60 THEN 'D'
-                    ELSE 'F'
-                  END
-                )
-            FROM decorated d
-            WHERE ar.student_id = d.student_id
-              AND ar.subject_id = d.subject_id
-              AND ar.class_id = d.class_id
-              AND ar.organization_id = $3
-              AND ar.term_id = d.term_id
-          `,
-          [assignment.subjectId, assignment.classId, organizationId, termId]
-        );
-
-        await queryable.query(
-          `
-            WITH ranked_scores AS (
-              -- Ranked by percentage of what was scored (see updateStudentPositions).
-              SELECT
-                ar.student_id,
-                ar.subject_id,
-                ar.class_id,
-                ar.term_id,
-                SUM(ar.score) AS total_subject_score,
-                RANK() OVER (
-                  PARTITION BY ar.subject_id, ar.class_id, ar.term_id
-                  ORDER BY ROUND(SUM(ar.score) * 100 / NULLIF(SUM(a.max_score), 0), 2) DESC NULLS LAST
-                ) AS position
-              FROM assessment_results ar
-              JOIN assessments a ON a.assessment_id = ar.assessment_id
-              WHERE ar.subject_id = $1 AND ar.class_id = $2 AND ar.organization_id = $3 AND ar.term_id = $4
-                AND ar.score IS NOT NULL
-              GROUP BY ar.student_id, ar.subject_id, ar.class_id, ar.term_id
-            )
-            INSERT INTO student_positions (student_id, subject_id, organization_id, total_subject_score, position, class_id, term_id)
-            SELECT student_id, subject_id, $3, total_subject_score, position, class_id, term_id
-            FROM ranked_scores
-            ON CONFLICT (student_id, subject_id)
-            DO UPDATE SET
-              total_subject_score = EXCLUDED.total_subject_score,
-              position = EXCLUDED.position,
-              class_id = EXCLUDED.class_id,
-              term_id = EXCLUDED.term_id
-          `,
-          [assignment.subjectId, assignment.classId, organizationId, termId]
+        // Totals, grades and places from the one formula (utils/subjectScore.js).
+        const resolveGrade = await loadGradeLabelResolver(queryable, organizationId, assignment.classId, termId);
+        await require("../utils/subjectScoreStore").refresh(
+          queryable,
+          { organizationId, classId: assignment.classId, subjectId: assignment.subjectId, termId },
+          { resolveGrade }
         );
       };
 
@@ -16723,7 +16610,8 @@ NUMBERING:
           const existingCategory = String(existingAssessment.category || "").trim();
           if (
             existingMaxScore !== normalizedRequestedMaxScore ||
-            existingCategory !== normalizedRequestedCategory
+            existingCategory !== normalizedRequestedCategory ||
+            Number(existingAssessment.weight) !== Number(weightValue)
           ) {
             scoreRelevantMetadataChanged = true;
           }
@@ -17257,7 +17145,9 @@ NUMBERING:
         prefillClassId,
         prefillSubjectId,
         assessmentLibrary,
-        title: "Add New Test",
+        title: "New assessment",
+        categoryWeights: assessmentCreate.CATEGORY_WEIGHTS,
+        scopeWarning: require("../utils/shards/features").isOn("assessment_scope_warning", { organizationId }),
         classes, // Only enrolled classes
         subjects,
         organizationId,
@@ -17348,6 +17238,8 @@ NUMBERING:
       for (const test of tests || []) {
         test.entryMode = assessmentEntry.normalizeMode(test.entryMode);
         if (test.entryMode !== "choice") {
+          // No weight sent: the category's usual one (15 / 40 / 1); a weight that was sent is checked as typed.
+          if (assessmentCreate.weightMissing(test.testWeight)) test.testWeight = assessmentCreate.defaultWeight(test.category);
           const problem = assessmentCreate.scoreProblem({ weight: test.testWeight, outOf: test.maxScore }, test.testName);
           if (problem) return res.status(400).json({ error: problem });
         }
@@ -25775,7 +25667,8 @@ NUMBERING:
         const defaultClassId = defaultClassResult.rows[0]?.class_id;
         const defaultTermId = defaultTermResult.rows[0]?.term_id;
         if (defaultClassId && defaultTermId) {
-          defaultReportSettingsUrl = `/print/reportSettings?classId=${defaultClassId}&termId=${defaultTermId}`;
+          // remember=1: the page opens on the class the person last worked on in this tab, if there is one.
+          defaultReportSettingsUrl = `/print/reportSettings?classId=${defaultClassId}&termId=${defaultTermId}&remember=1`;
         }
       } catch (precomputeError) {
         // Fall back to the bare URL — reportSettingsPage will still resolve

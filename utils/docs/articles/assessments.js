@@ -24,7 +24,7 @@ module.exports = [
         caption: "Management › Assessments. Every assessment of the term, with its class, subject, category, weight and status.",
         steps: [
           ["Go to <strong>Management</strong> and select <strong>Assessments</strong>."],
-          ["The list shows one term at a time. To look at another term, choose it in the box beside <strong>New test</strong>. The number is how many assessments that term has."],
+          ["The list shows one term at a time. To look at another term, choose it in the box beside <strong>New assessment</strong>. The number is how many assessments that term has."],
           "When one assessment goes to several classes or subjects, the row shows the first one and a small <strong>+</strong> count for the rest. Select a column heading to sort by it.",
         ],
         note: "Teachers don't have Management. They add and work on assessments from the gradebook inside their class. See below.",
@@ -40,11 +40,11 @@ module.exports = [
       {
         title: "Create an assessment in Management",
         steps: [
-          ["Select <strong>New test</strong>. A form opens on the right.", "assess-new.webp", "The New test form, over the list."],
+          ["Select <strong>New assessment</strong>. A form opens on the right.", "assess-new.webp", "The New assessment form, over the list."],
           ["Type the <strong>Name</strong>. As you type, earlier names are suggested, so one assessment keeps the same spelling in every class."],
           "Choose <strong>How is it marked?</strong>: <strong>A score</strong> (a number), <strong>A score, with an answer from it</strong> (you type the score and Managira gives the answer, such as Yes from 50% and No below) or <strong>A choice only</strong> (you pick Yes / No, Pass / Fail or your own words, with no number). The score with an answer appears when your school has it.",
           "Fill in <strong>Out of</strong> (the highest score). Add a <strong>Due date</strong> if you want one: choose a day from the calendar, and add a time only if you need it. If the name is already used in the classes and subjects you chose this term, a red note under it says so and offers the next free name. The test is not made until you pick another.",
-          ["Open <strong>More options</strong> only when you need them: <strong>Weight</strong>, <strong>Category</strong>, <strong>Late until</strong> and the rest, each with a small <strong>i</strong> that says what it does. They are explained in the table below.", "assess-more-zoom.webp", "More options: weight, category, time limit, attempts, book and more."],
+          ["Open <strong>More options</strong> only when you need them: <strong>Weight</strong>, <strong>Category</strong>, <strong>Late until</strong> and the rest, each with a small <strong>i</strong> that says what it does. Weight starts at the usual number for the category (Class Assessment 15, Exams Assessment 40, Other 1) until you type your own. They are explained in the table below.", "assess-more-zoom.webp", "More options: weight, category, time limit, attempts, book and more."],
           ["Under <strong>Classes</strong>, search and tap the classes you want. A teacher sees only the classes they teach. Then tap the subjects: a subject you tap is chosen in every class you picked that has it. One assessment can go to many classes and subjects at once."],
           "Select <strong>Create</strong>. To make another one without closing the form, select <strong>Add another</strong> first. To drop a form you don't need, use the <strong>⋮</strong> at its top right and choose <strong>Remove</strong>.",
         ],
@@ -107,7 +107,7 @@ module.exports = [
         caption: "An assessment's panel, with its three buttons.",
         steps: [
           ["Use the buttons at the bottom of the panel: <strong>Make obsolete</strong> (or <strong>Restore</strong>), <strong>Lock</strong> (or <strong>Unlock</strong>) and <strong>Edit</strong>."],
-          ["<strong>Edit</strong> opens the same form as New test: name, weight, out of, scaled to, category, results, <strong>Lock scores</strong>, <strong>Opens</strong>, <strong>Closes</strong>, <strong>Late until</strong>, <strong>Email teachers</strong> and the classes. Change what you need and select <strong>Save</strong>."],
+          ["<strong>Edit</strong> opens the same form as New assessment: name, weight, out of, scaled to, category, results, <strong>Lock scores</strong>, <strong>Opens</strong>, <strong>Closes</strong>, <strong>Late until</strong>, <strong>Email teachers</strong> and the classes. Change what you need and select <strong>Save</strong>."],
           ["The red bin beside <strong>Save</strong> deletes the assessment."],
         ],
         list: [

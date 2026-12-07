@@ -394,7 +394,7 @@
 .ux-filter-toggle { margin: 0 0 10px; } body .ws-btn.ux-filter-toggle[hidden] { display: none; }</style>
 
 <style>
-  /* Assessments header: the term picker, the Filters icon and New test sit on one line at one height. Filters open as a card under the icon. */
+  /* Assessments header: the term picker, the Filters icon and New assessment sit on one line at one height. Filters open as a card under the icon. */
   .ws-root .ws-head { align-items: center; }
   .ws-root .ws-head__actions { gap: 10px; flex-wrap: nowrap; }
   .ws-root .ma-term-pick { display: inline-flex; margin: 0; }
@@ -469,7 +469,7 @@
         </aside>
       </div>
       <% } %>
-      <button type="button" class="ws-btn ws-btn--primary" aria-label="New test" title="New test" data-onclick="common-manageAssessment.1"><%- navIcon('plus', 18) %><span class="ws-btn__label">New test</span></button>
+      <button type="button" class="ws-btn ws-btn--primary" aria-label="New assessment" title="New assessment" data-onclick="common-manageAssessment.1"><%- navIcon('plus', 18) %><span class="ws-btn__label">New assessment</span></button>
     </div>
   </header>
 
@@ -504,7 +504,7 @@
     }));
   %>
   <% if (!_list.length) { %>
-    <div class="ws-card ws-empty"><strong>No assessments yet</strong>Choose New test to add one for this term.</div>
+    <div class="ws-card ws-empty"><strong>No assessments yet</strong>Choose New assessment to add one for this term.</div>
   <% } else { %>
   <div class="ux-layout as-layout">
     <div class="ws-table-wrap ws-cards-wrap">
@@ -715,12 +715,12 @@
     }
     window.openAssessmentPanel = open;
     window.closeAssessmentPanel = close;
-    // "New test" opens the same panel, on the create form.
+    // "New assessment" opens the same panel, on the create form.
     window.openCreateAssessmentPanel = function (organizationId, termId) {
       var frame = get('uxEditFrame'), loading = get('uxEditLoading');
       current = null;
       setMode(true);
-      get('uxPanelTitle').textContent = 'New test';
+      get('uxPanelTitle').textContent = 'New assessment';
       get('uxBack').hidden = true;
       frame.style.visibility = 'hidden';
       loading.style.display = 'flex';
@@ -810,7 +810,7 @@
     });
   });
 
-  // New test: the same side panel as Edit (one drawer for both).
+  // New assessment: the same side panel as Edit (one drawer for both).
   function openCreateTestModal() {
     if (window.openCreateAssessmentPanel) window.openCreateAssessmentPanel(ctOrganizationId, ctTermId);
   }
