@@ -392,6 +392,29 @@
 </style>
 <style>@media (max-width: 900px) { body .ws-root table.ws-cards tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ux-filter-toggle { margin: 0 0 10px; } body .ws-btn.ux-filter-toggle[hidden] { display: none; }</style>
+
+<style>
+  /* Assessments header: the term picker, the Filters icon and New test sit on one line at one height. Filters open as a card under the icon. */
+  .ws-root .ws-head { align-items: center; }
+  .ws-root .ws-head__actions { gap: 10px; flex-wrap: nowrap; }
+  .ws-root .ma-term-pick { display: inline-flex; margin: 0; }
+  .ws-root .ma-term-pick select { height: 40px; margin: 0; padding: 0 34px 0 14px; border-radius: 10px; font-size: .9rem; font-weight: 600; max-width: 280px; }
+  body .ws-root .ws-btn.ws-btn { height: 40px; }
+  .as-filter { position: relative; display: inline-flex; }
+  body .ws-root .ws-btn.as-filter__btn { width: 40px; padding: 0; position: relative; }
+  body .ws-root .ws-btn.as-filter__btn.is-on { border-color: var(--ws-brand); color: var(--ws-brand); }
+  .as-filter__count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--ws-brand); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+  .as-filter__count[hidden], .as-filter__pop[hidden] { display: none; }
+  .as-filter__pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: 320px; max-width: calc(100vw - 24px); box-shadow: 0 12px 32px rgba(15, 23, 42, .16); border-radius: 14px; }
+  .as-layout, .ux-layout.as-layout { display: block; }
+  @media (max-width: 720px) {
+    .ws-root .ws-head { flex-direction: column; align-items: stretch; gap: 12px; }
+    .ws-root .ws-head__text, .ws-root .ws-head__title { min-width: 0; }
+    .ws-root .ws-head__actions { width: 100%; justify-content: flex-start; }
+    .ws-root .ma-term-pick { display: flex; flex: 1 1 auto; min-width: 0; } html body .ws-root .ma-term-pick select#maTermPick { flex: 1 1 auto; width: 100% !important; max-width: none !important; }
+    .as-filter__pop { position: fixed; left: 12px; right: 12px; top: auto; width: auto; max-width: none; margin-top: 8px; }
+  }
+</style>
 <script src="/js/manage.js" defer></script>
 <% if (locals.sharedTestOn) { %><link rel="stylesheet" href="<%= assetUrl('/css/dialogs.css') %>" /><link rel="stylesheet" href="<%= assetUrl('/css/sharedTest.css') %>" /><script src="<%= assetUrl('/js/sharedTest.js') %>"></script><% } %>
 <%# After a new test, "Add questions now?" and the questions builder open in a side panel of this page (public/js/assessmentFlow.js): never a page of their own. %>
@@ -404,6 +427,12 @@
     </div>
     <div class="ws-head__actions">
       <% const _years = Array.isArray(locals.termYears) ? termYears : []; %>
+      <%
+        const _all = assessments || [];
+    const _cats = Array.from(new Set(_all.map((a) => a.category).filter(Boolean))).sort();
+    const _classNames = Array.from(new Set(_all.flatMap((a) => (a.assigned_classes || []).map((c) => c.class_name)).filter(Boolean))).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+    const _subjectNames = Array.from(new Set(_all.flatMap((a) => (a.assigned_classes || []).flatMap((c) => (c.subjects || []))).filter(Boolean))).sort((x, y) => String(x).localeCompare(String(y)));
+      %>
       <% if (_years.length) { %>
       <label class="ma-term-pick">
         <span class="ws-sr">School year and term</span>
@@ -418,6 +447,28 @@
         </select>
       </label>
       <% } %>
+      <% if ((assessments || []).length) { %>
+      <div class="as-filter">
+        <button type="button" class="ws-btn as-filter__btn" id="uxFilterBtn" aria-label="Filters" title="Filters" aria-haspopup="dialog" aria-expanded="false" aria-controls="uxFilters"><%- navIcon('filter', 18) %><span class="as-filter__count" id="uxFilterCount" hidden></span></button>
+        <aside class="ux-filters as-filter__pop" id="uxFilters" role="dialog" aria-label="Filter assessments" hidden>
+          <div class="ux-filters__head"><strong>Filters</strong><button type="button" class="ux-link" id="uxClear">Clear</button></div>
+          <label class="ux-field"><span>Name</span><input type="search" id="uxName" placeholder="Find by name" autocomplete="off" /></label>
+          <label class="ux-field"><span>Status</span>
+            <select id="uxStatus"><option value="">Any status</option><option>Open</option><option>Closed</option><option>Locked</option><option>Turned off</option><option>Obsolete</option></select>
+          </label>
+          <label class="ux-field"><span>Category</span>
+            <select id="uxCategory"><option value="">Any category</option><% _cats.forEach((c) => { %><option><%= c %></option><% }) %></select>
+          </label>
+          <label class="ux-field"><span>Class</span>
+            <select id="uxClass"><option value="">Any class</option><% _classNames.forEach((c) => { %><option><%= c %></option><% }) %></select>
+          </label>
+          <label class="ux-field"><span>Subject</span>
+            <select id="uxSubject"><option value="">Any subject</option><% _subjectNames.forEach((c) => { %><option><%= c %></option><% }) %></select>
+          </label>
+          <p class="ux-shown" id="uxShown" aria-live="polite"></p>
+        </aside>
+      </div>
+      <% } %>
       <button type="button" class="ws-btn ws-btn--primary" aria-label="New test" title="New test" data-onclick="common-manageAssessment.1"><%- navIcon('plus', 18) %><span class="ws-btn__label">New test</span></button>
     </div>
   </header>
@@ -428,9 +479,6 @@
     const _list = assessments || [];
     const _status = (a) => (a.is_obsolete ? 'Obsolete' : !a.is_active ? 'Turned off' : a.is_locked ? 'Locked' : a.can_edit_scores ? 'Open' : 'Closed');
     const _day = (v) => (v ? new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
-    const _cats = Array.from(new Set(_list.map((a) => a.category).filter(Boolean))).sort();
-    const _classNames = Array.from(new Set(_list.flatMap((a) => (a.assigned_classes || []).map((c) => c.class_name)).filter(Boolean))).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
-    const _subjectNames = Array.from(new Set(_list.flatMap((a) => (a.assigned_classes || []).flatMap((c) => (c.subjects || []))).filter(Boolean))).sort((x, y) => String(x).localeCompare(String(y)));
     const _panelData = _list.map((a) => ({
       id: String(a.group_id),
       title: a.title,
@@ -458,26 +506,7 @@
   <% if (!_list.length) { %>
     <div class="ws-card ws-empty"><strong>No assessments yet</strong>Choose New test to add one for this term.</div>
   <% } else { %>
-  <button type="button" class="ws-btn ux-filter-toggle" id="uxFilterToggle" aria-expanded="false" hidden><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filters</button>
-  <div class="ux-layout">
-    <aside class="ux-filters" id="uxFilters" aria-label="Filter assessments">
-      <div class="ux-filters__head"><strong>Filters</strong><button type="button" class="ux-link" id="uxClear">Clear</button></div>
-      <label class="ux-field"><span>Name</span><input type="search" id="uxName" placeholder="Find by name" autocomplete="off" /></label>
-      <label class="ux-field"><span>Status</span>
-        <select id="uxStatus"><option value="">Any status</option><option>Open</option><option>Closed</option><option>Locked</option><option>Turned off</option><option>Obsolete</option></select>
-      </label>
-      <label class="ux-field"><span>Category</span>
-        <select id="uxCategory"><option value="">Any category</option><% _cats.forEach((c) => { %><option><%= c %></option><% }) %></select>
-      </label>
-      <label class="ux-field"><span>Class</span>
-        <select id="uxClass"><option value="">Any class</option><% _classNames.forEach((c) => { %><option><%= c %></option><% }) %></select>
-      </label>
-      <label class="ux-field"><span>Subject</span>
-        <select id="uxSubject"><option value="">Any subject</option><% _subjectNames.forEach((c) => { %><option><%= c %></option><% }) %></select>
-      </label>
-      <p class="ux-shown" id="uxShown" aria-live="polite"></p>
-    </aside>
-
+  <div class="ux-layout as-layout">
     <div class="ws-table-wrap ws-cards-wrap">
       <table class="ws-table ws-cards">
         <thead>
@@ -583,19 +612,18 @@
       redraw();
       get('uxShown').textContent = 'Showing ' + shown + ' of ' + items.length;
       get('uxEmpty').hidden = shown !== 0;
+      var active = fields.filter(function (id) { return get(id).value.trim() !== ''; }).length, badge = get('uxFilterCount');
+      if (badge) { badge.textContent = active; badge.hidden = !active; get('uxFilterBtn').setAttribute('aria-label', active ? 'Filters, ' + active + ' on' : 'Filters'); get('uxFilterBtn').classList.toggle('is-on', active > 0); }
     }
     if (get('uxName')) {
       fields.forEach(function (id) { var el = get(id); el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', apply); });
       get('uxClear').addEventListener('click', function () { fields.forEach(function (id) { get(id).value = ''; }); apply(); });
-      // Filters sit beside the list on a wide screen and open from a Filters button on a narrow one (checked again whenever the width changes: a panel loaded while hidden was measured narrow and lost its filters).
-      var layout = document.querySelector('.ux-layout'), toggle = get('uxFilterToggle'), mq = window.matchMedia('(max-width: 900px)'), openNarrow = false;
-      function syncFilters() {
-        layout.classList.toggle('ux-filters-off', mq.matches && !openNarrow);
-        if (toggle) { toggle.hidden = !mq.matches; toggle.setAttribute('aria-expanded', openNarrow ? 'true' : 'false'); }
-      }
-      if (toggle) toggle.addEventListener('click', function () { openNarrow = !openNarrow; syncFilters(); });
-      if (mq.addEventListener) mq.addEventListener('change', syncFilters); else if (mq.addListener) mq.addListener(syncFilters);
-      syncFilters();
+      // The filters open from the icon beside the term picker, over the page; Esc, a click outside or the icon again closes them.
+      var btn = get('uxFilterBtn'), pop = get('uxFilters');
+      function setOpen(on) { pop.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) { var f = get('uxName'); if (f) f.focus(); } }
+      btn.addEventListener('click', function (e) { e.stopPropagation(); setOpen(pop.hidden); });
+      document.addEventListener('click', function (e) { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) setOpen(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) { setOpen(false); btn.focus(); } });
       apply();
     }
     function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
