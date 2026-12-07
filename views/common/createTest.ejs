@@ -1418,7 +1418,7 @@
 <script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="assessmentLibraryData"><%- JSON.stringify(_assessLib).replace(/</g, '\\u003c') %></script>
 <script src="/js/libraryPicker.js" defer></script>
 <script src="<%= assetUrl('/js/assessmentEntryMode.js') %>"></script>
-<script type="application/json" id="ctWeightDefaults" data-scope="<%= locals.scopeWarning ? '1' : '0' %>"><%- JSON.stringify(locals.categoryWeights || { 'Class Assessment': 15, 'Exams Assessment': 40, Other: 1 }) %></script>
+<script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="ctWeightDefaults" data-scope="<%= locals.scopeWarning ? '1' : '0' %>"><%- JSON.stringify(locals.categoryWeights || { 'Class Assessment': 15, 'Exams Assessment': 40, Other: 1 }) %></script>
 <script src="<%= assetUrl('/js/newTestDefaults.js') %>" defer></script>
 <script nonce="<%= locals.cspNonce || '' %>">
   // Every test card gets "How are results recorded?" (score or choices),
