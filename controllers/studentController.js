@@ -230,7 +230,7 @@ async function getGradeLabelFromScoreRemark(
      ORDER BY
        CASE
          WHEN $4::numeric BETWEEN from_percentage AND to_percentage THEN 0
-         WHEN $4::numeric < from_percentage THEN from_percentage - $4::numeric
+         WHEN $4::numeric < from_percentage THEN from_percentage - $4::numeric + 1000
          ELSE $4::numeric - to_percentage
        END ASC,
        from_percentage DESC
@@ -260,7 +260,7 @@ async function loadGradeBands(dbClient, organizationId, classId, termId) {
   // ORDER BY <distance> ASC (NULLS LAST), from_percentage DESC (NULLS FIRST), as in the SQL.
   const distance = (band, p) => {
     if (band.from !== null && band.to !== null && p >= band.from && p <= band.to) return 0;
-    if (band.from !== null && p < band.from) return band.from - p;
+    if (band.from !== null && p < band.from) return band.from - p + 1000;
     return band.to !== null ? p - band.to : null;
   };
   const before = (a, da, b, db) => {

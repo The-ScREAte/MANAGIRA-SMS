@@ -533,7 +533,8 @@ const gradeBand = (alias, percentage) => `LEFT JOIN LATERAL (
        WHERE b.organization_id = ${alias}.organization_id AND b.class_id = ${alias}.class_id
          AND b.term_id = ${alias}.term_id AND (${percentage}) IS NOT NULL
        ORDER BY CASE WHEN (${percentage}) BETWEEN b.from_percentage AND b.to_percentage THEN 0 ELSE 1 END,
-                LEAST(ABS((${percentage}) - b.from_percentage), ABS((${percentage}) - b.to_percentage)),
+                CASE WHEN (${percentage}) > b.to_percentage THEN (${percentage}) - b.to_percentage
+                     ELSE b.from_percentage - (${percentage}) + 1000 END,
                 b.from_percentage DESC
        LIMIT 1
     ) band ON TRUE`;

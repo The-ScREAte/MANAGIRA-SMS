@@ -302,7 +302,7 @@ const SUBJECT_TOTALS_SQL = `
            WHERE sr.organization_id = $1 AND sr.class_id = g.class_id AND sr.term_id = $2
              AND NULLIF(TRIM(sr.grade_label), '') IS NOT NULL
            ORDER BY CASE WHEN g.pct BETWEEN sr.from_percentage AND sr.to_percentage THEN 0
-                         WHEN g.pct < sr.from_percentage THEN sr.from_percentage - g.pct
+                         WHEN g.pct < sr.from_percentage THEN sr.from_percentage - g.pct + 1000
                          ELSE g.pct - sr.to_percentage END ASC,
                     sr.from_percentage DESC
            LIMIT 1

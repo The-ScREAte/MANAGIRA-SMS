@@ -49,7 +49,7 @@ function resolveScoreBand(bands, percentage) {
     const from = Number(band.from_percentage);
     const to = Number(band.to_percentage);
     if (!Number.isFinite(from) || !Number.isFinite(to)) return;
-    const distance = percentage >= from && percentage <= to ? 0 : percentage < from ? from - percentage : percentage - to;
+    const distance = percentage >= from && percentage <= to ? 0 : percentage < from ? from - percentage + 1000 : percentage - to;
     if (!best || distance < bestDistance || (distance === bestDistance && from > Number(best.from_percentage))) {
       best = band;
       bestDistance = distance;
@@ -152,7 +152,7 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
                 END,
                 CASE
                   WHEN ar.total_percentage > sr.to_percentage THEN ar.total_percentage - sr.to_percentage
-                  WHEN ar.total_percentage < sr.from_percentage THEN sr.from_percentage - ar.total_percentage
+                  WHEN ar.total_percentage < sr.from_percentage THEN sr.from_percentage - ar.total_percentage + 1000
                   ELSE 0
                 END,
                 sr.from_percentage DESC

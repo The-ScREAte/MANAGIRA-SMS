@@ -1084,8 +1084,10 @@ function resolveClosestScoreRemarkRule(percentage, rules) {
   let best = null;
   let bestDistance = Number.POSITIVE_INFINITY;
   normalizedRules.forEach((entry) => {
+    // A band above the value counts as farther than any band below it, so a value in a gap between two bands
+    // (69.94 between D 60-69 and C 70-79) takes the band below, as 69.99 does on a printed US scale.
     const distance = value < entry.from
-      ? entry.from - value
+      ? entry.from - value + 1000
       : value > entry.to
         ? value - entry.to
         : 0;

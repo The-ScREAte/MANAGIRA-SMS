@@ -3669,7 +3669,7 @@ async function getGradeLabelFromScoreRemark(
      ORDER BY
        CASE
          WHEN $4::numeric BETWEEN from_percentage AND to_percentage THEN 0
-         WHEN $4::numeric < from_percentage THEN from_percentage - $4::numeric
+         WHEN $4::numeric < from_percentage THEN from_percentage - $4::numeric + 1000
          ELSE $4::numeric - to_percentage
        END ASC,
        from_percentage DESC
@@ -3722,7 +3722,7 @@ async function loadGradeLabelResolver(dbClient, organizationId, classId, termId)
       } else if (percentage >= band.from && percentage <= band.to) {
         distance = 0;
       } else if (percentage < band.from) {
-        distance = band.from - percentage;
+        distance = band.from - percentage + 1000;
       } else {
         distance = percentage - band.to;
       }
@@ -8561,7 +8561,7 @@ const commonController = {
                        CASE
                          WHEN ar.total_percentage IS NULL THEN 1000000000
                          WHEN ar.total_percentage::numeric BETWEEN sr.from_percentage AND sr.to_percentage THEN 0
-                         WHEN ar.total_percentage::numeric < sr.from_percentage THEN sr.from_percentage - ar.total_percentage::numeric
+                         WHEN ar.total_percentage::numeric < sr.from_percentage THEN sr.from_percentage - ar.total_percentage::numeric + 1000
                          ELSE ar.total_percentage::numeric - sr.to_percentage
                        END ASC,
                        sr.from_percentage DESC
