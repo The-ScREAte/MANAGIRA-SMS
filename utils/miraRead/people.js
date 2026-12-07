@@ -202,7 +202,7 @@ const typeOf = (word) => {
 const refuse = (needs) => ({ needs });
 const DRIVERS = "a staff account other than Driver";
 // Transportation's permissions exist only while the school has it switched on.
-const TRANSPORT_OFF = "Transportation switched on (Management Tools › Integrations)";
+const TRANSPORT_OFF = "Transportation switched on (Management Tools › Products & integrations)";
 const transportNeeds = async (db, actor) => ((await require("../integrationSwitches").isOn(db, orgOf(actor), "transportation")) ? "Transportation" : TRANSPORT_OFF);
 
 const SEARCHERS = {

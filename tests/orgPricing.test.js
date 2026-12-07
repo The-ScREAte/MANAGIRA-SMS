@@ -31,7 +31,8 @@ test("the pricing form: standard, own price or free for each add-on, and checked
 
 test("one add-on list for schools and hubs: each per school or per seat", () => {
   const keys = hubBilling.INTEGRATIONS.map((i) => i.key);
-  ["mira", "student_portal", "parent_portal", "whatsapp", "sms", "transportation", "maps", "google_classroom"].forEach((key) => assert.ok(keys.includes(key), key));
+  ["mira", "student_portal", "parent_portal", "whatsapp", "sms", "transportation", "google_classroom"].forEach((key) => assert.ok(keys.includes(key), key));
+  assert.ok(!keys.includes("maps"), "maps navigation is built into the driver's page, not an add-on");
   // Mira and the parent portal start per seat; the student portal per school, as before.
   // Every add-on can be charged per school or per seat, and says who counts as a seat.
   hubBilling.INTEGRATIONS.forEach((addon) => {
@@ -41,7 +42,6 @@ test("one add-on list for schools and hubs: each per school or per seat", () => 
   });
   assert.equal(hubBilling.unitLabel("transportation"), "per school", "per school unless per seat is chosen");
   assert.equal(hubBilling.unitLabel("transportation", "seat"), "per rider");
-  assert.equal(hubBilling.unitLabel("maps", "seat"), "per driver");
   assert.equal(hubBilling.unitLabel("whatsapp", "seat"), "per student");
   assert.equal(hubBilling.seatCount("transportation", 12), "12 riders");
   assert.equal(hubBilling.unitLabel("mira"), "per staff seat");
@@ -50,7 +50,7 @@ test("one add-on list for schools and hubs: each per school or per seat", () => 
   assert.equal(hubBilling.unitLabel("student_portal", "seat"), "per student with access");
   assert.equal(hubBilling.unitLabel("mira", "school"), "per school");
   // The ones that used to be per school only still are, until per seat is chosen for them.
-  ["whatsapp", "sms", "transportation", "maps", "google_classroom"].forEach((key) => {
+  ["whatsapp", "sms", "transportation", "google_classroom"].forEach((key) => {
     assert.equal(hubBilling.unitOf(key), "school", key);
     assert.equal(hubBilling.unitOf(key, "seat"), "seat", key);
   });

@@ -313,7 +313,7 @@ async function sendGuardianMessages(dbClient, organizationId, options) {
   // WhatsApp
   const credentials = await getWhatsappMessagingCredentials(dbClient, organizationId);
   if (!credentials.configured || !credentials.phoneNumberId || !credentials.accessToken) {
-    throw new Error("WhatsApp is not connected for this school yet. A manager can connect it in Management Tools > Integrations.");
+    throw new Error("WhatsApp is not connected for this school yet. A manager can connect it in Management Tools > Products & integrations.");
   }
 
   for (const recipient of list) {

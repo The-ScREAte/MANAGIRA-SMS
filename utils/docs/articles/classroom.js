@@ -321,7 +321,7 @@ module.exports = [
       ["Can students see their report cards?", "Yes, in the student portal once report cards are posted, while the class's <strong>Share with</strong> › <strong>Report cards</strong> switch is on for <strong>Students</strong> (it is on until you turn it off). Parents have their own switch beside it."],
       ["How do I stop parents or students seeing attendance, lunch, report cards, the bus, files or the portfolio?", "Open the class's settings and, under <strong>Share with</strong>, switch off <strong>Parents</strong> or <strong>Students</strong> for that item."],
       ["A parent can't see their child's attendance or report cards.", "Check the child's class settings: the <strong>Parents</strong> switch for that item may be off. For a student, check <strong>Students</strong>."],
-      ["The student page has no invite button.", "The class's <strong>Student portal</strong> switch is off, or your school hasn't turned the student portal on in Integrations."],
+      ["The student page has no invite button.", "The class's <strong>Student portal</strong> switch is off, or your school hasn't turned the student portal on in Products & integrations."],
       ["Why can't I change a setting?", "A manager locked it (you see a closed padlock). Ask a manager to unlock it."],
       ["Where do I change when the weekly email goes out?", "In <strong>Management › Class &amp; notif. settings</strong>, on the <strong>Weekly summary email</strong> card at the top. Select <strong>Change</strong>. Managers only."],
       ["Can one class take lunch and another not?", "Yes. <strong>Take attendance</strong> and <strong>Take lunch</strong> are set for each class, and a manager can lock them."],

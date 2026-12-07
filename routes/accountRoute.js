@@ -357,11 +357,13 @@ router.get("/settings", isAuthenticated, (req, res) => {
   res.locals.alertRulesOn = require("../utils/alertRules").featureOn(req.session && req.session.organizationId);
   return accountController.settingsGet(req, res, db);
 });
-// Integrations: a page of its own, opened in Management (middleware/workspaceOnly.js), built
-// from the same data and checks as Settings, showing only its section.
+// Products & integrations (the address stays /account/integrations): a page of its own, opened in
+// Management (middleware/workspaceOnly.js), built from the same data and checks as Settings,
+// showing only its section, in two tabs (utils/productsIntegrations.js: ?tab=products|integrations).
 router.get("/integrations", isAuthenticated, requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS), (req, res) => {
   req.query.section = "integrations";
   res.locals.integrationsPage = true;
+  res.locals.piTab = require("../utils/productsIntegrations").tabFor(req.query);
   return accountController.settingsGet(req, res, db);
 });
 router.get(
@@ -496,18 +498,6 @@ router.post(
   accountController.transportationActivationPost
 );
 router.post(
-  "/transportation/google-maps-nav/activate",
-  isAuthenticated,
-  requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
-  accountController.googleMapsNavActivationPost
-);
-router.post(
-  "/transportation/apple-maps-nav/activate",
-  isAuthenticated,
-  requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
-  accountController.appleMapsNavActivationPost
-);
-router.post(
   "/whatsapp/activate",
   isAuthenticated,
   requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
@@ -547,21 +537,21 @@ router.post(
   "/sms/settings",
   isAuthenticated,
   requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
-  requireSecretsReady(),
+  requireSecretsReady("/account/integrations?tab=integrations"),
   accountController.smsSettingsSavePost
 );
 router.post(
   "/sms/check",
   isAuthenticated,
   requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
-  requireSecretsReady(),
+  requireSecretsReady("/account/integrations?tab=integrations"),
   accountController.smsCheckConnectionPost
 );
 router.post(
   "/sms/test-message",
   isAuthenticated,
   requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
-  requireSecretsReady(),
+  requireSecretsReady("/account/integrations?tab=integrations"),
   accountController.smsTestMessagePost
 );
 router.get(

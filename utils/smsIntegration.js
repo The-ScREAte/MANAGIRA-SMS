@@ -334,7 +334,7 @@ async function getTenantSmsCredentials(dbClient, organizationId) {
 
   const provider = safeString(row.sms_active_provider).toLowerCase();
   if (!isValidProvider(provider)) {
-    throw new Error("No SMS provider is configured for this school yet. Set one up under Management Tools → Integrations.");
+    throw new Error("No SMS provider is configured for this school yet. Set one up under Management Tools → Products & integrations.");
   }
 
   if (provider === "twilio" && !isTwilioAvailableForCountry(row.organization_country)) {
@@ -403,10 +403,10 @@ function friendlySmsError(provider, raw) {
     return make(`The ${name} account is out of credit. Top it up with ${name}, then send again.`, "no_balance", true);
   }
   if (has("invalidsenderid", "sendernotallowed", "senderidnotfound", "senderidnotregistered", "invalidsender", "senderidrejected")) {
-    return make(`${name} doesn't accept this Sender ID. Check it in Management Tools > Integrations, or leave it blank.`, "bad_sender", true);
+    return make(`${name} doesn't accept this Sender ID. Check it in Management Tools > Products & integrations, or leave it blank.`, "bad_sender", true);
   }
   if (has("invalidapikey", "authenticationfailed", "unauthorized", "invalidcredentials", "invalidtoken", "authenticate", "forbidden")) {
-    return make(`${name} didn't accept the saved keys. Save them again in Management Tools > Integrations.`, "bad_credentials", true);
+    return make(`${name} didn't accept the saved keys. Save them again in Management Tools > Products & integrations.`, "bad_credentials", true);
   }
   if (has("invalidphonenumber", "invalidrecipient", "invalidnumber", "unsupportednumbertype", "notnetworksubscriber", "notavalidphone")) {
     return make("This phone number can't receive text messages. Check the number.", "bad_number");

@@ -1192,6 +1192,11 @@ function emailPeople(db, organizationId, people, { subject, title, paragraphs, c
         category: "school_forms",
         onBehalfOf: organizationId,
         ...(reminder ? { sender: "reminders" } : {}),
+        // The student's Messages log notes how this email ended (utils/studentMessageLog.js).
+        ...(person.student_id ? { onOutcome: require("./studentMessageLog").emailOutcome(db, {
+          organizationId, studentId: Number(person.student_id), kind: "form", title: reminder ? `Reminder: ${title}` : title,
+          recipientName: person.first_name, guardianId: person.guardian_id,
+        }) } : {}),
       }, "Custom forms").catch(() => {});
       // Let the server answer everyone else between two emails, however fast the sender is.
       await new Promise((resolve) => setImmediate(resolve));
@@ -1254,10 +1259,21 @@ function messagePeople(db, organizationId, parents, channel, textFor) {
     if (!status[channel] || !status[channel].ready) return;
     const seen = new Set();
     const recipients = parents.filter((p) => p.phone && !seen.has(p.guardian_id) && seen.add(p.guardian_id))
-      .map((p) => ({ phone: p.phone, guardianName: p.first_name || "", studentName: p.child || "", text: textFor(p) }));
+      .map((p) => ({ phone: p.phone, guardianName: p.first_name || "", studentName: p.child || "", text: textFor(p), studentId: p.student_id, guardianId: p.guardian_id }));
     if (!recipients.length) return;
     const { rows } = await db.query("SELECT organization_name FROM organizations WHERE organization_id = $1", [organizationId]);
-    await sendGuardianMessages(db, organizationId, { channel, recipients, messageTemplate: "{{schoolName}}: {{text}}", schoolName: rows[0] ? rows[0].organization_name : "" });
+    const results = await sendGuardianMessages(db, organizationId, { channel, recipients, messageTemplate: "{{schoolName}}: {{text}}", schoolName: rows[0] ? rows[0].organization_name : "" });
+    // The student's Messages log notes how each text ended (utils/studentMessageLog.js).
+    const messageLog = require("./studentMessageLog");
+    (Array.isArray(results) ? results : []).forEach((result, i) => {
+      const r = recipients[i];
+      if (!r || !result || !r.studentId) return;
+      messageLog.record(db, {
+        organizationId, studentId: Number(r.studentId), channel, kind: "form", title: "A form to fill in",
+        recipient: r.phone, recipientName: r.guardianName, guardianId: r.guardianId,
+        status: result.success && !result.skipped ? "sent" : result.skipped ? "skipped" : "failed", reason: result.error,
+      });
+    });
   })().catch((error) => console.error(`[Custom forms] ${channel}:`, error.message));
 }
 
@@ -1289,6 +1305,11 @@ async function tellFamilies(db, { organizationId, section, studentIds, title, bo
     orgId: organizationId, recipientType: "guardian", recipientId: p.guardian_id, type: "custom_form",
     title: title.slice(0, 250), body: bodyFor(p.child || "your child"), link: parentLink(p.student_id), refId: section.id,
   })));
+  // The student's Messages log notes who was told in Managira (utils/studentMessageLog.js).
+  parents.forEach((p) => require("./studentMessageLog").record(db, {
+    organizationId, studentId: Number(p.student_id), channel: "portal", kind: "form", title, status: "sent",
+    recipientName: p.first_name, guardianId: p.guardian_id,
+  }));
   ["sms", "whatsapp"].filter((channel) => via[channel]).forEach((channel) => {
     messagePeople(db, organizationId, parents, channel, (p) => `${title}. ${bodyFor(p.child || "your child")}${siteUrl ? ` ${siteUrl}${parentLink(p.student_id)}` : ""}`);
   });

@@ -5,11 +5,12 @@
 // so every page agrees), verifies the sender's password, then sends.
 const db = require("../config/db");
 const bcrypt = require("../utils/passwordHashing");
-const { getMessagingChannelStatus, sendGuardianMessages, textTooLongMessage, summarizeSend } = require("../utils/guardianMessaging");
+const { getMessagingChannelStatus, sendGuardianMessages, textTooLongMessage } = require("../utils/guardianMessaging");
 const { toInternationalPhone } = require("../utils/phoneNumber");
 const { createShortLink } = require("../utils/shortLink");
+const { describeSend } = require("../utils/sendSummary");
 const { ensureReportPdfLink, ensureReportPdfLinks, layoutTitleFor } = require("../utils/reportPdf");
-const { recordMessageSent, getSentRecipientSet, recordDeliveryAuditRow, updateDeliveryAuditRowStatus } = require("../utils/messageDeliveryLog");
+const { recordMessageSent, getSentRecipientSet, getSentRecipientMap, recordDeliveryAuditRow, updateDeliveryAuditRowStatus } = require("../utils/messageDeliveryLog");
 const { MAILROOM_ALL_ACCESS_KEY, isManagerLikeRole, getUserPermissions } = require("../middleware/permissionMiddleware");
 const { ensureStudentContactMethodsSchema } = require("../utils/studentContactMethods");
 const { activeStudentSql } = require("../utils/activeStudents");
@@ -585,7 +586,7 @@ async function resolveContext(dbClient, req, body, { generatePdf = true } = {}) 
           classId,
           termId,
           studentName: recipient.studentName,
-        });
+        }, pdfFailureReasons);
         pdfUrlByStudentId.set(studentIdKey, pdfUrl);
       }
       if (!pdfUrl) {
@@ -610,7 +611,7 @@ async function resolveContext(dbClient, req, body, { generatePdf = true } = {}) 
         if (shortLinkByStudentId[String(sid)]) continue;
         const meta = studentMetaById[String(sid)] || {};
         // eslint-disable-next-line no-await-in-loop
-        let pdfUrl = pdfUrlByStudentId.get(sid) || (pdfFailureReasons[sid] ? "" : await ensureReportPdfLink(dbClient, req, { studentId: sid, classId, termId, studentName: meta.studentName }));
+        let pdfUrl = pdfUrlByStudentId.get(sid) || (pdfFailureReasons[sid] ? "" : await ensureReportPdfLink(dbClient, req, { studentId: sid, classId, termId, studentName: meta.studentName }, pdfFailureReasons));
         if (!pdfUrl) {
           if (!pdfFailedStudentIds.includes(sid)) pdfFailedStudentIds.push(sid);
           continue;
@@ -934,7 +935,7 @@ module.exports = {
 
       const channelStatus = await getMessagingChannelStatus(db, orgId);
       if (!channelStatus[channel]?.ready) {
-        return res.status(400).json({ success: false, message: `${channel === "sms" ? "Text messages are" : "WhatsApp is"} not set up for this school yet. A manager can turn them on in Management Tools > Integrations.` });
+        return res.status(400).json({ success: false, message: `${channel === "sms" ? "Text messages are" : "WhatsApp is"} not set up for this school yet. A manager can turn them on in Management Tools > Products & integrations.` });
       }
 
       // Never trust a client-submitted phone/email directly: every recipient is checked against
@@ -1358,7 +1359,7 @@ module.exports = {
         req.body || {},
         { generatePdf: context === "report" ? shouldPost : true }
       );
-      const { schoolName, posted, pdfFailedStudentIds, studentMetaById } = resolved;
+      const { schoolName, posted, pdfFailedStudentIds, studentMetaById, pdfFailureReasons } = resolved;
       let recipients = resolved.recipients;
 
       // One student's card failing never stops the rest: that student is left out and named in the answer.
@@ -1367,15 +1368,19 @@ module.exports = {
       if (context === "report" && shouldPost && failedPdfIds.size) {
         const requested = new Set((Array.isArray(req.body?.studentIds) ? req.body.studentIds : String(req.body?.studentIds || "").split(",")).map(Number).filter(Boolean));
         const names = [...failedPdfIds].map((id) => (studentMetaById[String(id)] || {}).studentName || `Student ${id}`);
+        // A few names, then a count: a whole class listed by name filled the screen.
+        const shown = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
+        const reasons = [...new Set([...failedPdfIds].map((id) => (pdfFailureReasons || {})[id]).filter(Boolean))];
+        const why = reasons.length === 1 ? ` ${reasons[0]}` : "";
         if (requested.size && [...requested].every((id) => failedPdfIds.has(id))) {
           return res.status(500).json({
             success: false,
-            message: `Could not make the report card for ${names.join(", ")}. Nothing was sent. Try again in a moment.`,
+            message: `Could not make the report card for ${shown}.${why} Nothing was sent. Try again in a moment.`,
             failedStudents: names,
           });
         }
         recipients = recipients.filter((r) => !failedPdfIds.has(Number(r.studentId)));
-        leftOutNote = ` Left out because their report card could not be made: ${names.join(", ")}.`;
+        leftOutNote = ` Left out because their report card could not be made: ${shown}.${why}`;
       }
       const dropFailed = (list) => (failedPdfIds.size ? list.filter((r) => !failedPdfIds.has(Number(r.studentId))) : list);
 
@@ -1424,7 +1429,18 @@ module.exports = {
       const termId = context === "report" ? Number(req.body?.termId || 0) : null;
 
       const allResults = [];
+      const channelInfos = [];
       let noPhoneCount = 0; // parents with no number for a text, counted once per channel
+      const orgCountry = (await db.query("SELECT organization_country FROM organizations WHERE organization_id = $1", [orgId]).catch(() => ({ rows: [] }))).rows[0]?.organization_country;
+      const zone = await require("../utils/schoolTime").zoneOf(orgId, db).catch(() => null);
+      // One spelling of a contact, so "0542 098 361", "+233542098361" and "233542098361" are the same number
+      // wherever it was recorded: what was sent before is found whichever way it was typed.
+      const canon = (channel, value) => {
+        const text = safeString(value).trim();
+        if (!text) return "";
+        if (channel === "email") return text.toLowerCase();
+        return toInternationalPhone(text, orgCountry) || text.replace(/\D/g, "");
+      };
       for (const channel of channels) {
         let channelRecipients = recipients;
         let usingOverride = false;
@@ -1440,39 +1456,59 @@ module.exports = {
         if (channelRecipients.length > MAX_REPORT_RECIPIENTS) {
           return res.status(400).json({ success: false, message: `One send reaches at most ${MAX_REPORT_RECIPIENTS} people. Send the report in smaller groups.` });
         }
-        // Blank contacts never get this far (DB queries + override
-        // collection both already drop empty values) — this is just a
-        // defensive final filter before anything is dialed/emailed.
+        // Only people who can really be reached are sent to: a parent with no contact, or one whose number
+        // or address can't work, is counted and left out BEFORE anything is dialed or emailed.
         const contactField = channel === "email" ? "email" : "phone";
         const withoutContact = channelRecipients.filter((r) => !safeString(r[contactField])).length;
         channelRecipients = channelRecipients.filter((r) => safeString(r[contactField]));
         if (channel !== "email") noPhoneCount += withoutContact;
+        const usable = (r) => (channel === "email"
+          ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(safeString(r.email))
+          : Boolean(toInternationalPhone(safeString(r.phone), orgCountry)));
+        const beforeUsable = channelRecipients.length;
+        channelRecipients = channelRecipients.filter(usable);
+        const unusable = beforeUsable - channelRecipients.length;
+        const info = { channel, results: [], noContact: withoutContact, unusable, alreadySent: [] };
+        channelInfos.push(info);
 
-        // For the DEFAULT (non-override) path only — a school that opened
-        // the edit drawer and explicitly re-checked an "Already sent" row
-        // is making an informed choice to resend, so overrides are never
-        // filtered here. This is what stops an accidental double-send when
-        // someone just hits "Send Report" again without reviewing.
+        // For the DEFAULT (non-override) path only — a school that opened the edit drawer and explicitly
+        // re-checked an "Already sent" row is making an informed choice to resend, so overrides are never
+        // filtered here. This is what stops an accidental double-send when someone just hits "Send Report"
+        // again: the person is told exactly which contact already received it, and when.
         let skippedAlreadySent = 0;
         if (context === "report" && !usingOverride && classId && termId) {
           const contextKeys = channelRecipients.map((r) => `${classId}:${termId}:${r.studentId}`);
           // eslint-disable-next-line no-await-in-loop
-          const sentSet = await getSentRecipientSet(db, { organizationId: orgId, context: "report", contextKeys, channel });
-          const before = channelRecipients.length;
-          channelRecipients = channelRecipients.filter((r) => {
-            const key = `${classId}:${termId}:${r.studentId}|${String(r[contactField] || "").trim().toLowerCase()}`;
-            return !sentSet.has(key);
+          const sentMap = await getSentRecipientMap(db, { organizationId: orgId, context: "report", contextKeys, channel });
+          const sentCanon = new Map();
+          sentMap.forEach((at, key) => {
+            const cut = key.lastIndexOf("|");
+            sentCanon.set(`${key.slice(0, cut)}|${canon(channel, key.slice(cut + 1))}`, at);
           });
-          skippedAlreadySent = before - channelRecipients.length;
-          for (let i = 0; i < skippedAlreadySent; i += 1) {
-            allResults.push({ success: false, skipped: true, error: "Already sent — skipped to avoid repeating." });
+          const kept = [];
+          channelRecipients.forEach((r) => {
+            const at = sentCanon.get(`${classId}:${termId}:${r.studentId}|${canon(channel, r[contactField])}`);
+            if (at) info.alreadySent.push({ studentId: r.studentId, studentName: r.studentName || "", guardianName: r.guardianName || "", contact: r[contactField], at });
+            else kept.push(r);
+          });
+          skippedAlreadySent = channelRecipients.length - kept.length;
+          channelRecipients = kept;
+          // A contact left out because the report already went there is part of the student's log too.
+          for (const a of info.alreadySent) {
+            // eslint-disable-next-line no-await-in-loop
+            await require("../utils/studentMessageLog").record(db, {
+              organizationId: orgId, studentId: a.studentId, channel, kind: "report", title: "Report card",
+              recipient: a.contact, recipientName: a.guardianName, status: "skipped", reason: "Already sent earlier, so it wasn't sent again.",
+              actorUserId, actorName, batchId,
+            });
           }
         }
 
         if (!channelRecipients.length) {
-          if (!skippedAlreadySent) {
-            allResults.push({ success: false, error: channel === "email" ? "None of the parents have an email address on file." : "None of the parents have a phone number on file." });
-          }
+          // Nothing left to send for this way: said in the lines. It only counts as a failure when nobody
+          // could be reached at all (no one was skipped because it already went out).
+          if (!skippedAlreadySent) allResults.push({ success: false, error: channel === "email" ? "None of the parents have an email address on file." : "None of the parents have a phone number on file." });
+          else allResults.push(...info.alreadySent.map(() => ({ success: false, skipped: true, code: "already_sent", error: "Already sent." })));
           continue;
         }
 
@@ -1488,6 +1524,18 @@ module.exports = {
 
         if (context === "report" && classId && termId) {
           for (const [i, result] of results.entries()) {
+            // A failure is kept too, with its plain reason, so the student's Messages log shows what didn't go through.
+            if (!result.success || result.skipped) {
+              const failedTo = channelRecipients[i];
+              if (failedTo && failedTo.studentId) {
+                // eslint-disable-next-line no-await-in-loop
+                await require("../utils/studentMessageLog").record(db, {
+                  organizationId: orgId, studentId: failedTo.studentId, channel, kind: "report", title: "Report card",
+                  recipient: channel === "email" ? result.email : result.phone, recipientName: failedTo.guardianName,
+                  status: result.skipped ? "skipped" : "failed", reason: result.error, actorUserId, actorName, batchId,
+                });
+              }
+            }
             if (!result.success) continue;
             const recipient = channelRecipients[i];
             const studentId = recipient?.studentId;
@@ -1499,7 +1547,7 @@ module.exports = {
               context: "report",
               contextKey: `${classId}:${termId}:${studentId}`,
               channel,
-              recipient: contact,
+              recipient: canon(channel, contact),
             }).catch(() => {});
             // Also logged to the shared delivery_audit_history table so
             // this send shows up on the existing Report History page
@@ -1523,13 +1571,22 @@ module.exports = {
           }
         }
 
+        info.results = results;
         allResults.push(...results);
+        if (info.alreadySent.length) allResults.push(...info.alreadySent.map(() => ({ success: false, skipped: true, code: "already_sent", error: "Already sent." })));
       }
 
-      const sentCount = allResults.filter((r) => r.success).length;
+      const sentCount = allResults.filter((r) => r.success && !r.skipped).length;
       const skippedCount = allResults.filter((r) => r.skipped).length;
-      const failedCount = allResults.length - sentCount - skippedCount;
-      const postedPrefix = context === "report" && shouldPost ? "Posted. " : "";
+      const failedCount = allResults.filter((r) => !r.success && !r.skipped).length;
+      const described = describeSend({ channels: channelInfos, timeZone: zone });
+      const lines = [];
+      if (context === "report" && shouldPost) lines.push({ channel: "portal", tone: "ok", text: "Posted to the parent and student portal." });
+      lines.push(...described.lines);
+      if (leftOutNote) lines.push({ channel: "portal", tone: "fail", text: leftOutNote.trim() });
+      const multiChannel = new Set(described.lines.map((l) => l.channel)).size > 1;
+      const labelOf = { sms: "Text message", whatsapp: "WhatsApp", email: "Email" };
+      const plainMessage = lines.map((l) => (multiChannel && labelOf[l.channel] ? `${labelOf[l.channel]}: ${l.text}` : l.text)).join(" ");
 
       return res.json({
         success: failedCount === 0 && !leftOutNote,
@@ -1542,7 +1599,8 @@ module.exports = {
         ...(protection ? { protection: { code: protection.code, includedInMessage: protection.includeCode, links: protection.linkCount } } : {}),
         results: allResults,
         noPhoneCount,
-        message: `${postedPrefix}${summarizeSend(allResults, { noun: channels.length === 1 && channels[0] === "email" ? "family" : "parent" })}${noPhoneCount ? ` ${noPhoneCount} ${noPhoneCount === 1 ? "has" : "have"} no phone number.` : ""}${leftOutNote}`,
+        lines,
+        message: plainMessage,
       });
     } catch (error) {
       return res.status(400).json({ success: false, message: error?.message || "Unable to send." });
@@ -1567,13 +1625,17 @@ module.exports = {
       const contextKeys = ids.map((id) => `${Number(classId)}:${Number(termId)}:${id}`);
       const sentSet = await getSentRecipientSet(db, { organizationId: orgId, context: "report", contextKeys, channel: normalizedChannel });
 
-      // { [studentId]: ["+233...", ...] } — recipients already messaged.
+      // { [studentId]: ["+233...", ...] } — recipients already messaged, in one spelling (a number is
+      // always +country code, an address lower case) so the Edit contacts list matches them however they were typed.
+      const country = (await db.query("SELECT organization_country FROM organizations WHERE organization_id = $1", [orgId]).catch(() => ({ rows: [] }))).rows[0]?.organization_country;
+      const canon = (value) => (normalizedChannel === "email" ? String(value || "").trim().toLowerCase() : (toInternationalPhone(String(value || ""), country) || String(value || "").replace(/\D/g, "")));
       const sentByStudentId = {};
       ids.forEach((id) => {
         const key = `${Number(classId)}:${Number(termId)}:${id}`;
-        sentByStudentId[id] = [...sentSet]
+        sentByStudentId[id] = [...new Set([...sentSet]
           .filter((entry) => entry.startsWith(`${key}|`))
-          .map((entry) => entry.slice(key.length + 1));
+          .map((entry) => canon(entry.slice(key.length + 1)))
+          .filter(Boolean))];
       });
 
       return res.json({ success: true, sentByStudentId });
@@ -1782,6 +1844,15 @@ module.exports = {
           batchId: `resend_${Date.now()}`,
           metadata: { source: "historyResend", ...(protection ? { protected: true } : {}) },
         }).catch(() => {});
+      }
+
+      if (!result.success && Number(studentId)) {
+        // A resend that fails is kept in the student's Messages log with its plain reason.
+        await require("../utils/studentMessageLog").record(db, {
+          organizationId: orgId, studentId: Number(studentId), channel: normalizedChannel, kind: "report", title: "Report card (resent)",
+          recipient, recipientName: recipientRow && recipientRow.guardianName, status: "failed", reason: result.error,
+          actorUserId: Number(req.session.userId || req.session.user?.user_id) || null, batchId: `resend_${Date.now()}`,
+        });
       }
 
       return res.json({

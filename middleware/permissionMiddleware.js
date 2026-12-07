@@ -201,7 +201,7 @@ const PERMISSION_OPTIONS = [
   { key: PERMISSIONS.SETTINGS_PROFILE, label: "School Profile & Branding", parent: PERMISSIONS.MANAGE_SETTINGS, description: "School name, logo, theme, display options and calendar" },
   { key: PERMISSIONS.SETTINGS_WEBSITE, label: "School Website", parent: PERMISSIONS.MANAGE_SETTINGS, features: ["School Website", "SchoolWebsite"], description: "Website pages, images, messages and online registration" },
   { key: PERMISSIONS.SETTINGS_ADMISSIONS, label: "Admission Settings", parent: PERMISSIONS.MANAGE_SETTINGS, features: ["Student and Guardian Profile", "Student and Guadian Profile"], description: "Online admission and the fields on student forms" },
-  { key: PERMISSIONS.SETTINGS_INTEGRATIONS, label: "Integrations", parent: PERMISSIONS.MANAGE_SETTINGS, highRisk: true, description: "Turn on and connect Google, WhatsApp, SMS and other services" },
+  { key: PERMISSIONS.SETTINGS_INTEGRATIONS, label: "Products & integrations", parent: PERMISSIONS.MANAGE_SETTINGS, highRisk: true, description: "Switch on the student and parent portals, Mira and Transportation, and connect Google, WhatsApp, SMS and other services" },
   { key: PERMISSIONS.SETTINGS_MIRA, label: "Mira Settings", parent: PERMISSIONS.MANAGE_SETTINGS, description: "Turn Mira on and choose who can use her" },
   { key: PERMISSIONS.SETTINGS_SERVICE_ACCOUNTS, label: "Service Accounts", parent: PERMISSIONS.MANAGE_SETTINGS, highRisk: true, description: "API keys that reach school data" },
   // Decides who can get into the whole school: it only ever works for a Manager (ssoController.managersOnly).

@@ -49,7 +49,6 @@ const INTEGRATIONS = [
   { key: 'whatsapp', label: 'WhatsApp messages', columns: ['whatsapp_activated'], seat: 'enrolled', unit: 'school' },
   { key: 'sms', label: 'Text messages (SMS)', columns: ['sms_twilio_activated', 'sms_africastalking_activated', 'sms_arkesel_activated'], seat: 'enrolled', unit: 'school' },
   { key: 'transportation', label: 'Transportation', columns: ['transportation_activated'], seat: 'rider', unit: 'school' },
-  { key: 'maps', label: 'Maps navigation', columns: ['transportation_google_maps_nav_activated', 'transportation_apple_maps_nav_activated'], seat: 'driver', unit: 'school' },
   { key: 'google_classroom', label: 'Google Classroom', columns: ['google_classroom_activated'], seat: 'enrolled', unit: 'school' },
 ];
 const INTEGRATION_BY_KEY = Object.fromEntries(INTEGRATIONS.map((i) => [i.key, i]));
@@ -57,8 +56,9 @@ const INTEGRATION_BY_KEY = Object.fromEntries(INTEGRATIONS.map((i) => [i.key, i]
 // The people an add-on can be priced by, counted in a school (alias o): every add-on has one,
 // so each can be priced per school or per seat. `who` says who counts, in the admin's words.
 // Drivers and Managira's own accounts are never Mira seats; only accounts that can sign in count
-// for the portals; messages and Google Classroom go by students enrolled, the bus by riders,
-// maps by drivers.
+// for the portals; messages and Google Classroom go by students enrolled, the bus by riders.
+// (The driver's Google Maps, Apple Maps and Waze links are built into the driver's page and are
+// not an add-on; the old switches' columns stay on organizations, unused.)
 const SEATS = {
   staff: {
     unit: 'per staff seat', one: 'staff seat', many: 'staff seats', who: 'each member of staff given Mira',
@@ -84,15 +84,10 @@ const SEATS = {
     unit: 'per rider', one: 'rider', many: 'riders', who: 'each student on a bus route',
     sql: (o) => `(SELECT COUNT(DISTINCT tsa.student_id)::int FROM transport_student_assignments tsa WHERE tsa.organization_id = ${o}.organization_id AND tsa.active = TRUE)`,
   },
-  driver: {
-    unit: 'per driver', one: 'driver', many: 'drivers', who: 'each driver',
-    sql: (o) => `(SELECT COUNT(*)::int FROM users du WHERE du.organization_id = ${o}.organization_id AND du.account_type = 'Driver'
-       AND COALESCE(du.on_hold, false) = false AND du.removed_at IS NULL)`,
-  },
 };
 const SEAT_KEYS = Object.keys(SEATS);
 const MIRA_SEATS_SQL = SEATS.staff.sql;
-// Every seat count for a school, as seats_staff, seats_student, seats_parent, seats_enrolled, seats_rider, seats_driver.
+// Every seat count for a school, as seats_staff, seats_student, seats_parent, seats_enrolled, seats_rider.
 const SEATS_SQL = (o) => SEAT_KEYS.map((k) => `${SEATS[k].sql(o)} AS seats_${k}`).join(',\n            ');
 
 // The units an add-on can be priced by, and which applies to a saved price ("school" | "seat").

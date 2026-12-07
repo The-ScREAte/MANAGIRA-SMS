@@ -7480,7 +7480,7 @@ async function getIntegrationsStatusApi(req, res) {
       getSmsIntegrationStatus(db, organizationId),
       getMiraIntegrationStatus(db, organizationId),
       getLatestIntegrationActivity(db, organizationId, [
-        "Student Portal", "Transportation", "Google Maps", "Maps", "Google Classroom",
+        "Student Portal", "Transportation", "Google Classroom",
         "WhatsApp", "Arkesel SMS", "Africa's Talking SMS", "Twilio SMS", "Mira",
       ]),
     ]);
@@ -9423,6 +9423,12 @@ async function sendReportCardsApi(req, res) {
       result.failed = {};
       result.notGenerated = rendered.filter((r) => !r.pdfUrl).map((r) => r.studentName);
 
+      // What did not go (or was skipped) is noted in the student's Messages log; what went is logged as before.
+      const messageLog = require("../utils/studentMessageLog");
+      const logMissed = (channel, student, contact, status, reason) => messageLog.record(db, {
+        organizationId, studentId: Number(student.student_id), channel, kind: "report", title: "Report card", recipient: contact,
+        status, reason, actorUserId: identity.userId, actorName, batchId,
+      });
       const logSent = async (channel, student, contact) => {
         await recordMessageSent(db, { organizationId, context: "report", contextKey: `${cls.class_id}:${term.term_id}:${student.student_id}`, channel, recipient: contact }).catch(() => {});
         await recordDeliveryAuditRow(db, {
@@ -9442,7 +9448,7 @@ async function sendReportCardsApi(req, res) {
             const emails = [...new Set((contactsByStudent.get(Number(student.student_id)) || []).map((g) => String(g.email || "").trim().toLowerCase()).filter(Boolean))];
             for (const email of emails) {
               const allowed = await isEmailEnabledForRecipient(db, email, "report_card_email").catch(() => true);
-              if (!allowed) { failures.push(`${email} (turned off report card emails)`); continue; }
+              if (!allowed) { failures.push(`${email} (turned off report card emails)`); logMissed("email", student, email, "skipped", "This parent turned off report card emails."); continue; }
               // The school sends it (its name on the email); parents can turn these off.
               const html = renderCleanEmail({
                 title: "Report card",
@@ -9463,6 +9469,7 @@ async function sendReportCardsApi(req, res) {
                 subject: `Report card for ${studentName(student)}`.replace(/\s+/g, " ").trim(),
                 html,
                 attachments: [{ filename: `${safeFileNameSegment(studentName(student), "report")}_Report.pdf`, content: pdf.buffer, contentType: "application/pdf" }],
+                onOutcome: (address, outcome) => (outcome.status === "sent" ? null : logMissed("email", student, address, outcome.status === "skipped" ? "skipped" : "failed", messageLog.EMAIL_REASON[outcome.code] || messageLog.EMAIL_REASON.smtp)),
               }, "Mira-ReportCardEmail");
               if (ok) { sent += 1; await logSent("email", student, email); } else failures.push(email);
             }
@@ -9486,7 +9493,10 @@ async function sendReportCardsApi(req, res) {
               .catch((error) => recipients.map((r) => ({ success: false, phone: r.phone, error: error.message })));
             for (const [index, outcome] of results.entries()) {
               if (outcome.success) { sent += 1; await logSent(channel, recipients[index].student, outcome.phone || recipients[index].phone); }
-              else failures.push(`${outcome.phone || recipients[index].phone}${outcome.error ? ` (${outcome.error})` : ""}`);
+              else {
+                failures.push(`${outcome.phone || recipients[index].phone}${outcome.error ? ` (${outcome.error})` : ""}`);
+                logMissed(channel, recipients[index].student, outcome.phone || recipients[index].phone, outcome.skipped ? "skipped" : "failed", outcome.error);
+              }
             }
           }
         }

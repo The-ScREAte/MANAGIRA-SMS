@@ -16,7 +16,7 @@ const roleOf = (req) => String(req.session?.userRole || req.session?.accountType
 // works on assessments, documents and the like from their class, so those pages go there. A driver
 // holds only driving permissions, and the pages those open go through Management's panels.
 const notTeacher = (fn) => (req, db, ...rest) => (roleOf(req) === "teacher" ? null : fn(req, db, ...rest));
-// A manager's own pages (Integrations, Mira, Service accounts) go into Management only for someone who holds them: anyone else
+// A manager's own pages (Products & integrations, Mira, Service accounts) go into Management only for someone who holds them: anyone else
 // is left on the page's own guard, which answers with the usual refusal instead of a hub that silently opens another panel.
 const holding = (key, fn) => async (req, db, ...rest) => (await userHasPermission(db, sessionActor(req), key) ? fn(req, db, ...rest) : null);
 const admissions = (panel, label) => hub("/common/admissions", panel, label);
@@ -33,8 +33,8 @@ const classOf = (value) => (/^\d+$/.test(String(value || "")) ? String(value) : 
 const briefingHome = () => `/common/management?panel=class-settings&page=${encodeURIComponent("/common/class-settings?focus=briefing")}&label=${encodeURIComponent("Class & notif. settings")}`;
 
 const RULES = {
-  // Integrations lives in Management (routes/accountRoute.js).
-  "/account/integrations": holding(PERMISSIONS.SETTINGS_INTEGRATIONS, management("integrations", "Integrations")),
+  // Products & integrations lives in Management (routes/accountRoute.js).
+  "/account/integrations": holding(PERMISSIONS.SETTINGS_INTEGRATIONS, management("integrations", "Products & integrations")),
   // Birthdays is a Management panel, open to every member of staff (teachers and drivers too).
   "/common/birthdays": management("birthdays", "Birthdays"),
   "/common/editStudent": async (req, db) => {

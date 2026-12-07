@@ -431,7 +431,7 @@
   }
 
   // Text/WhatsApp filter chips (and their compose checkboxes) only ever
-  // appear once that channel is activated under Settings -> Integrations.
+  // appear once that channel is activated under Management Tools > Products & integrations.
   function updateHistoryFilterVisibility() {
     $('mrFilterChipSms').style.display = state.orgChannels.sms ? '' : 'none';
     $('mrFilterChipWhatsapp').style.display = state.orgChannels.whatsapp ? '' : 'none';
@@ -441,7 +441,7 @@
   }
 
   // Text and WhatsApp both depend on the school activating a provider —
-  // Email always works. Point straight at Integrations.
+  // Email always works. Point straight at Products & integrations.
   function updateSetupBanner() {
     const banner = $('mrSetupBanner');
     const textEl = $('mrSetupBannerText');
@@ -472,7 +472,7 @@
     } else {
       textEl.textContent = `WhatsApp isn't set up for this school yet. Text messages and Email are available.${who}`;
     }
-    // The link is only for someone who can open Integrations.
+    // The link is only for someone who can open Products & integrations.
     $('mrSetupLink').hidden = !state.canSetUp;
   }
 

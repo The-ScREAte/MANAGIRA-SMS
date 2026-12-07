@@ -752,12 +752,22 @@ async function optedOutOf(db, recipients, category) {
  */
 async function sendEmailSafely(mailOptions, context = "Email") {
   const sendStart = Date.now();
+  // `onOutcome(address, { status: "sent" | "failed" | "skipped", code })`: an optional listener that
+  // hears how each address ended (a student's message log reads it). It only observes: it never
+  // changes who is emailed, never waits, and its own errors are dropped.
+  const reported = new Set();
+  const outcome = (address, status, code) => {
+    if (typeof mailOptions.onOutcome !== "function" || reported.has(address)) return;
+    reported.add(address);
+    try { Promise.resolve(mailOptions.onOutcome(address, { status, code })).catch(() => {}); } catch (_) { /* observing only */ }
+  };
   try {
     const { user, pass } = resolveSmtpConfig();
     const outbox = process.env.EMAIL_TEST_OUTBOX && process.env.RENDER === undefined;
 
     if (!outbox && (!user || !pass)) {
       console.warn(`[Email][${context}] SMTP credentials not configured — skipping.`);
+      toRecipientList(mailOptions.to).validRecipients.forEach((address) => outcome(address, "failed", "not_configured"));
       return false;
     }
 
@@ -766,6 +776,7 @@ async function sendEmailSafely(mailOptions, context = "Email") {
 
     if (invalidRecipients.length > 0) {
       console.warn(`[Email][${context}] Invalid recipient address(es) "${formatRecipientList(invalidRecipients)}" — skipping those recipients.`);
+      invalidRecipients.forEach((address) => outcome(address, "failed", "invalid_format"));
       if (db && !outbox) {
         for (const invalidRecipient of invalidRecipients) {
           suppressEmail(db, invalidRecipient, "invalid_format", "Malformed address").catch(() => {});
@@ -788,6 +799,7 @@ async function sendEmailSafely(mailOptions, context = "Email") {
     const category = emailCategory(mailOptions.category);
     const unsubscribed = category && !mailOptions.optOutChecked ? await optedOutOf(db, validRecipients, category) : new Set();
     let deliverableRecipients = validRecipients.filter((recipient) => !unsubscribed.has(recipient));
+    validRecipients.filter((recipient) => unsubscribed.has(recipient)).forEach((address) => outcome(address, "skipped", "opted_out"));
     if (!deliverableRecipients.length) {
       return true;
     }
@@ -799,6 +811,7 @@ async function sendEmailSafely(mailOptions, context = "Email") {
         try {
           const blocked = await isEmailSuppressed(db, recipient);
           if (blocked) {
+            outcome(recipient, "failed", "suppressed");
             await notifyEmailFailure(db, {
               recipient,
               reason: "suppressed",
@@ -825,6 +838,7 @@ async function sendEmailSafely(mailOptions, context = "Email") {
         const domainOk = await hasMxRecords(recipient);
         if (!domainOk) {
           console.warn(`[Email][${context}] Domain has no MX records for "${recipient}" — skipping.`);
+          outcome(recipient, "failed", "no_mx_records");
           if (db) {
             suppressEmail(db, recipient, "no_mx_records", "Domain has no MX records").catch(() => {});
             await notifyEmailFailure(db, {
@@ -860,6 +874,7 @@ async function sendEmailSafely(mailOptions, context = "Email") {
       sender: _sender,
       senderName: _senderName,
       category: _category,
+      onOutcome: _onOutcome,
       optOutChecked: _optOutChecked,
       onBehalfOf: _onBehalfOf,
       personal: _personal,
@@ -921,6 +936,7 @@ async function sendEmailSafely(mailOptions, context = "Email") {
           to: recipient, subject: message.subject, category: category?.key || null, headers: message.headers,
           html: message.html, text: message.text,
         }) + "\n");
+        outcome(recipient, "sent");
       }
       return true;
     }
@@ -946,9 +962,11 @@ async function sendEmailSafely(mailOptions, context = "Email") {
           }
           const accepted = toRecipientList(info?.accepted || []).validRecipients;
           if (accepted.length > 0 || rejected.length === 0) anyAccepted = true;
+          outcome(recipient, accepted.length > 0 || rejected.length === 0 ? "sent" : "failed", "rejected");
         } catch (bookkeepingError) {
           console.error(`[Email][${context}] Post-send bookkeeping failed (message was already sent):`, bookkeepingError);
           anyAccepted = true;
+          outcome(recipient, "sent");
         }
       } catch (error) {
         _transporter = null;
@@ -960,6 +978,7 @@ async function sendEmailSafely(mailOptions, context = "Email") {
           const smtp = resolveSmtpConfig();
           console.error(`[Email][${context}] SMTP connection failed — SMTP_HOST=${smtp.host} SMTP_PORT=${smtp.port}`);
         }
+        outcome(recipient, "failed", isHardAddressFailure(error) ? "rejected" : "smtp");
         // A permanent recipient problem goes on the suppression list, so we never burn
         // another SMTP attempt on it.
         if (isHardAddressFailure(error) && db) {
@@ -974,6 +993,8 @@ async function sendEmailSafely(mailOptions, context = "Email") {
         if (["EAUTH", "ECONNECTION", "ETIMEDOUT", "ESOCKET"].includes(error.code)) break;
       }
     }
+    // Anyone the loop never reached (the mail server was down) did not get it.
+    deliverableRecipients.forEach((address) => outcome(address, "failed", "smtp"));
     return anyAccepted;
   } catch (error) {
     console.error(`[Email][${context}] Send failed after ${Date.now() - sendStart}ms:`, error.message);

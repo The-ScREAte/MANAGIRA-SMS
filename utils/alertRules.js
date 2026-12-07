@@ -396,36 +396,67 @@ async function deliver(db, organizationId, person, rule, event, school) {
   );
   if (!inserted.rows.length) return false;
 
+  // What a parent or the student was told is kept in the student's Messages log (utils/studentMessageLog.js):
+  // one line per channel with how it ended. It only notes what happened; it never changes what is sent.
+  const log = event.studentId && (person.type === "guardian" || person.type === "student")
+    ? (() => {
+      const messageLog = require("./studentMessageLog");
+      const base = {
+        organizationId, studentId: Number(event.studentId), kind: messageLog.kindOfAlert(event.kind), title: event.title,
+        recipientName: person.firstName, recipientKind: person.type === "student" ? "student" : "guardian",
+        guardianId: person.type === "guardian" ? person.id : null, ref: `alert:${inserted.rows[0].id}`,
+      };
+      return { base, record: (extra) => messageLog.record(db, { ...base, ...extra }), email: () => messageLog.emailOutcome(db, base) };
+    })()
+    : null;
+
   if (channels.includes("bell") && person.type !== "student") {
     const { createNotifications } = require("./notificationService");
-    await createNotifications(db, [{
-      orgId: organizationId, recipientType: person.type, recipientId: person.id, type: "alert",
-      title: event.title, body: event.body || null, link: event.link || null, refId: event.studentId || null,
-    }]);
-  }
-  if (channels.includes("email") && person.email) {
-    const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("./emailHelper");
-    sendEmailInBackground({
-      to: person.email,
-      subject: event.title,
-      html: renderCleanEmail({
-        title: event.title,
-        greeting: person.firstName ? `Hi ${escapeHtml(person.firstName)},` : "Hello,",
-        paragraphs: [escapeHtml(event.body || event.title)],
-        cta: event.link ? { text: "Open Managira", url: `${process.env.BASE_URL || "https://managira.com"}${event.link}` } : null,
-        schoolName: school.name, organizationId,
-      }),
-      category: "alert_rules", sender: "reminders", onBehalfOf: organizationId,
-    }, "Alert");
-  }
-  if (channels.includes("sms") && person.phone) {
     try {
-      const { getTenantSmsCredentials, sendSms } = require("./smsIntegration");
-      const tenant = await getTenantSmsCredentials(db, organizationId);
-      const { clipForSms } = require("./guardianMessaging");
-      await sendSms(tenant, clipForSms(`${school.name}: ${event.title}${event.body ? ` ${event.body}` : ""}`), [person.phone]);
+      await createNotifications(db, [{
+        orgId: organizationId, recipientType: person.type, recipientId: person.id, type: "alert",
+        title: event.title, body: event.body || null, link: event.link || null, refId: event.studentId || null,
+      }]);
+      if (log) log.record({ channel: "portal", status: "sent" });
     } catch (error) {
-      console.warn(`[Alerts] text not sent (school ${organizationId}):`, error.message);
+      if (log) log.record({ channel: "portal", status: "failed", reason: "The notice couldn't be added to Managira." });
+      throw error;
+    }
+  }
+  if (channels.includes("email")) {
+    if (person.email) {
+      const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("./emailHelper");
+      sendEmailInBackground({
+        to: person.email,
+        subject: event.title,
+        html: renderCleanEmail({
+          title: event.title,
+          greeting: person.firstName ? `Hi ${escapeHtml(person.firstName)},` : "Hello,",
+          paragraphs: [escapeHtml(event.body || event.title)],
+          cta: event.link ? { text: "Open Managira", url: `${process.env.BASE_URL || "https://managira.com"}${event.link}` } : null,
+          schoolName: school.name, organizationId,
+        }),
+        category: "alert_rules", sender: "reminders", onBehalfOf: organizationId,
+        ...(log ? { onOutcome: log.email() } : {}),
+      }, "Alert");
+    } else if (log) {
+      log.record({ channel: "email", status: "skipped", reason: "No email address on file." });
+    }
+  }
+  if (channels.includes("sms")) {
+    if (person.phone) {
+      try {
+        const { getTenantSmsCredentials, sendSms } = require("./smsIntegration");
+        const tenant = await getTenantSmsCredentials(db, organizationId);
+        const { clipForSms } = require("./guardianMessaging");
+        await sendSms(tenant, clipForSms(`${school.name}: ${event.title}${event.body ? ` ${event.body}` : ""}`), [person.phone]);
+        if (log) log.record({ channel: "sms", recipient: person.phone, status: "sent" });
+      } catch (error) {
+        console.warn(`[Alerts] text not sent (school ${organizationId}):`, error.message);
+        if (log) log.record({ channel: "sms", recipient: person.phone, status: "failed", reason: error.message });
+      }
+    } else if (log) {
+      log.record({ channel: "sms", status: "skipped", reason: "No phone number on file." });
     }
   }
   return true;

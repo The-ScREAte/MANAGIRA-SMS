@@ -17,8 +17,9 @@ module.exports = [
       {
         title: "Turn Transportation on",
         steps: [
-          "Go to <strong>Management › Integrations</strong> and turn on <strong>Transportation</strong>. See <a href=\"/legal/user-documentation/integrations\">Integrations</a>.",
-          "Until it is on, Transportation has no page, and drivers see a note on their dashboard that transportation is turned off. Everything you saved stays, and comes back when you switch it on again.",
+          "Go to <strong>Management › Products & integrations</strong>, open the <strong>Products</strong> tab and find <strong>Transportation</strong>. Open its <strong>⋮</strong> menu, choose <strong>Activate</strong> and confirm with your own password. Setting it up needs the <strong>Integrations</strong> permission. See <a href=\"/legal/user-documentation/products-and-integrations\">Products & integrations</a>.",
+          "There is nothing to connect. The card names the map Managira draws the live map with.",
+          "Until it is on, Transportation has no page, parents can't see the bus page or Carpool, and drivers see a note on their dashboard that transportation is turned off. Everything you saved stays, and comes back when you switch it on again.",
         ],
       },
       {
@@ -57,12 +58,34 @@ module.exports = [
           "Select <strong>Save Changes</strong>. Change the status back to <strong>Active</strong> when the bus returns. While a trip is running the bus shows as <em>on trip</em>, and goes back to what it was when the trip ends.",
         ],
       },
+      {
+        title: "Check it works",
+        steps: [
+          "<strong>Management › Transportation</strong> opens, and you can add a bus.",
+          "A driver who signs in sees their trip screen instead of the note that transportation is turned off.",
+          "Once a trip is running, the bus shows on the Overview map. See <a href=\"/legal/user-documentation/live-bus-tracking\">Live bus tracking</a>.",
+        ],
+      },
+      {
+        title: "If something goes wrong",
+        table: [
+          ["What you see", "What to do"],
+          ["\"Transportation is turned off for this school. A manager can turn it on...\"", "Switch Transportation on in Products & integrations."],
+          ["Transportation isn't in the Management menu", "It is off for the school, or you don't hold a Transportation permission. A manager can tick it on your staff form."],
+          ["A driver's page says transportation is turned off", "The school switched it off. Trips come back when it is on again."],
+          ["Parents can't see the bus page", "Transportation is off, or the class's <strong>Share with › Bus & transport</strong> switch is off."],
+        ],
+      },
+      {
+        title: "Turn it off",
+        text: "Open the Transportation item, then its <strong>⋮</strong> menu, choose <strong>Deactivate</strong> and confirm with your password. Nothing is deleted. Buses, routes, riders and each person's permissions stay saved, and switching it back on brings them all back. If it is priced by seat, each student on a bus route counts as a seat, and <strong>Billing & plan</strong> in Settings shows the cost.",
+      },
     ],
     faq: [
-      ["Why can't I see Transportation in Management?", "Either the school hasn't turned on <strong>Transportation</strong> in Integrations, or you don't hold the <strong>Transportation</strong> permission. Ask a manager."],
+      ["Why can't I see Transportation in Management?", "Either the school hasn't turned on <strong>Transportation</strong> in Products & integrations, or you don't hold the <strong>Transportation</strong> permission. Ask a manager."],
       ["Can a driver start a trip on a bus that isn't theirs?", "No. Only the bus's assigned driver can start a trip on it."],
     ],
-    related: ["transportation-routes-and-stops", "transportation-drivers-and-schedules", "transportation-riders", "driver-app", "integrations"],
+    related: ["transportation-routes-and-stops", "transportation-drivers-and-schedules", "transportation-riders", "driver-app", "driver-navigation-apps", "products-and-integrations"],
   },
   {
     slug: "transportation-routes-and-stops",
@@ -418,7 +441,7 @@ module.exports = [
       {
         title: "Turn carpools on for your school",
         steps: [
-          "Go to <strong>Management › Transportation › Settings</strong> (every Transportation setting is on that one page) and find the <strong>Carpools</strong> group. Transportation must be turned on in Integrations first. You do not need any buses.",
+          "Go to <strong>Management › Transportation › Settings</strong> (every Transportation setting is on that one page) and find the <strong>Carpools</strong> group. Transportation must be turned on in Products & integrations first. You do not need any buses.",
           "Switch on <strong>Let families organise carpools</strong>. Parents then see <strong>Carpool</strong> on their child's page. Until you switch it on, they do not.",
           "Optional switches under it: <strong>School approves each carpool</strong> (a new carpool waits for you), <strong>Only parents I've approved may drive</strong> (other parents can still ride), <strong>Let drivers share live location</strong>, and <strong>Show carpools only to families in the same class</strong>. Each one saves as you switch it.",
           "Open <strong>Agreement and approved drivers</strong> to read, change and save what parents agree to before they start or join, and to mark parents as approved drivers. A changed text asks every parent to agree again.",

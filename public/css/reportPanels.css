@@ -62,3 +62,19 @@ html[data-appearance="dark"] .paygira-edit-modal .paygira-selector-box { border-
 .rp-reach { margin: 0; padding: 9px 12px; border-radius: 9px; background: color-mix(in srgb, var(--rp-accent) 8%, var(--rp-bg)); color: var(--rp-text); font-size: 13px; font-weight: 600; }
 .rp-reach[hidden] { display: none; }
 @media (max-width: 640px) { .rp-channels { grid-template-columns: minmax(0, 1fr); } }
+
+/* Send report: what each field asks for follows what is ticked; an error sits under its own field. */
+.rp-req { margin-left: 6px; color: var(--rp-muted); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.rp-err { margin: 6px 0 0; color: #b91c1c; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+.rp-err[hidden], #srMessageWrap[hidden] { display: none; }
+.rp-overlay [aria-invalid="true"] { border-color: #b91c1c !important; box-shadow: 0 0 0 3px color-mix(in srgb, #b91c1c 14%, transparent); }
+html[data-appearance="dark"] .rp-err { color: #fca5a5; }
+
+/* Send report: the result, a few short lines */
+.rp-result__head { margin: 0 0 10px; font-size: 16px; font-weight: 700; color: var(--rp-text); }
+.rp-result__head.is-warn { color: #b45309; }
+.rp-result__list { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.rp-result__list li { padding: 9px 12px; border: 1.5px solid var(--rp-edge); border-radius: 9px; background: var(--rp-bg); color: var(--rp-text); font-size: 13.5px; line-height: 1.4; }
+.rp-result__list li.is-ok { border-color: color-mix(in srgb, #15803d 45%, var(--rp-edge)); background: color-mix(in srgb, #15803d 7%, var(--rp-bg)); }
+.rp-result__list li.is-fail { border-color: color-mix(in srgb, #b91c1c 45%, var(--rp-edge)); background: color-mix(in srgb, #b91c1c 7%, var(--rp-bg)); }
+.rp-result__list li.is-skip { border-color: color-mix(in srgb, #b45309 40%, var(--rp-edge)); background: color-mix(in srgb, #b45309 6%, var(--rp-bg)); }

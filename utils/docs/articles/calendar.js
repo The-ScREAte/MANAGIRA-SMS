@@ -281,6 +281,17 @@ module.exports = [
           ["Confirm in the calendar app. Classes, activities, school events and work closing dates appear on the phone and stay up to date.", "parent-calendar.webp", "The parent calendar: every child's classes, activities and school events."],
         ],
       },
+      {
+        title: "Check it works",
+        steps: [
+          "Staff: open <strong>Sync</strong> in Calendar. It says <strong>Connected</strong> with your account. In Google Calendar or Outlook, the <strong>Managira · your school</strong> calendar lists your school events.",
+          "Parents and students: after <strong>Add to my calendar</strong>, the school's dates appear in your phone's calendar app.",
+        ],
+      },
+      {
+        title: "Turn it off",
+        text: "Staff select <strong>Disconnect</strong> in the Sync window. Parents and students remove the calendar in their own calendar app. Nothing in Managira is deleted. Calendar sync is set up by each person, not on Management › Products & integrations.",
+      },
     ],
     faq: [
       ["My calendar isn't updating.", "Open <strong>Sync</strong> in Managira: it should say it is up to date. In Google Calendar or Outlook, make sure the Managira calendar is checked in your list of calendars. If you deleted it, Managira makes it again with the next change."],

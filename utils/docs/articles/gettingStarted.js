@@ -36,7 +36,7 @@ module.exports = [
         text: "Management Tools, Admissions and Reports open as workspaces: a list of pages on the left and the page on the right, so you can move between pages without losing your place. PayGira and the classroom work the same way.",
         table: [
           ["Workspace", "What's in it"],
-          ["<strong>Management Tools</strong>", "Two short lists. <strong>Daily</strong>: events and announcements, parents, staff, lesson plans, assessments, documents, transportation, class settings and Birthdays. <strong>School setup</strong>: school years, classes, enrollment, promotion, the school website, the Custom editor, integrations, service accounts, Mira and data migration. Everyone who signs in has Management with Birthdays in it; the rest shows only what you have been given."],
+          ["<strong>Management Tools</strong>", "Two short lists. <strong>Daily</strong>: events and announcements, parents, staff, lesson plans, assessments, documents, transportation, class settings and Birthdays. <strong>School setup</strong>: school years, classes, enrollment, promotion, the school website, the Custom editor, products &amp; integrations, service accounts, Mira and data migration. Everyone who signs in has Management with Birthdays in it; the rest shows only what you have been given."],
           ["<strong>Admissions</strong>", "All students, adding students, online applications, former students, and Admission settings."],
           ["<strong>Reports</strong>", "Statistics, report cards, transcripts, Report settings and Report Builder."],
           ["<strong>Settings</strong>", "Everyone has their profile and appearance, security and notifications. Your school's details, billing and plan, sign-in rules and access tokens are for managers, and for anyone a manager gives them to."],
@@ -90,7 +90,7 @@ module.exports = [
         image: "account-role-supervisor.webp",
         caption: "Home for a supervisor.",
         list: [
-          "<strong>Sees:</strong> every class on Home, like a manager, and the menus their permissions allow. Billing and plan, integrations, service accounts, Tenant configuration and Mira settings stay with managers unless a manager gives one to them.",
+          "<strong>Sees:</strong> every class on Home, like a manager, and the menus their permissions allow. Billing and plan, products &amp; integrations, service accounts, Tenant configuration and Mira settings stay with managers unless a manager gives one to them.",
           "<strong>Can:</strong> work across the school but not change managers, and only give permissions they hold themselves.",
           "<strong>Learn more:</strong> " + link("roles-and-permissions", "Roles and permissions") + ".",
         ],
@@ -506,7 +506,7 @@ module.exports = [
         list: [
           "Menus follow your permissions. Check yours in " + link("your-access", "Your access") + " (the <strong>?</strong> menu), and ask a manager to change them in <strong>Management Tools › Users / Employees</strong>.",
           "Some features depend on your school's plan. If a manager can't see it either, check <strong>Settings › Billing &amp; plan</strong>.",
-          "Transportation, the Student Portal and Mira are switched on in <strong>Management Tools › Integrations</strong>.",
+          "Transportation, the Student Portal and Mira are switched on in <strong>Management Tools › Products & integrations</strong>.",
           "Press <strong>Ctrl+K</strong> to see every page you can open. See " + link("find-a-page-with-ctrl-k", "Find a page with Ctrl+K") + ".",
         ],
       },

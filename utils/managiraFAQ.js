@@ -256,7 +256,7 @@ const managiraFAQ = [
     id: 136,
     category: "Mira AI Assistant",
     question: "How do I turn Mira on for my school?",
-    answer: "Activate Mira from Integrations once your school is set up in Managira, or contact Managira to see it first via a live demo.",
+    answer: "Activate Mira from Products & integrations once your school is set up in Managira, or contact Managira to see it first via a live demo.",
     keywords: ["activate mira", "enable mira", "turn on mira ai", "mira setup"]
   },
   {

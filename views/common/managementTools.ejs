@@ -545,8 +545,8 @@
             'promotion': { show: menuAccess.promotion, href: '/promotion/apply', icon: 'promotion', label: 'Promotion' },
             'public-website': { show: hasPublicWebsiteFeature && menuAccess.website, href: '/account/managePublicContent', icon: 'website', label: 'School website' },
             'custom-forms': { show: menuAccess.customForms, href: '/common/custom-forms', icon: 'customEditor', label: 'Custom editor' },
-            // Managers' own items: Integrations, Service accounts and Mira show only to someone holding that permission (a manager, or whoever a manager gave it to).
-            'integrations': { show: menuAccess.integrations, href: '/account/integrations', icon: 'integrations', label: 'Integrations' },
+            // Managers' own items: Products & integrations, Service accounts and Mira show only to someone holding that permission (a manager, or whoever a manager gave it to).
+            'integrations': { show: menuAccess.integrations, href: '/account/integrations', icon: 'integrations', label: 'Products & integrations', wrap: true },
             'service-accounts': { show: typeof canManageApiAccess !== 'undefined' && canManageApiAccess, href: '/api-access/service-accounts', icon: 'serviceAccounts', label: 'Service accounts' },
             'mira': { show: hasMiraIntegration && menuAccess.mira, href: '/account/mira', icon: 'mira', label: 'Mira (AI Assistant)', embed: 'Mira' },
             'migration': { show: (locals.migrationState && migrationState.isAdmin && migrationState.on) || locals.migrationOffered, href: '/common/migration', icon: 'migration', label: 'Data migration' },
@@ -755,7 +755,7 @@
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M8 12h8"/><path d="M12 8v8"/><circle cx="12" cy="12" r="9"/></svg>
-            <p>Loading Integrations…</p>
+            <p>Loading Products &amp; integrations…</p>
           </div>
         </div>
       </section>

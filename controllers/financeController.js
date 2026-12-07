@@ -1415,7 +1415,7 @@ async function emailPaymentRequests(req, orgId, { billId = null, studentId = nul
   const schoolName = first.organization_name || "";
   const schoolText = schoolName ? escapeHtml(schoolName) : "The school";
   const oneLine = (text) => String(text || "").replace(/\s+/g, " ").trim();
-  const send = (emails, subject, paragraphs, details) => {
+  const send = (emails, subject, paragraphs, details, forStudentId = null) => {
     const html = renderCleanEmail({
       title: "Payment request",
       greeting: "Hello,",
@@ -1425,7 +1425,12 @@ async function emailPaymentRequests(req, orgId, { billId = null, studentId = nul
       schoolName,
       organizationId: orgId,
     });
-    emails.forEach((to) => sendEmailInBackground({ to, subject: oneLine(subject), html, sender: "reminders", onBehalfOf: orgId }, "PayGira payment request").catch(() => {}));
+    // The student's Messages log notes how each email ended (utils/studentMessageLog.js).
+    const messageLog = require("../utils/studentMessageLog");
+    emails.forEach((to) => sendEmailInBackground({
+      to, subject: oneLine(subject), html, sender: "reminders", onBehalfOf: orgId,
+      ...(forStudentId ? { onOutcome: messageLog.emailOutcome(db, { organizationId: orgId, studentId: Number(forStudentId), kind: "payment", title: "Payment request", actorUserId: Number(req.session && (req.session.userId || (req.session.user && req.session.user.user_id))) || null }) } : {}),
+    }, "PayGira payment request").catch(() => {}));
   };
   let families = 0;
   let notYetDue = "";
@@ -1450,7 +1455,8 @@ async function emailPaymentRequests(req, orgId, { billId = null, studentId = nul
           ...dueNowRows.map((row) => ({ label: row.title + (dueOf(row) ? ` (due ${dueOf(row)})` : ""), value: escapeHtml(money(row.owed, row.organization_currency)) })),
           ...(dueNowRows.length > 1 ? [{ label: "Total due now", value: escapeHtml(total) }] : []),
           ...laterRows.slice(0, 8).map((row) => ({ label: `Coming up: ${row.title}` + (dueOf(row) ? ` (due ${dueOf(row)})` : ""), value: escapeHtml(money(row.owed, row.organization_currency)) })),
-        ]
+        ],
+        studentId
       );
       families = 1;
     }
@@ -1469,7 +1475,8 @@ async function emailPaymentRequests(req, orgId, { billId = null, studentId = nul
           { label: "For", value: escapeHtml(row.title) },
           { label: "Amount due", value: escapeHtml(amount) },
           ...(due ? [{ label: "Due date", value: escapeHtml(due) }] : []),
-        ]
+        ],
+        row.student_id
       );
       families += 1;
     }

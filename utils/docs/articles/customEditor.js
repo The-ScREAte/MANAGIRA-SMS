@@ -148,7 +148,7 @@ module.exports = [
     ],
     faq: [
       ["Can I change Place or Collect after people have answered?", "You can, but think first. Answers stay with the section. A form that changes from Every term to Once, for example, shows only the answers that still fit."],
-      ["Why can't I choose Text message or WhatsApp?", "Those appear under More options only when your school has switched that channel on in Management › Integrations. See " + link("custom-editor-more-options", "More options") + "."],
+      ["Why can't I choose Text message or WhatsApp?", "Those appear under More options only when your school has switched that channel on in Management › Products & integrations. See " + link("custom-editor-more-options", "More options") + "."],
     ],
     related: ["custom-editor", "custom-editor-fields", "custom-editor-more-options", "custom-editor-quick-forms"],
   },
@@ -249,7 +249,7 @@ module.exports = [
         steps: [
           ["Under <strong>Notify</strong>, <strong>Notification</strong> is always on. Check <strong>Email</strong> to email families too."],
         ],
-        note: "Families are told when the form goes live, and when someone selects <strong>Remind</strong>. <strong>Text</strong> and <strong>WhatsApp</strong> appear once your school switches them on in Management › Integrations.",
+        note: "Families are told when the form goes live, and when someone selects <strong>Remind</strong>. <strong>Text</strong> and <strong>WhatsApp</strong> appear once your school switches them on in Management › Products & integrations.",
       },
       {
         title: "Who is told when it is sent",

@@ -68,8 +68,9 @@ const PAGES = [
   { label: "Report builder", group: "Reports", url: reports("report-builder", "/common/report-builder", "Report builder"), words: "custom reports export csv excel", show: (a) => a.reports.builder },
   { label: "School stats", group: "Reports", url: reports("org-stats", "/stats/organization", "School stats"), words: "organization analytics numbers insights statistics", show: (a) => a.reports.stats },
 
-  // Settings and integrations
-  { label: "Integrations", section: "integrations", url: management("integrations", "/account/integrations", "Integrations"), words: "connect google text whatsapp portals add-ons", show: (a) => a.management.integrations },
+  // Settings, products and integrations
+  { label: "Products & integrations", section: "integrations", url: management("integrations", "/account/integrations", "Products & integrations"), words: "products integrations student portal parent portal mira transportation switch on off add-ons connect google text sms whatsapp classroom", show: (a) => a.management.integrations },
+  { label: "Products & integrations: Integrations", section: "integrations", url: management("integrations", "/account/integrations?tab=integrations", "Products & integrations"), words: "connect google text message sms whatsapp classroom twilio arkesel", show: (a) => a.management.integrations },
   { label: "Mira", section: "mira", url: management("mira", "/account/mira", "Mira"), words: "assistant ai skills access", show: (a) => a.management.mira },
   { label: "Service accounts", section: "service-accounts", url: management("service-accounts", "/api-access/service-accounts", "Service accounts"), words: "api keys", show: (a) => a.management.serviceAccounts },
   { label: "Settings", group: "Settings", url: "/account/settings", words: "profile password school details notifications", show: (a, on, ctx) => !ctx.driver },

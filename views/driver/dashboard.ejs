@@ -2,9 +2,12 @@
 <link rel="stylesheet" href="<%= assetUrl('/css/driverNav.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/driverPhone.css') %>" />
 <%
-  var navIntegration = (typeof integration !== 'undefined' && integration) ? integration : {};
-  var navApps = [{ key: 'google', label: 'Google Maps' }, { key: 'apple', label: 'Apple Maps' }];
-  if (navIntegration.wazeNavActivated || navIntegration.googleMapsNavActivated) navApps.push({ key: 'waze', label: 'Waze' });
+  // Built into the driver's page for every school: no setup and no switch.
+  var navApps = [
+    { key: 'google', label: 'Google Maps', hint: 'All stops' },
+    { key: 'apple', label: 'Apple Maps', hint: 'Next stop' },
+    { key: 'waze', label: 'Waze', hint: 'Next stop' }
+  ];
   var routeList = assignedRoutes || [];
   var _transportOff = typeof transportationOff !== 'undefined' && !!transportationOff;
   var activeRouteId = activeTrip && activeTrip.route_id ? String(activeTrip.route_id) : '';

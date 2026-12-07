@@ -539,7 +539,6 @@ const {
 const {
   getTransportationIntegrationStatus,
   setTransportationIntegrationActivation,
-  setTransportationExternalNavActivation,
 } = require("../utils/transportation");
 const { invalidateOrganizationAccessCache } = require("../utils/accessCache");
 const { logOrganizationActivity, getLatestIntegrationActivity } = require("../utils/activityLog");
@@ -2166,79 +2165,6 @@ async function completeStripeRegistrationPayment(
   } finally {
     client.release();
   }
-}
-
-// Both Driver Navigation integrations (Google Maps / Apple Maps) are plain
-// password-gated on/off switches with no OAuth connect step — same shape as
-// transportationActivationPost above, just targeting a different flag. One
-// factory keeps the two handlers from being copy-pasted duplicates.
-function buildExternalNavActivationHandler(provider, label) {
-  return async function externalNavActivationPost(req, res) {
-    const orgId = req.session.organizationId;
-    if (!orgId) return res.redirect("/account/login");
-
-    const acceptsHeader = String(req.get("accept") || "").toLowerCase();
-    const wantsJson =
-      req.xhr ||
-      acceptsHeader.includes("application/json") ||
-      String(req.get("x-requested-with") || "").toLowerCase() === "xmlhttprequest";
-
-    const respond = (statusCode, payload) => {
-      if (wantsJson) {
-        return res.status(statusCode).json(payload);
-      }
-      if (!payload.success && payload.message) {
-        req.flash("error", payload.message);
-      } else if (payload.success && payload.message) {
-        req.flash("success", payload.message);
-      }
-      return res.redirect("/account/integrations");
-    };
-
-    try {
-      const shouldActivate = String(req.body.activate || "").trim() === "1";
-
-      const integrationPassword = String(
-        req.body.integrationPassword || req.body.deactivationPassword || ""
-      );
-      if (!integrationPassword.trim()) {
-        return respond(400, {
-          success: false,
-          activated: !shouldActivate,
-          message: shouldActivate
-            ? `Enter your password to activate ${label}.`
-            : `Enter your password to deactivate ${label}.`,
-        });
-      }
-
-      const isPasswordValid = await verifySessionPassword(integrationPassword, req, `turn ${label} ${shouldActivate ? "on" : "off"}`);
-      if (!isPasswordValid) {
-        return respond(401, {
-          success: false,
-          activated: !shouldActivate,
-          message: shouldActivate
-            ? `${passwordWord(req)} ${label} was not activated.`
-            : `${passwordWord(req)} ${label} was not deactivated.`,
-        });
-      }
-
-      await setTransportationExternalNavActivation(db, orgId, provider, shouldActivate);
-      logIntegrationActivation(req, label, shouldActivate);
-
-      return respond(200, {
-        success: true,
-        activated: shouldActivate,
-        message: shouldActivate
-          ? `${label} is now activated.`
-          : `${label} has been deactivated.`,
-      });
-    } catch (error) {
-      return respond(500, {
-        success: false,
-        message: `Unable to update ${label} right now.`,
-      });
-    }
-  };
 }
 
 function logIntegrationActivation(req, recordLabel, activated) {
@@ -9325,8 +9251,6 @@ const accountController = {
             "Student Portal",
             "Parent Portal",
             "Transportation",
-            "Google Maps",
-            "Maps",
             "Google Classroom",
             "WhatsApp",
             "Arkesel SMS",
@@ -9393,7 +9317,7 @@ const accountController = {
       const aboutMe = res.locals.integrationsPage ? null
         : await require("./staffAboutController").forProfile(req, db).catch(() => null);
       res.render("account/settings", {
-        title: res.locals.integrationsPage ? "Integrations" : "Settings",
+        title: res.locals.integrationsPage ? "Products & integrations" : "Settings",
         passwordWho,
         twoStep,
         aboutMe,
@@ -11244,7 +11168,7 @@ const accountController = {
             ? "Enter your password to activate Google Classroom integration."
             : "Enter your password to deactivate Google Classroom integration."
         );
-        return res.redirect("/account/integrations");
+        return res.redirect("/account/integrations?tab=integrations");
       }
 
       const isPasswordValid = await verifySessionPassword(integrationPassword, req, `turn Google Classroom ${shouldActivate ? "on" : "off"}`);
@@ -11255,7 +11179,7 @@ const accountController = {
             ? `${passwordWord(req)} Google Classroom integration was not activated.`
             : `${passwordWord(req)} Google Classroom integration was not deactivated.`
         );
-        return res.redirect("/account/integrations");
+        return res.redirect("/account/integrations?tab=integrations");
       }
 
       await setGoogleIntegrationActivation(db, orgId, shouldActivate);
@@ -11266,10 +11190,10 @@ const accountController = {
       } else {
         req.flash("success", "Google Classroom integration has been deactivated.");
       }
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     } catch (error) {
       req.flash("error", "Unable to update Google Classroom activation right now.");
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     }
   },
 
@@ -11294,7 +11218,7 @@ const accountController = {
         req.flash("success", payload.message);
       }
 
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     };
 
     try {
@@ -11432,13 +11356,13 @@ const accountController = {
         return res.json({ success: true, message: "WhatsApp disconnected." });
       }
       req.flash("success", "WhatsApp disconnected.");
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     } catch (error) {
       if (wantsJson) {
         return res.status(500).json({ success: false, message: "Unable to disconnect WhatsApp right now." });
       }
       req.flash("error", "Unable to disconnect WhatsApp right now.");
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     }
   },
 
@@ -11683,7 +11607,7 @@ const accountController = {
       } else if (payload.success && payload.message) {
         req.flash("success", payload.message);
       }
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     };
 
     try {
@@ -12396,8 +12320,6 @@ const accountController = {
     }
   },
 
-  googleMapsNavActivationPost: buildExternalNavActivationHandler("google", "Google Maps"),
-  appleMapsNavActivationPost: buildExternalNavActivationHandler("apple", "Maps"),
 
   googleClassroomConnectGet: async (req, res) => {
     const orgId = req.session.organizationId;
@@ -12406,19 +12328,19 @@ const accountController = {
     try {
       if (!hasGoogleOauthConfig()) {
         req.flash("error", "Google OAuth is not configured on this server. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.");
-        return res.redirect("/account/integrations");
+        return res.redirect("/account/integrations?tab=integrations");
       }
 
       const integrationStatus = await getGoogleIntegrationStatus(db, orgId);
       if (!integrationStatus.activated) {
         req.flash("error", "Activate Google Classroom integration before connecting an account.");
-        return res.redirect("/account/integrations");
+        return res.redirect("/account/integrations?tab=integrations");
       }
 
       const oauthClient = createGoogleOauthClient();
       const state = createOauthState({
         organizationId: Number(orgId),
-        redirectTo: "/account/integrations",
+        redirectTo: "/account/integrations?tab=integrations",
       });
       req.session.googleOauthState = state;
 
@@ -12432,7 +12354,7 @@ const accountController = {
       return res.redirect(authUrl);
     } catch (error) {
       req.flash("error", "Unable to start Google Classroom connection.");
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     }
   },
 
@@ -12450,19 +12372,19 @@ const accountController = {
       const stateFromQuery = String(req.query.state || "").trim();
       if (!expectedState || !stateFromQuery || expectedState !== stateFromQuery) {
         req.flash("error", "Google authorization state mismatch. Please try connecting again.");
-        return res.redirect("/account/integrations");
+        return res.redirect("/account/integrations?tab=integrations");
       }
 
       const parsedState = parseOauthState(stateFromQuery);
       if (!parsedState || Number(parsedState.organizationId) !== Number(orgId)) {
         req.flash("error", "Google authorization could not be validated for this organization.");
-        return res.redirect("/account/integrations");
+        return res.redirect("/account/integrations?tab=integrations");
       }
 
       const authCode = String(req.query.code || "").trim();
       if (!authCode) {
         req.flash("error", "Google did not return an authorization code.");
-        return res.redirect("/account/integrations");
+        return res.redirect("/account/integrations?tab=integrations");
       }
 
       const oauthClient = createGoogleOauthClient();
@@ -12496,10 +12418,10 @@ const accountController = {
 
       req.session.googleOauthState = null;
       req.flash("success", "Google Classroom connected successfully.");
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     } catch (error) {
       req.flash("error", "Google Classroom connection failed. Please try again.");
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     }
   },
 
@@ -12512,7 +12434,7 @@ const accountController = {
     const answer = (ok, message, status = ok ? 200 : 400) => {
       if (wantsJson) return res.status(status).json({ success: ok, message, error: ok ? undefined : message });
       req.flash(ok ? "success" : "error", message);
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     };
     try {
       const integrationStatus = await getGoogleIntegrationStatus(db, orgId);
@@ -12543,7 +12465,7 @@ const accountController = {
       });
       if (!saved) {
         req.flash("error", "These choices can be saved once this server's database is updated. Google Classroom keeps working as before.");
-        return res.redirect("/account/integrations");
+        return res.redirect("/account/integrations?tab=integrations");
       }
       const integrationStatus = await getGoogleIntegrationStatus(db, orgId);
       if (integrationStatus.shouldShowFeatures && JSON.stringify(before) !== JSON.stringify(saved)) {
@@ -12553,7 +12475,7 @@ const accountController = {
     } catch (error) {
       req.flash("error", "Those choices couldn't be saved right now. Try again in a minute.");
     }
-    return res.redirect("/account/integrations");
+    return res.redirect("/account/integrations?tab=integrations");
   },
 
   googleClassroomDisconnectPost: async (req, res) => {
@@ -12563,10 +12485,10 @@ const accountController = {
     try {
       await disconnectGoogleIntegration(db, orgId);
       req.flash("success", "Google Classroom disconnected.");
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     } catch (error) {
       req.flash("error", "Unable to disconnect Google Classroom right now.");
-      return res.redirect("/account/integrations");
+      return res.redirect("/account/integrations?tab=integrations");
     }
   },
 

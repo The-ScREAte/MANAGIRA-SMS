@@ -46,19 +46,41 @@
     var defaultOrder = groups().map(function (g) { return g.key; });
     function currentOrder() { return groups().map(function (g) { return g.key; }); }
     function isCustom(order) { return !same(order, defaultOrder); }
-    // Section headings only make sense in the school's own order.
+    // The headings (categories) are the school's own and always show: a person's order only moves items
+    // WITHIN their category, so an order saved before the categories existed never hides them.
+    var sectionOfKey = {};
+    (function () {
+      var section = -1;
+      original.forEach(function (li) {
+        if (li.classList.contains('nav-section-label')) { section += 1; return; }
+        if (li.dataset.arrangeKey) sectionOfKey[li.dataset.arrangeKey] = section;
+      });
+    })();
     function showLabels() {
-      var custom = isCustom(currentOrder());
-      list.classList.toggle('is-custom-order', custom);
-      labels.forEach(function (l) { l.hidden = custom; });
+      list.classList.toggle('is-custom-order', isCustom(currentOrder()));
+      labels.forEach(function (l) { l.hidden = false; });
     }
     function apply(order) {
       var byKey = {};
       groups().forEach(function (g) { byKey[g.key] = g; });
       var keys = (order || []).filter(function (k) { return byKey[k]; });
       defaultOrder.forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
+      if (labels.length) {
+        // Keep each item under its own heading, in the person's relative order.
+        keys = keys.map(function (k, i) { return { k: k, i: i, s: sectionOfKey[k] === undefined ? -1 : sectionOfKey[k] }; })
+          .sort(function (a, b) { return a.s - b.s || a.i - b.i; })
+          .map(function (x) { return x.k; });
+      }
       if (!isCustom(keys)) original.forEach(function (n) { list.appendChild(n); });
-      else keys.forEach(function (k) { byKey[k].nodes.forEach(function (n) { list.appendChild(n); }); });
+      else if (labels.length) {
+        var placed = -2;
+        keys.forEach(function (k) {
+          var sec = sectionOfKey[k] === undefined ? -1 : sectionOfKey[k];
+          if (sec !== placed) { placed = sec; if (sec >= 0 && labels[sec]) list.appendChild(labels[sec]); }
+          byKey[k].nodes.forEach(function (n) { list.appendChild(n); });
+        });
+        labels.forEach(function (l) { if (!l.parentNode || l.parentNode !== list) list.appendChild(l); });
+      } else keys.forEach(function (k) { byKey[k].nodes.forEach(function (n) { list.appendChild(n); }); });
       showLabels();
     }
     function readLocal() { try { return JSON.parse(localStorage.getItem(store) || 'null'); } catch (e) { return null; } }

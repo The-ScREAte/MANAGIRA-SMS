@@ -15,7 +15,7 @@ module.exports = [
     tags: ["mail room", "mailroom", "message parents", "text parents", "whatsapp", "email parents", "school communication", "inbox", "contacts", "history"],
     featured: true,
     who: "Managers, and staff given the <strong>Mailroom</strong> permission. A manager chooses whether each person may message every family or only the families of chosen classes.",
-    intro: "The Mailroom is where staff message families and answer the messages parents send. Email is always available. Text and WhatsApp appear once your school connects them in Management › Integrations.",
+    intro: "The Mailroom is where staff message families and answer the messages parents send. Email is always available. Text and WhatsApp appear once your school connects them in Management › Products & integrations.",
     sections: [
       {
         title: "Open the Mailroom",
@@ -42,7 +42,7 @@ module.exports = [
           "A <strong>Send message</strong> window shows how many people will receive it, how many contacts have no phone number or email and will be skipped, and a preview. Type <strong>Your password</strong> and select <strong>Send</strong>, so a message to families is never sent by mistake. When it finishes, a line says who it reached, for example <em>Sent to 42 people. 3 couldn't be sent</em>, and <strong>History</strong> shows why.",
         ],
         example: "<em>Hello, early dismissal at 12:30 PM on Wednesday, December 2, for parent-teacher conference preparation. Buses will run at the early time.</em> Sent by email to the families of one grade.",
-        note: "Text message and WhatsApp stay grayed out, with a note, until your school has set them up. See " + link("sms-integrations", "Text messages with Twilio") + " and " + link("connect-whatsapp-business-to-message-parents", "Connect WhatsApp Business") + ".",
+        note: "Text message and WhatsApp stay grayed out, with a note, until your school has set them up. See " + link("sms-integrations", "Text messages") + " and " + link("connect-whatsapp-business-to-message-parents", "Connect WhatsApp Business") + ".",
       },
       {
         title: "History",
@@ -62,7 +62,7 @@ module.exports = [
       },
     ],
     faq: [
-      ["Why can't I choose Text or WhatsApp?", "Your school hasn't set that channel up yet. A manager can connect it in Management › Integrations. Email is always there."],
+      ["Why can't I choose Text or WhatsApp?", "Your school hasn't set that channel up yet. A manager can connect it in Management › Products & integrations. Email is always there."],
       ["Does Managira charge for texts?", "Texts and WhatsApp messages go through your school's own provider accounts, which bill your school directly."],
       ["Why is the contact list empty?", "You may be limited to the families of certain classes, and none are chosen. Ask a manager to check your Mailroom access under Users / Employees."],
       ["Can a family opt out?", "A message staff write to families can't be switched off, because the school must be able to reach them. Optional emails such as digests can be. See " + link("email-notifications-reference", "Emails Managira sends") + "."],
@@ -75,50 +75,75 @@ module.exports = [
     title: "Connect WhatsApp Business",
     topic: TOPIC,
     order: 2,
-    summary: "Message parents on WhatsApp from your school's own WhatsApp Business number: connect it with Meta, finish the checklist, and send from the Mailroom.",
-    tags: ["whatsapp", "whatsapp business", "meta", "message template", "display name", "parents", "mail room"],
-    who: "Managers, and staff given the <strong>Integrations</strong> permission.",
-    intro: "WhatsApp messages come from your school's own WhatsApp Business number, through Meta's WhatsApp Business Platform. Meta bills your school directly for conversations.",
+    summary: "Message parents on WhatsApp from your school's own WhatsApp Business number: connect it with Meta, finish the checklist, test it and send from the Mailroom.",
+    tags: ["whatsapp", "whatsapp business", "meta", "message template", "display name", "parents", "mail room", "connect whatsapp", "reconnect", "disconnect", "test message"],
+    who: "Managers, and staff given the <strong>Integrations</strong> permission (under <strong>Manage Settings</strong> on the staff form).",
+    intro: "WhatsApp messages come from your school's own WhatsApp Business number, through Meta's WhatsApp Business Platform. Meta bills your school directly for conversations. WhatsApp is an item on the <strong>Integrations</strong> tab of <strong>Management › Products & integrations</strong>.",
     sections: [
       {
         title: "What you need",
         list: [
           "A phone number for the school that isn't already used in the WhatsApp or WhatsApp Business app. A new number, or a landline that can receive a call or text, works best.",
           "A Facebook account for the person setting it up. Meta uses it to create or choose your school's Meta Business account.",
+          "Your school's name as customers know it. Meta approves a <strong>display name</strong> that matches it.",
         ],
       },
       {
         title: "Connect your number",
         steps: [
-          ["Go to <strong>Management › Integrations</strong> and select <strong>Expand</strong> on <strong>WhatsApp Business</strong>.", "whatsapp-card.webp", "The WhatsApp Business card, expanded, with its setup checklist."],
-          "Open the <strong>⋮</strong> menu on the card and choose <strong>Activate</strong>. Confirm with your password.",
-          "From the same menu, choose the connect option. In Meta's window, sign in with Facebook and pick or create your school's Meta Business account.",
+          ["Go to <strong>Management › Products & integrations</strong>, open the <strong>Integrations</strong> tab and find <strong>WhatsApp Business</strong>.", "whatsapp-card.webp", "The WhatsApp Business card, expanded, with its setup checklist."],
+          "Open the <strong>⋮</strong> menu on the card and choose <strong>Activate</strong>. Confirm with your own password. The badge says <strong>Connection Required</strong>.",
+          "From the same menu, choose <strong>Connect WhatsApp</strong>. In Meta's window, sign in with Facebook and pick or create your school's Meta Business account.",
           "Add the school's phone number and enter the code Meta sends to it.",
-          "Back in Managira, the card shows <strong>Active &amp; Connected</strong> and the connected number.",
+          "Back in Managira, the badge reads <strong>Active & Connected</strong> and the card names the <strong>Connected number</strong> and the <strong>Business</strong>. Then finish the checklist below: Meta won't deliver messages until its steps are approved.",
         ],
+        note: "If <strong>Connect WhatsApp</strong> is grayed out, connecting isn't available on Managira's side right now. Contact support.",
       },
       {
         title: "Finish the setup checklist",
         text: "The <strong>Setup checklist</strong> on the card shows what Meta still needs. Each step turns to a check when Meta approves it.",
         list: [
           "<strong>Verify phone number</strong>: verify by one-time code in WhatsApp Manager.",
-          "<strong>Get display name approved</strong>: in WhatsApp Manager, make sure your display name matches your school's name. Messages can't be sent until Meta approves it, which usually takes a day or two.",
+          "<strong>Get display name approved</strong>: in WhatsApp Manager, make sure your display name matches your school's name. Messages can't be sent until Meta approves it, which usually takes a day or two. Do this first.",
           "<strong>Get a message template approved</strong>: WhatsApp lets a school message a parent who hasn't written first only with an approved template. Create one in WhatsApp Manager, for example a general school notice.",
-          "<strong>Confirm a real message was delivered</strong>: unlocks when the steps above are approved. Send a test message to yourself from the Mailroom.",
+          "<strong>Confirm a real message was delivered</strong>: unlocks when the steps above are approved. Send a test message to yourself.",
         ],
         tip: "Each checklist step has a button that opens the right page in Meta.",
       },
       {
-        title: "Send a message",
-        text: "Once the checklist is complete, <strong>WhatsApp</strong> is no longer grayed out in the " + link("mailroom-send-sms-whatsapp-and-email-to-guardians", "Mailroom") + ". Parents' replies arrive in its Inbox.",
+        title: "Check it works",
+        steps: [
+          "The badge reads <strong>Active & Connected</strong> and every checklist step shows a check.",
+          "Under the checklist, type your own number in <strong>Test recipient number</strong> (digits only, with the country code), edit the <strong>Test message</strong> and select <strong>Send Test Message</strong>.",
+          "When the message arrives on your phone, <strong>Confirm a real message was delivered</strong> turns to a check.",
+          "In the " + link("mailroom-send-sms-whatsapp-and-email-to-guardians", "Mailroom") + ", <strong>WhatsApp</strong> is no longer grayed out as soon as the number is connected. Parents' replies arrive in its Inbox.",
+        ],
+        note: "A test message is a real message, so Meta may charge for it like any other.",
+      },
+      {
+        title: "If something goes wrong",
+        table: [
+          ["What you see", "What to do"],
+          ["<strong>Connection Required</strong>", "Choose <strong>Connect WhatsApp</strong> from the <strong>⋮</strong> menu and finish Meta's window."],
+          ["A checklist step has no check", "Select its button to open the page in Meta and finish it. Approval of a display name or template can take a day or two."],
+          ["\"The stored WhatsApp access token has expired. Reconnect WhatsApp to refresh it...\"", "Choose <strong>Reconnect WhatsApp</strong> from the <strong>⋮</strong> menu."],
+          ["\"WhatsApp access credentials are incomplete. Reconnect WhatsApp and try again.\"", "Choose <strong>Reconnect WhatsApp</strong>."],
+          ["\"Activate and connect WhatsApp before sending a test template.\"", "Finish <strong>Activate</strong> and <strong>Connect WhatsApp</strong> first."],
+          ["A message to a parent fails", "The parent hasn't written first and no approved template is available, or the number can't use WhatsApp. The Mailroom's history names the reason."],
+        ],
+      },
+      {
+        title: "Turn it off or disconnect",
+        text: "<strong>Deactivate</strong> (in the <strong>⋮</strong> menu, with your password) switches WhatsApp off for the school. <strong>Disconnect</strong> removes the connection to your number. Neither deletes your Meta account or your number. WhatsApp is then grayed out in the Mailroom.",
       },
     ],
     faq: [
       ["Can parents reply on WhatsApp?", "Yes. Their replies arrive in the Mailroom Inbox."],
       ["Can we keep using WhatsApp on a phone with the same number?", "No. A number connected to the WhatsApp Business Platform can't also be used in the WhatsApp or WhatsApp Business app."],
-      ["Why is WhatsApp grayed out in the Mailroom?", "The connection or a checklist step isn't finished. Open the card in Management › Integrations and see which step is still waiting."],
+      ["Why is WhatsApp grayed out in the Mailroom?", "WhatsApp isn't activated and connected yet, or a message was refused because a checklist step is still waiting. Open the card in Management › Products & integrations and see which step is still waiting."],
+      ["Does it cost extra?", "Meta bills your school directly for conversations. Managira may also list WhatsApp as an add-on on your Billing & plan card, counted by student enrolled if it is priced by seat. See " + link("products-and-integrations", "Products & integrations") + "."],
     ],
-    related: ["mailroom-send-sms-whatsapp-and-email-to-guardians", "sms-integrations", "integrations"],
+    related: ["mailroom-send-sms-whatsapp-and-email-to-guardians", "sms-integrations", "products-and-integrations"],
   },
 
   {

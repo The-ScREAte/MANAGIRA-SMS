@@ -1,0 +1,127 @@
+/* Management Tools › Products & integrations (views/account/settings.ejs on /account/integrations,
+   public/js/productsIntegrations.js). Everything here is scoped to #integrations; the cards keep
+   the page's own shell (`#integrations .card`). */
+
+/* Tabs: one segmented control, the look of the hubs' own tab bars. */
+#integrations .pi-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 4px 0 2px;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #f8fafc;
+}
+#integrations .pi-tab {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 112px;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 8px;
+  color: #475569;
+  font: 600 0.9rem/1 inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+#integrations .pi-tab:hover { color: #0f172a; }
+#integrations .pi-tab[aria-selected="true"] {
+  background: #fff;
+  color: var(--primary, #0f766e);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+#integrations .pi-tab:focus-visible { outline: 2px solid var(--primary, #0f766e); outline-offset: 2px; }
+
+#integrations .pi-pane { display: flex; flex-direction: column; gap: 10px; }
+#integrations .pi-pane[hidden] { display: none; }
+#integrations .pi-intro { margin: 2px 0 0; color: #64748b; font-size: 0.92rem; line-height: 1.5; }
+
+/* A product: logo, name with its status, one plain line, and its switch. */
+#integrations .card.pi-product {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 14px;
+  padding: 14px 18px;
+}
+#integrations .card.pi-product:hover { transform: none; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+#integrations .pi-product__logo {
+  width: 40px;
+  height: 40px;
+  padding: 5px;
+  box-sizing: border-box;
+  object-fit: contain;
+  border: 1px solid #e9edf3;
+  border-radius: 12px;
+  background: #fff;
+}
+#integrations .pi-product__body { min-width: 0; }
+#integrations .pi-product__title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+#integrations .pi-product__title h3 { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; color: #0f172a; }
+#integrations .pi-product__desc { margin: 2px 0 0; color: #475569; font-size: 0.88rem; line-height: 1.45; }
+#integrations .pi-product__note { margin: 6px 0 0; color: #92400e; font-size: 0.86rem; font-weight: 600; }
+#integrations .pi-product__meta { margin: 4px 0 0; color: #64748b; font-size: 0.8rem; }
+#integrations .pi-product__meta strong { color: #334155; }
+#integrations .pi-product .integration-readmore-link { display: inline-block; margin-top: 4px; padding: 2px 0; font-size: 0.85rem; }
+#integrations .pi-product .integration-readmore-link::after { content: " \203A"; font-family: inherit; font-weight: 600; font-size: inherit; opacity: 1; }
+#integrations .pi-product [hidden] { display: none; }
+
+/* The on/off switch: pressing it opens the same password step the card's menu always did. */
+#integrations .pi-switch {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 1px;
+  padding: 2px;
+  cursor: pointer;
+  border-radius: 999px;
+}
+#integrations .pi-switch:focus-visible { outline: 2px solid var(--primary, #0f766e); outline-offset: 3px; }
+#integrations .pi-switch__state { min-width: 20px; text-align: right; color: #64748b; font-size: 0.78rem; font-weight: 600; }
+#integrations .pi-switch[aria-checked="true"] .pi-switch__state { color: var(--primary, #0f766e); }
+#integrations .pi-switch__track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background-color 0.18s ease;
+}
+#integrations .pi-switch__track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  transition: transform 0.18s ease;
+}
+#integrations .pi-switch[aria-checked="true"] .pi-switch__track { background: var(--primary, #0f766e); }
+#integrations .pi-switch[aria-checked="true"] .pi-switch__track::after { transform: translateX(14px); }
+
+/* A card a link pointed at. */
+#integrations .card.pi-flash { box-shadow: 0 0 0 2px var(--primary, #0f766e), 0 10px 28px rgba(15, 23, 42, 0.08); }
+
+@media (max-width: 640px) {
+  #integrations .pi-tabs { display: flex; width: 100%; }
+  #integrations .pi-tab { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+  #integrations .card.pi-product { grid-template-columns: 36px minmax(0, 1fr); padding: 14px; column-gap: 12px; }
+  #integrations .pi-product__logo { width: 36px; height: 36px; }
+  #integrations .pi-switch { grid-column: 2; justify-self: start; margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #integrations .pi-tab, #integrations .pi-switch__track, #integrations .pi-switch__track::after { transition: none; }
+}

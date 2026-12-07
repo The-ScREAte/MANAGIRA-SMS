@@ -1,0 +1,12 @@
+<%# Teachers on a report card (Report Settings › What prints › Teachers, utils/reportClassTeachers.js): label and name pairs
+    side by side in the Overall / Attendance table, right under its first row, in that table's own columns.
+    Locals: lines [{ role, name, phone }], cols (the table's column count, two per pair). %>
+<% const _pairs = Math.max(1, Math.floor((Number(cols) || 8) / 2)); %>
+<% for (let _i = 0; _i < lines.length; _i += _pairs) { const _row = lines.slice(_i, _i + _pairs); %>
+<tr class="report-teachers-row">
+    <% _row.forEach((line, _n) => { const _last = _n === _row.length - 1; const _span = _last ? 1 + (_pairs - _row.length) * 2 : 1; %>
+    <td class="report-teachers__role"><%= line.role %>:</td>
+    <td class="report-teachers__name"<% if (_span > 1) { %> colspan="<%= _span %>"<% } %>><%= line.name %><% if (line.phone) { %> · <%= line.phone %><% } %></td>
+    <% }); %>
+</tr>
+<% } %>

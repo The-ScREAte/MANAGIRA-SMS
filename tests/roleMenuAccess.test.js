@@ -69,7 +69,7 @@ test("the hidden areas are listed once: billing, integrations, service accounts,
   assert.deepEqual([...MANAGER_ONLY_PERMISSIONS].sort(), ["manage_billing", "manage_sso", "settings_integrations", "settings_mira", "settings_service_accounts"]);
 });
 
-test("each role's menu: Integrations, Service accounts and Mira only for managers and the school's account", () => {
+test("each role's menu: Products & integrations, Service accounts and Mira only for managers and the school's account", () => {
   for (const name of MANAGERS) {
     const a = accessOf(name);
     assert.equal(a.management.integrations, true, name);
@@ -160,6 +160,8 @@ test("every address of the Integrations, Mira, billing and plan areas asks for t
   asks("/mira/activate", "post", PERMISSIONS.SETTINGS_MIRA);
   ["/sms/settings", "/sms/activate", "/whatsapp/connect", "/google-classroom/options", "/student-portal/activate", "/transportation/activate"]
     .forEach((p) => asks(p, "post", PERMISSIONS.SETTINGS_INTEGRATIONS));
+  // The driver's Google Maps, Apple Maps and Waze are built in: their old switches have no address any more.
+  ["/transportation/google-maps-nav/activate", "/transportation/apple-maps-nav/activate"].forEach((p) => assert.ok(!account.some((r) => r.path === p), `${p} is gone`));
   ["/update-plan", "/update-card"].forEach((p) => asks(p, "get", PERMISSIONS.MANAGE_BILLING));
   ["/update-plan", "/cards/set-primary", "/remove-card", "/settings/payout-preference", "/settings/platform-fee-bearer"].forEach((p) => asks(p, "post", PERMISSIONS.MANAGE_BILLING));
   asks("/invoices/:invoiceId/pdf", "get", PERMISSIONS.MANAGE_BILLING);
@@ -254,7 +256,7 @@ test("Tenant configuration: managers only, even for someone holding Manage Setti
 // ---- the page finder, the Settings page and the Management menu ------------------------------------------------------
 
 test("the page finder lists none of the hidden pages to a supervisor, teacher or driver", () => {
-  const hiddenLabels = ["Integrations", "Mira", "Service accounts", "Billing & plan"];
+  const hiddenLabels = ["Products & integrations", "Products & integrations: Integrations", "Mira", "Service accounts", "Billing & plan"];
   for (const name of [...MANAGERS, ...OTHERS]) {
     const access = accessOf(name);
     const perms = keysOf(name);
@@ -277,7 +279,7 @@ test("the page finder shows Management in the menu's two groups, in the menu's o
   const setup = list.filter((p) => p.group === "School setup").map((p) => p.label);
   assert.ok(daily.length >= 6 && setup.length >= 6);
   assert.ok(daily.includes("Parents & guardians") && daily.includes("Birthdays"));
-  assert.ok(setup.includes("School years & terms") && setup.includes("Integrations") && setup.includes("Service accounts"));
+  assert.ok(setup.includes("School years & terms") && setup.includes("Products & integrations") && setup.includes("Service accounts"));
   const at = (label) => list.findIndex((p) => p.label === label);
   assert.ok(at("Parents & guardians") < at("School years & terms"), "Daily comes first");
   assert.ok(at("Users / employees") < at("Docs & sheets"));

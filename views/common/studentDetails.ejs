@@ -748,6 +748,14 @@
       .sd-msgs__filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
       .sd-chip { width: auto; height: 30px; margin: 0; padding: 0 12px; border: 1px solid #dbe3e7; border-radius: 999px; background: #fff; box-shadow: none; color: #475569; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
       .sd-chip.is-on { border-color: var(--org-primary-color, #0f766e); background: color-mix(in srgb, var(--org-primary-color, #0f766e) 9%, #fff); color: var(--org-primary-color, #0f766e); }
+      .sd-msgs__channel { appearance: auto; padding: 0 8px; }
+      .sd-msg__row .sd-msg__text, .sd-msg__row .sd-msg__who { font-weight: 400; }
+      .sd-msg__reason { margin: 3px 0 0; font-size: .84rem; font-weight: 500; color: #b91c1c; overflow-wrap: anywhere; }
+      .sd-msg--sent.is-open .sd-msg__reason { display: none; }
+      .sd-kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: .86rem; }
+      .sd-kv dt { color: #64748b; font-weight: 600; }
+      .sd-kv dd { margin: 0; color: #1e293b; overflow-wrap: anywhere; white-space: pre-line; }
+      .sd-kv dd.is-failed { color: #b91c1c; }
       .sd-more { width: 100%; height: 40px; margin: 0; border: 0; border-top: 1px solid #eef1f4; border-radius: 0; background: #fff; color: var(--org-primary-color, #0f766e); font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; box-shadow: none; }
       .sd-more:hover { background: #f8fafc; }
       .sd-msgs__list { display: flex; flex-direction: column; border: 1px solid #e5e9ef; border-radius: 10px; overflow: hidden; }
@@ -785,6 +793,7 @@
         .sd-msg__ico { width: 30px; height: 30px; }
         .sd-msg__side { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; }
         .sd-thread { padding: 0 12px 12px; }
+        .sd-kv { grid-template-columns: 90px minmax(0, 1fr); }
         .sd-bubble { max-width: 100%; }
         .sd-reply { flex-direction: column; align-items: stretch; }
       }
@@ -1060,7 +1069,15 @@
           <div class="sd-msgs__filters" role="group" aria-label="Show">
             <button type="button" class="sd-chip is-on" data-msg-filter="all">All</button>
             <button type="button" class="sd-chip" data-msg-filter="thread">Conversations</button>
-            <% if (_canMessage) { %><button type="button" class="sd-chip" data-msg-filter="sent">Sent by the school</button><% } %>
+            <button type="button" class="sd-chip" data-msg-filter="sent">Messages sent</button>
+            <button type="button" class="sd-chip" data-msg-filter="failed">Failed</button>
+            <select class="sd-chip sd-msgs__channel" id="sdMsgChannel" aria-label="Channel">
+              <option value="">All channels</option>
+              <option value="sms">Text message</option>
+              <option value="whatsapp">WhatsApp</option>
+              <option value="email">Email</option>
+              <option value="portal">In Managira</option>
+            </select>
           </div>
           <% if (_canMessage) { %><a class="sd-track" href="<%= _messageHref %>" target="_blank" rel="noopener" data-no-spa title="Message the family (opens in a new tab)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>New message</a><% } %>
         </div>
@@ -1451,20 +1468,31 @@
       <% } %>
       <% if (_hasMessages) { %>
       <script nonce="<%= locals.cspNonce || '' %>">
-        // Messages: the parents' conversations and what the school sent the family, in one list.
+        // Messages: the parents' conversations and a log of what the school sent the family or the student,
+        // newest first, in one list (GET /common/student-messages; filtering and paging happen on the server).
         (function () {
           var box = document.getElementById('sdMsgs');
           if (!box) return;
-          var list = document.getElementById('sdMsgList'), badge = document.getElementById('sdMsgBadge');
+          var list = document.getElementById('sdMsgList'), badge = document.getElementById('sdMsgBadge'), channelSel = document.getElementById('sdMsgChannel');
           var studentId = box.getAttribute('data-student'), termId = box.getAttribute('data-term');
-          var items = [], filter = 'all', loaded = false, loading = false, hasMore = false, nextCursor = null, PAGE = 5;
-          var ICON = { thread: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>', email: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>', sms: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>', whatsapp: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>' };
-          var NAME = { email: 'Email', sms: 'Text message', whatsapp: 'WhatsApp' };
+          var items = [], show = 'all', channel = '', loaded = false, loading = false, hasMore = false, nextCursor = null, PAGE = 5, ticket = 0, needs = {};
+          var ICON = {
+            thread: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+            email: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
+            sms: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
+            whatsapp: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+            portal: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+            alert: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'
+          };
+          var STATUS = { sent: ['Sent', 'ok'], failed: ['Failed', 'warn'], skipped: ['Skipped', ''], pending: ['Sending', 'wait'] };
           function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
           function when(v) { var d = new Date(v); if (isNaN(d)) return ''; var now = new Date(); var opts = d.getFullYear() === now.getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }; return d.toLocaleDateString('en-US', opts); }
           function stamp(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
           function icon(kind) { var w = el('span', 'sd-msg__ico'); w.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[kind] || ICON.email) + '</svg>'; return w; }
           function pill(text, cls) { return el('span', 'sd-pill' + (cls ? ' sd-pill--' + cls : ''), text); }
+          function toggle(row, head) { var open = row.classList.toggle('is-open'); head.setAttribute('aria-expanded', open ? 'true' : 'false'); return open; }
+          function kv(dl, label, value, cls) { if (!value) return; dl.appendChild(el('dt', null, label)); dl.appendChild(el('dd', cls || null, value)); }
+          function whoText(i) { return (i.to || []).map(function (t) { return t.name ? t.name + (t.contact ? ' (' + t.contact + ')' : '') : (t.contact || ''); }).filter(Boolean).join(', '); }
 
           function bubble(who, text, at, staff) {
             var b = el('div', 'sd-bubble' + (staff ? ' is-staff' : ''));
@@ -1474,8 +1502,7 @@
           }
           function openThread(row, c) {
             var holder = row.querySelector('.sd-thread');
-            var open = row.classList.toggle('is-open');
-            row.querySelector('button.sd-msg__row').setAttribute('aria-expanded', open ? 'true' : 'false');
+            var open = toggle(row, row.querySelector('button.sd-msg__row'));
             if (!open || holder.dataset.ready) return;
             holder.dataset.ready = '1';
             holder.textContent = 'Loading…';
@@ -1498,7 +1525,7 @@
                     if (!res.success) { alert(res.error || 'The reply was not sent.'); send.disabled = false; return; }
                     wrap.appendChild(bubble('You', text, new Date().toISOString(), true));
                     ta.value = ''; send.disabled = false;
-                    c.needsReply = false; c.replies = (c.replies || 0) + 1; c.preview = text;
+                    c.needsReply = false; c.replies = (c.replies || 0) + 1; c.preview = text; needs[c.id] = false;
                     var warn = row.querySelector('.sd-pill--warn'); if (warn) warn.remove();
                     countBadge();
                   }).catch(function () { alert('The reply was not sent.'); send.disabled = false; });
@@ -1506,36 +1533,68 @@
               form.appendChild(ta); form.appendChild(send); holder.appendChild(form);
             }).catch(function () { holder.textContent = 'Could not load this conversation.'; delete holder.dataset.ready; });
           }
+          // One sent message: what it was, who got it, when and how it ended; details open under the row.
+          function drawSent(row, head, i) {
+            head.appendChild(icon(i.channel));
+            var main = el('div', 'sd-msg__main'), top = el('div', 'sd-msg__top');
+            top.appendChild(el('span', 'sd-msg__title', i.kindLabel || 'Message'));
+            top.appendChild(el('span', 'sd-msg__who', (whoText(i) ? 'To ' + whoText(i) + ' · ' : '') + (i.channelLabel || '')));
+            main.appendChild(top);
+            if (i.status === 'failed' && i.reason) main.appendChild(el('p', 'sd-msg__reason', i.reason));
+            else if (i.title || i.message) main.appendChild(el('p', 'sd-msg__text', i.title || i.message));
+            head.appendChild(main);
+            var side = el('div', 'sd-msg__side'), st = STATUS[i.status] || STATUS.sent;
+            side.appendChild(pill(st[0], st[1]));
+            side.appendChild(el('span', null, (i.dayLabel || when(i.at)) + (i.timeLabel ? ' · ' + i.timeLabel : '')));
+            head.appendChild(side);
+            row.appendChild(head);
+            var detail = el('div', 'sd-thread'), dl = el('dl', 'sd-kv');
+            kv(dl, 'Date', i.whenLabel || stamp(i.at));
+            kv(dl, 'Message', i.kindLabel === 'Mail Room message' || !i.title ? i.kindLabel : i.kindLabel + ': ' + i.title);
+            kv(dl, 'Channel', i.channelLabel);
+            kv(dl, 'Sent to', whoText(i));
+            kv(dl, 'Sent by', i.by);
+            kv(dl, 'Result', (st[0]) + (i.status === 'failed' && i.reason ? '. ' + i.reason : i.status === 'skipped' && i.reason ? '. ' + i.reason : ''), i.status === 'failed' ? 'is-failed' : '');
+            kv(dl, 'Note', i.note);
+            kv(dl, 'Sent again', i.resent ? 'Yes, this was a resend.' : '');
+            kv(dl, 'Link', i.protectedLink ? 'Protected with a code.' : '');
+            kv(dl, 'Text', i.message);
+            detail.appendChild(dl);
+            row.appendChild(detail);
+            head.addEventListener('click', function () { toggle(row, head); });
+          }
+          function emptyText() {
+            if (show === 'failed') return 'Nothing failed this term.';
+            if (show === 'thread') return 'No conversations with this family this term.';
+            if (channel || show === 'sent') return 'No messages sent to this family this term.';
+            return 'No messages this term.';
+          }
           function draw() {
             list.textContent = '';
-            var shown = items.filter(function (i) { return filter === 'all' || i.type === filter; });
-            if (!shown.length && !hasMore) { list.appendChild(el('p', 'sd-empty', filter === 'sent' ? 'Nothing sent to this family this term.' : filter === 'thread' ? 'No conversations with this family this term.' : 'No messages this term.')); return; }
-            shown.forEach(function (i) {
+            if (!items.length) { list.appendChild(el('p', 'sd-empty', emptyText())); return; }
+            items.forEach(function (i) {
               var row = el('div', 'sd-msg sd-msg--' + i.type);
-              var head = el(i.type === 'thread' ? 'button' : 'div', 'sd-msg__row');
-              if (i.type === 'thread') { head.type = 'button'; head.setAttribute('aria-expanded', 'false'); }
-              head.appendChild(icon(i.type === 'thread' ? 'thread' : i.channel));
-              var main = el('div', 'sd-msg__main'), top = el('div', 'sd-msg__top');
+              var head = el('button', 'sd-msg__row');
+              head.type = 'button'; head.setAttribute('aria-expanded', 'false');
               if (i.type === 'thread') {
+                head.appendChild(icon('thread'));
+                var main = el('div', 'sd-msg__main'), top = el('div', 'sd-msg__top');
                 top.appendChild(el('span', 'sd-msg__title', i.subject || 'Conversation'));
                 top.appendChild(el('span', 'sd-msg__who', i.parent + (i.replies ? ' · ' + i.replies + (i.replies === 1 ? ' reply' : ' replies') : '')));
-              } else {
-                top.appendChild(el('span', 'sd-msg__title', i.subject || (NAME[i.channel] || 'Message') + ' to ' + (i.to || 'the family')));
-                top.appendChild(el('span', 'sd-msg__who', (NAME[i.channel] || '') + (i.by ? ' · sent by ' + i.by : '')));
-              }
-              main.appendChild(top);
-              main.appendChild(el('p', 'sd-msg__text', i.type === 'thread' ? i.preview : i.message));
-              head.appendChild(main);
-              var side = el('div', 'sd-msg__side');
-              if (i.type === 'thread') {
+                main.appendChild(top);
+                main.appendChild(el('p', 'sd-msg__text', i.preview));
+                head.appendChild(main);
+                var side = el('div', 'sd-msg__side');
                 if (i.needsReply) side.appendChild(pill('Needs reply', 'warn'));
                 else if (i.status === 'resolved') side.appendChild(pill('Resolved', 'ok'));
-              } else if (i.status === 'failed') side.appendChild(pill('Not delivered', 'warn'));
-              else if (i.status === 'pending') side.appendChild(pill('Sending', 'wait'));
-              side.appendChild(el('span', null, when(i.at)));
-              head.appendChild(side);
-              row.appendChild(head);
-              if (i.type === 'thread') { row.appendChild(el('div', 'sd-thread')); head.addEventListener('click', function () { openThread(row, i); }); }
+                side.appendChild(el('span', null, when(i.at)));
+                head.appendChild(side);
+                row.appendChild(head);
+                row.appendChild(el('div', 'sd-thread'));
+                head.addEventListener('click', function () { openThread(row, i); });
+              } else {
+                drawSent(row, head, i);
+              }
               list.appendChild(row);
             });
             if (hasMore) {
@@ -1546,29 +1605,41 @@
             }
           }
           function countBadge() {
-            var n = items.filter(function (i) { return i.type === 'thread' && i.needsReply; }).length;
+            var n = Object.keys(needs).filter(function (k) { return needs[k]; }).length;
             badge.hidden = !n; badge.textContent = n ? String(n) : '';
           }
           function load(next) {
-            if ((loaded && !next) || loading) return;
+            if (loading && next) return;
+            if (loaded && !next) return;
+            var mine = ++ticket;
             loading = true;
-            var url = '/common/student-messages?studentId=' + encodeURIComponent(studentId) + '&termId=' + encodeURIComponent(termId) + '&limit=' + PAGE + (next && nextCursor ? '&before=' + encodeURIComponent(nextCursor) : '');
+            var url = '/common/student-messages?studentId=' + encodeURIComponent(studentId) + '&termId=' + encodeURIComponent(termId) + '&limit=' + PAGE
+              + (show !== 'all' ? '&show=' + show : '') + (channel ? '&channel=' + channel : '') + (next && nextCursor ? '&before=' + encodeURIComponent(nextCursor) : '');
             fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
               .then(function (r) { return r.json(); }).then(function (d) {
+                if (mine !== ticket) return;
                 if (!d.success) throw new Error(d.error || 'failed');
+                d.items.forEach(function (i) { if (i.type === 'thread') needs[i.id] = i.needsReply; });
                 items = items.concat(d.items);
                 hasMore = d.more; nextCursor = d.next;
                 loaded = true; draw(); countBadge();
-              }).catch(function () { list.textContent = ''; list.appendChild(el('p', 'sd-empty', 'Messages could not be loaded. Try again in a moment.')); })
-              .then(function () { loading = false; });
+              }).catch(function () { if (mine !== ticket) return; list.textContent = ''; list.appendChild(el('p', 'sd-empty', 'Messages could not be loaded. Try again in a moment.')); })
+              .then(function () { if (mine === ticket) loading = false; });
+          }
+          // A filter or channel change asks the server again, from the newest.
+          function refilter() {
+            items = []; hasMore = false; nextCursor = null; loaded = false; loading = false;
+            list.textContent = ''; var w = el('div', 'sd-loading'); w.setAttribute('role', 'status'); w.setAttribute('aria-label', 'Loading'); w.appendChild(el('span', 'sd-spin')); list.appendChild(w);
+            load();
           }
           box.querySelectorAll('[data-msg-filter]').forEach(function (b) {
             b.addEventListener('click', function () {
-              filter = b.getAttribute('data-msg-filter');
+              show = b.getAttribute('data-msg-filter');
               box.querySelectorAll('[data-msg-filter]').forEach(function (x) { x.classList.toggle('is-on', x === b); });
-              if (loaded) draw();
+              refilter();
             });
           });
+          if (channelSel) channelSel.addEventListener('change', function () { channel = channelSel.value; refilter(); });
           window.addEventListener('sd:tab', function (e) { if (e.detail === 'messages') load(); });
           if (String(location.hash).replace('#', '') === 'messages') load();
         })();

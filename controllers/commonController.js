@@ -23755,11 +23755,14 @@ NUMBERING:
     }
   },
 
-  // Everything said about one student, on the student page's Messages tab: the parents' conversations
-  // (guardian_reports) and what the school sent their families from the Mailroom, newest first.
-  // Same reach as the pages those come from: a teacher or supervisor only for their own classes'
-  // students; conversations as the class's staff or a Mailroom user; sent messages only with the Mail
-  // Room, and for someone limited to some classes only their own sends.
+  // Everything said about one student, on the student page's Messages tab, newest first: the parents'
+  // conversations (guardian_reports) and the log of what the school sent the family or the student
+  // (utils/studentMessageLog.js: Mail Room, report cards, alerts, bus and attendance notices, weekly
+  // emails ...) with how each one ended. Same reach as the pages those come from: a teacher or
+  // supervisor only for their own classes' students; conversations as the class's staff or a Mailroom
+  // user; Mail Room messages only with the Mail Room (and, when limited to some classes, their own
+  // sends); report cards only with Terminal Reports; payment requests only with PayGira's students.
+  // Contacts show masked unless the person holds the Mail Room.
   studentMessages: async (req, res, db) => {
     try {
       const organizationId = req.session.organizationId;
@@ -23772,7 +23775,10 @@ NUMBERING:
         return res.status(403).json({ success: false, error: "Not available." });
       }
       const perms = Array.isArray(res.locals.userPermissions) ? res.locals.userPermissions : [];
+      const role = req.session.userRole || (req.session.user && req.session.user.account_type) || "";
       const hasMailroom = perms.includes("mailroom");
+      // The log is for the people the Messages tab is for (the Mail Room, a class's teachers and supervisors).
+      const canLog = role !== "Driver" && (hasMailroom || ["Teacher", "Supervisor"].includes(role));
       // A new term is a new slate: only what happened in this term (its start to its end; no end while it's the current term).
       const termId = Number.parseInt(req.query.termId, 10);
       const term = termId ? (await db.query("SELECT start_date, end_date, COALESCE(current, FALSE) AS current FROM terms WHERE term_id = $1 AND organization_id = $2", [termId, organizationId])).rows[0] : null;
@@ -23781,9 +23787,13 @@ NUMBERING:
       const beforeAt = /^\d{9,11}(\.\d{1,6})?$/.test(String(req.query.before || "")) ? String(req.query.before) : null;
       const from = term && term.start_date ? term.start_date : null;
       const until = term && term.end_date && !term.current ? new Date(new Date(term.end_date).getTime() + 86400000) : null;
+      // What to show: everything, only conversations, only messages sent, or only the ones that failed; and one channel.
+      const show = ["thread", "sent", "failed"].includes(String(req.query.show)) ? String(req.query.show) : "all";
+      const channel = ["sms", "whatsapp", "email", "portal"].includes(String(req.query.channel)) ? String(req.query.channel) : "";
+      const wantThreads = show === "all" || show === "thread";
+      const wantLog = canLog && show !== "thread";
 
-      const [threads, contacts] = await Promise.all([
-        db.query(
+      const threadsQuery = !wantThreads || channel ? Promise.resolve({ rows: [] }) : db.query(
           `SELECT r.report_id, r.subject, r.status, r.created_at, r.filed_by_name,
                   COALESCE(NULLIF(TRIM(CONCAT(gp.first_name, ' ', gp.last_name)), ''), 'Parent') AS guardian_name,
                   (SELECT COUNT(*)::int FROM guardian_report_replies x WHERE x.report_id = r.report_id) AS reply_count,
@@ -23807,62 +23817,36 @@ NUMBERING:
             ORDER BY COALESCE(last.created_at, r.created_at) DESC
             LIMIT ${pageSize + 1}`,
           [organizationId, studentId, userId, student.class_id || 0, hasMailroom, from, until, beforeAt]
-        ).catch(() => ({ rows: [] })),
-        hasMailroom
-          ? db.query(
-              `SELECT LOWER(TRIM(gp.email)) AS email, regexp_replace(COALESCE(gp.phone, ''), '\\D', '', 'g') AS phone
-                 FROM guardian_students gs JOIN guardian_profiles gp ON gp.guardian_id = gs.guardian_id AND gp.organization_id = $1
-                WHERE gs.student_id = $2
-               UNION
-               SELECT LOWER(TRIM(g.email)), regexp_replace(COALESCE(g.phone, ''), '\\D', '', 'g')
-                 FROM guardians g WHERE g.organization_id = $1 AND g.student_id = $2
-               UNION
-               SELECT CASE WHEN scm.contact_type = 'email' THEN LOWER(TRIM(scm.value)) END,
-                      CASE WHEN scm.contact_type = 'phone' THEN regexp_replace(COALESCE(scm.value, ''), '\\D', '', 'g') END
-                 FROM student_contact_methods scm WHERE scm.organization_id = $1 AND scm.student_id = $2`,
-              [organizationId, studentId]
-            ).catch(() => ({ rows: [] }))
-          : { rows: [] },
-      ]);
+        ).catch(() => ({ rows: [] }));
 
-      let sent = [];
-      if (hasMailroom) {
-        const emails = [...new Set(contacts.rows.map((r) => r.email).filter(Boolean))];
-        const phones = [...new Set(contacts.rows.map((r) => r.phone).filter((v) => v && v.length >= 6))];
+      // Mail Room messages: only with the Mail Room, and someone limited to some classes sees their own sends in those.
+      let mailroom = null;
+      if (wantLog && hasMailroom) {
         const allowed = await require("./guardianMessagingController").getMailroomAllowedClassIdsFor({
           orgId: organizationId, userId,
           userRole: req.session.userRole || (req.session.user && req.session.user.account_type) || null,
           accountType: req.session.accountType || (req.session.user && req.session.user.account_type) || null,
         });
         const limited = allowed !== null;
-        const reach = !limited || allowed.includes(Number(student.class_id));
-        if (reach && (emails.length || phones.length)) {
-          const { rows } = await db.query(
-            `SELECT id, event_domain, status, actor_name, metadata, COALESCE(updated_at, created_at) AS at,
-                    to_char(extract(epoch from COALESCE(updated_at, created_at)), 'FM9999999999.000000') AS at_key, recipient_emails
-               FROM delivery_audit_history h
-              WHERE organization_id = $1 AND event_name = 'mailroom_send'
-                AND ($2::int IS NULL OR actor_user_id = $2)
-                AND ($5::timestamptz IS NULL OR COALESCE(updated_at, created_at) >= $5)
-                AND ($6::timestamptz IS NULL OR COALESCE(updated_at, created_at) < $6)
-                AND ($7::numeric IS NULL OR extract(epoch from COALESCE(updated_at, created_at)) < $7::numeric)
-                AND EXISTS (SELECT 1 FROM unnest(h.recipient_emails) AS rcpt
-                             WHERE LOWER(TRIM(rcpt)) = ANY($3::text[]) OR regexp_replace(rcpt, '\\D', '', 'g') = ANY($4::text[]))
-              ORDER BY COALESCE(updated_at, created_at) DESC, id DESC
-              LIMIT ${pageSize + 1}`,
-            [organizationId, limited ? userId : null, emails, phones, from, until, beforeAt]
-          ).catch(() => ({ rows: [] }));
-          sent = rows.map((r) => {
-            const meta = r.metadata || {};
-            return {
-              id: Number(r.id), key: r.at_key, channel: r.event_domain, status: r.status, by: r.actor_name || "",
-              to: meta.guardianName || "", subject: meta.emailSubject || "", message: String(meta.message || "").slice(0, 600), at: r.at,
-            };
-          });
-        }
+        mailroom = { reach: !limited || allowed.includes(Number(student.class_id)), onlyUserId: limited ? userId : null };
       }
+      const schoolTime = require("../utils/schoolTime");
+      const zone = res.locals.schoolTimeZone || (await schoolTime.zoneOf(organizationId).catch(() => "UTC"));
+      const sameYear = (v) => schoolTime.formatDate(zone, v, { year: "numeric" }) === schoolTime.formatDate(zone, new Date(), { year: "numeric" });
+      const logQuery = !wantLog ? Promise.resolve({ items: [], hasMore: false }) : require("../utils/studentMessageLog").read(db, {
+        organizationId, studentId, from, until, before: beforeAt, limit: pageSize, show, channel, mailroom,
+        fullContacts: hasMailroom,
+        canReports: perms.includes("reports_terminal"),
+        canPayments: Boolean(typeof res.locals.workspaceAccess === "function" && res.locals.workspaceAccess().paygira.students),
+        fmt: {
+          full: (v) => schoolTime.formatDateTime(zone, v, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }),
+          day: (v) => schoolTime.formatDate(zone, v, sameYear(v) ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" }),
+          time: (v) => schoolTime.formatTime(zone, v),
+        },
+      }).catch((error) => { console.error("studentMessages log error:", error.message); return { items: [], hasMore: false, failed: true }; });
+      const [threads, log] = await Promise.all([threadsQuery, logQuery]);
 
-      const conversations = threads.rows.map((t) => {
+      const conversations = threads.rows.slice(0, pageSize + 1).map((t) => {
         const startedByStaff = Boolean(t.filed_by_name);
         const lastFromParent = t.last_sender_type ? t.last_sender_type === "guardian" : !startedByStaff;
         return {
@@ -23873,13 +23857,14 @@ NUMBERING:
       // One list, newest first: this page's items, and whether older ones are waiting.
       const merged = [
         ...conversations.map((c) => ({ ...c, type: "thread" })),
-        ...sent.map((m) => ({ ...m, type: "sent" })),
+        ...log.items,
       ].sort((a, b) => Number(b.key) - Number(a.key));
       const items = merged.slice(0, pageSize);
-      const more = merged.length > pageSize;
+      const more = merged.length > pageSize || (log.hasMore && items.length >= pageSize);
       return res.json({
         success: true, items, more, next: items.length ? items[items.length - 1].key : null,
-        canSend: hasMailroom, needsReply: items.filter((c) => c.type === "thread" && c.needsReply).length,
+        canSend: hasMailroom, canLog, logFailed: Boolean(log.failed),
+        needsReply: items.filter((c) => c.type === "thread" && c.needsReply).length,
       });
     } catch (error) {
       console.error("studentMessages error:", error);
@@ -24527,6 +24512,10 @@ NUMBERING:
           });
 
       const portalName = school ? `${school} parent portal` : 'parent portal';
+      // Each child's Messages log notes how this email ended (utils/studentMessageLog.js).
+      const linkedChildren = guardianProfileId
+        ? (await db.query('SELECT student_id FROM guardian_students WHERE guardian_id = $1', [guardianProfileId]).catch(() => ({ rows: [] }))).rows.map((r) => r.student_id)
+        : [];
       const mailOptions = {
         to: contactEmail,
         subject: plainSubject(isNewAccount ? `Set up your ${portalName} account` : `Reset your ${portalName} password`),
@@ -24536,6 +24525,10 @@ NUMBERING:
           title: 'Guardian password email failed',
           body: `The guardian password email for ${contactEmail} could not be delivered.`,
         }),
+        ...(linkedChildren.length ? { onOutcome: require('../utils/studentMessageLog').emailOutcomeMany(db, linkedChildren, {
+          organizationId, kind: 'invite', title: isNewAccount ? 'Parent portal invitation' : 'Parent portal password link',
+          recipientName: guardian.first_name, guardianId: guardianProfileId,
+        }) } : {}),
       };
 
       sendEmailInBackground(mailOptions, "Guardian Password Email");
@@ -24583,7 +24576,7 @@ NUMBERING:
       if (!studentPortalIntegration.activated) {
         return res.status(403).json({
           success: false,
-          error: "Student Portal is deactivated for this organization. Activate it from Integrations to continue.",
+          error: "Student Portal is deactivated for this organization. Switch it on in Products & integrations to continue.",
         });
       }
 
@@ -24684,6 +24677,10 @@ NUMBERING:
           subject,
           html,
           onBehalfOf: organizationId,
+          onOutcome: require("../utils/studentMessageLog").emailOutcome(db, {
+            organizationId, studentId: Number(studentId), kind: "invite", recipientKind: "student", recipientName: student.first_name,
+            title: isSetupInvite ? "Student portal invitation" : "Student portal password link",
+          }),
           failureNotification: buildFailureNotification(organizationId, {
             title: "Student password email failed",
             body: `The student password email for ${studentEmail} could not be delivered.`,
@@ -24742,7 +24739,7 @@ NUMBERING:
       if (!studentPortalIntegration.activated) {
         return res.status(403).json({
           success: false,
-          error: "Student Portal is deactivated for this organization. Activate it from Integrations to continue.",
+          error: "Student Portal is deactivated for this organization. Switch it on in Products & integrations to continue.",
         });
       }
 
@@ -24851,6 +24848,10 @@ NUMBERING:
             subject,
             html,
             onBehalfOf: organizationId,
+            onOutcome: require("../utils/studentMessageLog").emailOutcome(db, {
+              organizationId, studentId: Number(studentId), kind: "invite", recipientKind: "student", recipientName: student.first_name,
+              title: isSetupInvite ? "Student portal invitation" : "Student portal password link",
+            }),
             failureNotification: buildFailureNotification(organizationId, {
               title: "Student password email failed",
               body: `The student password email for ${studentEmail} could not be delivered.`,

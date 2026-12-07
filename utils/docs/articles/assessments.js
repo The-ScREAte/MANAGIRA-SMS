@@ -399,7 +399,7 @@ module.exports = [
         title: "Online tests and Google Classroom",
         list: [
           "A finished online test arrives as a <strong>new</strong> grade (blue dot). Mark any written answers, then post it with the ✓. See " + link("review-and-mark-online-tests", "Review and mark online tests") + ".",
-          "If your school connected Google Classroom, grades travel both ways. A grade changed only in Google comes in waiting for your ✓. A change made in Managira goes to Google once families can see it. If both changed, Managira's is kept and sent. A locked assessment takes nothing from Google. See " + link("integrations", "Integrations") + ".",
+          "If your school connected Google Classroom, grades travel both ways. A grade changed only in Google comes in waiting for your ✓. A change made in Managira goes to Google once families can see it. If both changed, Managira's is kept and sent. A locked assessment takes nothing from Google. See " + link("google-classroom-integration", "Use Google Classroom with Managira") + ".",
         ],
       },
       {
