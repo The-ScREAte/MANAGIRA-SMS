@@ -377,7 +377,76 @@ async function suggestNearestStop(dbClient, organizationId, homeLat, homeLng) {
   return best;
 }
 
+// Riders put on a route and stop from somewhere other than the Transportation pages (Add student's Advanced part,
+// an approved online application). The same row the Students tab saves, checked the same way for every rider: the
+// student, route and stop are this school's, the stop is on that route, and the route runs. The bus is the one the
+// route's active schedule uses (when it is in service). One read per kind of thing and one statement to write,
+// however many riders: riders = [{ studentId, routeId, stopId?, homeAddress? }]. Returns one answer per rider, in
+// order: { ok: true, busId } or { ok: false, message }. Never throws for a rider that can't be placed.
+class RiderError extends Error {}
+const BUS_IN_SERVICE = ["active", "in_service", "on_trip"];
+const wholeId = (value) => (Number(value) > 0 && Number.isInteger(Number(value)) ? Number(value) : null);
+async function assignRiders(db, { organizationId, riders }) {
+  const org = wholeId(organizationId);
+  const list = (Array.isArray(riders) ? riders : []).map((r) => ({
+    studentId: wholeId(r && r.studentId), routeId: wholeId(r && r.routeId), stopId: wholeId(r && r.stopId),
+    homeAddress: String((r && r.homeAddress) || "").trim().slice(0, 300) || null,
+  }));
+  if (!org || !list.length) return list.map(() => ({ ok: false, message: "The student couldn't be found." }));
+  const uniq = (values) => [...new Set(values.filter(Boolean))];
+  const [students, routes, stops, buses] = await Promise.all([
+    db.query(`SELECT student_id FROM students WHERE organization_id = $1 AND student_id = ANY($2::int[]) AND COALESCE(graduated, FALSE) = FALSE`, [org, uniq(list.map((r) => r.studentId))]),
+    db.query(`SELECT route_id, COALESCE(route_status, 'active') AS status FROM transport_routes WHERE organization_id = $1 AND route_id = ANY($2::int[])`, [org, uniq(list.map((r) => r.routeId))]),
+    db.query(`SELECT stop_id, route_id FROM transport_stops WHERE organization_id = $1 AND stop_id = ANY($2::int[])`, [org, uniq(list.map((r) => r.stopId))]),
+    db.query(
+      `SELECT DISTINCT ON (sc.route_id) sc.route_id, sc.bus_id
+         FROM transport_bus_schedules sc
+         JOIN transport_buses b ON b.bus_id = sc.bus_id AND b.organization_id = sc.organization_id
+        WHERE sc.organization_id = $1 AND sc.route_id = ANY($2::int[]) AND sc.status = 'active' AND COALESCE(b.status, 'active') = ANY($3::text[])
+        ORDER BY sc.route_id, sc.schedule_id`,
+      [org, uniq(list.map((r) => r.routeId)), BUS_IN_SERVICE]
+    ),
+  ]);
+  const studentOk = new Set(students.rows.map((r) => Number(r.student_id)));
+  const routeStatus = new Map(routes.rows.map((r) => [Number(r.route_id), r.status]));
+  const stopRoute = new Map(stops.rows.map((r) => [Number(r.stop_id), Number(r.route_id)]));
+  const busOf = new Map(buses.rows.map((r) => [Number(r.route_id), Number(r.bus_id)]));
+  const answers = list.map((r) => {
+    if (!r.studentId || !studentOk.has(r.studentId)) return { ok: false, message: "The student couldn't be found." };
+    if (!r.routeId) return { ok: false, message: "Choose a route." };
+    if (!routeStatus.has(r.routeId)) return { ok: false, message: "That route isn't one of your school's routes any more." };
+    if (routeStatus.get(r.routeId) !== "active") return { ok: false, message: "That route isn't running." };
+    if (r.stopId && !stopRoute.has(r.stopId)) return { ok: false, message: "That stop isn't one of your school's stops any more." };
+    if (r.stopId && stopRoute.get(r.stopId) !== r.routeId) return { ok: false, message: "That stop isn't on the chosen route." };
+    return { ok: true, busId: busOf.get(r.routeId) || null };
+  });
+  const placed = list.map((r, i) => ({ r, a: answers[i] })).filter((x) => x.a.ok);
+  if (placed.length) {
+    await db.query(
+      `INSERT INTO transport_student_assignments (organization_id, student_id, bus_id, route_id, stop_id, home_address, active)
+       SELECT $1, t.student_id, t.bus_id, t.route_id, t.stop_id, t.home_address, TRUE
+         FROM unnest($2::int[], $3::int[], $4::int[], $5::int[], $6::text[]) AS t(student_id, bus_id, route_id, stop_id, home_address)
+       ON CONFLICT (organization_id, student_id) DO UPDATE SET
+         bus_id = EXCLUDED.bus_id, route_id = EXCLUDED.route_id, stop_id = EXCLUDED.stop_id,
+         home_address = COALESCE(EXCLUDED.home_address, transport_student_assignments.home_address),
+         active = TRUE, updated_at = NOW()`,
+      [org, placed.map((x) => x.r.studentId), placed.map((x) => x.a.busId), placed.map((x) => x.r.routeId), placed.map((x) => x.r.stopId), placed.map((x) => x.r.homeAddress)]
+    );
+  }
+  return answers;
+}
+
+// One rider: the same checks, a sentence when it can't be placed.
+async function assignRider(db, { organizationId, studentId, routeId, stopId = null, homeAddress = null }) {
+  const [answer] = await assignRiders(db, { organizationId, riders: [{ studentId, routeId, stopId, homeAddress }] });
+  if (!answer.ok) throw new RiderError(answer.message);
+  return { busId: answer.busId };
+}
+
 module.exports = {
+  assignRider,
+  assignRiders,
+  RiderError,
   MAP_PROVIDERS,
   normalizeMapProvider,
   parseBoolean,

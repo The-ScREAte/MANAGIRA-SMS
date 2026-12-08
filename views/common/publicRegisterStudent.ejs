@@ -790,6 +790,53 @@
             <button type="button" class="btn-secondary" data-onclick="common-publicRegisterStudent.8">+ Add Another Guardian</button>
           </div>
 
+          <% if (locals.advancedAsks) { %>
+          <%# Advanced (feature advanced_enrolment): only the optional questions this school turned on. A family can only ASK;
+              the school decides when it approves the application. Styles: public/css/advancedAdmission.css. %>
+          <div class="acc-card adv-pub" data-adv-pub>
+            <button type="button" class="acc-header adv-pub-head" id="advPubHead" aria-expanded="false" aria-controls="advPubBody" data-adv-pub-toggle>
+              <span class="acc-header-left">
+                <span class="acc-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+                <span>
+                  <span class="acc-title" style="display:block">Advanced</span>
+                  <span class="acc-subtitle" style="display:block">Optional<%= advancedAsks.transport && advancedAsks.portal ? ': getting to school, student portal' : advancedAsks.transport ? ': getting to school' : ': student portal' %></span>
+                </span>
+              </span>
+              <svg class="acc-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="adv-pub-panel" id="advPubBody" role="region" aria-labelledby="advPubHead" inert>
+              <div class="adv-pub-clip">
+                <div class="adv-pub-inner">
+                  <p class="adv-pub-note">These are only requests. The school will confirm them with you.</p>
+                  <% if (advancedAsks.transport) { %>
+                  <div class="form-group">
+                    <label for="advRide">How will your child usually get to school?</label>
+                    <select name="advRide" id="advRide" data-adv-ride>
+                      <option value="">Not sure yet</option>
+                      <% advancedAsks.rides.forEach(function (key) { %><option value="<%= key %>"><%= advancedRides[key] %></option><% }) %>
+                    </select>
+                  </div>
+                  <% if (advancedAsks.rides.includes('bus')) { %>
+                  <div class="form-group" data-adv-pickup hidden>
+                    <label for="advPickup">Where should the bus pick them up? <span class="adv-pub-opt">(Optional)</span></label>
+                    <input type="text" name="advPickup" id="advPickup" maxlength="200" placeholder="Street or area" autocomplete="off" />
+                  </div>
+                  <% } %>
+                  <% } %>
+                  <% if (advancedAsks.portal) { %>
+                  <label class="adv-pub-check" for="advPortal">
+                    <input type="checkbox" name="advPortal" id="advPortal" value="1" />
+                    <span>My child would like a student portal login<small>Add the student's email above so the school can send the invitation.</small></span>
+                  </label>
+                  <% } %>
+                </div>
+              </div>
+            </div>
+          </div>
+          <link rel="stylesheet" href="<%= assetUrl('/css/advancedAdmission.css') %>" />
+          <script src="<%= assetUrl('/js/advancedAdmission.js') %>" defer></script>
+          <% } %>
+
           <div class="form-actions">
             <button type="button" class="btn-secondary" data-onclick="common-publicRegisterStudent.9">&#8592; Back</button>
             <% if (!orgDetails.public_registration_price || Number(orgDetails.public_registration_price) === 0) { %>

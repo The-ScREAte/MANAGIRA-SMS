@@ -1,0 +1,73 @@
+<%# The Advanced part of a student's form on Add student (feature advanced_enrolment, utils/advancedEnrolment.js).
+    Locals: ao { bus, portal, carpoolNote } from `optionsFor` (only what this school has and this person may set up), key: the form's
+    number ("__INDEX__" in the template). Collapsed until opened; the routes and stops are fetched once, on first open
+    (public/js/advancedEnrolment.js). Field names: advBusRoute___N, advBusStop___N, advPortalInvite___N. Styles: public/css/advancedEnrolment.css. %>
+<%
+  const _advWhat = [ao.bus ? 'Bus transportation' : null, ao.portal ? 'student portal' : null].filter(Boolean).join(', ');
+  const _advDefault = _advWhat.charAt(0).toUpperCase() + _advWhat.slice(1);
+%>
+<div class="form-section adv" data-adv>
+  <button type="button" class="adv-toggle" id="adv-btn-<%= key %>" aria-expanded="false" aria-controls="adv-panel-<%= key %>" data-adv-toggle>
+    <span class="adv-toggle-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </span>
+    <span class="adv-toggle-text">
+      <span class="adv-toggle-title">Advanced</span>
+      <span class="adv-toggle-sub" data-adv-summary data-default="<%= _advDefault %>"><%= _advDefault %></span>
+    </span>
+    <svg class="adv-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+  <div class="adv-panel" id="adv-panel-<%= key %>" role="region" aria-labelledby="adv-btn-<%= key %>" data-adv-panel inert>
+    <div class="adv-panel-clip">
+      <div class="adv-cards">
+        <% if (ao.bus) { %>
+        <section class="adv-card" data-adv-card="bus">
+          <header class="adv-card-head">
+            <span class="adv-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="13" rx="2.5"/><path d="M3.5 11h17M7 20v-3M17 20v-3"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/></svg>
+            </span>
+            <div>
+              <h4 class="adv-card-title">Bus transportation</h4>
+              <p class="adv-card-help">Put them on a school bus route now. You can change it later on their Transport tab.</p>
+            </div>
+          </header>
+          <div class="adv-fields">
+            <div class="form-field-group">
+              <label class="form-label" for="advBusRoute-<%= key %>">Route</label>
+              <select class="form-input form-select" id="advBusRoute-<%= key %>" name="advBusRoute___<%= key %>" data-adv-route data-no-draft>
+                <option value="">Not on a bus</option>
+              </select>
+            </div>
+            <div class="form-field-group" data-adv-stop-wrap hidden>
+              <label class="form-label" for="advBusStop-<%= key %>">Stop</label>
+              <select class="form-input form-select" id="advBusStop-<%= key %>" name="advBusStop___<%= key %>" data-adv-stop data-no-draft>
+                <option value="">Choose later</option>
+              </select>
+            </div>
+          </div>
+          <p class="adv-note" data-adv-bus-note role="status" hidden></p>
+          <% if (ao.carpoolNote) { %><p class="adv-hint">Carpools are set up by families, from the parent portal.</p><% } %>
+        </section>
+        <% } %>
+        <% if (ao.portal) { %>
+        <section class="adv-card" data-adv-card="portal">
+          <header class="adv-card-head">
+            <span class="adv-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3"/></svg>
+            </span>
+            <div>
+              <h4 class="adv-card-title">Student portal</h4>
+              <p class="adv-card-help">Let the student sign in to their own portal.</p>
+            </div>
+          </header>
+          <label class="adv-check" for="advPortalInvite-<%= key %>">
+            <input type="checkbox" id="advPortalInvite-<%= key %>" name="advPortalInvite___<%= key %>" value="1" data-adv-portal data-no-draft>
+            <span>Send the student an invitation</span>
+          </label>
+          <p class="adv-hint" data-adv-portal-note>They get an email to set a password. It goes to the Student Email above.</p>
+        </section>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>

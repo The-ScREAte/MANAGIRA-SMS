@@ -4,6 +4,7 @@ const websiteExtrasUtil = require("../utils/websiteExtras");
 const { saveGuardianBaseInfo } = require("../utils/contacts");
 const studentFormFields = require("../utils/studentFormFields");
 const studentImportFields = require("../utils/studentImportFields");
+const advancedEnrolmentUtil = require("../utils/advancedEnrolment");
 const path = require("path");
 const fs = require("fs");
 const bcrypt = require("../utils/passwordHashing");
@@ -1888,7 +1889,7 @@ function isUnknownDobToken(value) {
   return ['n/k', 'nk', 'unknown', 'notknown', 'dontknow', "don'tknow", 'na', 'n/a'].includes(normalized);
 }
 
-function mapRowToStudent(rowValues = [], indexMap, customColumns = null) {
+function mapRowToStudent(rowValues = [], indexMap, customColumns = null, advIndex = null) {
   const guardianNameRaw = valueAt(rowValues, indexMap.guardianName);
   const splitGuardian = splitGuardianName(guardianNameRaw);
   const mappedHometown = valueAt(rowValues, indexMap.hometown);
@@ -1926,6 +1927,12 @@ function mapRowToStudent(rowValues = [], indexMap, customColumns = null) {
     student.customIssues = issues;
   }
 
+  // Advanced enrolment columns (a bus route and stop, a portal invitation), only where the school has them.
+  if (advIndex) {
+    const raw = { route: valueAt(rowValues, advIndex.route), stop: valueAt(rowValues, advIndex.stop), portal: valueAt(rowValues, advIndex.portal) };
+    if (raw.route || raw.stop || raw.portal) student.advancedRaw = raw;
+  }
+
   const firstName = (student.firstName || '').toLowerCase();
   const invalidName =
     !student.firstName ||
@@ -1956,13 +1963,35 @@ function isRepeatedHeaderRow(row, headerKeys) {
 // fields: the school's own student fields (null = ignore them).
 // report (optional) collects what the file's columns turned into:
 // { matched: Map, unmatched: Set, skipped, rows }.
-function parseRowsToStudents(headers = [], rows = [], fields = null, report = null) {
+function parseRowsToStudents(headers = [], rows = [], fields = null, report = null, advanced = null) {
   const hasFields = Array.isArray(fields) && fields.length > 0;
   let customColumns = null;
   let exclude = null;
   let unmatched = [];
+  // The Advanced columns this school has (utils/advancedEnrolment.js): found by their whole name, never by a part of it.
+  let advIndex = null;
+  const advTaken = new Set();
+  if (advanced && (advanced.bus || advanced.portal)) {
+    const normalized = headers.map((h) => normalizeHeader(studentImportFields.cellText(h)));
+    const find = (aliases) => {
+      for (const alias of aliases) {
+        const at = normalized.findIndex((h, i) => h === normalizeHeader(alias) && !advTaken.has(i));
+        if (at >= 0) { advTaken.add(at); return at; }
+      }
+      return -1;
+    };
+    advIndex = { route: -1, stop: -1, portal: -1 };
+    if (advanced.bus) { advIndex.route = find(advancedEnrolmentUtil.IMPORT_COLUMNS.route); advIndex.stop = find(advancedEnrolmentUtil.IMPORT_COLUMNS.stop); }
+    if (advanced.portal) advIndex.portal = find(advancedEnrolmentUtil.IMPORT_COLUMNS.portal);
+    if (report) {
+      const seen = report.advancedMatched || (report.advancedMatched = []);
+      [['route', 'Bus route'], ['stop', 'Bus stop'], ['portal', 'Student portal invite']].forEach(([key, label]) => {
+        if (advIndex[key] >= 0 && !seen.some((m) => m.label === label)) seen.push({ label, header: String(headers[advIndex[key]] || '').slice(0, 60) });
+      });
+    }
+  }
   if (hasFields) {
-    const reserved = new Set();
+    const reserved = new Set(advTaken);
     headers.forEach((h, i) => {
       const n = normalizeHeader(studentImportFields.cellText(h));
       if (n && STANDARD_EXACT_HEADERS.has(n)) reserved.add(i);
@@ -1972,9 +2001,11 @@ function parseRowsToStudents(headers = [], rows = [], fields = null, report = nu
     exclude = new Set(customColumns.map((c) => c.index));
     unmatched = mapped.unmatched;
   }
+  if (advTaken.size) exclude = new Set([...(exclude || []), ...advTaken]);
   const indexMap = buildHeaderIndexMap(headers, exclude);
   if (report) {
     const claimed = new Set(Object.values(indexMap).filter((i) => i >= 0));
+    advTaken.forEach((i) => claimed.add(i));
     const seen = report.unmatched || (report.unmatched = new Set());
     if (!hasFields) {
       headers.forEach((h, i) => {
@@ -1995,7 +2026,7 @@ function parseRowsToStudents(headers = [], rows = [], fields = null, report = nu
   const students = [];
   rows.forEach((row) => {
     if (!Array.isArray(row) || isRepeatedHeaderRow(row, headerKeys)) return;
-    const student = mapRowToStudent(row, indexMap, customColumns);
+    const student = mapRowToStudent(row, indexMap, customColumns, advIndex);
     if (student) students.push(student);
     else if (report && row.some((c) => studentImportFields.cellText(c))) report.skipped = (report.skipped || 0) + 1;
   });
@@ -5135,9 +5166,13 @@ const commonController = {
       );
 
       const customFields = await studentFormFields.formFields(db, req.session.organizationId, "student").catch(() => []);
+      // Advanced enrolment (utils/advancedEnrolment.js): null unless the feature is on and something is available.
+      const advancedOptions = await require("../utils/advancedEnrolment").optionsFor(db, req).catch(() => null);
       res.render("common/addStudent", {
         title: "Add student",
         studentFiles: await studentDocsForm(db, req),
+        advancedOptions,
+        advancedImportHeaders: advancedOptions ? require("../utils/advancedEnrolment").importHeaders(advancedOptions) : [],
         customFields,
         isEmbedded,
         hideGlobalHeader: isEmbedded,
@@ -5180,6 +5215,12 @@ const commonController = {
     const idSettings = orgIdSettingsResult.rows[0] || {};
     // The school's own fields on this form (Admission Settings > Forms).
     const customFields = await studentFormFields.formFields(db, organizationId, "student").catch(() => []);
+
+    // What the Advanced part chose for each student (feature advanced_enrolment). A field sent while the
+    // feature is off, or for something the person can't set up, is never read.
+    const advancedEnrolment = require("../utils/advancedEnrolment");
+    const advancedOn = advancedEnrolment.featureOn(organizationId);
+    const advancedByIndex = new Map();
 
     const indexes = [];
     const studentFieldPattern = /^(?:firstName|lastName|dateOfBirth|dateOfBirthUnknown|gender|classId|graduationYearGroupId|hometown|studentAddress|studentEmail|height|enrollmentType|schoolYearId|termId)_+(\d+)$/;
@@ -5543,6 +5584,10 @@ const commonController = {
         const studentId = studentInsert.rows[0].student_id;
         studentsSavedCount += 1;
         savedStudentIdByIndex.set(String(index), Number(studentId));
+        if (advancedOn) {
+          const choices = advancedEnrolment.readChoices(getStudentField);
+          if (choices) advancedByIndex.set(String(index), { studentId: Number(studentId), name: `${String(student.firstName || '').trim()} ${String(student.lastName || '').trim()}`.trim(), address: student.studentAddress, choices });
+        }
 
         if (customFields.length) {
           let answers;
@@ -5948,6 +5993,8 @@ const commonController = {
       if (filesAdded) filesMessage = ` ${filesAdded} file${filesAdded === 1 ? "" : "s"} added.`;
       if (fileProblems.length) req.flash("error", `Not saved: ${fileProblems.slice(0, 3).join(" ")}`);
       req.flash("success", `${saveSummaryMessage}${skipSummaryMessage}${filesMessage}`);
+      // The students are saved; what was chosen under Advanced is set up now, and can fail on its own.
+      if (advancedByIndex.size) await runAdvancedEnrolment(db, req, Array.from(advancedByIndex.values()));
       res.redirect("/common/addStudent");
     } catch (err) {
       await client.query("ROLLBACK");
@@ -5966,6 +6013,17 @@ const commonController = {
       res.redirect("/common/addStudent");
     } finally {
       client.release();
+    }
+  },
+
+  // GET /common/addStudent/advanced.json: the routes and stops for the Advanced part, read once when it is first opened.
+  addStudentAdvancedData: async (req, res, db) => {
+    try {
+      const options = await require("../utils/advancedEnrolment").optionsFor(db, req);
+      if (!options || !options.bus) return res.json({ success: true, routes: [] });
+      return res.json({ success: true, routes: await require("../utils/advancedEnrolment").busData(db, req.session.organizationId) });
+    } catch (error) {
+      return res.status(500).json({ success: false, error: "The routes couldn't be loaded." });
     }
   },
 
@@ -6044,6 +6102,9 @@ const commonController = {
       let customFields = [];
       try { customFields = importOrgId ? await studentFormFields.formFields(db, importOrgId, 'student') : []; } catch (_) { customFields = []; }
       const importReport = { matched: new Map(), unmatched: new Set(), skipped: 0 };
+      // Advanced enrolment (a bus route and stop, a portal invitation): extra columns, only where the school has them.
+      let advancedImport = null;
+      try { advancedImport = importOrgId ? await advancedEnrolmentUtil.optionsFor(db, req) : null; } catch (_) { advancedImport = null; }
 
       // Import required libraries
       const mammoth = require('mammoth');
@@ -6067,7 +6128,7 @@ const commonController = {
             for (const worksheetRows of worksheets) {
               const { headers, rows } = detectHeaderAndDataRows(worksheetRows);
               if (!headers.length || !rows.length) continue;
-              parsedStudents.push(...parseRowsToStudents(headers, rows, customFields, importReport));
+              parsedStudents.push(...parseRowsToStudents(headers, rows, customFields, importReport, advancedImport));
             }
 
             students = parsedStudents;
@@ -6086,7 +6147,7 @@ const commonController = {
 
               const { headers, rows } = detectHeaderAndDataRows(rowsAsArrays);
               if (!headers.length || !rows.length) return;
-              parsedStudents.push(...parseRowsToStudents(headers, rows, customFields, importReport));
+              parsedStudents.push(...parseRowsToStudents(headers, rows, customFields, importReport, advancedImport));
             });
 
             students = parsedStudents;
@@ -6107,7 +6168,7 @@ const commonController = {
             throw new Error('Could not detect valid student headers in CSV file');
           }
 
-          students = parseRowsToStudents(headers, rows, customFields, importReport);
+          students = parseRowsToStudents(headers, rows, customFields, importReport, advancedImport);
 
         } else if (fileExtension === '.doc' || fileExtension === '.docx') {
           // Parse Word document
@@ -6268,6 +6329,17 @@ const commonController = {
           }
         }
 
+        // The Advanced columns: a route or stop that isn't the school's is flagged on its row, never silently dropped.
+        if (advancedImport) {
+          try {
+            const routes = advancedImport.bus ? await advancedEnrolmentUtil.busData(db, organizationId) : [];
+            advancedEnrolmentUtil.resolveImportRows(students, advancedImport, routes);
+          } catch (advancedError) {
+            console.error('[Import] advanced columns:', advancedError.message);
+            students.forEach((st) => { delete st.advancedRaw; });
+          }
+        }
+
         // What the school's own fields got from the file.
         const issueList = [];
         students.forEach((st, i) => {
@@ -6278,6 +6350,7 @@ const commonController = {
         warnings.unmatchedColumns = Array.from(importReport.unmatched).slice(0, 60);
         warnings.skippedRows = importReport.skipped || 0;
         warnings.customMatched = Array.from(importReport.matched.values());
+        warnings.advancedMatched = importReport.advancedMatched || [];
         warnings.customFieldCount = customFields.length;
 
         return res.json({
@@ -6334,6 +6407,22 @@ const commonController = {
         sampleClass = cls.rows[0]?.class_name || '';
       }
       const model = studentImportFields.templateModel(fields, { sampleClass });
+      // Advanced enrolment columns, only for what this school has and this person may set up.
+      let advancedExtra = [];
+      try {
+        const advancedOptions = await advancedEnrolmentUtil.optionsFor(db, req);
+        if (advancedOptions) {
+          const routes = advancedOptions.bus ? await advancedEnrolmentUtil.busData(db, organizationId) : [];
+          const firstRoute = routes[0] || null;
+          if (advancedOptions.bus) {
+            advancedExtra.push({ header: 'Bus Route', sample: firstRoute ? firstRoute.name : '', list: routes.map((r) => r.name) });
+            advancedExtra.push({ header: 'Bus Stop', sample: firstRoute && firstRoute.stops[0] ? firstRoute.stops[0].name : '', list: null });
+          }
+          if (advancedOptions.portal) advancedExtra.push({ header: 'Student Portal Invite', sample: 'No', list: ['Yes', 'No'] });
+        }
+      } catch (_) { advancedExtra = []; }
+      const advancedStart = model.headers.length;
+      advancedExtra.forEach((extra) => { model.headers.push(extra.header); model.sample.push(extra.sample); });
       if (String(req.query.format || '').toLowerCase() === 'xlsx') {
         const ExcelJS = require('exceljs');
         const wb = new ExcelJS.Workbook();
@@ -6355,6 +6444,15 @@ const commonController = {
           if (f.type === 'yes_no') list = ['Yes', 'No'];
           else if (f.type === 'choice') list = f.options;
           const formula = list && list.length && list.join(',').length < 250 ? `"${list.map((o) => String(o).replace(/"/g, '""')).join(',')}"` : null;
+          if (formula) {
+            for (let r = 2; r <= 500; r++) {
+              ws.getCell(`${colLetter}${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [formula], showErrorMessage: false };
+            }
+          }
+        });
+        advancedExtra.forEach((extra, k) => {
+          const colLetter = ws.getColumn(advancedStart + k + 1).letter;
+          const formula = extra.list && extra.list.length && extra.list.join(',').length < 250 && !extra.list.some((v) => /[",]/.test(v)) ? `"${extra.list.join(',')}"` : null;
           if (formula) {
             for (let r = 2; r <= 500; r++) {
               ws.getCell(`${colLetter}${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [formula], showErrorMessage: false };
@@ -6595,6 +6693,9 @@ const commonController = {
         registrationState,
         // The school's own fields asked on the application (Admission Settings > Forms).
         customFields: await studentFormFields.formFields(db, organizationId, "application").catch(() => []),
+        // Advanced enrolment: the optional questions this school turned on (how the child gets to school, a portal login).
+        advancedAsks: await advancedEnrolmentUtil.asksFor(db, organizationId).catch(() => null),
+        advancedRides: advancedEnrolmentUtil.RIDES,
         classes: classResult.rows,
         graduationYearGroups: graduationYearGroupResult.rows,
         subjects: subjectResult.rows,
@@ -6729,6 +6830,18 @@ const commonController = {
 
       const pendingStudentId = insertResult.rows[0].pending_id;
       await studentFormFields.saveApplicationAnswers(db, organizationId, pendingStudentId, applicationAnswers);
+
+      // Advanced enrolment: what the family asked for (only the questions this school turned on). It is only
+      // ever a request; staff decide when they approve the application. Never blocks the application.
+      try {
+        const asks = await advancedEnrolmentUtil.asksFor(db, organizationId);
+        const request = advancedEnrolmentUtil.readRequest(body, asks);
+        if (request) {
+          await db.query(`UPDATE pending_students SET advanced_requests = $3::jsonb WHERE pending_id = $1 AND organization_id = $2`, [pendingStudentId, organizationId, JSON.stringify(request)]);
+        }
+      } catch (advancedError) {
+        console.error("[publicRegister] advanced requests:", advancedError.message);
+      }
 
       // Check if using existing guardian or creating new (kept only once it is found in this school)
       let existingGuardianId = null;
@@ -7850,6 +7963,19 @@ const commonController = {
         customAnswers: (await studentFormFields.answersFor(db, organizationId, { pendingId: Number(id) }, "application").catch(() => []))
           .filter((f) => f.value)
           .map((f) => ({ label: f.label, value: f.display })),
+        // Advanced enrolment: what the family asked for, and what the approver may set up when approving.
+        advanced: await (async () => {
+          if (!advancedEnrolmentUtil.featureOn(organizationId)) return null;
+          const requests = advancedEnrolmentUtil.describeRequest(student.advanced_requests);
+          const options = await advancedEnrolmentUtil.optionsFor(db, req).catch(() => null);
+          if (!requests.length && !options) return null;
+          return {
+            requests,
+            wantsPortal: Boolean(student.advanced_requests && student.advanced_requests.portal),
+            options: options ? { bus: Boolean(options.bus), portal: Boolean(options.portal), portalOffClasses: options.portalOffClasses } : null,
+            routes: options && options.bus ? await advancedEnrolmentUtil.busData(db, organizationId).catch(() => []) : [],
+          };
+        })(),
       });
     } catch (err) {
       // ...removed error log for clean background operation...
@@ -8163,6 +8289,15 @@ const commonController = {
       ]);
 
       await client.query("COMMIT");
+
+      // Advanced enrolment: what the approver chose to set up (the family's requests are pre-filled for them to confirm).
+      // The student is in already; a failure here is only reported.
+      if (advancedEnrolmentUtil.featureOn(organizationId)) {
+        const choices = advancedEnrolmentUtil.readChoices((name) => req.body && req.body[name]);
+        if (choices) {
+          await runAdvancedEnrolment(db, req, [{ studentId: Number(studentId), name: `${student.first_name || ""} ${student.last_name || ""}`.trim(), address: null, choices }]);
+        }
+      }
 
       // ✅ Notify guardians, now that the student is really in: each their own email.
       sendAdmissionDecisionEmails({
@@ -26446,6 +26581,117 @@ async function studentDocsForm(db, req, { studentId = null } = {}) {
     // Add student asks for at least one file only when the school requires it (Admission Settings).
     required: studentId ? false : (await studentDocs.settingsFor(db, req.session.organizationId)).requiredOnAdd,
   };
+}
+
+// Advanced enrolment (utils/advancedEnrolment.js): the portal invitation a new student gets while they are being
+// added or approved. The same email, link and checks as the student's page ("Invite to student portal"), as a
+// function; it throws AdvancedError with a sentence a person can read.
+async function sendStudentPortalInvite(dbClient, { organizationId, studentId }) {
+  const { AdvancedError } = require("../utils/advancedEnrolment");
+  await ensureStudentPortalSchema(dbClient);
+  if (!(await getStudentPortalIntegrationStatus(dbClient, organizationId)).activated) {
+    throw new AdvancedError("The student portal isn't switched on for your school");
+  }
+  const found = await dbClient.query(
+    `SELECT student_id, first_name, email, class_id FROM students WHERE organization_id = $1 AND student_id = $2 LIMIT 1`,
+    [organizationId, studentId]
+  );
+  const student = found.rows[0];
+  if (!student) throw new AdvancedError("The student couldn't be found");
+  if (!(await require("../utils/classSettings").portalOn(dbClient, organizationId, student.class_id))) {
+    throw new AdvancedError("The student portal is switched off for this student's class");
+  }
+  const studentEmail = normalizeStudentEmail(student.email);
+  if (!studentEmail) throw new AdvancedError("the student has no email address yet");
+  const existing = await dbClient.query(
+    `SELECT password_hash FROM student_accounts WHERE organization_id = $1 AND student_id = $2 LIMIT 1`,
+    [organizationId, studentId]
+  );
+  if (existing.rows[0] && String(existing.rows[0].password_hash || "").trim()) {
+    throw new AdvancedError("the student already has portal access");
+  }
+  await upsertStudentAccount(dbClient, { organizationId, studentId, loginEmail: studentEmail });
+  const token = crypto.randomBytes(32).toString("hex");
+  await dbClient.query(
+    `INSERT INTO password_reset_tokens (user_id, token, expires_at, created_at)
+     VALUES ($1, $2, $3, NOW())
+     ON CONFLICT (user_id) DO UPDATE SET token = $2, expires_at = $3, created_at = NOW()`,
+    [`student_${studentId}`, token, new Date(Date.now() + 24 * 60 * 60 * 1000)]
+  );
+  const orgResult = await dbClient.query(`SELECT organization_name FROM organizations WHERE organization_id = $1`, [organizationId]);
+  const resetLink = process.env.NODE_ENV === "production"
+    ? `https://www.managira.com/common/set-password?token=${token}&type=student`
+    : `http://localhost:4000/common/set-password?token=${token}&type=student`;
+  const { subject, html } = studentPortalPasswordEmail({
+    organizationId,
+    organizationName: orgResult.rows[0]?.organization_name || "School",
+    firstName: student.first_name,
+    link: resetLink,
+    isSetupInvite: true,
+  });
+  sendEmailInBackground(
+    {
+      to: studentEmail,
+      subject,
+      html,
+      onBehalfOf: organizationId,
+      onOutcome: require("../utils/studentMessageLog").emailOutcome(dbClient, {
+        organizationId, studentId: Number(studentId), kind: "invite", recipientKind: "student", recipientName: student.first_name,
+        title: "Student portal invitation",
+      }),
+      failureNotification: buildFailureNotification(organizationId, {
+        title: "Student password email failed",
+        body: `The student password email for ${studentEmail} could not be delivered.`,
+      }),
+    },
+    "Student Password Email"
+  );
+  return { message: "Password setup email sent." };
+}
+
+// Runs what was chosen in the Advanced part for students that are now saved, tells the person in plain
+// sentences (flash) and writes one activity line per option. Never throws: the students are already saved.
+async function runAdvancedEnrolment(db, req, entries) {
+  const advanced = require("../utils/advancedEnrolment");
+  try {
+    const todo = (entries || []).filter((entry) => entry && entry.choices);
+    if (!todo.length) return;
+    const organizationId = req.session.organizationId;
+    const can = await advanced.permissionsFor(db, req);
+    const results = await advanced.apply(db, {
+      organizationId,
+      can,
+      inviteStudent: (studentId) => sendStudentPortalInvite(db, { organizationId, studentId }),
+      afterBus: () => require("./transportationController").forgetStudentBuses(organizationId),
+    }, todo);
+    const said = advanced.summarize(results);
+    if (said.success) req.flash("success", said.success);
+    said.errors.forEach((line) => req.flash("error", line));
+    const user = req.session.user || {};
+    const who = [user.first_name, user.last_name].filter(Boolean).join(" ").trim() || String(req.session.firstName || "A member of staff");
+    [["bus", "Transportation", "put on a bus route while adding them"], ["portal", "Students", "sent a student portal invitation while adding them"]].forEach(([option, moduleName, words]) => {
+      const done = results.filter((r) => r.ok && r.option === option);
+      if (!done.length) return;
+      require("../utils/activityLog").logOrganizationActivity({
+        organizationId,
+        userId: req.session.userId || user.user_id || null,
+        userName: who,
+        userRole: req.session.userRole || null,
+        actionType: "Updated",
+        moduleName,
+        pagePath: req.originalUrl ? String(req.originalUrl).split("?")[0] : null,
+        recordType: "Student",
+        recordId: done.length === 1 ? String(done[0].studentId) : null,
+        recordLabel: done.length === 1 ? done[0].name : `${done.length} students`,
+        description: `${who} ${words}: ${done.slice(0, 20).map((r) => r.name).join(", ")}${done.length > 20 ? ` and ${done.length - 20} more` : ""}.`,
+        changedFields: [],
+        ipAddress: req.ip,
+      }, db).catch((error) => console.error("[Advanced enrolment] activity log:", error.message));
+    });
+  } catch (error) {
+    console.error("[Advanced enrolment]", error.message);
+    req.flash("error", "The students were added, but their extras (bus, portal) couldn't be set up. Set them on each student's page.");
+  }
 }
 
 // Saves the files sent with Add student or Edit student; a flash note says what was added or refused.

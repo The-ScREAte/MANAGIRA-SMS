@@ -1,0 +1,19 @@
+/* The optional Advanced card on the online application (views/common/publicRegisterStudent.ejs, public/js/advancedAdmission.js).
+   Uses the page's own accordion look and brand variables. */
+.adv-pub .adv-pub-head { width: 100%; margin: 0; border: 0; text-align: left; font: inherit; color: inherit; border-bottom: 1px solid transparent; }
+.adv-pub .adv-pub-head:focus-visible { outline: 2px solid var(--pr-blue); outline-offset: -2px; }
+.adv-pub .adv-pub-head[aria-expanded="true"] { background: #fff; border-bottom-color: #e2e8f0; }
+.adv-pub .adv-pub-head[aria-expanded="true"] .acc-chevron { transform: rotate(180deg); }
+.adv-pub .adv-pub-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .18s ease; }
+.adv-pub .adv-pub-panel.is-open { grid-template-rows: 1fr; }
+.adv-pub .adv-pub-clip { min-height: 0; overflow: hidden; }
+.adv-pub .adv-pub-panel:not(.is-open) .adv-pub-clip { visibility: hidden; transition: visibility 0s linear .18s; }
+.adv-pub .adv-pub-inner { padding: 18px 20px 6px; }
+.adv-pub .adv-pub-note { margin: 0 0 14px; font-size: .8rem; color: #64748b; }
+.adv-pub .adv-pub-opt { color: #94a3b8; font-weight: 400; }
+.adv-pub [hidden] { display: none; }
+.adv-pub .adv-pub-check { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 2px solid #e2e8f0; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; color: #334155; font-size: 14px; }
+.adv-pub .adv-pub-check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; padding: 0; accent-color: var(--pr-blue); }
+.adv-pub .adv-pub-check small { display: block; margin-top: 3px; font-weight: 400; font-size: .76rem; color: #64748b; }
+@media (max-width: 640px) { .adv-pub .adv-pub-inner { padding: 14px 14px 2px; } }
+@media (prefers-reduced-motion: reduce) { .adv-pub .adv-pub-panel, .adv-pub .acc-chevron { transition: none; } .adv-pub .adv-pub-panel:not(.is-open) .adv-pub-clip { transition: none; } }
