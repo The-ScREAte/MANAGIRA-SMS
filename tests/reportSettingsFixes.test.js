@@ -228,6 +228,7 @@ test("Scores list: weights as typed, ranges where subjects differ, no check on t
 });
 
 test("classAssessments gives a class's own assessments with their weights, never another school's", async (t) => {
+  if (!/127\.0\.0\.1:55432|localhost:55432/.test(process.env.DB_CONNECTION_STRING || "")) return t.skip("needs the local test database (:55432)");
   const { Pool } = require("pg");
   const pool = new Pool({ connectionString: process.env.DB_CONNECTION_STRING || "postgres://postgres@127.0.0.1:55432/postgres", max: 2 });
   try {

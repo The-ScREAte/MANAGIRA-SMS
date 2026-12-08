@@ -90,12 +90,19 @@
       ? String(req.schoolDetails.logo || req.schoolDetails.logo_path).trim()
       : '';
 
-    let _faviconImage = _sessionLogo || _schoolLogo || '';
-    if (_faviconImage) _faviconImage = publicImageUrl(_faviconImage, { public: true });
+    // One steady address per logo (/school-icon, server.js): the logo's own signed address changes with every
+    // page, so a busy page such as the classroom could leave the tab without its icon.
+    const _faviconRaw = _sessionLogo || _schoolLogo || '';
+    let _faviconImage = '';
+    if (_faviconRaw) {
+      let _h = 0;
+      for (let _i = 0; _i < _faviconRaw.length; _i += 1) _h = (Math.imul(_h, 31) + _faviconRaw.charCodeAt(_i)) >>> 0;
+      _faviconImage = '/school-icon?v=' + _h.toString(36);
+    }
   %>
   <% if (_faviconImage) { %>
-    <link rel="icon" href="<%= _faviconImage %>" type="image/png" sizes="any" />
-    <link rel="shortcut icon" href="<%= _faviconImage %>" type="image/png" />
+    <link rel="icon" href="<%= _faviconImage %>" sizes="any" />
+    <link rel="shortcut icon" href="<%= _faviconImage %>" />
     <link rel="apple-touch-icon" href="<%= _faviconImage %>" />
   <% } else { %>
     <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="any" />

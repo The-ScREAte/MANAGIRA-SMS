@@ -148,7 +148,7 @@ const PICTURE_FACTOR = 5;
 // The quiet checks every open tab makes on its own (is the sign-in still on, the bell's count, the page
 // finder's list) have an allowance of their own, so ten open tabs never use up the pages'.
 const BACKGROUND_PATH = /^\/(account\/session-status|notifications\/count|common\/page-finder\.json)$/;
-const UNLIMITED_PATHS = /^\/(health|favicon\.ico|service-worker\.js)$|^\/account\/settings\/finance\/webhooks\/|^\/account\/(paystack-webhook|webhook|whatsapp\/webhook)$/;
+const UNLIMITED_PATHS = /^\/(health|favicon\.ico|school-icon|service-worker\.js)$|^\/account\/settings\/finance\/webhooks\/|^\/account\/(paystack-webhook|webhook|whatsapp\/webhook)$/;
 
 function requestRateLimit(req, res, next) {
   if (UNLIMITED_PATHS.test(req.path)) return next();

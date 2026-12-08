@@ -506,7 +506,7 @@ test("the cell shows a plain count (no icon, no pencil, no spinner), the legend 
 // ── What the page says ─────────────────────────────────────────────────────────────────────────
 test("the gradebook page: tag, Open grading, dots that open the marking screen, a placeholder never a value, a legend of toggles", () => {
   const view = read("views/common/assessment.ejs");
-  for (const needle of ["Open grading", "data-gb-open", "data-gb-popup", "gb-msg--has", "gb-msg--none", "gb-msg--saved", "gb-suggested", "Suggested from posts and replies. Not saved yet", "data-gb-state", "gb-th__controls", "gb-th__post", "gb-th__out"]) assert.ok(view.includes(needle), needle);
+  for (const needle of ["Open grading", "data-gb-open", "data-gb-popup", "gb-msg--has", "gb-msg--none", "gb-msg--saved", "gb-suggested", "Suggested from posts and replies. Not in the total until saved", "data-gb-state", "gb-th__controls", "gb-th__post", "gb-th__out"]) assert.ok(view.includes(needle), needle);
   assert.match(view, /placeholder="<%= Math\.round\(_gbSug\.value \* 100\) \/ 100 %>"/, "the suggestion is a placeholder");
   assert.doesNotMatch(view, /value="<%= _gbSug/, "never the input's value");
   const tools = read("views/partials/gradebookTools.ejs");

@@ -1147,7 +1147,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get("/public-image", async (req, res) => {
+const servePublicImage = async (req, res) => {
   const key = String(req.query.key || "");
   const expires = String(req.query.expires || "");
   const signature = String(req.query.signature || "");
@@ -1272,6 +1272,26 @@ app.get("/public-image", async (req, res) => {
     }
     console.error("[Public image] S3 retrieval failed:", error.name || "S3 error");
     return res.sendStatus(502);
+  }
+};
+app.get("/public-image", servePublicImage);
+
+// The tab icon: one steady address for the school's logo (the logo's own address is signed and changes
+// with every page, so each page asked for the icon again, on top of a busy page's pictures, and a
+// classroom's tab stayed blank). Same answer as /public-image, kept by the browser for up to an hour,
+// and never counted against anyone's allowance (securityMiddleware UNLIMITED_PATHS).
+app.get("/school-icon", (req, res, next) => {
+  try {
+    const session = req.session || {};
+    const raw = String(session.logo || (req.schoolDetails && (req.schoolDetails.logo || req.schoolDetails.logo_path)) || "").trim();
+    if (!raw) return next();
+    const target = publicImageUrl(raw, { public: true, secret: SESSION_SECRET, viewer: req.sessionID || "" });
+    if (!/^\/public-image\?/.test(String(target))) return res.redirect(302, target);
+    const query = Object.fromEntries(new URL(target, "http://local").searchParams);
+    Object.defineProperty(req, "query", { value: query, configurable: true, writable: true });
+    return servePublicImage(req, res);
+  } catch (_error) {
+    return next();
   }
 });
 
