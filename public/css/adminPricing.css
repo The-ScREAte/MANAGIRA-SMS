@@ -33,8 +33,6 @@
 .ap-tip { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border: 1px solid #cbd5e1; border-radius: 50%; color: #64748b; font-size: .66rem; font-weight: 800; font-style: normal; line-height: 1; vertical-align: 1px; cursor: help; }
 .ap-tip:hover, .ap-tip:focus-visible { border-color: #0f766e; color: #0f766e; outline: 0; }
 .ap-products td:first-child { white-space: nowrap; }
-.ap-row-elsewhere td { background: #fbfcfe; color: #475569; }
-.ap-row-elsewhere a { color: #0f766e; font-weight: 600; }
 
 /* Add-ons: a price, then how it is charged, each in its own column. */
 .ap-card td > .ahb-money { width: 140px; }
