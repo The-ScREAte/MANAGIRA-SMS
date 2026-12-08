@@ -610,8 +610,8 @@
             <label class="ma-field ma-field--wide">Name
               <input type="text" name="testName" value="<%= assessment.title %>" required>
             </label>
-            <label class="ma-field" title="How much it counts toward the subject total on a report card that scales subjects (Report Settings). Weights are relative: weight 2 counts twice as much as weight 1.">Weight
-              <input type="number" name="testWeight" step="0.1" value="<%= assessment.weight %>" required>
+            <label class="ma-field" title="How much it counts toward the subject score, in the gradebook and on the report card. Weights are relative to the other assessments' weights: weight 2 counts twice as much as weight 1, and they can add up to any number.">Weight
+              <input type="number" name="testWeight" step="any" value="<%= assessment.weight %>" required>
             </label>
             <label class="ma-field">Out of
               <input type="number" name="maxScore" value="<%= Number(assessment.max_score) %>" required>

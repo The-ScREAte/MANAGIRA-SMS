@@ -23,22 +23,28 @@ const captures = new BoundedMap(200, { keepUnderPressure: true });
 const CAPTURE_MS = 30 * 60 * 1000;
 
 const SUBJECT_FIELDS = [
-  "classAssessmentScore", "examsAssessmentScore", "otherAssessmentScore", "totalScore", "scaledScore", "totalPercentage",
-  "grade", "gradeRaw", "gradeNumeric", "remarks", "position", "scaledPercent", "gradedShare", "gradedCount",
-  "eligibleCount", "basisNote", "maxScore", "possibleMax",
+  "classAssessmentScore", "examsAssessmentScore", "otherAssessmentScore", "classAssessmentMax", "examsAssessmentMax", "otherAssessmentMax", "totalScore", "scaledScore", "totalPercentage",
+  "grade", "gradeRaw", "gradeNumeric", "remarks", "position", "scaledPercent", "gradedCount",
+  "eligibleCount", "maxScore", "scoreValue", "maxValue",
 ];
 const STUDENT_FIELDS = [
   "totalScoreSum", "totalMaxScoreSum", "overallPossible", "overallPercentage", "overallMethod", "overallSubjectCount",
   "totalGradeNumericScore", "positionInClass", "class_position", "gpa", "gpaWeighted", "promotionStatus",
-  "promotionClassId", "promotionClass", "gradingNote",
+  "promotionClassId", "promotionClass",
 ];
+
+// Which way the scores were worked out. A card posted before version 2 printed each category's weighted
+// contribution to the subject and counted only what was graded; version 2 prints each score out of the school's
+// own total weight (a blank adds 0 and keeps its weight).
+// A kept card keeps what it printed; the version only stops the old category numbers from looking "changed".
+const CALC_VERSION = 2;
 
 const featureOn = (organizationId) => features.isOn(FEATURE, { organizationId: Number(organizationId) || null });
 const tableReady = (db) => alreadyThere(db, { tables: ["report_card_snapshots"] });
 
 // What a card printed, as plain data.
 function extract(student) {
-  const data = { subjects: {} };
+  const data = { subjects: {}, calc: CALC_VERSION };
   STUDENT_FIELDS.forEach((key) => { if (student[key] !== undefined) data[key] = student[key]; });
   (student.subjects || []).forEach((subject) => {
     const row = {};
@@ -73,7 +79,10 @@ function differs(live, kept) {
     const a = (live.subjects || {})[id];
     const b = (kept.subjects || {})[id];
     if (!a || !b) return true;
-    for (const key of ["totalScore", "totalPercentage", "grade", "position", "classAssessmentScore", "examsAssessmentScore"]) {
+    const keys = ["totalScore", "totalPercentage", "grade", "position"];
+    // Category scores are compared only when the kept card worked them out the same way.
+    if (kept.calc === CALC_VERSION) keys.push("classAssessmentScore", "examsAssessmentScore", "otherAssessmentScore");
+    for (const key of keys) {
       if (!same(a[key], b[key])) return true;
     }
   }
@@ -129,4 +138,4 @@ async function load(db, { organizationId, classId, termId, studentIds }) {
   return new Map(rows.map((row) => [Number(row.student_id), { postedAt: row.posted_at, data: row.data }]));
 }
 
-module.exports = { FEATURE, featureOn, extract, apply, differs, begin, captureFor, finish, save, load, tableReady };
+module.exports = { CALC_VERSION, FEATURE, featureOn, extract, apply, differs, begin, captureFor, finish, save, load, tableReady };

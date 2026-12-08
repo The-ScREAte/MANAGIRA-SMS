@@ -33,7 +33,9 @@ module.exports = (db) => {
     router.get('/printStudentReport', checkFeatureAccess, isAuthenticated, canOpenReportCards, printController.printStudentReport); // Fetch student report
     router.get('/reportSettings', checkFeatureAccess, isAuthenticated, canManageReports, printController.reportSettingsPage); // Render report settings page
     router.post('/savePromotionSettings', isAuthenticated, canManageReports, printController.savePromotionSettings); // Save promotion settings
-    router.post('/copyPromotionRules', isAuthenticated, canManageReports, express.json(), printController.copyPromotionRules); // Copy a class's cut-off to classes with no rule
+    router.get('/classAssessments', isAuthenticated, canManageReports, printController.classAssessments); // What prints › Scores: weights beside each assessment
+    router.get('/applyPart/targets', isAuthenticated, canManageReports, printController.applyPartTargets); // Also use for other classes: the classes to pick from
+    router.post('/applyPart', isAuthenticated, canManageReports, express.json(), printController.applyPart); // Also use for other classes: Promotion, Grade scale or What prints
     router.post('/saveReportTemplates', isAuthenticated, canManageReports, express.json(), printController.saveReportTemplates);
     // Transcript designs (utils/transcriptDesign.js): the school's choice, and a preview of each
     // with a made-up student (no real record is opened here).

@@ -512,7 +512,7 @@ async function gradeResolver(db, organizationId, classId, termId) {
     let bestDistance = Infinity;
     bands.forEach((band) => {
       const distance = !Number.isFinite(band.from) || !Number.isFinite(band.to) ? Infinity
-        : p >= band.from && p <= band.to ? 0 : p < band.from ? band.from - p : p - band.to;
+        : p >= band.from && p <= band.to ? 0 : p < band.from ? band.from - p + 1000 : p - band.to;
       if (best === null || distance < bestDistance || (distance === bestDistance && band.from > best.from)) { best = band; bestDistance = distance; }
     });
     return best && best.label ? best.label : us(p);

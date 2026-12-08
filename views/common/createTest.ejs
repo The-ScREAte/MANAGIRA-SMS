@@ -844,8 +844,8 @@
               </div>
               <div class="form-grid">
                 <div class="form-group">
-                  <label title="How much it counts toward the subject score, in the gradebook and on the report card. Weights are relative: weight 2 counts twice as much as weight 1. It starts at the usual weight for its category (Class Assessment 15, Exams Assessment 40, Other 1) until you type your own. An assessment with no scores yet is left out until it has some.">Weight</label>
-                  <input type="number" name="testWeight[]" aria-label="Weight" step="0.1" max="1000" value="<%= (locals.categoryWeights || {})['Class Assessment'] || 15 %>" placeholder="15" required />
+                  <label title="How much it counts toward the subject score, in the gradebook and on the report card. Weights are relative to the other assessments' weights: weight 2 counts twice as much as weight 1, and they can add up to any number. It starts at the weight your school last used for its category, if any. An assessment with no scores yet is left out until it has some.">Weight</label>
+                  <input type="number" name="testWeight[]" aria-label="Weight" step="any" value="<%= (locals.categoryWeights || {})['Class Assessment'] || '' %>" placeholder="Weight" required />
                 </div>
                 <div class="form-group">
                   <label>Out of</label>
@@ -990,8 +990,8 @@
         </div>
         <div class="form-grid">
         <div class="form-group">
-          <label title="How much it counts toward the subject score, in the gradebook and on the report card. Weights are relative: weight 2 counts twice as much as weight 1. It starts at the usual weight for its category (Class Assessment 15, Exams Assessment 40, Other 1) until you type your own. An assessment with no scores yet is left out until it has some.">Weight</label>
-          <input type="number" name="testWeight[]" aria-label="Weight" step="0.1" max="1000" value="<%= (locals.categoryWeights || {})['Class Assessment'] || 15 %>" placeholder="15" required>
+          <label title="How much it counts toward the subject score, in the gradebook and on the report card. Weights are relative to the other assessments' weights: weight 2 counts twice as much as weight 1, and they can add up to any number. It starts at the weight your school last used for its category, if any. An assessment with no scores yet is left out until it has some.">Weight</label>
+          <input type="number" name="testWeight[]" aria-label="Weight" step="any" value="<%= (locals.categoryWeights || {})['Class Assessment'] || '' %>" placeholder="Weight" required>
         </div>
         <div class="form-group">
           <label>Out of</label>
@@ -1418,7 +1418,7 @@
 <script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="assessmentLibraryData"><%- JSON.stringify(_assessLib).replace(/</g, '\\u003c') %></script>
 <script src="/js/libraryPicker.js" defer></script>
 <script src="<%= assetUrl('/js/assessmentEntryMode.js') %>"></script>
-<script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="ctWeightDefaults" data-scope="<%= locals.scopeWarning ? '1' : '0' %>"><%- JSON.stringify(locals.categoryWeights || { 'Class Assessment': 15, 'Exams Assessment': 40, Other: 1 }) %></script>
+<script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="ctWeightDefaults" data-scope="<%= locals.scopeWarning ? '1' : '0' %>"><%- JSON.stringify(locals.categoryWeights || {}) %></script>
 <script src="<%= assetUrl('/js/newTestDefaults.js') %>" defer></script>
 <script nonce="<%= locals.cspNonce || '' %>">
   // Every test card gets "How are results recorded?" (score or choices),
@@ -1449,7 +1449,7 @@
       var card = input.closest('.test-form, .test-card, .form-section, form') || document;
       var set = function (sel, value) { var el = card.querySelector(sel); if (el && !el.value && value != null) el.value = value; };
       var weightBox = card.querySelector('input[name="testWeight[]"]');
-      // Its usual weight, unless the teacher already typed one (the form's own default counts as empty).
+      // The weight that assessment has, unless the teacher already typed one (the form's own default counts as empty).
       if (weightBox && weightBox.dataset.touched !== '1' && match.weight != null && Number(match.weight) > 0) weightBox.value = match.weight;
       set('input[name="maxScore[]"]', match.max_score);
       var scale = card.querySelector('input[name="scaleBase[]"]');

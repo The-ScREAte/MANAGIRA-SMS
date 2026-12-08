@@ -165,7 +165,10 @@ async function plan(db, req, { orgId, classId, title }, input, existing = null) 
   if (!term) refuse(400, "There's no current term to grade in. Set one in School years & terms.");
   const refused = await assessmentCreate.schoolProblem(db, req, { orgId, organizationId: orgId, termId: term.term_id, classIds: [Number(classId)], pairs: [[Number(classId), subjectId]] });
   if (refused) refuse(refused.status, refused.error);
-  return { subjectId, name, outOf, category, rules, countsUntil, termId: Number(term.term_id) };
+  // The discussion form has no weight box: it starts at the weight this school last gave the category (an
+  // existing one keeps its own, edit it under Assessments), and at 1 when the school has none yet.
+  const weight = existing ? undefined : ((await assessmentCreate.lastWeights(db, orgId).catch(() => ({})))[category] || 1);
+  return { subjectId, name, outOf, category, rules, countsUntil, termId: Number(term.term_id), weight };
 }
 
 const actorOf = (person) => ({ id: person.authorType === "staff" ? person.id : null, name: person.name });
@@ -175,7 +178,7 @@ const actorOf = (person) => ({ id: person.authorType === "staff" ? person.id : n
 async function create(client, orgId, discussion, plan_, actor) {
   const name = await assessmentCreate.uniqueName(client, orgId, plan_.name);
   const rows = await assessmentCreate.insertAssessment(client, {
-    groupId: await assessmentCreate.nextGroupId(client), title: name, weight: 1, maxScore: plan_.outOf, category: plan_.category,
+    groupId: await assessmentCreate.nextGroupId(client), title: name, weight: plan_.weight || 1, maxScore: plan_.outOf, category: plan_.category,
     subjectId: plan_.subjectId, organizationId: orgId, termId: plan_.termId, classId: discussion.class_id, locked: false, active: true,
     editWindowStart: null, editWindowEnd: null, scaleBase: 100, showQuestionSet: false, entryMode: "score", choiceOptions: null,
   });

@@ -3,27 +3,33 @@
 // ONE formula for a student's score in a subject, whoever shows it: the gradebook, the report card
 // (and its templates), the stored totals and positions, the portals, Report Builder and Mira.
 //
-//   subject score = sum over GRADED assessments of (earned / out of x weight)  /  sum of those weights
+//   subject score   = sum over the subject's assessments of (earned / out of x weight)
+//   subject maximum = sum of the subject's weights          ("out of 85" for 15 + 15 + 15 + 40)
+//   percentage      = score / maximum x 100                 (grades, positions and promotion use it)
 //
-// - An assessment is graded for a student when a score was entered, 0 included. A blank one is "not
-//   graded yet": it is left out of the numerator and of the weights alike, so the rest still adds up
-//   to the whole subject, and the page says what share of the term's weight it is based on.
-// - A weight is the assessment's share of the term grade; weights are relative (15, 15, 15, 40 and
-//   45, 45, 45, 120 are the same). When no assessment of the subject has a weight, each counts by its
-//   points (out of).
-// - An assessment counts at most its full marks; a subject never passes 100 %.
-// - Rounding: halves up, once, on the final percentage (termTotals.round2). Nothing is NaN or
-//   Infinity: with nothing graded there is no score (null / hasScores false), never 0.
-//
-// A report card that scales a subject to a base ("Each subject out of 100") prints the same score on
-// that base; its Class and Exam parts are the weighted contributions of those categories to it.
+// Everything in it is the school's own: its assessments, the weight it gave each and its categories.
+// - A weight is used exactly as typed. Nothing asks for 100, caps or rescales it: weights that add up
+//   to 60, 85, 100 or 250 make a subject out of 60, 85, 100 or 250. When no assessment of the subject
+//   has a weight, each counts by its points (its maximum is the sum of the "out of"s).
+// - An assessment with no score entered adds 0 to the score; its weight stays in the maximum. A 0 that
+//   was entered is the same 0. With no score entered at all there is no score (hasScores false, percent
+//   null), never 0, but the maximum is still known.
+// - A category's own score (Class Score, Exam Score, any category) is the same sum over that category's
+//   assessments, out of that category's own total weight: Classwork 50 and Exams 50 give a Class Score
+//   out of 50, an Exam Score out of 50 and a subject out of 100. Showing or hiding a category never
+//   changes the subject score.
+// - Only when a school chooses "Each subject out of N" (`base`) is the subject written out of N instead of
+//   its total weight; its categories stay out of their own total weights.
+// - Across subjects (overall): every subject's score over every subject's maximum (see `overall`).
+// - Rounding: halves up, once, on the final number (termTotals.round2). Nothing is NaN or Infinity.
 
 const { isBlank, round2, percentOf } = require("./termTotals");
 
 // assessments: [{ assessment_id, max_score, weight, category? }]
 // scoreFor(assessment) -> the entered score, or null / "" when none was entered.
-// categoryOf(assessment) -> the key its contribution is added under (optional).
-function compute({ assessments, scoreFor, base = 100, categoryOf = null }) {
+// categoryOf(assessment) -> the key its category score is kept under (optional; else the assessment's own category).
+// base: only when the school writes every subject out of one number (Report Settings); else null.
+function compute({ assessments, scoreFor, base = null, categoryOf = null }) {
   const list = Array.isArray(assessments) ? assessments : [];
   const eligible = [];
   for (const assessment of list) {
@@ -31,73 +37,86 @@ function compute({ assessments, scoreFor, base = 100, categoryOf = null }) {
     if (!Number.isFinite(maxScore) || maxScore <= 0) continue;
     eligible.push({ assessment, maxScore, assigned: Number(assessment.weight) });
   }
-  const baseNumber = Number(base);
-  if (!Number.isFinite(baseNumber) || baseNumber <= 0) throw new RangeError("Base maximum score must be greater than zero.");
-
-  const empty = {
-    hasScores: false, percent: null, score: 0, maxScore: 0, base: baseNumber, categoryScores: {},
-    gradedCount: 0, eligibleCount: 0, ungradedCount: 0,
-    gradedWeight: 0, totalWeight: 0, gradedShare: null, rawEarned: 0, rawMax: 0,
-  };
+  let baseNumber = null;
+  if (base !== null && base !== undefined) {
+    baseNumber = Number(base);
+    if (!Number.isFinite(baseNumber) || baseNumber <= 0) throw new RangeError("Base maximum score must be greater than zero.");
+  }
 
   // Whether the subject is weighted is the subject's own, whatever this student was scored on.
   const weighted = eligible.some((entry) => Number.isFinite(entry.assigned) && entry.assigned > 0);
   let totalWeight = 0;
-  let gradedWeight = 0;
+  let earnedWeighted = 0;
   let rawEarned = 0;
   let rawMax = 0;
   let eligibleCount = 0;
-  const graded = [];
+  let gradedCount = 0;
+  const byCategory = {};
   for (const entry of eligible) {
     const weight = weighted ? (Number.isFinite(entry.assigned) && entry.assigned > 0 ? entry.assigned : 0) : entry.maxScore;
     if (!(weight > 0)) continue;
     eligibleCount += 1;
     totalWeight += weight;
+    rawMax += entry.maxScore;
+    const key = String((categoryOf && categoryOf(entry.assessment)) || entry.assessment.category || "other");
+    const slot = byCategory[key] || (byCategory[key] = { score: 0, max: 0, graded: 0 });
+    slot.max += weight;
     const raw = scoreFor(entry.assessment);
     if (isBlank(raw)) continue;
     const earned = Number(raw);
-    gradedWeight += weight;
+    const part = Math.min(1, Math.max(0, earned / entry.maxScore)) * weight;
+    earnedWeighted += part;
     rawEarned += earned;
-    rawMax += entry.maxScore;
-    graded.push({ ...entry, weight, ratio: Math.min(1, Math.max(0, earned / entry.maxScore)) });
+    gradedCount += 1;
+    slot.score += part;
+    slot.graded += 1;
   }
-  if (!graded.length) return { ...empty, eligibleCount, ungradedCount: eligibleCount, totalWeight, gradedShare: totalWeight > 0 ? 0 : null };
 
-  const multiplier = baseNumber / gradedWeight;
-  const categoryScores = {};
-  let score = 0;
-  for (const entry of graded) {
-    const part = entry.ratio * entry.weight * multiplier;
-    const key = String((categoryOf && categoryOf(entry.assessment)) || "other");
-    categoryScores[key] = (categoryScores[key] || 0) + part;
-    score += part;
+  const factor = baseNumber !== null && totalWeight > 0 ? baseNumber / totalWeight : 1;
+  const maxScore = totalWeight > 0 ? totalWeight * factor : 0;
+  const score = earnedWeighted * factor;
+  const hasScores = gradedCount > 0;
+  const categories = {};
+  for (const [key, slot] of Object.entries(byCategory)) {
+    categories[key] = { score: slot.score, max: slot.max, hasScores: slot.graded > 0 };
   }
-  score = Math.min(baseNumber, score);
   return {
-    hasScores: true,
-    percent: percentOf(score, baseNumber),
+    hasScores,
+    percent: hasScores ? percentOf(score, maxScore) : null,
     score,
-    maxScore: baseNumber,
+    maxScore,
     base: baseNumber,
-    categoryScores,
-    gradedCount: graded.length,
+    categories,
+    gradedCount,
     eligibleCount,
-    ungradedCount: eligibleCount - graded.length,
-    gradedWeight,
+    ungradedCount: eligibleCount - gradedCount,
     totalWeight,
-    // The share of the term's weight this score is based on, 0 to 100.
-    gradedShare: round2((gradedWeight / totalWeight) * 100),
     rawEarned: round2(rawEarned),
     rawMax: round2(rawMax),
   };
 }
 
-// "Based on 85% of the term graded" / "" when everything is graded.
-function basisNote(result) {
-  if (!result || !result.hasScores) return "";
-  if (!(result.gradedShare < 100)) return "";
-  const share = Number.isInteger(result.gradedShare) ? String(result.gradedShare) : result.gradedShare.toFixed(1);
-  return `Based on ${share}% of the term's assessments graded`;
+// The overall across subjects, on every subject's own maximum: the sum of every subject's score over the
+// sum of every subject's maximum. 15 subjects each out of 100 make 1,500, and a student who scored 100 in
+// each has 1,500 / 1,500 = 100%; with other totals it is the sum of those totals. A subject with nothing
+// entered adds nothing to the score and its full maximum to what the overall is out of; a subject with no
+// assessments adds neither.
+// subjects: [{ score, max, hasScores }]
+function overall(subjects) {
+  let earned = 0;
+  let possible = 0;
+  let count = 0;
+  for (const subject of subjects || []) {
+    if (!subject) continue;
+    const max = Number(subject.max) || 0;
+    if (!(max > 0)) continue;
+    possible += max;
+    if (subject.hasScores) {
+      earned += Number(subject.score) || 0;
+      count += 1;
+    }
+  }
+  return { earned, possible, count, percent: possible > 0 ? round2((earned / possible) * 100) : null };
 }
 
 // Place students by percent, highest first; equal percents share a place. Students with no score
@@ -113,4 +132,4 @@ function rank(rows) {
   return places;
 }
 
-module.exports = { compute, basisNote, rank };
+module.exports = { compute, overall, rank };

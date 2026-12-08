@@ -393,13 +393,11 @@ function customRemarkTypes(db, organizationId) {
 // One row per student, subject, class and term: recorded scores summed (per
 // assessment category too), out of the subject's maximum, and ranked within
 // the subject. $1 is always the school; class and term narrow it early.
-// Uniform subject scaling (as on the report card, utils/uniformSubjectScaling):
-// each subject is scored out of the same base, every assessment counting by its
-// weight (or its max score when the subject has no weights). A score that was never
-// entered is not counted, as in the gradebook: it leaves the total, the maximum and the
-// weights alike (utils/termTotals.js); a teacher who wants a zero enters 0.
-// The school chooses: "settings" (each class's Report Settings), or any
-// number each subject is scored out of (1-1000). Not chosen = raw scores.
+// A subject's score is the one formula (utils/subjectScore.js): each assessment's earned / out of x the school's
+// weight (its points when the subject has no weights), out of the sum of all the subject's weights; a score never
+// entered adds 0 and its weight stays in the total, as in the gradebook.
+// The school may also choose: "settings" (each class's Report Settings), or any number each subject is
+// written out of (1-1000), as on the report card. Not chosen = out of the subject's own weights.
 const scaleValue = (value) => {
   const text = String(value ?? "").trim();
   if (text === "settings") return text;
@@ -415,7 +413,7 @@ const scaleCriterion = () => ({
   optionsSql: `SELECT c.class_id::text AS value,
       c.class_name || ': ' || CASE WHEN us.display_settings -> 'sections' -> 'uniformSubjectScaling' ->> 'enabled' = 'true'
         THEN 'each subject out of ' || COALESCE(NULLIF(us.display_settings -> 'sections' -> 'uniformSubjectScaling' ->> 'baseMaxScore', ''), '100')
-        ELSE 'off (raw scores)' END AS label
+        ELSE 'off (each subject out of its weights)' END AS label
       FROM classes c
       LEFT JOIN report_settings us ON us.organization_id = c.organization_id AND us.class_id = c.class_id AND us.term_id = ${UNIFORM_SUBJECT_SCALING_TERM_ID}
      WHERE c.organization_id = $1
@@ -455,7 +453,7 @@ function subjectTotals(bind, criteria) {
     criteria.categories ? `AND COALESCE(NULLIF(TRIM(${alias}.category), ''), 'Other') = ANY(${bind(criteria.categories)}::text[])` : "",
   ].join(" ");
   const scale = scaleValue(criteria.scale);
-  // The base each subject is scored out of (NULL = raw scores).
+  // The base each subject is written out of (NULL = out of its own weights).
   const base = !scale ? "NULL::numeric"
     : scale === "settings"
       ? `(SELECT CASE WHEN us.display_settings -> 'sections' -> 'uniformSubjectScaling' ->> 'enabled' = 'true'
@@ -466,39 +464,37 @@ function subjectTotals(bind, criteria) {
       : `${Number(scale)}::numeric`;
   return `(
       SELECT r.organization_id, r.student_id, r.class_id, r.term_id, r.subject_id, r.categories,
-             CASE WHEN b.base IS NULL THEN r.raw_total
-                  ELSE LEAST(b.base, r.scaled_sum / NULLIF(r.total_weight, 0) * b.base) END AS total,
-             COALESCE(b.base, r.present_max) AS max_total, sub.subject_name,
+             -- The one formula (utils/subjectScore.js): earned / out of x the school's weight, out of the sum of all the
+             -- subject's weights (a blank adds 0 and keeps its weight); out of the chosen number only when one is chosen.
+             CASE WHEN b.base IS NULL THEN r.scaled_sum
+                  ELSE r.scaled_sum / NULLIF(r.total_weight, 0) * b.base END AS total,
+             COALESCE(b.base, r.total_weight) AS max_total, sub.subject_name,
              RANK() OVER (PARTITION BY r.class_id, r.term_id, r.subject_id
-                          ORDER BY ROUND(CASE WHEN b.base IS NULL THEN r.raw_total * 100.0 / NULLIF(r.present_max, 0)
-                                              ELSE r.scaled_sum / NULLIF(r.total_weight, 0) * 100.0 END, 2) DESC NULLS LAST) AS subject_rank
+                          ORDER BY ROUND(r.scaled_sum / NULLIF(r.total_weight, 0) * 100.0, 2) DESC NULLS LAST) AS subject_rank
         FROM (
           SELECT k.organization_id, k.student_id, k.class_id, k.term_id, k.subject_id,
                  SUM(k.cat_total) AS raw_total, SUM(k.cat_scaled) AS scaled_sum, MAX(k.total_weight) AS total_weight,
                  MAX(k.present_max) AS present_max,
                  JSONB_OBJECT_AGG(k.category, k.cat_total) AS categories
             FROM (
-              -- One row per score entered. The maximum and the weights it is measured against are
-              -- the student's own: only the assessments they were scored on (window "w").
+              -- One row per score entered. The maximum and the weights it is measured against are the
+              -- subject's own (every assessment of it, scored or not, from "sw").
               SELECT p.organization_id, p.student_id, p.class_id, p.term_id, p.subject_id, p.category,
                      SUM(p.score) AS cat_total,
                      SUM(LEAST(1, GREATEST(0, p.score / NULLIF(p.max_score, 0)))
                          * CASE WHEN p.weighted THEN COALESCE(p.weight, 0) ELSE p.max_score END) AS cat_scaled,
-                     MAX(CASE WHEN p.weighted THEN p.present_weight ELSE p.present_max END) AS total_weight,
-                     MAX(p.present_max) AS present_max
+                     MAX(CASE WHEN p.weighted THEN p.all_weight ELSE p.all_max END) AS total_weight,
+                     MAX(p.all_max) AS present_max
                 FROM (
                   SELECT ar.organization_id, ar.student_id, ar.class_id, ar.term_id, a.subject_id,
                          COALESCE(NULLIF(TRIM(a.category), ''), 'Other') AS category,
-                         ar.score, a.max_score, a.weight, sw.weighted,
-                         SUM(CASE WHEN a.max_score > 0 THEN GREATEST(COALESCE(a.weight, 0), 0) END)
-                           OVER (PARTITION BY ar.student_id, ar.class_id, ar.term_id, a.subject_id) AS present_weight,
-                         SUM(CASE WHEN a.max_score > 0 THEN a.max_score END)
-                           OVER (PARTITION BY ar.student_id, ar.class_id, ar.term_id, a.subject_id) AS present_max
+                         ar.score, a.max_score, a.weight, sw.weighted, sw.all_weight, sw.all_max
                     FROM assessment_results ar
                     JOIN assessments a ON a.assessment_id = ar.assessment_id AND a.organization_id = ar.organization_id
                     LEFT JOIN (
                       -- Whether the subject is weighted at all is the subject's own, not the student's.
-                      SELECT class_id, term_id, subject_id, BOOL_OR(COALESCE(weight, 0) > 0) AS weighted
+                      SELECT class_id, term_id, subject_id, BOOL_OR(COALESCE(weight, 0) > 0) AS weighted,
+                             SUM(GREATEST(COALESCE(weight, 0), 0)) AS all_weight, SUM(max_score) AS all_max
                         FROM assessments a2
                        WHERE a2.organization_id = $1 AND a2.obsolete_at IS NULL AND COALESCE(a2.entry_mode, 'score') = 'score' AND a2.max_score > 0
                          ${counted("a2")}
@@ -533,7 +529,8 @@ const gradeBand = (alias, percentage) => `LEFT JOIN LATERAL (
        WHERE b.organization_id = ${alias}.organization_id AND b.class_id = ${alias}.class_id
          AND b.term_id = ${alias}.term_id AND (${percentage}) IS NOT NULL
        ORDER BY CASE WHEN (${percentage}) BETWEEN b.from_percentage AND b.to_percentage THEN 0 ELSE 1 END,
-                LEAST(ABS((${percentage}) - b.from_percentage), ABS((${percentage}) - b.to_percentage)),
+                CASE WHEN (${percentage}) > b.to_percentage THEN (${percentage}) - b.to_percentage
+                     ELSE b.from_percentage - (${percentage}) + 1000 END,
                 b.from_percentage DESC
        LIMIT 1
     ) band ON TRUE`;

@@ -83,23 +83,25 @@ test("the gradebook, the report card and the merit sheet give the same number fo
   assert.equal(row.scores[0].entered, 2);
 });
 
-test("weighted subjects: a blank drops from the numerator and the weights", () => {
-  const forAll = (earned) => calculateUniformSubjectScores(
+test("weighted subjects: a blank adds 0 and keeps its weight in what the subject is out of", () => {
+  const forAll = (earned, base = null) => calculateUniformSubjectScores(
     sample.map((i) => ({ assessment_id: i.id, max_score: i.max, weight: i.weight, category: i.category })),
     (assessment) => (earned[assessment.assessment_id] === undefined ? null : earned[assessment.assessment_id]),
-    100,
+    base,
     () => "all"
   );
-  // 8/10 on weight 20 and 30/50 on weight 30, the weight-50 exam left out: out of 50 weight, scaled to 100.
+  // 8/10 on weight 20 and 30/50 on weight 30, the weight-50 exam blank: 16 + 18 = 34 out of 100 (the weights).
   const blank = forAll({ 1: 8, 2: 30 });
-  assert.ok(Math.abs(blank.totalScore - ((0.8 * 20 + 0.6 * 30) / 50) * 100) < 1e-9);
+  assert.ok(Math.abs(blank.totalScore - (0.8 * 20 + 0.6 * 30)) < 1e-9);
   assert.equal(blank.maxScore, 100);
-  // The same exam entered as 0 counts: the weight stays.
+  // The same exam entered as 0 is the same.
   const zero = forAll({ 1: 8, 2: 30, 3: 0 });
   assert.ok(Math.abs(zero.totalScore - (0.8 * 20 + 0.6 * 30)) < 1e-9);
-  // Nothing entered: nothing counted.
+  // Nothing entered: no score, but the subject is still out of its weights.
   const nothing = forAll({});
-  assert.deepEqual([nothing.totalScore, nothing.maxScore, nothing.categoryScores], [0, 0, {}]);
+  assert.deepEqual([nothing.totalScore, nothing.maxScore], [0, 100]);
+  // Only a school's own "Each subject out of N" rewrites the total.
+  assert.equal(forAll({ 1: 8, 2: 30 }, 50).maxScore, 50);
 });
 
 test("the report card, the gradebook and the report builder all count entered scores only", () => {
@@ -134,21 +136,30 @@ test("the report builder's subject totals match the shared rule", async (t) => {
       params
     );
     const { rows: cells } = await pool.query(
-      `SELECT ar.student_id, a.subject_id, a.max_score::float AS max, ar.score::float AS score
-         FROM assessment_results ar JOIN assessments a ON a.assessment_id = ar.assessment_id
-        WHERE ar.organization_id = $1 AND ar.class_id = $2 AND ar.term_id = $3 AND a.obsolete_at IS NULL AND COALESCE(a.entry_mode, 'score') = 'score'`,
+      `SELECT a.assessment_id, a.subject_id, a.max_score::float AS max_score, a.weight::float AS weight, a.category
+         FROM assessments a
+        WHERE a.organization_id = $1 AND a.class_id = $2 AND a.term_id = $3 AND a.obsolete_at IS NULL AND COALESCE(a.entry_mode, 'score') = 'score'`,
       [org, cls, term]
     );
-    const by = new Map();
+    const { rows: scores } = await pool.query(
+      `SELECT ar.student_id, ar.assessment_id, ar.score::float AS score
+         FROM assessment_results ar WHERE ar.organization_id = $1 AND ar.class_id = $2 AND ar.term_id = $3 AND ar.score IS NOT NULL`,
+      [org, cls, term]
+    );
+    const bySubject = new Map();
     cells.forEach((c) => {
-      const k = c.student_id + "|" + c.subject_id;
-      if (!by.has(k)) by.set(k, []);
-      by.get(k).push({ score: c.score, max: c.max });
+      if (!bySubject.has(c.subject_id)) bySubject.set(c.subject_id, []);
+      bySubject.get(c.subject_id).push(c);
     });
+    const scoreOf = new Map(scores.map((r) => [r.student_id + "|" + r.assessment_id, r.score]));
+    const formula = require("../utils/subjectScore");
     for (const row of rows) {
-      const expected = subjectTotals(by.get(row.student_id + "|" + row.subject_id));
-      assert.ok(Math.abs(expected.total - Number(row.total)) < 0.011, "total " + row.student_id + "/" + row.subject_id);
-      assert.ok(Math.abs(expected.max - Number(row.max_total)) < 0.011, "max " + row.student_id + "/" + row.subject_id);
+      const expected = formula.compute({
+        assessments: bySubject.get(row.subject_id) || [],
+        scoreFor: (a) => (scoreOf.has(row.student_id + "|" + a.assessment_id) ? scoreOf.get(row.student_id + "|" + a.assessment_id) : null),
+      });
+      assert.ok(Math.abs(expected.score - Number(row.total)) < 0.011, "total " + row.student_id + "/" + row.subject_id);
+      assert.ok(Math.abs(expected.maxScore - Number(row.max_total)) < 0.011, "max " + row.student_id + "/" + row.subject_id);
     }
   } finally {
     await pool.end();

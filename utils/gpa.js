@@ -301,7 +301,7 @@ async function endedTermGrades(db, organizationId, studentId, { families = false
                     CASE
                       WHEN ar.total_percentage IS NULL THEN 1000000000
                       WHEN ar.total_percentage::numeric BETWEEN sr.from_percentage AND sr.to_percentage THEN 0
-                      WHEN ar.total_percentage::numeric < sr.from_percentage THEN sr.from_percentage - ar.total_percentage::numeric
+                      WHEN ar.total_percentage::numeric < sr.from_percentage THEN sr.from_percentage - ar.total_percentage::numeric + 1000
                       ELSE ar.total_percentage::numeric - sr.to_percentage
                     END ASC,
                     sr.from_percentage DESC

@@ -324,10 +324,5 @@ th.gb-col .gb-th__out { margin-top: 4px; padding-top: 4px; font-weight: 800; col
 html body main table thead th[data-gb-sum] { overflow-wrap: normal !important; word-break: normal !important; hyphens: none; min-width: 124px; padding-top: 8px; padding-bottom: 8px; font-weight: 800; }
 html body main table thead th[data-gb-sum] .gb-sum-sub { margin-top: 1px; font-weight: 600; opacity: .8; }
 
-/* Ungraded columns, how a score is worked out, and the note for columns the Show filter hides. */
-.gb-th__ungraded { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; white-space: nowrap; }
-.gb-basis { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: #64748b; white-space: nowrap; }
+/* The note under the gradebook (suggested scores). */
 .gb-how { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.45; color: #64748b; }
-.gb-hidden-note { margin: 6px 2px; padding: 6px 10px; border-radius: 8px; background: #fef9c3; color: #713f12; font-size: 12.5px; }
-.gb-hidden-note[hidden] { display: none; }
-.gb-hidden-note__btn { display: inline; width: auto; min-height: 0; margin-left: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }

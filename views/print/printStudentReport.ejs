@@ -2906,9 +2906,9 @@
                                 <% (student.subjects || []).forEach(subject => { %>
                                     <tr>
                                         <td><%= subject.subject_name %></td>
-                                        <% if (displaySettings.columns.classScore) { %><td><%= subject.classAssessmentScore || '-' %></td><% } %>
-                                        <% if (displaySettings.columns.examsScore) { %><td><%= subject.examsAssessmentScore || '-' %></td><% } %>
-                                        <% if (displaySettings.columns.otherScore) { %><td><%= subject.otherAssessmentScore || '-' %></td><% } %>
+                                        <% if (displaySettings.columns.classScore) { %><td><%= subject.classAssessmentScore || '-' %><% if (subject.classAssessmentScore && subject.classAssessmentScore !== '-' && subject.classAssessmentMax) { %><span class="rc-outof"> / <%= subject.classAssessmentMax %></span><% } %></td><% } %>
+                                        <% if (displaySettings.columns.examsScore) { %><td><%= subject.examsAssessmentScore || '-' %><% if (subject.examsAssessmentScore && subject.examsAssessmentScore !== '-' && subject.examsAssessmentMax) { %><span class="rc-outof"> / <%= subject.examsAssessmentMax %></span><% } %></td><% } %>
+                                        <% if (displaySettings.columns.otherScore) { %><td><%= subject.otherAssessmentScore || '-' %><% if (subject.otherAssessmentScore && subject.otherAssessmentScore !== '-' && subject.otherAssessmentMax) { %><span class="rc-outof"> / <%= subject.otherAssessmentMax %></span><% } %></td><% } %>
                                         <% if (displaySettings.columns.totalScore) { %><td><%= subject.totalScore || '-' %><% if (subject.maxScore && subject.totalScore && subject.totalScore !== '-') { %><span class="rc-outof"> / <%= Number(subject.maxScore) %></span><% } %></td><% } %>
                                         <% if (displaySettings.columns.scaledScore) { %><td><%= subject.scaledScore || '-' %></td><% } %>
                                         <% if (displaySettings.columns.totalPercentage) { %><td><%= subject.totalPercentage || '-' %></td><% } %>
@@ -2920,7 +2920,6 @@
                             </tbody>
                         </table>
                     </div>
-                    <% if (student.gradingNote) { %><p class="rc-basis" style="margin:4px 2px 0;font-size:11px;color:#64748b;"><%= student.gradingNote %></p><% } %>
                     <% if (student.frozen && student.frozen.changed && !locals.isPrintRender) { %><p class="rc-frozen no-print" style="margin:6px 2px 0;padding:6px 10px;border-radius:8px;background:#fef9c3;color:#713f12;font-size:12px;">Posted <%= student.frozen.postedOn %>. These numbers are as posted. Scores have changed since; post again to update them, or <a href="?<%= student.frozen.liveQuery %>">see the live numbers</a>.</p><% } %>
 
                     <% const _choiceRows = Array.isArray(student.choiceRows) ? student.choiceRows : (student.choiceResults || []); %>
