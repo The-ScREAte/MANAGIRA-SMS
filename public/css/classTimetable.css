@@ -1,0 +1,189 @@
+/* The classroom's weekly schedule (public/js/classTimetable.js). A week grid when there is room (periods down, days across),
+   a day-by-day list when there isn't (the script adds .is-narrow from the width it really has, so the grid never scrolls
+   sideways). Plain colours only: the appearance script re-colours them for Classic and Dark. */
+#panel-schedule { --tt-line: #e5e9f0; --tt-ink: #0f172a; --tt-muted: #64748b; --tt-faint: #94a3b8; --tt-brand: var(--org-primary-color, #0f766e); }
+
+/* The pane: even padding, no leftover heading, the panel scrolls inside its card. */
+html body #panel-schedule[data-cc] > .cc-view[data-cc-pane="schedule"]:not([hidden]) { padding: 16px 18px 28px; }
+html body #panel-schedule[data-cc] > .cc-view[data-cc-pane="schedule"] .schedule-panel-body { padding: 0; }
+html body #panel-schedule[data-cc] > .cc-view[data-cc-pane="schedule"] .schedule-shell { display: block; gap: 0; }
+html body #panel-schedule[data-cc] > .cc-view[data-cc-pane="schedule"] .schedule-notice { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; }
+@media (max-width: 640px) {
+  html body #panel-schedule[data-cc] > .cc-view[data-cc-pane="schedule"]:not([hidden]) { padding: 12px 12px 24px; }
+}
+
+.tt { color: var(--tt-ink); text-align: left; min-width: 0; }
+.tt *, .tt *::before, .tt *::after { box-sizing: border-box; }
+.tt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tt-ico { display: inline-flex; flex: none; }
+.tt-ico svg { display: block; }
+
+/* Buttons: one size, one look. */
+html body .tt-btn, html body .tt-dialog .tt-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 38px; padding: 0 16px; border: 1px solid #d5dce6; border-radius: 10px; background: #fff; color: var(--tt-ink);
+  font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1; white-space: nowrap; transition: background-color .12s ease, border-color .12s ease;
+}
+html body .tt-btn:hover { background: #f1f5f9; }
+html body .tt-btn.is-primary { background: var(--tt-brand); border-color: var(--tt-brand); color: #fff; }
+html body .tt-btn.is-primary:hover { background: var(--tt-brand); filter: brightness(1.08); }
+html body .tt-btn.is-danger-quiet { color: #b91c1c; border-color: #fecaca; background: #fff; }
+html body .tt-btn.is-danger-quiet:hover { background: #fef2f2; }
+html body .tt-btn:disabled { opacity: .6; cursor: progress; }
+html body .tt-btn:focus-visible, html body .tt-iconbtn:focus-visible, html body .tt-pick:focus-visible, html body .tt-day:focus-visible,
+html body .tt-daychip:focus-visible, html body .tt-opt:focus-visible { outline: 2px solid var(--tt-brand); outline-offset: 2px; }
+html body .tt-iconbtn {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 34px; height: 34px; border-radius: 9px; color: var(--tt-muted);
+}
+html body .tt-iconbtn:hover { background: #f1f5f9; color: var(--tt-ink); }
+html body .tt-iconbtn.is-danger:hover { background: #fef2f2; color: #b91c1c; }
+
+/* The bar: when it was last updated and what can be done; while editing it stays in view. */
+.tt-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin: 0 0 14px; min-height: 38px; }
+.tt-bar__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.tt-bar__title { font-size: 15px; font-weight: 700; color: var(--tt-ink); }
+.tt-bar__hint, .tt-bar__meta { font-size: 12.5px; color: var(--tt-muted); }
+.tt-bar__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.tt.is-editing .tt-bar { position: sticky; top: 0; z-index: 6; margin: 0 0 14px; padding: 10px 0; background: #fff; border-bottom: 1px solid var(--tt-line); }
+
+/* The week grid. */
+.tt-grid { display: grid; grid-template-columns: minmax(118px, 140px) repeat(var(--tt-cols), minmax(0, 1fr)); gap: 1px; background: var(--tt-line); border: 1px solid var(--tt-line); border-radius: 14px; overflow: hidden; }
+.tt-row { display: contents; }
+.tt-days { display: none; }
+.tt-corner, .tt-colhead, .tt-rowhead, .tt-cell { background: #fff; min-width: 0; }
+.tt-corner, .tt-colhead { background: #f8fafc; }
+.tt-colhead { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 11px 6px; text-align: center; }
+.tt-colhead__name { font-size: 13px; font-weight: 700; color: #334155; }
+.tt-colhead.is-today { background: color-mix(in srgb, var(--tt-brand) 9%, #fff); }
+.tt-colhead.is-today .tt-colhead__name { color: var(--tt-brand); }
+.tt-colhead__today { padding: 1px 8px; border-radius: 999px; background: var(--tt-brand); color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; line-height: 1.5; }
+.tt-rowhead { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 10px; background: #f8fafc; }
+.tt-rowhead__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 28px; }
+.tt-period { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tt-muted); }
+.tt-time-text { font-size: 13px; font-weight: 600; color: #334155; line-height: 1.3; }
+.tt-cell { display: flex; align-items: stretch; padding: 5px; min-height: 64px; }
+.tt-cell.is-today { background: color-mix(in srgb, var(--tt-brand) 4%, #fff); }
+.tt-cell > .tt-chip { width: 100%; }
+.tt-none { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tt:not(.is-narrow) .tt-cell--skip { display: none; }
+.tt:not(.is-narrow) .tt-band { grid-column: 2 / -1; }
+
+/* One lesson: the subject's colour on its left edge, a soft tint behind it. */
+.tt-chip { --tone: #0f766e; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 48px; padding: 8px 9px 8px 10px; border-left: 4px solid var(--tone); border-radius: 9px; background: color-mix(in srgb, var(--tone) 10%, #fff); color: var(--tt-ink); font-size: 13px; font-weight: 600; line-height: 1.3; text-align: left; }
+.tt-chip__name { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.tt-chip__tag { flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--tone); }
+.tt-chip.is-soft { --tone: #94a3b8; background: #f1f5f9; color: #475569; font-weight: 500; }
+.tt-cell.is-now .tt-chip { box-shadow: 0 0 0 2px var(--tt-brand); }
+.tt-cell.is-now .tt-chip::after { content: "Now"; flex: none; padding: 1px 8px; border-radius: 999px; background: var(--tt-brand); color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; }
+
+/* Editing: every cell is one big button, empty ones a quiet "add". */
+html body .tt-pick {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; width: 100%; min-height: 52px; border-radius: 10px;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+html body .tt-pick .tt-chip { width: 100%; flex-wrap: nowrap; }
+html body .tt-pick:hover .tt-chip { filter: brightness(.97); }
+html body .tt-pick.is-empty { justify-content: center; gap: 6px; border: 1px dashed #cbd5e1; color: var(--tt-faint); font-size: 12.5px; font-weight: 600; }
+html body .tt-pick.is-empty:hover { border-color: var(--tt-brand); color: var(--tt-brand); background: color-mix(in srgb, var(--tt-brand) 5%, #fff); }
+.tt-pick__add { font-size: 12.5px; }
+.tt-pick .tt-chip .tt-ico { margin-left: auto; color: var(--tt-faint); }
+.tt-times { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tt.is-editing .tt-grid { grid-template-columns: 272px repeat(var(--tt-cols), minmax(0, 1fr)); }
+.tt.is-editing .tt-cell { align-items: center; }
+.tt-times.is-bad .tt-time { border-color: #f87171; }
+html body .tt-time { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; padding: 0 6px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: var(--tt-ink); font: inherit; font-size: 13px; }
+html body .tt-time:focus-visible { outline: 2px solid var(--tt-brand); outline-offset: 1px; }
+.tt-bad { font-size: 11.5px; font-weight: 600; color: #b91c1c; }
+
+/* Under the grid: periods, days, delete. */
+.tt-tools { display: grid; gap: 14px; margin-top: 16px; padding: 14px 16px; border: 1px solid var(--tt-line); border-radius: 14px; background: #fff; }
+.tt-tool { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.tt-tool__label { flex: 0 0 168px; font-size: 13px; font-weight: 600; color: #334155; }
+.tt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+html body .tt-daychip {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  border: 1px dashed #cbd5e1; border-radius: 999px; background: #fff; color: var(--tt-muted); font: inherit; font-size: 13px; font-weight: 600;
+}
+html body .tt-daychip:hover { border-color: var(--tt-brand); color: var(--tt-brand); }
+html body .tt-daychip.is-on { border-style: solid; border-color: color-mix(in srgb, var(--tt-brand) 35%, #fff); background: color-mix(in srgb, var(--tt-brand) 10%, #fff); color: var(--tt-brand); }
+.tt-tool--danger { padding-top: 14px; border-top: 1px solid var(--tt-line); justify-content: space-between; }
+.tt-tool__hint { font-size: 12.5px; color: var(--tt-muted); }
+.tt-note { margin: 10px 0 0; font-size: 12.5px; color: var(--tt-muted); }
+
+/* Nothing yet / loading. */
+.tt-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; max-width: 520px; margin: 24px auto; padding: 36px 20px; border: 1px dashed #cbd5e1; border-radius: 16px; }
+.tt-empty__icon { display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; margin-bottom: 4px; border-radius: 50%; background: color-mix(in srgb, var(--tt-brand) 10%, #fff); color: var(--tt-brand); }
+.tt-empty__title { margin: 0; font-size: 17px; font-weight: 700; color: var(--tt-ink); }
+.tt-empty__text { max-width: 400px; font-size: 14px; line-height: 1.5; color: var(--tt-muted); }
+.tt-empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
+.tt-loading { display: flex; align-items: center; gap: 10px; padding: 28px 4px; font-size: 14px; color: var(--tt-muted); }
+.tt-spin { width: 18px; height: 18px; border: 2px solid color-mix(in srgb, var(--tt-brand) 20%, transparent); border-top-color: var(--tt-brand); border-radius: 50%; animation: tt-spin .7s linear infinite; }
+@keyframes tt-spin { to { transform: rotate(360deg); } }
+.tt.is-busy .tt-grid { opacity: .7; }
+
+/* ---- Narrow: one day at a time (day strip, then the day's periods as a list) ---- */
+.tt.is-narrow .tt-grid, .tt.is-narrow.is-editing .tt-grid { display: block; background: transparent; border: 0; border-radius: 0; overflow: visible; }
+.tt.is-narrow .tt-days { display: flex; gap: 6px; margin: 0 0 6px; }
+html body .tt-day {
+  all: unset; box-sizing: border-box; cursor: pointer; position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center;
+  min-height: 44px; border: 1px solid var(--tt-line); border-radius: 12px; background: #fff; color: #334155; font: inherit; font-size: 14px; font-weight: 600;
+}
+html body .tt-day[aria-selected="true"] { background: var(--tt-brand); border-color: var(--tt-brand); color: #fff; }
+.tt-day.is-today::after { content: ""; position: absolute; bottom: 5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--tt-brand); }
+.tt-day[aria-selected="true"].is-today::after { background: #fff; }
+.tt.is-narrow .tt-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 0 14px; padding: 12px 0; border-top: 1px solid var(--tt-line); }
+.tt.is-narrow .tt-row--head { display: none; }
+.tt.is-narrow .tt-row[data-slot="0"] { border-top: 0; }
+.tt.is-narrow .tt-time-text { white-space: nowrap; }
+.tt.is-narrow .tt-rowhead { background: transparent; padding: 0; gap: 2px; }
+.tt.is-narrow .tt-cell { display: none; background: transparent; padding: 0; min-height: 0; }
+.tt.is-narrow .tt-cell.is-picked { display: flex; }
+.tt.is-narrow .tt-cell.is-none .tt-none { position: static; width: auto; height: auto; clip: auto; font-size: 13px; color: var(--tt-faint); padding: 0 4px; }
+.tt.is-narrow .tt-chip { min-height: 52px; }
+.tt.is-narrow .tt-btn { min-height: 44px; }
+.tt.is-narrow .tt-iconbtn { width: 44px; height: 44px; }
+.tt.is-narrow .tt-pick { min-height: 56px; }
+.tt.is-narrow.is-editing .tt-row { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 0; }
+.tt.is-narrow.is-editing .tt-rowhead { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 8px; }
+.tt.is-narrow.is-editing .tt-rowhead__top { min-height: 44px; }
+.tt.is-narrow .tt-tools { padding: 12px; }
+.tt.is-narrow .tt-tool__label { flex-basis: 100%; }
+.tt.is-narrow .tt-tool--danger { align-items: flex-start; }
+.tt.is-narrow .tt-daychip { min-height: 44px; }
+.tt.is-narrow .tt-bar__actions { margin-left: auto; }
+@media (max-width: 640px) { .tt.is-narrow .tt-bar__actions { width: 100%; } .tt.is-narrow .tt-bar__actions .tt-btn { flex: 1 1 0; } }
+.tt.is-narrow.is-editing .tt-bar__hint { display: none; }
+
+/* ---- The subject picker (a pop-up under the header; a sheet on a phone, like every other) ---- */
+html body .tt-dialog { z-index: 13000; }
+.tt-dialog .tt-dlg__sub { margin: 2px 0 0; font-size: 12.5px; color: #64748b; }
+.tt-dialog .dlg-body { padding: 8px 12px 12px; }
+.tt-opts { display: block; }
+.tt-optgroup__title { padding: 12px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+html body .tt-opt {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 10px;
+  border-radius: 10px; color: #0f172a; font: inherit; font-size: 14px; font-weight: 500;
+}
+html body .tt-opt:hover { background: #f1f5f9; }
+html body .tt-opt.is-on { background: color-mix(in srgb, var(--org-primary-color, #0f766e) 10%, #fff); font-weight: 650; }
+.tt-opt__dot { --tone: #94a3b8; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--tone); }
+.tt-opt__dot.is-soft { background: #cbd5e1; }
+.tt-opt__name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.tt-opt .tt-ico { margin-left: auto; color: var(--org-primary-color, #0f766e); }
+.tt-dlg__empty { margin: 4px 10px; font-size: 13px; color: #64748b; }
+.tt-other { margin: 14px 10px 4px; padding-top: 12px; border-top: 1px solid #e6eaf0; }
+.tt-other__label { display: block; margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: #475569; }
+.tt-other__row { display: flex; gap: 8px; }
+html body .tt-other__input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font: inherit; font-size: 14px; }
+html body .tt-other__input:focus-visible { outline: 2px solid var(--org-primary-color, #0f766e); outline-offset: 1px; }
+.tt-dialog .tt-dlg__foot { justify-content: space-between; }
+.tt-all { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; min-height: 38px; font-size: 13.5px; color: #334155; cursor: pointer; }
+.tt-all input { width: 18px; height: 18px; margin: 0; accent-color: var(--org-primary-color, #0f766e); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-spin { animation: none; }
+  html body .tt-btn, html body .tt-pick { transition: none; }
+}
+html body .tt-dialog .dlg-foot > button { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
+html body .tt-dialog .dlg-foot > button:hover { background: #f1f5f9; }

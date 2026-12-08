@@ -638,6 +638,8 @@
               </div>
               <% } %>
               <div class="cc-view" data-cc-pane="schedule">
+              <link rel="stylesheet" href="<%= assetUrl('/css/classTimetable.css') %>" />
+              <% if (!_classAgendaOn) { %>
               <div class="workspace-panel-head">
                 <button type="button" class="schedule-mobile-toggle" aria-expanded="false" aria-controls="schedule-panel-body" data-onclick="common-classDashboard.27">
                   <span class="section-title">Class Schedule</span>
@@ -651,10 +653,11 @@
                 </div>
                 <div class="schedule-toolbar" id="classScheduleToolbar"></div>
               </div>
+              <% } %>
               <div class="schedule-panel-body" id="schedule-panel-body">
                 <div id="classScheduleNotice" class="schedule-notice" role="status" aria-live="polite"></div>
                 <div id="classScheduleContent" class="schedule-shell">
-                  <p style="color:#6b7280;font-size:13px;">Open the schedule tab to load the timetable.</p>
+                  <div class="tt-loading" role="status"><span class="tt-spin" aria-hidden="true"></span>Loading schedule…</div>
                 </div>
               </div>
               </div>
@@ -1634,6 +1637,11 @@
         // (classDashboard.part1.js) comes last, so wait for it rather than fail.
         if (typeof syncDraftRowsFromPayload !== 'function' || typeof loadClassSchedule !== 'function') {
           document.addEventListener('DOMContentLoaded', activateClassSchedule, { once: true });
+          return;
+        }
+        // Coming back to a schedule with changes that weren't saved keeps them; anything else starts from what is saved.
+        if (classScheduleState.isEditing && window.ManagiraTimetable && window.ManagiraTimetable.isDirty()) {
+          renderClassSchedule();
           return;
         }
         classScheduleState.isEditing = false;
@@ -3499,6 +3507,7 @@
 
     var currentStaffUserId = Number('<%= Number((req.session && (req.session.userId || (req.session.user && req.session.user.user_id))) || 0) %>');
 </script>
+<script src="<%= assetUrl('/js/classTimetable.js') %>"></script>
 <script src="<%= assetUrl('/js/classDashboard.part1.js') %>"></script>
 <script src="<%= assetUrl('/js/assessmentFlow.js') %>" defer></script>
 </body>
