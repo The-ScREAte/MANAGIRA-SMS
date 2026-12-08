@@ -16,266 +16,47 @@
       :root {
         --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", sans-serif;
       }
+      body { font-family: var(--font-family); }
 
-      body {
-        font-family: var(--font-family);
-        background-color: #f3f4f6;
-        margin: 0;
-        color: #333;
-      }
+      /* Page-only rules: what the admin shell does not already provide. */
+      .hm-bulk { margin: 0; }
+      .hm-check { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ad-fs); color: var(--ad-text); cursor: pointer; }
+      table.ad-table.hm-table th:first-child, table.ad-table.hm-table tr.ticket-summary > td:first-child { width: 44px; padding-right: 0 !important; }
+      .ticket-summary { cursor: pointer; }
+      .ticket-summary .arrow { display: inline-block; margin-left: 8px; font-size: 11px; color: var(--ad-muted); transition: transform .2s ease; }
+      .ticket-summary .arrow.expanded { transform: rotate(90deg); }
+      table.ad-table.hm-table tr.hm-detail-row > td { padding: 0 !important; height: auto; border-bottom: 0 !important; background: transparent; }
+      table.ad-table.hm-table tbody tr.hm-detail-row:hover > td { background: transparent; }
+      .ticket-details { display: none; grid-template-columns: minmax(0, 1fr); padding: 16px; background: var(--ad-surface-2); border-bottom: 1px solid var(--ad-line-soft); }
+      .details-container { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr) minmax(300px, 1fr); gap: var(--ad-gap); width: 100%; }
+      .info-container, .messages-container, .form-container { min-width: 0; padding: 14px 16px; border-radius: var(--ad-radius-sm); background: var(--ad-surface); border: 1px solid var(--ad-line); }
+      .info-container div { margin-bottom: 8px; font-size: var(--ad-fs); color: var(--ad-text); word-break: break-word; }
+      .info-container div:last-child { margin-bottom: 0; }
+      .info-container strong { color: var(--ad-ink); }
+      .messages-container h3 { margin: 0 0 10px; font-size: var(--ad-fs); font-weight: 650; color: var(--ad-ink); }
+      .chat-container { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; padding: 10px; background: var(--ad-surface-2); border-radius: var(--ad-radius-sm); border: 1px solid var(--ad-line-soft); }
+      .chat-message { max-width: 85%; padding: 9px 12px; border-radius: 10px; font-size: var(--ad-fs); line-height: 1.5; }
+      .user-message { align-self: flex-start; background: var(--ad-info-bg); color: var(--ad-info); }
+      .admin-message { align-self: flex-end; background: var(--ad-ok-bg); color: var(--ad-ok); }
+      .form-container form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+      .form-container textarea { min-height: 120px; }
+      .hm-demo-hint { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--ad-fs-sm); color: var(--ad-muted); }
+      .ticket-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-      .content-container {
-        max-width: 1200px;
-        margin: 40px auto;
-        padding: 24px;
-        background-color: #fff;
-        border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-      }
-
-      h1 {
-        text-align: center;
-        color: var(--admin-text-primary, #111827);
-        margin-bottom: 24px;
-        font-size: 1.75rem;
-        font-weight: 700;
-      }
-
-      .link-to-next-back {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 20px;
-      }
-
-      .support-tabs {
-        display: flex;
-        gap: 10px;
-        justify-content: center;
-        flex-wrap: wrap;
-        margin-bottom: 18px;
-      }
-
-      .support-tab {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 10px 14px;
-        border-radius: 999px;
-        border: 1px solid #d1d5db;
-        background: rgba(255, 255, 255, 0.88);
-        color: #64748b;
-        text-decoration: none;
-        font-size: 0.86rem;
-        font-weight: 700;
-        transition: all 0.18s ease;
-      }
-
-      .support-tab.active {
-        background: var(--admin-primary, #2563eb);
-        border-color: var(--admin-primary, #2563eb);
-        color: #fff;
-        box-shadow: 0 12px 22px rgba(37, 99, 235, 0.16);
-      }
-
-      
-
-      .ticket-table {
-        width: 100%;
-        border-collapse: collapse;
-        background-color: #fff;
-        border-radius: 10px;
-        overflow: hidden;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-        margin-bottom: 20px;
-      }
-
-      .ticket-table th,
-      .ticket-table td {
-        padding: 14px 16px;
-        text-align: left;
-        border-bottom: 1px solid #e5e7eb;
-      }
-
-      .ticket-table th {
-        background-color: var(--admin-primary, #2563eb);
-        color: #fff;
-        text-transform: uppercase;
-        font-size: 0.75rem;
-        font-weight: 600;
-        letter-spacing: 0.05em;
-      }
-
-      .ticket-summary {
-        cursor: pointer;
-        font-weight: 600;
-        transition: background-color 0.2s;
-      }
-
-      
-
-      .ticket-summary .arrow {
-        float: right;
-        font-size: 14px;
-        transition: transform 0.3s ease;
-        color: var(--admin-primary, #2563eb);
-      }
-
-      .ticket-summary .arrow.expanded {
-        transform: rotate(90deg);
-      }
-
-      .ticket-details {
-        display: none;
-        padding: 20px;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        background-color: #f9fafb;
-        margin: 8px 16px 16px;
-      }
-
-      .status-open {
-        color: var(--admin-danger, #dc2626);
-        font-weight: 600;
-      }
-
-      .status-closed {
-        color: var(--admin-success, #059669);
-        font-weight: 600;
-      }
-
-      .details-container {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-        gap: 20px;
-      }
-
-      .info-container,
-      .messages-container {
-        padding: 16px;
-        border-radius: 10px;
-        background-color: #fff;
-        border: 1px solid #e5e7eb;
-      }
-
-      .info-container div {
-        margin-bottom: 8px;
-        font-size: 0.9rem;
-        color: var(--admin-text-secondary, #4b5563);
-      }
-
-      .info-container strong {
-        color: var(--admin-text-primary, #111827);
-      }
-
-      .messages-container h3 {
-        margin: 0 0 12px;
-        font-size: 1rem;
-        color: var(--admin-text-primary, #111827);
-      }
-
-      .chat-container {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        max-height: 300px;
-        overflow-y: auto;
-        padding: 12px;
-        background-color: #f9fafb;
-        border-radius: 10px;
-        border: 1px solid #e5e7eb;
-      }
-
-      .chat-message {
-        max-width: 80%;
-        padding: 12px 16px;
-        border-radius: 12px;
-        font-size: 14px;
-        line-height: 1.5;
-      }
-
-      .user-message {
-        align-self: flex-start;
-        background-color: #dbeafe;
-        color: #1e40af;
-      }
-
-      .admin-message {
-        align-self: flex-end;
-        background-color: #d1fae5;
-        color: #065f46;
-      }
-
-      .form-container {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        padding: 16px;
-        background-color: #fff;
-      }
-
-      .form-container textarea {
-        resize: vertical;
-        min-height: 80px;
-        padding: 12px;
-        border: 1px solid #d1d5db;
-        border-radius: 8px;
-        font-family: inherit;
-        font-size: 0.875rem;
-      }
-
-      .form-container textarea:focus {
-        outline: none;
-        border-color: var(--admin-primary, #2563eb);
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-      }
-
-      .ticket-actions {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-
-      @media (max-width: 768px) {
-        .content-container {
-          margin: 20px 10px;
-          padding: 16px;
-        }
-
-        .details-container {
-          grid-template-columns: 1fr;
-        }
-
-        .ticket-actions {
-          flex-direction: column;
-        }
-
-        .ticket-actions .admin-btn {
-          width: 100%;
-        }
-
-        .ticket-table {
-          display: block;
-          overflow-x: auto;
-        }
-      }
-
-      @media (max-width: 480px) {
-        .content-container {
-          margin: 12px 8px;
-          padding: 12px;
-        }
-
-        h1 {
-          font-size: 1.4rem;
-        }
-
-        .ticket-table th,
-        .ticket-table td {
-          padding: 10px 12px;
-          font-size: 0.85rem;
-        }
+      @media (max-width: 1100px) { .details-container { grid-template-columns: minmax(0, 1fr); } }
+      @media (max-width: 640px) {
+        .ticket-actions .ad-btn { flex: 1 1 100%; }
+        /* Phones: each ticket is a small card instead of a wide table. */
+        table.ad-table.hm-table { min-width: 0; display: block; }
+        table.ad-table.hm-table thead { display: none; }
+        table.ad-table.hm-table tbody { display: block; }
+        table.ad-table.hm-table tr.ticket-summary { display: grid; grid-template-columns: 40px auto auto 1fr; align-items: center; gap: 2px 8px; padding: 10px 14px 10px 4px; border-bottom: 1px solid var(--ad-line-soft); }
+        table.ad-table.hm-table tr.ticket-summary > td { display: block; height: auto; padding: 0 !important; border: 0 !important; }
+        table.ad-table.hm-table tr.ticket-summary > td:first-child { padding-left: 14px !important; }
+        table.ad-table.hm-table tr.ticket-summary > td:nth-child(5), table.ad-table.hm-table tr.ticket-summary > td:nth-child(6) { grid-column: 2 / -1; }
+        table.ad-table.hm-table tr.ticket-summary > td:nth-child(6) { color: var(--ad-muted); font-size: var(--ad-fs-sm) !important; }
+        table.ad-table.hm-table tr.hm-detail-row, table.ad-table.hm-table tr.hm-detail-row > td { display: block; }
+        .ticket-details { padding: 12px; }
       }
     </style>
     <script nonce="<%= locals.cspNonce || '' %>">
@@ -306,40 +87,51 @@
 <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
 </head>
 <body>
-  <div class="content-container">
-    <% 
+  <div class="ad-page">
+    <%
       const _helpFeedbackAccountType = String(session && session.accountType ? session.accountType : '').trim().toLowerCase();
       const canAccessFeedbackInbox = _helpFeedbackAccountType === 'admin' || _helpFeedbackAccountType === 'mini admin';
     %>
-    <div class="link-to-next-back">
-      <a href="/admin/helpHistory" class="admin-btn admin-btn-secondary">📜 Ticket History</a>
-    </div>
+    <header class="ad-head">
+      <div>
+        <h1 class="ad-title">Help tickets</h1>
+        <p class="ad-sub">Open help and demo requests from schools. Open a ticket to read the conversation and reply.</p>
+      </div>
+      <div class="ad-actions">
+        <a href="/admin/helpHistory" class="ad-btn">Ticket history</a>
+      </div>
+    </header>
 
-    <div class="support-tabs">
-      <a href="/admin/helpMessages" class="support-tab active">Help Tickets</a>
+    <nav class="ad-tabs" aria-label="Support">
+      <a href="/admin/helpMessages" class="ad-tab is-on" aria-current="page">Help Tickets</a>
       <% if (canAccessFeedbackInbox) { %>
-      <a href="/admin/feedback" class="support-tab">Feedback</a>
+      <a href="/admin/feedback" class="ad-tab">Feedback</a>
       <% } %>
-    </div>
+    </nav>
 
-    <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;">
-    <h1>Help Tickets</h1>
-    
     <%- include('../partials/flash') %>
 
-    <form id="bulkForm" action="/admin/bulkDeleteMessages" method="POST" data-onsubmit="admin-helpMessages.1">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
-        <label style="display:flex;align-items:center;gap:8px;font-size:0.9rem;">
+    <section class="ad-card">
+      <form id="bulkForm" class="ad-toolbar hm-bulk" action="/admin/bulkDeleteMessages" method="POST" data-onsubmit="admin-helpMessages.1">
+        <label class="hm-check">
           <input type="checkbox" id="selectAll" data-onclick="admin-helpMessages.2"> Select all
         </label>
-        <button type="submit" class="admin-btn admin-btn-delete" id="bulkDelBtn" disabled>🗑 Delete Selected</button>
-      </div>
-    </form>
+        <span class="ad-toolbar__spacer"></span>
+        <button type="submit" class="ad-btn ad-btn--danger" id="bulkDelBtn" disabled>Delete selected</button>
+      </form>
 
-      <table class="ticket-table">
+      <% if (!threads.length) { %>
+        <div class="ad-empty">
+          <h3>No open tickets</h3>
+          <p>New help and demo requests from schools will appear here.</p>
+          <a href="/admin/helpHistory" class="ad-btn">Open ticket history</a>
+        </div>
+      <% } else { %>
+      <div class="ad-table-wrap">
+      <table class="ad-table hm-table">
         <thead>
           <tr>
-            <th style="width:36px;"></th>
+            <th></th>
             <th>Ticket #</th>
             <th>Type</th>
             <th>Status</th>
@@ -352,27 +144,23 @@
               const firstMsg = (thread.messages && thread.messages[0]) ? String(thread.messages[0]) : '';
               const isDemo = /^\s*\[DEMO REQUEST\]/i.test(firstMsg) || /^\s*Demo Request from/i.test(firstMsg);
               const typeLabel = isDemo ? 'Demo' : 'Help';
-              const typeColor = isDemo ? '#7c2d12' : '#1e3a8a';
-              const typeBg = isDemo ? '#fef3c7' : '#dbeafe';
           %>
             <tr class="ticket-summary">
               <td data-onclick="admin-helpMessages.3">
-                <input type="checkbox" name="threadIds" value="<%= thread.thread_id %>" class="row-check" form="bulkForm" data-onclick="admin-helpMessages.4">
+                <input type="checkbox" name="threadIds" value="<%= thread.thread_id %>" class="row-check" form="bulkForm" data-onclick="admin-helpMessages.4" aria-label="Select ticket #<%= thread.thread_id %>">
               </td>
-              <td data-onclick="admin-helpMessages.5" data-mga0="<%= thread.thread_id %>">#<%= thread.thread_id %> <span id="arrow-<%= thread.thread_id %>" class="arrow">▶</span></td>
+              <td data-onclick="admin-helpMessages.5" data-mga0="<%= thread.thread_id %>">#<%= thread.thread_id %> <span id="arrow-<%= thread.thread_id %>" class="arrow">&#9654;</span></td>
               <td data-onclick="admin-helpMessages.5" data-mga0="<%= thread.thread_id %>">
-                <span style="display:inline-block;padding:3px 9px;border-radius:999px;background:<%= typeBg %>;color:<%= typeColor %>;font-size:0.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;">
-                  <%= typeLabel %>
-                </span>
+                <span class="ad-badge <%= isDemo ? 'ad-badge--warn' : 'ad-badge--info' %>"><%= typeLabel %></span>
               </td>
-              <td data-onclick="admin-helpMessages.5" data-mga0="<%= thread.thread_id %>" class="<%= thread.is_resolved ? 'status-closed' : 'status-open' %>">
-                <%= thread.is_resolved ? '✓ Closed' : '● Open' %>
+              <td data-onclick="admin-helpMessages.5" data-mga0="<%= thread.thread_id %>">
+                <span class="ad-badge ad-badge--dot <%= thread.is_resolved ? 'ad-badge--ok' : 'ad-badge--danger' %>"><%= thread.is_resolved ? 'Closed' : 'Open' %></span>
               </td>
               <td data-onclick="admin-helpMessages.5" data-mga0="<%= thread.thread_id %>"><%= thread.name %></td>
               <td data-onclick="admin-helpMessages.5" data-mga0="<%= thread.thread_id %>"><%= thread.organization || 'N/A' %></td>
             </tr>
-            <tr>
-              <td colspan="6" style="padding: 0; border: none;">
+            <tr class="hm-detail-row">
+              <td colspan="6">
                 <div id="details-<%= thread.thread_id %>" class="ticket-details">
                   <div class="details-container">
                     <div class="info-container">
@@ -383,7 +171,7 @@
                       <div><strong>Last Updated:</strong> <%= new Date(thread.last_updated).toLocaleString() %></div>
                     </div>
                     <div class="messages-container">
-                      <h3>💬 Chat</h3>
+                      <h3>Conversation</h3>
                       <div class="chat-container">
                         <% thread.messages.forEach((message, index) => { %>
                           <div class="<%= index % 2 === 0 ? 'chat-message user-message' : 'chat-message admin-message' %>">
@@ -397,16 +185,16 @@
                       <form action="/admin/respondMessage" method="POST" data-onsubmit="admin-helpMessages.6">
                         <input type="hidden" name="threadId" value="<%= thread.thread_id %>">
                         <% if (isDemo) { %>
-                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-                            <span style="font-size:0.78rem;color:#64748b;">Demo request detected — you can use a quick template.</span>
-                            <button type="button" class="admin-btn admin-btn-primary demo-template-btn" style="padding:4px 10px;font-size:0.78rem;" data-thread-id="<%= thread.thread_id %>" data-name="<%= thread.name || '' %>">📋 Use demo template</button>
+                          <div class="hm-demo-hint">
+                            <span>Demo request detected. You can use a quick template.</span>
+                            <button type="button" class="ad-btn ad-btn--sm demo-template-btn" data-thread-id="<%= thread.thread_id %>" data-name="<%= thread.name || '' %>">Use demo template</button>
                           </div>
                         <% } %>
-                        <textarea name="response" id="response-<%= thread.thread_id %>" placeholder="Write your response here (required only for Respond)..."></textarea>
+                        <textarea class="ad-textarea" name="response" id="response-<%= thread.thread_id %>" placeholder="Write your response here (required only for Respond)..."></textarea>
                         <div class="ticket-actions">
-                          <button type="submit" class="admin-btn admin-btn-primary">✉️ Respond</button>
-                          <button type="button" class="admin-btn admin-btn-success" data-onclick="admin-helpMessages.7" data-mga0="<%= thread.thread_id %>">✓ Close Ticket</button>
-                          <button type="button" class="admin-btn admin-btn-delete" data-onclick="admin-helpMessages.8" data-mga0="<%= thread.thread_id %>">🗑 Delete</button>
+                          <button type="submit" class="ad-btn ad-btn--primary">Respond</button>
+                          <button type="button" class="ad-btn" data-onclick="admin-helpMessages.7" data-mga0="<%= thread.thread_id %>">Close ticket</button>
+                          <button type="button" class="ad-btn ad-btn--danger" data-onclick="admin-helpMessages.8" data-mga0="<%= thread.thread_id %>">Delete</button>
                         </div>
                       </form>
                     </div>
@@ -417,6 +205,9 @@
           <% }) %>
         </tbody>
       </table>
+      </div>
+      <% } %>
+    </section>
   </div>
 
   <script nonce="<%= locals.cspNonce || '' %>">

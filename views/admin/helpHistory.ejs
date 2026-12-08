@@ -9,114 +9,37 @@
       :root {
         --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", sans-serif;
       }
+      body { font-family: var(--font-family); }
 
-
-        body {
-            font-family: var(--font-family);
-            background-color: #f9f9f9;
-            margin: 0;
-            color: #333;
-        }
-
-        .content-container {
-            max-width: 1100px;
-            margin: 40px auto;
-            padding: 20px;
-            background-color: #fff;
-            border-radius: 10px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-        }
-
-    
-
-        .ticket-table {
-            width: 100%;
-            border-collapse: collapse;
-            background-color: #fff;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-            margin-bottom: 20px;
-        }
-
-        .ticket-table th,
-        .ticket-table td {
-            padding: 12px 15px;
-            text-align: left;
-            border-bottom: 1px solid #ddd;
-        }
-
-        .ticket-table th {
-            background-color: #01535b;
-            color: #fff;
-            text-transform: uppercase;
-            font-size: 14px;
-        }
-
-        .ticket-summary {
-            cursor: pointer;
-            font-weight: bold;
-        }
-
-        .ticket-summary .arrow {
-            float: right;
-            font-size: 16px;
-            transition: transform 0.3s ease;
-        }
-
-        .ticket-summary .arrow.expanded {
-            transform: rotate(90deg);
-        }
-
-        .ticket-details {
-            display: none;
-            padding: 15px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            background-color: #f9f9f9;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-            margin-top: 10px;
-        }
-
-        .details-container {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-        }
-
-        .info-container, .messages-container {
-            padding: 15px;
-            border-radius: 8px;
-            background-color: #fff;
-            border: 1px solid #ddd;
-        }
-
-        .messages-container ul {
-            list-style-type: none;
-            padding: 0;
-            margin: 0;
-        }
-
-        button {
-            padding: 10px 15px;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 0.9rem;
-        }
-
-        button:hover {
-            opacity: 0.8;
-        }
-
-        .btn-reopen {
-            background-color: #3498db;
-            color: white;
-        }
-
-        .btn-delete {
-            background-color: #e74c3c;
-            color: white;
-        }
+      /* Page-only rules: what the admin shell does not already provide. */
+      .ticket-summary { cursor: pointer; }
+      .ticket-summary .arrow { display: inline-block; margin-left: 8px; font-size: 11px; color: var(--ad-muted); transition: transform .2s ease; }
+      .ticket-summary .arrow.expanded { transform: rotate(90deg); }
+      table.ad-table.hh-table tr.ticket-details > td { display: block; padding: 16px !important; height: auto; background: var(--ad-surface-2); }
+      table.ad-table.hh-table tbody tr.ticket-details:hover > td { background: var(--ad-surface-2); }
+      tr.ticket-details { display: none; grid-template-columns: minmax(0, 1fr); }
+      .details-container { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr) auto; gap: var(--ad-gap); align-items: start; }
+      .info-container, .messages-container { min-width: 0; padding: 14px 16px; border-radius: var(--ad-radius-sm); background: var(--ad-surface); border: 1px solid var(--ad-line); }
+      .info-container p { margin: 0 0 8px; font-size: var(--ad-fs); color: var(--ad-text); word-break: break-word; }
+      .info-container p:last-child { margin-bottom: 0; }
+      .info-container strong { color: var(--ad-ink); }
+      .messages-container h3 { margin: 0 0 10px; font-size: var(--ad-fs); font-weight: 650; color: var(--ad-ink); }
+      .messages-container ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+      .messages-container li { padding: 9px 12px; border-radius: 10px; background: var(--ad-surface-2); color: var(--ad-text); font-size: var(--ad-fs); line-height: 1.5; white-space: pre-wrap; }
+      .hh-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .hh-actions form { margin: 0; }
+      @media (max-width: 1100px) { .details-container { grid-template-columns: minmax(0, 1fr); } }
+      @media (max-width: 640px) {
+        /* Phones: each ticket is a small card instead of a wide table. */
+        table.ad-table.hh-table { min-width: 0; display: block; }
+        table.ad-table.hh-table thead { display: none; }
+        table.ad-table.hh-table tbody { display: block; }
+        table.ad-table.hh-table tr.ticket-summary { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; padding: 10px 14px; border-bottom: 1px solid var(--ad-line-soft); }
+        table.ad-table.hh-table tr.ticket-summary > td { display: block; height: auto; padding: 0 !important; border: 0 !important; }
+        table.ad-table.hh-table tr.ticket-summary > td:nth-child(3), table.ad-table.hh-table tr.ticket-summary > td:nth-child(4) { grid-column: 1 / -1; }
+        table.ad-table.hh-table tr.ticket-summary > td:nth-child(4) { color: var(--ad-muted); font-size: var(--ad-fs-sm) !important; }
+        table.ad-table.hh-table tr.ticket-details > td { padding: 12px !important; }
+      }
     </style>
     <script nonce="<%= locals.cspNonce || '' %>">
         function toggleDetails(ticketId) {
@@ -147,61 +70,88 @@
 <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
 </head>
 <body>
-    <div class="content-container">
-        <h1>Help History</h1>
-        <table class="ticket-table">
-            <thead>
-                <tr>
-                    <th>Ticket #</th>
-                    <th>Status</th>
-                    <th>Name</th>
-                    <th>Organization</th>
-                </tr>
-            </thead>
-            <tbody>
-                <% threads.filter(thread => thread.is_resolved).forEach(thread => { %>
-                    <tr class="ticket-summary" data-onclick="admin-helpHistory.1" data-mga0="<%= thread.thread_id %>">
-                        <td>#<%= thread.thread_id %> <span id="arrow-<%= thread.thread_id %>" class="arrow">▶</span></td>
-                        <td class="status-closed">Closed</td>
-                        <td><%= thread.name %></td>
-                        <td><%= thread.organization || 'N/A' %></td>
+    <div class="ad-page">
+        <nav class="ad-crumbs" aria-label="Breadcrumb">
+            <a href="/admin">Admin</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><a href="/admin/helpMessages">Help tickets</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span aria-current="page">History</span>
+        </nav>
+        <header class="ad-head">
+            <div>
+                <h1 class="ad-title">Help history</h1>
+                <p class="ad-sub">Closed help and demo requests. Reopen a ticket to reply again, or delete it for good.</p>
+            </div>
+            <div class="ad-actions">
+                <a href="/admin/helpMessages" class="ad-btn">Open help tickets</a>
+            </div>
+        </header>
+
+        <%
+            const closedThreads = threads.filter(thread => thread.is_resolved);
+        %>
+        <section class="ad-card">
+            <% if (!closedThreads.length) { %>
+                <div class="ad-empty">
+                    <h3>No closed tickets yet</h3>
+                    <p>Tickets you close from Help Tickets are kept here.</p>
+                    <a href="/admin/helpMessages" class="ad-btn">Open help tickets</a>
+                </div>
+            <% } else { %>
+            <div class="ad-table-wrap">
+            <table class="ad-table hh-table">
+                <thead>
+                    <tr>
+                        <th>Ticket #</th>
+                        <th>Status</th>
+                        <th>Name</th>
+                        <th>Organization</th>
                     </tr>
-                    <tr id="details-<%= thread.thread_id %>" class="ticket-details">
-                        <td colspan="4">
-                            <div class="details-container">
-                                <!-- Info Section -->
-                                <div class="info-container">
-                                    <p><strong>Email:</strong> <%= thread.email %></p>
-                                    <p><strong>Phone:</strong> <%= thread.phone || 'N/A' %></p>
-                                    <p><strong>Status:</strong> Closed</p>
-                                    <p><strong>Last Updated:</strong> <%= new Date(thread.last_updated).toLocaleString() %></p>
+                </thead>
+                <tbody>
+                    <% closedThreads.forEach(thread => { %>
+                        <tr class="ticket-summary" data-onclick="admin-helpHistory.1" data-mga0="<%= thread.thread_id %>">
+                            <td>#<%= thread.thread_id %> <span id="arrow-<%= thread.thread_id %>" class="arrow">&#9654;</span></td>
+                            <td><span class="ad-badge ad-badge--dot ad-badge--ok">Closed</span></td>
+                            <td><%= thread.name %></td>
+                            <td><%= thread.organization || 'N/A' %></td>
+                        </tr>
+                        <tr id="details-<%= thread.thread_id %>" class="ticket-details">
+                            <td colspan="4">
+                                <div class="details-container">
+                                    <!-- Info Section -->
+                                    <div class="info-container">
+                                        <p><strong>Email:</strong> <%= thread.email %></p>
+                                        <p><strong>Phone:</strong> <%= thread.phone || 'N/A' %></p>
+                                        <p><strong>Status:</strong> Closed</p>
+                                        <p><strong>Last Updated:</strong> <%= new Date(thread.last_updated).toLocaleString() %></p>
+                                    </div>
+                                    <!-- Messages Section -->
+                                    <div class="messages-container">
+                                        <h3>Messages</h3>
+                                        <ul>
+                                            <% thread.messages.forEach(message => { %>
+                                                <li><%= message %></li>
+                                            <% }) %>
+                                        </ul>
+                                    </div>
+                                    <!-- Actions -->
+                                    <div class="hh-actions">
+                                        <form action="/admin/reopenThread" method="POST" data-onsubmit="admin-helpHistory.2" data-mga0="<%= thread.thread_id %>">
+                                            <input type="hidden" name="threadId" value="<%= thread.thread_id %>">
+                                            <button type="submit" class="ad-btn">Reopen</button>
+                                        </form>
+                                        <form action="/admin/deleteThread" method="POST" data-onsubmit="admin-helpHistory.3" data-mga0="<%= thread.thread_id %>">
+                                            <input type="hidden" name="threadId" value="<%= thread.thread_id %>">
+                                            <button type="submit" class="ad-btn ad-btn--danger">Delete</button>
+                                        </form>
+                                    </div>
                                 </div>
-                                <!-- Messages Section -->
-                                <div class="messages-container">
-                                    <h3>Messages</h3>
-                                    <ul>
-                                        <% thread.messages.forEach(message => { %>
-                                            <li><%= message %></li>
-                                        <% }) %>
-                                    </ul>
-                                </div>
-                                <!-- Actions -->
-                                <div>
-                                    <form action="/admin/reopenThread" method="POST" data-onsubmit="admin-helpHistory.2" data-mga0="<%= thread.thread_id %>">
-                                        <input type="hidden" name="threadId" value="<%= thread.thread_id %>">
-                                        <button type="submit" class="btn-reopen">Reopen</button>
-                                    </form>
-                                    <form action="/admin/deleteThread" method="POST" data-onsubmit="admin-helpHistory.3" data-mga0="<%= thread.thread_id %>">
-                                        <input type="hidden" name="threadId" value="<%= thread.thread_id %>">
-                                        <button type="submit" class="btn-delete">Delete</button>
-                                    </form>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                <% }); %>
-            </tbody>
-        </table>
+                            </td>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+            </div>
+            <% } %>
+        </section>
     </div>
 </body>
 </html>

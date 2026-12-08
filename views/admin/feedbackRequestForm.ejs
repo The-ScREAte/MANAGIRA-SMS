@@ -7,61 +7,61 @@
 %>
 <link rel="stylesheet" href="/css/admin.css" />
 <style>
-  .frq { --ink: #102542; --muted: #5b6b82; --line: #e2e8f0; --accent: #0f766e; --accent-soft: #ecfdf5; max-width: 860px; margin: 0 auto; padding: 14px 18px 70px; color: var(--ink); font-family: inherit; }
-  .frq * { box-sizing: border-box; }
-  .frq-back { display: inline-flex; gap: 6px; font-size: 0.85rem; font-weight: 600; color: var(--muted); text-decoration: none; margin-bottom: 12px; }
-  .frq h1 { margin: 0 0 4px; font-size: 1.5rem; font-weight: 800; }
-  .frq-sub { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
-  .frq-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; counter-reset: step; }
-  .frq-steps li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 0.84rem; font-weight: 700; color: var(--muted); cursor: pointer; }
-  .frq-steps li::before { counter-increment: step; content: counter(step); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; background: #f1f5f9; font-size: 0.78rem; }
-  .frq-steps li.current { border-color: var(--accent); color: var(--ink); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12); }
-  .frq-steps li.current::before, .frq-steps li.done::before { background: var(--accent); color: #fff; }
-  .frq-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
-  .frq-card h2 { margin: 0 0 4px; font-size: 1.1rem; }
-  .frq-card > p.hint { margin: 0 0 16px; color: var(--muted); font-size: 0.86rem; }
-  .frq-field { display: grid; gap: 5px; margin-bottom: 12px; align-content: start; }
-  .frq-field > span { font-size: 0.84rem; font-weight: 700; }
-  .frq-field small { color: var(--muted); font-size: 0.78rem; }
-  .frq input[type="text"], .frq input[type="number"], .frq input[type="date"], .frq input[type="search"], .frq textarea, .frq select { width: 100%; margin: 0; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: 0.92rem; color: var(--ink); background: #fff; }
-  .frq textarea { min-height: 70px; resize: vertical; }
-  .frq-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  /* Page-only rules: what the admin shell does not already provide. */
+  .frq-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "main side"; gap: var(--ad-gap); align-items: start; }
+  .frq-main { grid-area: main; min-width: 0; margin: 0; }
+  .frq-side { grid-area: side; position: sticky; top: 12px; }
+  .frq-steps { display: grid; gap: 6px; margin: 0; padding: 12px; list-style: none; counter-reset: step; }
+  .frq-steps li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--ad-radius-sm); font-size: var(--ad-fs); font-weight: 600; color: var(--ad-muted); cursor: pointer; }
+  .frq-steps li:hover { background: var(--ad-hover); color: var(--ad-ink); }
+  .frq-steps li::before { counter-increment: step; content: counter(step); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; background: var(--ad-neutral-bg); color: var(--ad-neutral); font-size: var(--ad-fs-xs); }
+  .frq-steps li.current { background: var(--ad-brand-soft); color: var(--ad-ink); }
+  .frq-steps li.current::before, .frq-steps li.done::before { background: var(--ad-brand); color: var(--ad-on-brand); }
+  .frq-side-note { margin: 0; padding: 0 16px 14px; }
+  .frq-step { padding: 18px; }
+  .frq-step[hidden] { display: none; }
+  .frq-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--ad-gap); }
+  .frq-field > span.ad-label { margin-bottom: 0; }
+  .frq-field textarea { min-height: 84px; }
   .frq-seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
   .frq-seg label, .frq-chip { position: relative; cursor: pointer; }
   .frq-seg input, .frq-chip input { position: absolute; opacity: 0; pointer-events: none; }
-  .frq-seg span, .frq-chip span { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 0.86rem; font-weight: 700; color: var(--muted); background: #fff; transition: all 0.15s ease; }
-  .frq-seg input:checked + span, .frq-chip input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .frq-seg input:focus-visible + span, .frq-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .frq-switch { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; cursor: pointer; }
-  .frq-switch input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: 0 0 auto; }
-  .frq-switch strong { display: block; font-size: 0.9rem; }
-  .frq-switch small { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
-  .frq-orgs { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .frq-seg span, .frq-chip span { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 1px solid var(--ad-line); border-radius: 999px; font-size: var(--ad-fs); font-weight: 600; color: var(--ad-muted); background: var(--ad-surface); transition: all .15s ease; }
+  .frq-seg input:checked + span, .frq-chip input:checked + span { background: var(--ad-brand); border-color: var(--ad-brand); color: var(--ad-on-brand); }
+  .frq-seg input:focus-visible + span, .frq-chip input:focus-visible + span { outline: 2px solid var(--ad-focus); outline-offset: 2px; }
+  .frq-switch { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); margin-bottom: 12px; cursor: pointer; color: var(--ad-ink); font-size: var(--ad-fs); }
+  .frq-switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--ad-brand); flex: 0 0 auto; }
+  .frq-orgs { margin-top: 10px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); padding: 12px; }
+  .frq-orgs[hidden] { display: none; }
   .frq-org-tools { display: flex; gap: 8px; margin-bottom: 8px; }
   .frq-org-tools input { flex: 1; min-width: 0; }
-  .frq-mini { width: auto; margin: 0; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font: inherit; font-size: 0.8rem; font-weight: 700; color: var(--ink); cursor: pointer; white-space: nowrap; }
   .frq-org-list { max-height: 240px; overflow-y: auto; display: grid; gap: 2px; }
-  .frq-org-list label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; }
-  
-  .frq-org-list input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
-  .frq-estimate { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); color: #065f46; font-size: 0.9rem; font-weight: 600; }
-  .frq-preview { border: 1px dashed #cbd5e1; border-radius: 16px; padding: 22px; background: #f8fafc; text-align: center; }
-  .frq-preview h3 { margin: 0 0 6px; font-size: 1.1rem; }
-  .frq-preview p { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; white-space: pre-line; }
-  .frq-preview .stars { font-size: 1.8rem; letter-spacing: 6px; color: #cbd5e1; }
-  .frq-review { display: grid; grid-template-columns: 160px 1fr; gap: 8px 14px; margin: 18px 0 0; font-size: 0.9rem; }
-  .frq-review dt { color: var(--muted); font-weight: 700; }
-  .frq-review dd { margin: 0; }
-  .frq-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 16px; padding: 14px 0; background: linear-gradient(to top, #f8fafc 70%, rgba(248, 250, 252, 0)); }
-  .frq-btn { width: auto; margin: 0; padding: 11px 20px; border-radius: 10px; font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: var(--ink); transition: background 0.15s ease, border-color 0.15s ease; }
-  
-  .frq-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  
-  .frq-btn[disabled] { opacity: 0.6; cursor: progress; }
-  .frq-error { display: none; margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: #fef2f2; color: #991b1b; font-size: 0.88rem; font-weight: 600; }
-  .frq-step[hidden] { display: none; }
+  .frq-org-list label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; font-size: var(--ad-fs); color: var(--ad-text); cursor: pointer; }
+  .frq-org-list label:hover { background: var(--ad-hover); }
+  .frq-org-list label[hidden] { display: none; }
+  .frq-org-list input { width: 17px; height: 17px; margin: 0; accent-color: var(--ad-brand); }
+  .frq-estimate { margin-top: 12px; padding: 12px 14px; border-radius: var(--ad-radius-sm); background: var(--ad-brand-soft); color: var(--ad-ink); font-size: var(--ad-fs); font-weight: 600; }
+  .frq-preview { border: 1px dashed var(--ad-line); border-radius: var(--ad-radius); padding: 22px; background: var(--ad-surface-2); text-align: center; }
+  .frq-preview h3 { margin: 0 0 6px; font-size: var(--ad-fs-lg); color: var(--ad-ink); }
+  .frq-preview p { margin: 0 0 12px; color: var(--ad-muted); font-size: var(--ad-fs); white-space: pre-line; }
+  .frq-preview strong { color: var(--ad-ink); }
+  .frq-preview .stars { font-size: 1.8rem; letter-spacing: 6px; color: var(--ad-warn); }
+  .frq-review { display: grid; grid-template-columns: 160px 1fr; gap: 8px 14px; margin: 18px 0 0; font-size: var(--ad-fs); color: var(--ad-text); }
+  .frq-review dt { color: var(--ad-muted); font-weight: 650; }
+  .frq-review dd { margin: 0; color: var(--ad-ink); }
+  .frq-error { margin: 0 18px 14px; }
+  .frq--embedded .frq-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "side" "main"; }
+  .frq--embedded .frq-side { position: static; }
+  .frq--embedded .frq-steps { grid-template-columns: repeat(4, 1fr); }
+  .frq--embedded .frq-side-note { display: none; }
+  @media (max-width: 1100px) {
+    .frq-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "side" "main"; }
+    .frq-side { position: static; }
+    .frq-steps { grid-template-columns: repeat(4, 1fr); }
+    .frq-side-note { display: none; }
+  }
   @media (max-width: 680px) {
-    .frq-steps { grid-template-columns: repeat(2, 1fr); }
+    .frq-steps, .frq--embedded .frq-steps { grid-template-columns: repeat(2, 1fr); }
     .frq-row { grid-template-columns: 1fr; }
     .frq-review { grid-template-columns: 1fr; }
   }
@@ -69,62 +69,75 @@
 
 <% const embedded = typeof isEmbedded !== 'undefined' && isEmbedded; %>
 <% if (embedded) { %><%- include('../partials/adminDrawer') %><% } %>
-<div class="frq">
-  <% if (!embedded) { %><a class="frq-back" href="/admin/announcements">&larr; Announcements</a><% } %>
-  <% if (!embedded) { %><h1><%= r ? 'Edit feedback request' : 'Request feedback' %></h1><% } %>
+<div class="frq ad-page <%= embedded ? 'frq--embedded' : '' %>">
+  <% if (!embedded) { %>
+    <nav class="ad-crumbs" aria-label="Breadcrumb">
+      <a href="/admin">Admin</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><a href="/admin/announcements">Announcements</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span aria-current="page"><%= r ? 'Edit feedback request' : 'Request feedback' %></span>
+    </nav>
+    <header class="ad-head">
+      <div>
+        <h1 class="ad-title"><%= r ? 'Edit feedback request' : 'Request feedback' %></h1>
+        <p class="ad-sub">Ask people at your schools to rate their experience. Choose what to ask, who answers and when.</p>
+      </div>
+    </header>
+  <% } %>
   <%- include('../partials/flash') %>
   <% if (r && r.hasResponses) { %>
-    <p class="frq-sub" style="color:#92400e;">Already answered. Changes apply to new answers.</p>
+    <div class="ad-alert ad-alert--warn">Already answered. Changes apply to new answers.</div>
   <% } %>
 
-  <ol class="frq-steps" id="frqSteps">
-    <li data-go="1" class="current">Details</li>
-    <li data-go="2">Audience</li>
-    <li data-go="3">Schedule</li>
-    <li data-go="4">Review</li>
-  </ol>
+  <div class="frq-layout">
+    <aside class="frq-side ad-card">
+      <ol class="frq-steps" id="frqSteps">
+        <li data-go="1" class="current">Details</li>
+        <li data-go="2">Audience</li>
+        <li data-go="3">Schedule</li>
+        <li data-go="4">Review</li>
+      </ol>
+      <p class="ad-hint frq-side-note">You can save a draft at any step and come back to it later.</p>
+    </aside>
 
-  <form id="frqForm" novalidate>
+  <form id="frqForm" class="frq-main ad-card" novalidate>
     <!-- 1. Details -->
-    <section class="frq-card frq-step" data-step="1">
+    <section class="frq-step" data-step="1">
       <div class="frq-row">
-      <label class="frq-field"><span>Title</span><input type="text" name="title" maxlength="160" value="<%= r ? r.title : 'How are we doing?' %>" placeholder="Title" required></label>
-      <label class="frq-field"><span>Question</span><input type="text" name="question" maxlength="200" value="<%= r ? r.question : 'How would you rate your experience?' %>" placeholder="Rating question"></label>
+      <label class="frq-field ad-field"><span class="ad-label">Title</span><input class="ad-input" type="text" name="title" maxlength="160" value="<%= r ? r.title : 'How are we doing?' %>" placeholder="Title" required></label>
+      <label class="frq-field ad-field"><span class="ad-label">Question</span><input class="ad-input" type="text" name="question" maxlength="200" value="<%= r ? r.question : 'How would you rate your experience?' %>" placeholder="Rating question"></label>
       </div>
-      <label class="frq-field"><span>Message</span><textarea name="description" maxlength="1200" placeholder="Optional message"><%= r ? (r.description || '') : 'We value your feedback. Please rate your experience and share any comments that could help us improve.' %></textarea></label>
+      <label class="frq-field ad-field"><span class="ad-label">Message</span><textarea class="ad-textarea" name="description" maxlength="1200" placeholder="Optional message"><%= r ? (r.description || '') : 'We value your feedback. Please rate your experience and share any comments that could help us improve.' %></textarea></label>
       <div class="frq-row">
-      <div class="frq-field">
-        <span>Comment</span>
+      <div class="frq-field ad-field">
+        <span class="ad-label">Comment</span>
         <div class="frq-seg">
           <% [['optional', 'Optional'], ['required', 'Required'], ['off', 'None']].forEach(([v, label]) => { %>
             <label><input type="radio" name="commentMode" value="<%= v %>" <%= (r ? r.comment_mode : 'optional') === v ? 'checked' : '' %>><span><%= label %></span></label>
           <% }) %>
         </div>
       </div>
-      <label class="frq-field" id="frqPromptField"><span>Comment label</span><input type="text" name="commentPrompt" maxlength="160" value="<%= r && r.comment_prompt ? r.comment_prompt : '' %>" placeholder="Tell us more"></label>
+      <label class="frq-field ad-field" id="frqPromptField"><span class="ad-label">Comment label</span><input class="ad-input" type="text" name="commentPrompt" maxlength="160" value="<%= r && r.comment_prompt ? r.comment_prompt : '' %>" placeholder="Tell us more"></label>
       </div>
       <div class="frq-row"><label class="frq-switch"><input type="checkbox" name="anonymous" <%= r && r.anonymous ? 'checked' : '' %> <%= r && r.hasResponses ? 'disabled' : '' %>><span><strong>Anonymous</strong></span></label>
       <label class="frq-switch"><input type="checkbox" name="allowEdit" <%= r && r.allow_edit ? 'checked' : '' %>><span><strong>Editable answers</strong></span></label></div>
     </section>
 
     <!-- 2. Audience -->
-    <section class="frq-card frq-step" data-step="2" hidden>
-      <div class="frq-field">
-        <span>People</span>
+    <section class="frq-step" data-step="2" hidden>
+      <div class="frq-field ad-field">
+        <span class="ad-label">People</span>
         <div class="frq-seg">
           <% roleOptions.forEach(([v, label]) => { %>
             <label class="frq-chip"><input type="checkbox" name="roles" value="<%= v %>" <%= r ? (has(r.roles, v) ? 'checked' : '') : (['teacher', 'manager', 'supervisor'].includes(v) ? 'checked' : '') %>><span><%= label %></span></label>
           <% }) %>
         </div>
       </div>
-      <div class="frq-field">
-        <span>Schools</span>
-        <label class="frq-switch"><input type="checkbox" name="allOrganizations" id="frqAllOrgs" <%= !r || r.all_organizations ? 'checked' : '' %>><span><strong>All schools (<%= orgs.length %>)</strong></span></label>
+      <div class="frq-field ad-field">
+        <span class="ad-label">Schools</span>
+        <label class="frq-switch" style="margin-bottom:0;"><input type="checkbox" name="allOrganizations" id="frqAllOrgs" <%= !r || r.all_organizations ? 'checked' : '' %>><span><strong>All schools (<%= orgs.length %>)</strong></span></label>
         <div class="frq-orgs" id="frqOrgPicker" hidden>
           <div class="frq-org-tools">
-            <input type="search" id="frqOrgSearch" placeholder="Search schools" autocomplete="off">
-            <button type="button" class="frq-mini" id="frqOrgAll">Select all</button>
-            <button type="button" class="frq-mini" id="frqOrgNone">Clear</button>
+            <input class="ad-input" type="search" id="frqOrgSearch" placeholder="Search schools" autocomplete="off">
+            <button type="button" class="ad-btn" id="frqOrgAll">Select all</button>
+            <button type="button" class="ad-btn" id="frqOrgNone">Clear</button>
           </div>
           <div class="frq-org-list" id="frqOrgList">
             <% orgs.forEach((o) => { %>
@@ -137,28 +150,28 @@
     </section>
 
     <!-- 3. Schedule -->
-    <section class="frq-card frq-step" data-step="3" hidden>
+    <section class="frq-step" data-step="3" hidden>
       <div class="frq-row">
-        <label class="frq-field"><span>Frequency</span>
-          <select name="frequency" id="frqFrequency">
+        <label class="frq-field ad-field"><span class="ad-label">Frequency</span>
+          <select class="ad-select" name="frequency" id="frqFrequency">
             <% [['once', 'Once'], ['monthly', 'Monthly'], ['quarterly', 'Every 3 months'], ['semiannual', 'Every 6 months'], ['yearly', 'Yearly'], ['custom', 'Custom']].forEach(([v, label]) => { %>
               <option value="<%= v %>" <%= freq === v ? 'selected' : '' %>><%= label %></option>
             <% }) %>
           </select>
         </label>
-        <label class="frq-field" id="frqCustomField" hidden><span>Days between</span><input type="number" name="customDays" min="1" max="730" value="<%= r && r.custom_days ? r.custom_days : 60 %>"></label>
+        <label class="frq-field ad-field" id="frqCustomField" hidden><span class="ad-label">Days between</span><input class="ad-input" type="number" name="customDays" min="1" max="730" value="<%= r && r.custom_days ? r.custom_days : 60 %>"></label>
       </div>
       <div class="frq-row">
-        <label class="frq-field"><span>Start date</span><input type="date" name="startsAt" value="<%= r ? r.startsAt : '' %>"></label>
-        <label class="frq-field"><span>End date</span><input type="date" name="endsAt" value="<%= r ? r.endsAt : '' %>"></label>
+        <label class="frq-field ad-field"><span class="ad-label">Start date</span><input class="ad-input" type="date" name="startsAt" value="<%= r ? r.startsAt : '' %>"></label>
+        <label class="frq-field ad-field"><span class="ad-label">End date</span><input class="ad-input" type="date" name="endsAt" value="<%= r ? r.endsAt : '' %>"></label>
       </div>
       <div class="frq-row"><label class="frq-switch"><input type="checkbox" name="requireResponse" <%= r && r.require_response ? 'checked' : '' %>><span><strong>Response required</strong></span></label>
       <label class="frq-switch"><input type="checkbox" name="notify" <%= !r || r.notify ? 'checked' : '' %>><span><strong>Notify</strong></span></label></div>
     </section>
 
     <!-- 4. Review -->
-    <section class="frq-card frq-step" data-step="4" hidden>
-      <div class="frq-preview" aria-hidden="true">
+    <section class="frq-step" data-step="4" hidden>
+      <div class="frq-preview" aria-hidden="true" data-ap-skip>
         <h3 id="pvTitle"></h3>
         <p id="pvDescription"></p>
         <strong id="pvQuestion" style="display:block;margin-bottom:6px;"></strong>
@@ -174,16 +187,17 @@
       </dl>
     </section>
 
-    <div class="frq-error" id="frqError" role="alert"></div>
+    <div class="ad-alert ad-alert--error frq-error" id="frqError" role="alert" style="display:none;"></div>
 
-    <div class="frq-bar">
-      <button type="button" class="frq-btn" id="frqBack">Back</button>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button type="button" class="frq-btn" id="frqDraft">Save draft</button>
-        <button type="button" class="frq-btn primary" id="frqNext">Next</button>
+    <div class="ad-card__foot frq-foot <%= embedded ? 'frq-bar' : '' %>">
+      <button type="button" class="ad-btn" id="frqBack">Back</button>
+      <div class="ad-row">
+        <button type="button" class="ad-btn" id="frqDraft">Save draft</button>
+        <button type="button" class="ad-btn ad-btn--primary" id="frqNext">Next</button>
       </div>
     </div>
   </form>
+  </div>
 </div>
 
 <script nonce="<%= locals.cspNonce || '' %>">
@@ -341,7 +355,7 @@
     async function save(action) {
       if (saving) return;
       saving = true;
-      var buttons = document.querySelectorAll('.frq-bar button');
+      var buttons = document.querySelectorAll('.frq-foot button');
       buttons.forEach(function (b) { b.disabled = true; });
       showError('');
       try {
