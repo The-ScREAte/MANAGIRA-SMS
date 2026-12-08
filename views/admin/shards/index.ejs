@@ -5,31 +5,34 @@
   const _sum = (key) => shards.reduce((total, s) => total + (Number(s[key]) || 0), 0);
   const _active = shards.reduce((total, s) => total + (Number(s.stats && s.stats.activeSessions) || 0), 0);
   const _where = (s) => [s.region === 'testing' ? 'Testing' : s.region.toUpperCase(), s.countries.join(', '), _place(s.hosting_location)].filter(Boolean).join(' · ');
+  const _tone = { green: 'ok', blue: 'info', amber: 'warn', red: 'danger', muted: 'muted' };
   const _time = (d) => new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 %>
-<link rel="stylesheet" href="<%= assetUrl('/css/adminHubs.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/adminShards.css') %>" />
 
-<div class="ah">
+<div class="ad-page">
   <%- include('../../partials/flash') %>
 
-  <header class="ah-head">
-    <h1 class="ah-head__title">Shards</h1>
-    <div class="ah-head__actions">
-      <a href="/admin/shards/features" class="ah-btn" data-no-spa><i class="fa-solid fa-toggle-on" aria-hidden="true"></i> Features</a>
-      <a href="/admin/shards/releases" class="ah-btn" data-no-spa><i class="fa-solid fa-rocket" aria-hidden="true"></i> Releases</a>
-      <a href="/admin/shards/new" class="ah-btn ah-btn--primary" data-no-spa><i class="fa-solid fa-plus" aria-hidden="true"></i> Create shard</a>
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">Shards</h1>
+      <p class="ad-sub">Where each school's data lives, and how full each shard is.</p>
+    </div>
+    <div class="ad-actions">
+      <a href="/admin/shards/features" class="ad-btn" data-no-spa><i class="fa-solid fa-toggle-on" aria-hidden="true"></i> Features</a>
+      <a href="/admin/shards/releases" class="ad-btn" data-no-spa><i class="fa-solid fa-rocket" aria-hidden="true"></i> Releases</a>
+      <a href="/admin/shards/new" class="ad-btn ad-btn--primary" data-no-spa><i class="fa-solid fa-plus" aria-hidden="true"></i> Create shard</a>
     </div>
   </header>
 
-  <% if (!shards.length) { %><p class="sh-note">Run the shard migration first.</p><% } %>
-  <% if (shards.length && !secretReady) { %><p class="sh-note">Set SHARD_SECRET before adding a shard.</p><% } %>
+  <% if (!shards.length) { %><p class="ad-alert ad-alert--warn">Run the shard migration first.</p><% } %>
+  <% if (shards.length && !secretReady) { %><p class="ad-alert ad-alert--warn">Set SHARD_SECRET before adding a shard.</p><% } %>
 
-  <div class="ah-kpis">
-    <div class="ah-kpi ah-kpi--teal"><span class="ah-kpi__icon"><i class="fa-solid fa-server" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Production</div><div class="ah-kpi__value"><%= _production.length %></div></div></div>
-    <div class="ah-kpi ah-kpi--blue"><span class="ah-kpi__icon"><i class="fa-solid fa-flask" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Testing</div><div class="ah-kpi__value"><%= _testing.length %></div></div></div>
-    <div class="ah-kpi ah-kpi--green"><span class="ah-kpi__icon"><i class="fa-solid fa-school" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Schools</div><div class="ah-kpi__value"><%= _sum('schools').toLocaleString('en-US') %></div></div></div>
-    <div class="ah-kpi ah-kpi--amber"><span class="ah-kpi__icon"><i class="fa-solid fa-user-check" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Signed in</div><div class="ah-kpi__value"><%= _active.toLocaleString('en-US') %></div></div></div>
+  <div class="ad-kpis">
+    <div class="ad-kpi"><div><div class="ad-kpi__label">Production</div><div class="ad-kpi__value"><%= _production.length %></div></div></div>
+    <div class="ad-kpi"><div><div class="ad-kpi__label">Testing</div><div class="ad-kpi__value"><%= _testing.length %></div></div></div>
+    <div class="ad-kpi"><div><div class="ad-kpi__label">Schools</div><div class="ad-kpi__value"><%= _sum('schools').toLocaleString('en-US') %></div></div></div>
+    <div class="ad-kpi"><div><div class="ad-kpi__label">Signed in</div><div class="ad-kpi__value"><%= _active.toLocaleString('en-US') %></div></div></div>
   </div>
 
   <div class="sh-grid">
@@ -41,7 +44,7 @@
             <h2 class="sh-card__name"><%= shard.name %></h2>
             <p class="sh-card__where"><%= _where(shard) %></p>
           </div>
-          <span class="sh-pill sh-pill--<%= shard.health.tone %>"><%= shard.health.label %></span>
+          <span class="ad-badge ad-badge--dot ad-badge--<%= _tone[shard.health.tone] || 'muted' %>"><%= shard.health.label %></span>
         </div>
         <div class="sh-card__numbers">
           <div class="sh-number"><strong><%= shard.schools.toLocaleString('en-US') %></strong><span>Schools</span></div>
@@ -50,7 +53,7 @@
         </div>
         <div class="sh-bar" aria-hidden="true"><span class="<%= pct >= 85 ? 'is-full' : '' %>" style="width:<%= pct %>%"></span></div>
         <div class="sh-card__foot">
-          <span><%= shard.schools %> of <%= shard.capacity_schools %></span>
+          <span><%= shard.schools %> of <%= shard.capacity_schools %> schools</span>
           <% if (shard.accepts_new) { %><span>Taking new schools</span><% } %>
         </div>
       </a>
@@ -58,10 +61,10 @@
   </div>
 
   <% if (activity.length) { %>
-    <details class="ah-card sh-section sh-details">
+    <details class="ad-card sh-details">
       <summary>Activity</summary>
-      <div class="ah-scroll">
-        <table class="ah-table">
+      <div class="ad-table-wrap">
+        <table class="ad-table">
           <tbody>
             <% activity.forEach((entry) => { %>
               <tr><td><%= _time(entry.created_at) %></td><td><%= entry.actor %></td><td><%= entry.action.replace(/_/g, ' ') %></td><td><%= entry.target || '' %></td></tr>

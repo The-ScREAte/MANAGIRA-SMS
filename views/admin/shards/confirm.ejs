@@ -1,16 +1,15 @@
-<link rel="stylesheet" href="<%= assetUrl('/css/adminHubs.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/adminShards.css') %>" />
 
-<div class="ah sh-confirm">
+<div class="ad-page sh-confirm">
   <%- include('../../partials/flash') %>
-  <section class="ah-card ah-pad">
-    <h1 class="ah-card__title">Confirm your password</h1>
-    <form class="sh-form" method="post" action="/admin/shards/confirm" data-no-spa style="margin-top:14px">
+  <section class="ad-card">
+    <div class="ad-card__head"><h1 class="ad-card__title">Confirm your password</h1></div>
+    <form class="sh-form ad-card__body" method="post" action="/admin/shards/confirm" data-no-spa>
       <input type="hidden" name="next" value="<%= next %>" />
-      <label class="sh-field">Password
-        <input type="password" name="password" autocomplete="current-password" required autofocus />
+      <label class="ad-field"><span class="ad-label">Password</span>
+        <input class="ad-input" type="password" name="password" autocomplete="current-password" required autofocus />
       </label>
-      <button type="submit" class="ah-btn ah-btn--primary">Continue</button>
+      <button type="submit" class="ad-btn ad-btn--primary ad-btn--block">Continue</button>
     </form>
   </section>
 </div>

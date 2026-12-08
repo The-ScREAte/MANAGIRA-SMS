@@ -39,7 +39,7 @@ untouched. A school's bill is worked out only in `utils/orgPricing.js`, a hub's 
 | Email suppressions | `/admin/email-suppressions` | Admin | no | Kept |
 | Help tickets, history, Feedback | `/admin/helpMessages`, `/helpHistory`, `/feedback` | Admin / Mini Admin | no | Kept |
 | Profile | `/admin/profile` | Admin / Internal | no | Kept |
-| Shards, Migration queue, Backups | `/admin/shards`, `/admin/migrations`, `/admin/backups` | super admin | no | Not touched; only their menu group changed |
+| Shards, Migration queue, Backups | `/admin/shards`, `/admin/migrations`, `/admin/backups` | super admin | no | On the shell (`.ad-*`); Shards use `public/css/adminShards.css`, the Migration queue and Backups `public/css/adminPlatform.css` (Admin only: the school-side migration pages keep `migration.css`). Forms, ids, data attributes and confirm steps are unchanged |
 | Open a school / hub | `/admin/org/:id`, `/admin/hub/:id`, `/admin/confirm-password`, `/admin/exit-org`, `/admin/exit-hub` | see route | no | Not touched |
 
 ## Dead code found and removed

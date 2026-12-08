@@ -3,48 +3,51 @@
   const _stats = shard.stats || {};
   const _bytes = (n) => { if (n == null) return '—'; const mb = n / 1048576; return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB'; };
   const _time = (d) => d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-  const _moveLabel = { running: ['Running', 'amber'], done: ['Done', 'green'], failed: ['Stopped', 'red'], needs_cleanup: ['Old copy left', 'amber'] };
+  const _moveLabel = { running: ['Running', 'warn'], done: ['Done', 'ok'], failed: ['Stopped', 'danger'], needs_cleanup: ['Old copy left', 'warn'] };
+  const _tone = { green: 'ok', blue: 'info', amber: 'warn', red: 'danger', muted: 'muted' };
 %>
-<link rel="stylesheet" href="<%= assetUrl('/css/adminHubs.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/adminShards.css') %>" />
 
-<div class="ah" id="shardPage" data-shard="<%= shard.shard_id %>">
+<div class="ad-page" id="shardPage" data-shard="<%= shard.shard_id %>">
   <%- include('../../partials/flash') %>
 
-  <nav class="ah-crumbs" aria-label="Breadcrumb">
-    <a href="/admin/shards" data-no-spa>Shards</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span><%= shard.name %></span>
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin/shards" data-no-spa>Shards</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span aria-current="page"><%= shard.name %></span>
   </nav>
 
-  <header class="ah-head">
-    <h1 class="ah-head__title"><%= shard.name %> <span class="sh-pill sh-pill--<%= shard.health.tone %>" style="vertical-align:middle"><%= shard.health.label %></span></h1>
-    <% if (openLink && shard.status === 'active') { %><div class="ah-head__actions"><a class="ah-btn" href="<%= openLink %>" data-no-spa>Open admin</a></div><% } %>
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title"><%= shard.name %> <span class="ad-badge ad-badge--dot ad-badge--<%= _tone[shard.health.tone] || 'muted' %>"><%= shard.health.label %></span></h1>
+      <p class="ad-sub">The hubs and schools on this shard, how much room it has left, and its settings.</p>
+    </div>
+    <% if (openLink && shard.status === 'active') { %><div class="ad-actions"><a class="ad-btn" href="<%= openLink %>" data-no-spa>Open admin</a></div><% } %>
   </header>
 
-  <% if (_stats.error && shard.status === 'active') { %><p class="sh-note"><%= _stats.error %></p><% } %>
-  <% if (shard.same_database) { %><p class="sh-note">Same database as the main shard. Moving a school here copies nothing.</p><% } %>
+  <% if (_stats.error && shard.status === 'active') { %><p class="ad-alert ad-alert--warn"><%= _stats.error %></p><% } %>
+  <% if (shard.same_database) { %><p class="ad-alert ad-alert--info">Same database as the main shard. Moving a school here copies nothing.</p><% } %>
 
-  <div class="ah-kpis sh-kpis">
-    <div class="ah-kpi ah-kpi--teal"><span class="ah-kpi__icon"><i class="fa-solid fa-school" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Schools</div><div class="ah-kpi__value"><%= schools.length.toLocaleString('en-US') %></div><div class="ah-kpi__note">of <%= shard.capacity_schools %></div></div></div>
-    <div class="ah-kpi ah-kpi--green"><span class="ah-kpi__icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Users</div><div class="ah-kpi__value"><%= shard.users.toLocaleString('en-US') %></div></div></div>
-    <div class="ah-kpi ah-kpi--amber"><span class="ah-kpi__icon"><i class="fa-solid fa-user-check" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Signed in</div><div class="ah-kpi__value"><%= _stats.activeSessions != null ? _stats.activeSessions.toLocaleString('en-US') : '—' %></div></div></div>
-    <div class="ah-kpi ah-kpi--blue"><span class="ah-kpi__icon"><i class="fa-solid fa-database" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Database</div><div class="ah-kpi__value"><%= _bytes(_stats.databaseBytes) %></div><div class="ah-kpi__note"><%= _stats.connections != null ? _stats.connections + ' / ' + _stats.maxConnections : '' %></div></div></div>
-    <div class="ah-kpi ah-kpi--teal"><span class="ah-kpi__icon"><i class="fa-solid fa-memory" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Memory</div><div class="ah-kpi__value"><%= _bytes(_stats.memoryBytes) %></div><div class="ah-kpi__note"><%= _stats.commit ? _stats.commit.slice(0, 7) : '' %></div></div></div>
+  <div class="ad-kpis sh-kpis">
+    <div class="ad-kpi"><div><div class="ad-kpi__label">Schools</div><div class="ad-kpi__value"><%= schools.length.toLocaleString('en-US') %></div><div class="sh-kpi__note">of <%= shard.capacity_schools %></div></div></div>
+    <div class="ad-kpi"><div><div class="ad-kpi__label">Users</div><div class="ad-kpi__value"><%= shard.users.toLocaleString('en-US') %></div></div></div>
+    <div class="ad-kpi"><div><div class="ad-kpi__label">Signed in</div><div class="ad-kpi__value"><%= _stats.activeSessions != null ? _stats.activeSessions.toLocaleString('en-US') : '—' %></div></div></div>
+    <div class="ad-kpi"><div><div class="ad-kpi__label">Database</div><div class="ad-kpi__value"><%= _bytes(_stats.databaseBytes) %></div><div class="sh-kpi__note"><%= _stats.connections != null ? _stats.connections + ' / ' + _stats.maxConnections : '' %></div></div></div>
+    <div class="ad-kpi"><div><div class="ad-kpi__label">Memory</div><div class="ad-kpi__value"><%= _bytes(_stats.memoryBytes) %></div><div class="sh-kpi__note"><%= _stats.commit ? _stats.commit.slice(0, 7) : '' %></div></div></div>
   </div>
 
   <% if (shard.provision_log && shard.provision_log.length && shard.status !== 'active') { %>
-    <section class="ah-card ah-pad sh-section" aria-label="Setup progress" id="shardSetup">
-      <h2 class="ah-card__title">Setup</h2>
-      <ul class="sh-log" style="margin-top:10px">
+    <section class="ad-card sh-section" aria-label="Setup progress" id="shardSetup">
+      <div class="ad-card__head"><h2 class="ad-card__title">Setup</h2></div>
+      <ul class="sh-log ad-card__body">
         <% shard.provision_log.forEach((entry) => { %><li><time><%= _time(entry.at) %></time><%= entry.text %></li><% }) %>
       </ul>
     </section>
   <% } %>
 
-  <section class="ah-card sh-section" aria-label="Hubs and schools on this shard">
-    <div class="ah-card__bar">
-      <h2 class="ah-card__title">Hubs and schools</h2>
+  <section class="ad-card sh-section" aria-label="Hubs and schools on this shard">
+    <div class="ad-card__head">
+      <h2 class="ad-card__title">Hubs and schools</h2>
       <% if (schools.length > 1) { %>
-        <label class="ah-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="shardSchoolSearch" placeholder="Search" aria-label="Search hubs and schools" /></label>
+        <label class="ad-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="shardSchoolSearch" placeholder="Search" aria-label="Search hubs and schools" /></label>
       <% } %>
     </div>
     <% const _splitTargets = targets.filter((t) => t.oneDatabase); %>
@@ -53,7 +56,7 @@
       <div class="sh-row sh-row--school${inHub ? ' sh-row--child' : ''}" data-shard-school="${escapeHtml(search)}">
         <div class="sh-row__name"><strong>${escapeHtml(school.name)}</strong><small>${escapeHtml([school.subdomain, school.country].filter(Boolean).join(' · '))}</small></div>
         ${_numbers(school.staff_count, school.student_count, school.parent_count)}
-        <div class="sh-row__act">${school.status === 'moving' ? '<span class="sh-pill sh-pill--amber">Moving</span>' : (canMove ? `<button type="button" class="ah-btn" data-move-school="${school.organization_id}" data-school-name="${escapeHtml(school.name)}" data-school-only="${inHub ? '1' : '0'}">Move</button>` : '')}</div>
+        <div class="sh-row__act">${school.status === 'moving' ? '<span class="ad-badge ad-badge--dot ad-badge--warn">Moving</span>' : (canMove ? `<button type="button" class="ad-btn ad-btn--sm" data-move-school="${school.organization_id}" data-school-name="${escapeHtml(school.name)}" data-school-only="${inHub ? '1' : '0'}">Move</button>` : '')}</div>
       </div>`; }; %>
     <% if (hubs.length || singles.length) { %>
       <div class="sh-tree" id="shardTree">
@@ -68,7 +71,7 @@
               <%- _numbers(hub.staff, hub.students, hub.parents) %>
               <div class="sh-row__act">
                 <% if (targets.length && hub.schools.length) { const first = hub.schools[0]; const total = hub.schools.length + hub.elsewhere.reduce((sum, row) => sum + row.schools, 0); %>
-                  <button type="button" class="ah-btn" data-move-school="<%= first.organization_id %>" data-school-name="<%= hub.name %> and its <%= total %> <%= total === 1 ? 'school' : 'schools' %>" data-school-only="0">Move hub</button>
+                  <button type="button" class="ad-btn ad-btn--sm" data-move-school="<%= first.organization_id %>" data-school-name="<%= hub.name %> and its <%= total %> <%= total === 1 ? 'school' : 'schools' %>" data-school-only="0">Move hub</button>
                 <% } %>
               </div>
             </div>
@@ -81,22 +84,22 @@
         <% singles.forEach((school) => { %><%- _schoolRow(school, false) %><% }) %>
       </div>
     <% } else { %>
-      <p class="ah-empty">No schools.</p>
+      <div class="ad-empty ad-empty--sm"><p>No schools.</p></div>
     <% } %>
   </section>
 
   <% if (moves.length) { %>
-    <section class="ah-card sh-section" aria-label="Recent moves">
-      <div class="ah-card__bar"><h2 class="ah-card__title">Moves</h2></div>
+    <section class="ad-card sh-section" aria-label="Recent moves">
+      <div class="ad-card__head"><h2 class="ad-card__title">Moves</h2></div>
       <ul class="sh-moves">
         <% moves.forEach((move) => { const label = _moveLabel[move.status] || [move.status, 'muted']; %>
           <li>
             <div class="sh-moves__what"><strong><%= move.school_name %><% if (move.rehearsal) { %> (test)<% } %></strong><small><%= move.from_name %> to <%= move.to_name %> · <%= _time(move.started_at) %></small></div>
             <div class="sh-moves__result">
-              <span class="sh-pill sh-pill--<%= label[1] %>"><%= label[0] %></span>
+              <span class="ad-badge ad-badge--dot ad-badge--<%= label[1] %>"><%= label[0] %></span>
               <% if (move.summary && move.status === 'done') { %><% if (move.summary.sameDatabase) { %><small>Nothing copied</small><% } else { %><small><%= Number(move.summary.rows || 0).toLocaleString('en-US') %> rows</small><% } %><% } %>
-              <% if (move.error) { %><small class="ah-sub--warn"><%= move.error %></small><% } %>
-              <% if (move.status === 'needs_cleanup') { %><form method="post" action="/admin/shards/moves/<%= move.move_id %>/retry-cleanup" data-no-spa><button type="submit" class="ah-btn">Try again</button></form><% } %>
+              <% if (move.error) { %><small class="sh-warn"><%= move.error %></small><% } %>
+              <% if (move.status === 'needs_cleanup') { %><form method="post" action="/admin/shards/moves/<%= move.move_id %>/retry-cleanup" data-no-spa><button type="submit" class="ad-btn ad-btn--sm">Try again</button></form><% } %>
             </div>
           </li>
         <% }) %>
@@ -104,48 +107,51 @@
     </section>
   <% } %>
 
-  <details class="ah-card sh-section sh-details">
+  <details class="ad-card sh-section sh-details">
     <summary>Settings</summary>
-    <div class="ah-pad">
+    <div class="ad-card__body">
       <form class="sh-form" method="post" action="/admin/shards/<%= shard.shard_id %>/settings" data-no-spa autocomplete="off">
         <% if (shard.environment === 'production') { %>
           <label class="sh-check"><input type="checkbox" name="acceptsNew" <%= shard.accepts_new ? 'checked' : '' %> /> Take new schools</label>
         <% } %>
         <div class="sh-form__row">
-          <label class="sh-field">Most schools<input name="capacitySchools" type="number" min="1" value="<%= shard.capacity_schools %>" required /></label>
-          <label class="sh-field">Most signed in<input name="capacityUsers" type="number" min="1" value="<%= shard.capacity_users %>" required /></label>
-          <label class="sh-field">Countries<input name="countries" value="<%= shard.countries.join(', ') %>" placeholder="All in region" /></label>
+          <label class="ad-field"><span class="ad-label">Most schools</span><input class="ad-input" name="capacitySchools" type="number" min="1" value="<%= shard.capacity_schools %>" required /></label>
+          <label class="ad-field"><span class="ad-label">Most signed in</span><input class="ad-input" name="capacityUsers" type="number" min="1" value="<%= shard.capacity_users %>" required /></label>
+          <label class="ad-field"><span class="ad-label">Countries</span><input class="ad-input" name="countries" value="<%= shard.countries.join(', ') %>" placeholder="All in region" /></label>
         </div>
         <div class="sh-form__row">
-          <label class="sh-field">Server address<input name="appUrl" type="url" value="<%= shard.app_url || '' %>" /></label>
-          <label class="sh-field">Render service ID<input name="renderServiceId" value="<%= shard.render_service_id || '' %>" placeholder="srv-..." /></label>
-          <label class="sh-field">Database address<input name="databaseUrl" type="password" placeholder="Unchanged" /></label>
+          <label class="ad-field"><span class="ad-label">Server address</span><input class="ad-input" name="appUrl" type="url" value="<%= shard.app_url || '' %>" /></label>
+          <label class="ad-field"><span class="ad-label">Render service ID</span><input class="ad-input" name="renderServiceId" value="<%= shard.render_service_id || '' %>" placeholder="srv-..." /></label>
+          <label class="ad-field"><span class="ad-label">Database address</span><input class="ad-input" name="databaseUrl" type="password" placeholder="Unchanged" /></label>
         </div>
-        <div class="ah-form__actions"><button type="submit" class="ah-btn ah-btn--primary">Save</button></div>
+        <div class="ad-form-actions"><button type="submit" class="ad-btn ad-btn--primary">Save</button></div>
       </form>
-      <% if (!shard.is_control) { %>
-        <form method="post" action="/admin/shards/<%= shard.shard_id %>/retired" data-no-spa style="margin-top:12px">
-          <input type="hidden" name="retired" value="<%= shard.status === 'retired' ? '0' : '1' %>" />
-          <button type="submit" class="ah-btn"><%= shard.status === 'retired' ? 'Reactivate' : 'Retire' %></button>
-        </form>
-      <% } %>
     </div>
+    <% if (!shard.is_control) { %>
+      <div class="ad-card__foot">
+        <span class="ad-hint"><%= shard.status === 'retired' ? 'This shard is retired.' : '' %></span>
+        <form method="post" action="/admin/shards/<%= shard.shard_id %>/retired" data-no-spa>
+          <input type="hidden" name="retired" value="<%= shard.status === 'retired' ? '0' : '1' %>" />
+          <button type="submit" class="ad-btn<%= shard.status === 'retired' ? '' : ' ad-btn--danger' %>"><%= shard.status === 'retired' ? 'Reactivate' : 'Retire' %></button>
+        </form>
+      </div>
+    <% } %>
   </details>
 
   <dialog class="sh-dialog" id="moveDialog">
     <div class="sh-dialog__body">
       <h2>Move <span id="moveSchoolName"></span></h2>
-      <label class="sh-field">To
-        <select id="moveTarget">
+      <label class="ad-field"><span class="ad-label">To</span>
+        <select class="ad-select" id="moveTarget">
           <% targets.forEach((target) => { %><option value="<%= target.shard_id %>" data-one-database="<%= target.oneDatabase ? '1' : '0' %>"><%= target.name %> · <%= target.schools %> of <%= target.capacity_schools %></option><% }) %>
         </select>
       </label>
       <ol class="sh-progress" id="moveProgress" hidden></ol>
       <div class="sh-result" id="moveResult" hidden></div>
       <div class="sh-dialog__foot">
-        <button type="button" class="ah-btn" id="moveClose">Close</button>
-        <button type="button" class="ah-btn" id="moveRehearse">Test move</button>
-        <button type="button" class="ah-btn ah-btn--primary" id="moveNow">Move now</button>
+        <button type="button" class="ad-btn" id="moveClose">Close</button>
+        <button type="button" class="ad-btn" id="moveRehearse">Test move</button>
+        <button type="button" class="ad-btn ad-btn--primary" id="moveNow">Move now</button>
       </div>
     </div>
   </dialog>

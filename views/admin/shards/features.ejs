@@ -1,24 +1,38 @@
-<link rel="stylesheet" href="<%= assetUrl('/css/adminHubs.css') %>" />
+<%
+  // A feature label is "Name: what it does"; the name leads and the rest reads as the description.
+  const _split = (label) => { const text = String(label || ''); const at = text.indexOf(': '); return at > 0 && at < 70 ? [text.slice(0, at), text.slice(at + 2)] : [text, '']; };
+%>
 <link rel="stylesheet" href="<%= assetUrl('/css/adminShards.css') %>" />
 
-<div class="ah" id="featurePage">
+<div class="ad-page" id="featurePage">
   <%- include('../../partials/flash') %>
 
-  <nav class="ah-crumbs" aria-label="Breadcrumb">
-    <a href="/admin/shards" data-no-spa>Shards</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span>Features</span>
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin/shards" data-no-spa>Shards</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span aria-current="page">Features</span>
   </nav>
 
-  <header class="ah-head"><h1 class="ah-head__title">Features</h1></header>
-  <% if (locals.sandboxName) { %><p class="sh-note">New features start on <%= sandboxName %>. Choose who else gets each one.</p><% } %>
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">Features</h1>
+      <p class="ad-sub"><%= locals.sandboxName ? 'New features start on ' + sandboxName + '. Choose who else gets each one.' : 'Choose who gets each feature.' %></p>
+    </div>
+  </header>
 
+  <div class="sh-features">
   <% features.forEach((feature) => { %>
-    <section class="ah-card ah-pad sh-section" data-feature="<%= feature.key %>">
-      <form class="sh-form" method="post" action="/admin/shards/features/<%= feature.key %>" data-no-spa>
-        <div class="sh-feature__top">
-          <h2 class="ah-card__title"><%= feature.label %></h2>
-          <label class="sh-field sh-feature__access">
+    <section class="ad-card sh-feature" data-feature="<%= feature.key %>">
+      <form method="post" action="/admin/shards/features/<%= feature.key %>" data-no-spa>
+        <div class="ad-card__head">
+          <div>
+            <h2 class="ad-card__title"><%= _split(feature.label)[0] %></h2>
+            <% if (_split(feature.label)[1]) { %><p class="ad-card__sub"><%= _split(feature.label)[1] %></p><% } %>
+          </div>
+        </div>
+        <div class="sh-feature__who">
+          <span class="ad-label">Who sees it</span>
+          <label class="sh-feature__access">
             <span class="sr-only">Who sees it</span>
-            <select name="access" data-feature-access>
+            <select class="ad-select" name="access" data-feature-access>
               <option value="selected"<%= feature.access === 'selected' ? ' selected' : '' %>>Sandbox and selected</option>
               <option value="everyone"<%= feature.access === 'everyone' ? ' selected' : '' %>>Everyone</option>
               <option value="off"<%= feature.access === 'off' ? ' selected' : '' %>>Off</option>
@@ -26,7 +40,7 @@
           </label>
         </div>
         <div class="sh-feature__choose" data-feature-choose<%= feature.access === 'selected' ? '' : ' hidden' %>>
-          <label class="ah-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search" aria-label="Search schools and hubs" data-feature-search /></label>
+          <label class="ad-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search" aria-label="Search schools and hubs" data-feature-search /></label>
           <div class="sh-picklist">
             <% (locals.shards || []).forEach((row) => { %>
               <label class="sh-pick" data-name="<%= String(row.name || '').toLowerCase() %>">
@@ -53,10 +67,11 @@
             <% }) %>
           </div>
         </div>
-        <div class="ah-form__actions"><button type="submit" class="ah-btn ah-btn--primary">Save</button></div>
+        <div class="ad-card__foot"><span></span><button type="submit" class="ad-btn ad-btn--primary">Save</button></div>
       </form>
     </section>
   <% }) %>
+  </div>
 </div>
 
 <script nonce="<%= locals.cspNonce || '' %>">
