@@ -195,6 +195,8 @@ module.exports = (db) => {
   router.get("/class/:classId/riding", isAuthenticated, blockGuardians, (req, res) => transportationController.classRidingGet(req, res, db));
   router.post("/class/:classId/riding", isAuthenticated, blockGuardians, (req, res) => transportationController.classRidingPost(req, res, db));
   router.get("/reports/mine", guardianOnly, (req, res) => transportationController.reportsMineGet(req, res, db));
+  // The class workspace's Transportation tab: who rides the bus, who is in a carpool (feature class_transport_tabs).
+  router.get("/class/:classId/people.json", isAuthenticated, blockGuardians, (req, res) => require("../controllers/classTransportController").people(req, res, db));
   router.get("/reports/class/:classId", isAuthenticated, blockGuardians, requirePermission([PERMISSIONS.TRANSPORT_CLASS_REPORTS, PERMISSIONS.TRANSPORT_REPORTS]), (req, res) => transportationController.reportsForClassGet(req, res, db));
   router.get("/requests/mine", guardianOnly, (req, res) => transportationController.requestsMineGet(req, res, db));
   router.post("/requests/:requestId/cancel", guardianOnly, (req, res) => transportationController.requestCancelPost(req, res, db));
