@@ -1064,10 +1064,7 @@
         <a href="/admin/feedback" class="btn-primary">Feedback<%= feedbackSummary && feedbackSummary.newCount ? ` (${feedbackSummary.newCount})` : '' %></a>
         <% } %>
         <% if (!_isInternal) { %>
-          <a href="/admin/hubs" class="btn-secondary">Manage orgs</a>
-          <a href="/admin/shards" class="btn-secondary" data-no-spa>Shards</a>
-          <a href="/admin/migrations" class="btn-secondary" data-no-spa>Migration queue</a>
-          <a href="/admin/backups" class="btn-secondary" data-no-spa>Backups</a>
+          <%# Organizations, Shards, the Migration queue and Backups are in the menu; only what waits for an answer is here. %>
           <a href="/admin/api-requests" class="btn-secondary">API requests<span data-api-requests-count></span></a>
           <script nonce="<%= locals.cspNonce || '' %>">
             // Pending school requests for more API calls (count only).

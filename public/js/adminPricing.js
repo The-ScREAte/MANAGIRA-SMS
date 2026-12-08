@@ -1,4 +1,4 @@
-// Admin › Pricing and Organizations (views/admin/pricing.ejs, organizations.ejs): tabs that keep
+// Admin › Billing rules and Organizations (views/admin/billingRules.ejs, organizations.ejs): tabs that keep
 // their place in the address (?tab=), so a save that refreshes the page in place
 // (public/js/adminHubs.js) stays on its tab; the country picker's search in the price-list
 // panel; and the live preview in a school's pricing panel. Delegated, so it works for panels
@@ -34,6 +34,41 @@
       form.removeAttribute('data-ah-danger');
     }
   });
+
+
+  // ---------- Products: a product's name opens its price in each country list. Open rows are
+  // remembered for the tab, so the page that refreshes after a save keeps them open.
+  const OPEN_KEY = 'ap-products-open';
+  const readOpen = () => { try { return JSON.parse(sessionStorage.getItem(OPEN_KEY) || '[]'); } catch (_e) { return []; } };
+  const writeOpen = (keys) => { try { sessionStorage.setItem(OPEN_KEY, JSON.stringify(keys)); } catch (_e) { /* private window: stays closed after a refresh */ } };
+  function setOpen(row, open) {
+    const button = row.querySelector('[data-ap-toggle]');
+    const sub = document.getElementById(button && button.getAttribute('aria-controls'));
+    if (!button || !sub) return;
+    button.setAttribute('aria-expanded', String(open));
+    row.classList.toggle('is-open', open);
+    sub.classList.toggle('is-open', open);
+    const inner = sub.querySelector('.ap-sub__in');
+    if (inner) { if (open) inner.removeAttribute('inert'); else inner.setAttribute('inert', ''); }
+  }
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-ap-toggle]');
+    if (!button) return;
+    const row = button.closest('[data-ap-product]');
+    if (!row) return;
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    setOpen(row, open);
+    const key = row.getAttribute('data-ap-product');
+    writeOpen(readOpen().filter((k) => k !== key).concat(open ? [key] : []));
+  });
+  function restoreOpen() {
+    const keys = readOpen();
+    document.querySelectorAll('[data-ap-product]:not([data-ap-restored])').forEach((row) => {
+      row.setAttribute('data-ap-restored', '');
+      if (keys.includes(row.getAttribute('data-ap-product'))) setOpen(row, true);
+    });
+  }
+  restoreOpen();
 
   // ---------- tabs
   document.addEventListener('click', (e) => {
@@ -135,6 +170,7 @@
   }
   // The side panel fills in after this script runs: preview once its form appears.
   new MutationObserver(() => {
+    restoreOpen();
     document.querySelectorAll('[data-ap-school-pricing]:not([data-ap-ready])').forEach((form) => {
       form.setAttribute('data-ap-ready', '');
       preview(form);

@@ -1,16 +1,16 @@
-// Everything a school can use, in one list. Admin › Pricing's plan form, the plan pages schools
+// Everything a school can use, in one list. Admin › Billing rules' plan form, the plan pages schools
 // see, the plan checks (setAllowedFeatures, userHasPermission, checkFeatureAccess) and the bill
 // (utils/orgPricing.js) all read it.
 //
 // - CORE: in every plan and never turned off, so a plan with nothing ticked still runs a school.
 //   Those with a `name` are rows in `features` that pages check; `headline` ones are listed on
 //   the plan cards schools see.
-// - PLAN: ticked per plan in Admin › Pricing, in the order of the plan ladder. `names` are the
+// - PLAN: ticked per plan in Admin › Billing rules, in the order of the plan ladder. `names` are the
 //   rows in `features` (what the pages check), `aliases` older spellings. `tier` is the standard
 //   plan that first includes it (Starter, then Pro, then Premium): the form groups by it, the
 //   database decides. `addon` means the plan includes that add-on, so a school on the plan
 //   switches it on in Management Tools › Products & integrations at no charge; without it, the add-on is bought at
-//   the price in Admin › Pricing › Add-ons.
+//   the price in Admin › Billing rules › Products.
 // - NOT_IN_PLANS: old rows kept on plans but never offered or shown.
 //
 
@@ -50,7 +50,7 @@ const PLAN = [
 ];
 
 // Never offered or shown: Lesson Notes never had a page; Mira and transportation are add-ons a
-// school buys (Admin › Pricing › Add-ons), not part of a plan.
+// school buys (Admin › Billing rules › Products), not part of a plan.
 const NOT_IN_PLANS = [{ names: ["Lesson Notes"] }, { names: ["Mira Basic", "Mira Full", "Transportation"] }];
 
 const norm = (value) => String(value || "").trim().toLowerCase();
@@ -85,7 +85,7 @@ const OPTION_NEEDS = {
   reports_settings: ["Custom Report Card Templates"],
 };
 
-// For Admin › Pricing's plan form: each plan feature whose rows exist (with their ids), grouped
+// For Admin › Billing rules' plan form: each plan feature whose rows exist (with their ids), grouped
 // by the plan that first has it, plus the ids of the always-included and never-offered rows
 // (kept on save). A row the catalog doesn't know is still offered, under its own name.
 function planForm(featureRows) {
@@ -145,7 +145,7 @@ function includedAddons(featureList) {
   return new Set(PLAN.filter((item) => item.addon && hasItem(have, item)).map((item) => item.addon));
 }
 
-// For Admin › Pricing's Products list: the plan that first includes each add-on, as { key: "Starter" },
+// For Admin › Billing rules' Products list: the plan that first includes each add-on, as { key: "Starter" },
 // so the admin reads "Free in Starter and up". Add-ons no plan includes are left out.
 function addonTiers() {
   return Object.fromEntries(PLAN.filter((item) => item.addon).map((item) => [item.addon, item.tier]));

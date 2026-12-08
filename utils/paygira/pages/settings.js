@@ -38,7 +38,7 @@ async function load(ctx) {
         ORDER BY is_primary DESC, created_at`, [organizationId]
     ).catch(() => ({ rows: [] }))).rows
     : [];
-  // Managira's whole platform in Stripe's test mode (Admin › Pricing › Payment settings): say so.
+  // Managira's whole platform in Stripe's test mode (Admin › Billing rules › Payment settings): say so.
   const testMode = (await require("../../stripeConfig").getStripeSettings(db).then((x) => x.mode).catch(() => "live")) !== "live";
   const opt = options.fromPsp(organizationId, psp);
 

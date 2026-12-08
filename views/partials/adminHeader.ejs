@@ -78,19 +78,29 @@
             _ahGroups.push({ label: 'Overview', items: [
               { href: '/admin', icon: 'fa-gauge', text: 'Dashboard' },
               ...(_ahIsFullAdmin ? [{ href: '/admin/superDashboard', icon: 'fa-user-shield', text: 'Super Admin' }] : []),
-              // Only a platform super admin, and the page itself checks again and asks for their password.
-              ...(['Admin', 'super_admin'].includes(session.accountType) && !session.superAdminOrgSwitch ? [{ href: '/admin/shards', icon: 'fa-server', text: 'Shards' }] : []),
             ] });
+            // Platform tools: Shards only for a platform super admin (the page checks again and asks for their password).
+            const _ahShards = ['Admin', 'super_admin'].includes(session.accountType) && !session.superAdminOrgSwitch;
             if (_ahIsFullAdmin) {
+              // Everything about what schools pay is in this group; the standard prices are one page, Billing rules.
               _ahGroups.push({ label: 'Schools & billing', items: [
                 { href: '/admin/hubs', icon: 'fa-building', text: 'Organizations' },
-                { href: '/admin/migrations', icon: 'fa-right-left', text: 'Migration queue' },
-                { href: '/admin/backups', icon: 'fa-box-archive', text: 'Backups' },
-                { href: '/admin/servicePricing', icon: 'fa-money-bill-wave', text: 'Pricing' },
+                { href: '/admin/billing-rules', icon: 'fa-money-bill-wave', text: 'Billing rules' },
+                { href: '/admin/api-requests', icon: 'fa-plug', text: 'API requests' },
                 { href: '/admin/scheduled-holds', icon: 'fa-calendar-xmark', text: 'Subscription Cancellation' },
-                { href: '/admin/create-promo', icon: 'fa-tags', text: 'Discounts' },
-                { href: '/admin/data-export', icon: 'fa-file-export', text: 'Data Export' },
               ] });
+            }
+            if (_ahIsFullAdmin || _ahShards) {
+              _ahGroups.push({ label: 'Platform', items: [
+                ...(_ahShards ? [{ href: '/admin/shards', icon: 'fa-server', text: 'Shards' }] : []),
+                ...(_ahIsFullAdmin ? [
+                  { href: '/admin/migrations', icon: 'fa-right-left', text: 'Migration queue' },
+                  { href: '/admin/backups', icon: 'fa-box-archive', text: 'Backups' },
+                  { href: '/admin/data-export', icon: 'fa-file-export', text: 'Data Export' },
+                ] : []),
+              ] });
+            }
+            if (_ahIsFullAdmin) {
               _ahGroups.push({ label: 'Communication', items: [
                 { href: '/admin/announcements', icon: 'fa-bullhorn', text: 'Announcements & Ads' },
                 { href: '/admin/app-demo', icon: 'fa-display', text: 'App Demo Editor' },

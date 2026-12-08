@@ -54,7 +54,7 @@ async function standardAddonPrices(db) {
 }
 
 // input: { key: { price: "5.00" | "", unit } }. Empty or 0 makes it free.
-async function saveStandardAddonPrices(db, input = {}) {
+function parseStandardAddonPrices(input = {}) {
   const prices = {};
   const errors = [];
   INTEGRATIONS.forEach(({ key, label }) => {
@@ -63,9 +63,168 @@ async function saveStandardAddonPrices(db, input = {}) {
     if (Number.isNaN(price)) errors.push(`${label}: enter a price, or leave it empty to keep it free.`);
     else if (price > 0) prices[key] = { price, unit: unitOf(key, entry.unit) };
   });
+  return { errors, prices };
+}
+
+async function saveStandardAddonPrices(db, input = {}) {
+  const { errors, prices } = parseStandardAddonPrices(input);
   if (errors.length) return { errors };
   await saveAddonPrices(db, "schools", prices);
   return { errors: [], prices };
+}
+
+// ---------------------------------------------------------------- prices by country
+
+// A product can cost something different in a country's price list (Billing rules › Products ›
+// open a product › By country). Saved in one app setting, next to `addon_prices`:
+//   addon_prices_by_region = { "<price list id>": { "<product key>": { price } } }
+// A price list with no entry for a product uses the standard price; an entry of 0 is free there.
+// The unit (per school or per seat) is always the standard price's. Prices are US dollars a month,
+// the same unit as the price lists' plan prices. Hubs are never priced by country.
+// "api_allowance" is not a product a school switches on: its standard price (and a country's) is
+// only what a grant starts from in Admin › API requests, never added to a bill by itself.
+const REGION_PRICES_KEY = "addon_prices_by_region";
+const API_PRICE_KEY = "api_allowance_price";
+const API_ALLOWANCE = "api_allowance";
+const productKeys = () => [...INTEGRATIONS.map((i) => i.key), API_ALLOWANCE];
+
+function cleanRegionPrices(raw) {
+  let value = raw;
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch (_error) { return {}; }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const keys = new Set(productKeys());
+  const out = {};
+  Object.keys(value).forEach((regionId) => {
+    if (!/^\d+$/.test(regionId) || !value[regionId] || typeof value[regionId] !== "object") return;
+    const entries = {};
+    Object.keys(value[regionId]).forEach((key) => {
+      if (!keys.has(key)) return;
+      const entry = value[regionId][key];
+      const n = Number(entry && typeof entry === "object" ? entry.price : entry);
+      if (Number.isFinite(n) && n >= 0 && n <= 100000) entries[key] = { price: round2(n) };
+    });
+    if (Object.keys(entries).length) out[regionId] = entries;
+  });
+  return out;
+}
+
+async function loadRegionAddonPrices(db) {
+  try {
+    const row = (await db.query("SELECT value FROM app_settings WHERE key = $1", [REGION_PRICES_KEY])).rows[0];
+    return row ? cleanRegionPrices(row.value) : {};
+  } catch (_error) {
+    return {};
+  }
+}
+
+// The price list a school's country belongs to (its country's, else the default list), or null.
+async function regionOfSchool(db, organizationId) {
+  const org = (await db.query("SELECT organization_country FROM organizations WHERE organization_id = $1", [organizationId])).rows[0];
+  if (!org) return null;
+  return require("./dynamicPricing").getRegionForCountry(db, org.organization_country || null);
+}
+
+// What a school's price list charges differently: { key: { price } }, empty when nothing is
+// saved (the only case today), so a bill is then exactly the standard one.
+async function regionAddonOverrides(db, organizationId) {
+  try {
+    const all = await loadRegionAddonPrices(db);
+    if (!Object.keys(all).length) return {};
+    const region = await regionOfSchool(db, organizationId);
+    return (region && all[String(region.id)]) || {};
+  } catch (_error) {
+    return {};
+  }
+}
+
+// The standard prices with a price list's own prices on top: { key: { price, unit } }.
+function withRegionPrices(standard, overrides) {
+  const keys = Object.keys(overrides || {}).filter((key) => key !== API_ALLOWANCE && INTEGRATION_BY_KEY[key]);
+  if (!keys.length) return standard;
+  const out = { ...standard };
+  keys.forEach((key) => {
+    out[key] = { price: round2(overrides[key].price), unit: unitOf(key, standard[key] && standard[key].unit), regional: true };
+  });
+  return out;
+}
+
+// What a school is charged for each product before its own prices: the standard price, or its
+// country's price list's.
+async function schoolStandardAddonPrices(db, organizationId) {
+  const [standard, overrides] = await Promise.all([standardAddonPrices(db), regionAddonOverrides(db, organizationId)]);
+  return withRegionPrices(standard, overrides);
+}
+
+// The standard price a bigger API allowance starts from when a request is granted (a school's
+// price list's own, else the standard one); 0 when none is set. Each grant can differ.
+async function apiAllowanceStandardPrice(db) {
+  try {
+    const row = (await db.query("SELECT value FROM app_settings WHERE key = $1", [API_PRICE_KEY])).rows[0];
+    const n = Number(row && row.value);
+    return Number.isFinite(n) && n > 0 && n <= 100000 ? round2(n) : 0;
+  } catch (_error) {
+    return 0;
+  }
+}
+// { price, source: "country" | "standard" | "none", region } a grant starts from for this school.
+async function apiAllowanceStartingPrice(db, organizationId) {
+  const [standard, overrides] = await Promise.all([apiAllowanceStandardPrice(db), regionAddonOverrides(db, organizationId)]);
+  if (overrides[API_ALLOWANCE]) {
+    const region = await regionOfSchool(db, organizationId).catch(() => null);
+    return { price: round2(overrides[API_ALLOWANCE].price), source: "country", region: region ? region.name : null };
+  }
+  return { price: standard, source: standard > 0 ? "standard" : "none", region: null };
+}
+
+// Checks what Billing rules › Products posts for the prices by country and the API allowance:
+// byCountry = { region_<id>: { <key>: "5.00" | "" } }, api = "20.00" | "". Nothing is read from
+// the request unchecked: only price lists in `regions` and known products are kept.
+function parseRegionAndApiPrices({ byCountry, api }, regions) {
+  const errors = [];
+  const labelOf = Object.fromEntries(INTEGRATIONS.map((i) => [i.key, i.label]));
+  labelOf[API_ALLOWANCE] = "Bigger API allowance";
+  const value = {};
+  const body = byCountry && typeof byCountry === "object" && !Array.isArray(byCountry) ? byCountry : {};
+  (regions || []).forEach(({ id, name }) => {
+    const row = body[`region_${id}`];
+    if (!row || typeof row !== "object") return;
+    const entries = {};
+    productKeys().forEach((key) => {
+      const price = parsePrice(row[key]);
+      if (price == null) return;
+      if (Number.isNaN(price)) errors.push(`${name} › ${labelOf[key]}: enter a price, or leave it empty to use the standard price.`);
+      else entries[key] = { price };
+    });
+    if (Object.keys(entries).length) value[String(id)] = entries;
+  });
+  const apiPrice = parsePrice(api);
+  if (Number.isNaN(apiPrice)) errors.push("Bigger API allowance: enter a price, or leave it empty.");
+  return { errors, byRegion: value, apiPrice: apiPrice == null ? 0 : apiPrice };
+}
+
+// One save: the standard prices, the prices by country and the API allowance price are written
+// together or not at all. `client` is a connection already inside a transaction.
+async function saveProductPrices(client, { standard, byRegion, apiPrice }) {
+  await saveAddonPrices(client, "schools", standard);
+  const upsert = (key, value) => client.query(
+    "INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+    [key, value]
+  );
+  await upsert(REGION_PRICES_KEY, JSON.stringify(byRegion || {}));
+  await upsert(API_PRICE_KEY, String(round2(apiPrice || 0)));
+}
+
+// A price list that was removed takes its product prices with it.
+async function forgetRegionPrices(db, regionId) {
+  const all = await loadRegionAddonPrices(db);
+  if (!all[String(regionId)]) return;
+  delete all[String(regionId)];
+  await db.query(
+    "INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+    [REGION_PRICES_KEY, JSON.stringify(all)]
+  );
 }
 
 // ---------------------------------------------------------------- a school's own prices
@@ -351,9 +510,11 @@ function planMonthly(standardMonthly, overrides) {
 // Pass `overrides`, `usage` or `prices` to preview unsaved values.
 async function schoolBill(db, organizationId, standardMonthly, { overrides, usage, prices } = {}) {
   const own = overrides || (await schoolOverrides(db, organizationId));
+  // A price list's own product prices (Billing rules › Products › By country) sit between the
+  // standard price and the school's own. Explicit `prices` (a preview or a test) are used as given.
   const [use, standard] = await Promise.all([
     usage || schoolUsage(db, organizationId),
-    prices || standardAddonPrices(db),
+    prices || schoolStandardAddonPrices(db, organizationId),
   ]);
   // Add-ons the school's plan includes (the portals in every plan, Mira from Pro, transportation
   // in Premium) are part of the plan's price: no charge for them.
@@ -377,7 +538,7 @@ async function schoolBill(db, organizationId, standardMonthly, { overrides, usag
       quantity = 0;
       note = `free trial until ${trialEnds.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
     }
-    addons.push({ key, label, unit, unitPrice, quantity, amount: round2(unitPrice * quantity), own: isOwn, free: !(unitPrice > 0), note });
+    addons.push({ key, label, unit, unitPrice, quantity, amount: round2(unitPrice * quantity), own: isOwn, free: !(unitPrice > 0), note, ...(!isOwn && std.regional ? { regional: true } : {}) });
   });
   const plan = planMonthly(standardMonthly, own);
   const addonsMonthly = round2(addons.reduce((sum, line) => sum + line.amount, 0));
@@ -393,6 +554,18 @@ module.exports = {
   parsePrice,
   standardAddonPrices,
   saveStandardAddonPrices,
+  parseStandardAddonPrices,
+  API_ALLOWANCE,
+  productKeys,
+  loadRegionAddonPrices,
+  regionAddonOverrides,
+  withRegionPrices,
+  schoolStandardAddonPrices,
+  apiAllowanceStandardPrice,
+  apiAllowanceStartingPrice,
+  parseRegionAndApiPrices,
+  saveProductPrices,
+  forgetRegionPrices,
   schoolOverrides,
   normalizeOverrides,
   parseOverrides,

@@ -1,0 +1,23 @@
+<%# Billing rules › Products › a product's "By country" part, shown when its row is open: one
+    optional price for each price list. Empty uses the standard price, 0 makes it free there.
+    Locals: pkey (the product's key), plabel (its name), regions, regionPrices, standardText. %>
+<div class="ap-sub__title">Price in each country list</div>
+<% if (regions.length) { %>
+  <table class="ap-sub__table">
+    <thead><tr><th scope="col">Price list</th><th scope="col">Price a month <span class="ap-tip" tabindex="0" role="note" title="US dollars a month, the same unit as the price lists above. Empty uses the standard price (<%= standardText %>). Enter 0 to make it free in that list. How it is charged (per school or per seat) stays as set in the standard row." aria-label="US dollars a month, the same unit as the price lists above. Empty uses the standard price (<%= standardText %>). Enter 0 to make it free in that list. How it is charged (per school or per seat) stays as set in the standard row.">i</span></th></tr></thead>
+    <tbody>
+      <% regions.forEach((region) => { const entry = (regionPrices[String(region.id)] || {})[pkey]; %>
+        <tr>
+          <td>
+            <strong><%= region.name %></strong><% if (region.is_default) { %> <span class="ah-pill ap-pill--default">Default list</span><% } %><% if (!region.is_active) { %> <span class="ah-pill">Off</span><% } %>
+            <% const _names = region.countries.map((c) => c.country_name); const _same = _names.length === 1 && _names[0] === region.name; %>
+            <% if (!_same) { %><span class="ah-sub"><%= _names.length ? _names.slice(0, 4).join(', ') + (_names.length > 4 ? ` +${_names.length - 4}` : '') : 'No countries' %></span><% } %>
+          </td>
+          <td><span class="ahb-money"><span>$</span><input type="text" inputmode="decimal" name="byCountry[region_<%= region.id %>][<%= pkey %>]" class="ahb-input" value="<%= entry ? Number(entry.price).toFixed(2) : '' %>" placeholder="Standard" aria-label="<%= plabel %> in <%= region.name %>: price a month" /></span></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } else { %>
+  <p class="ap-note">Add a price list above first; each list can then have its own price for this product.</p>
+<% } %>

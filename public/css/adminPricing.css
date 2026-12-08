@@ -1,4 +1,4 @@
-/* Admin › Pricing and Organizations (views/admin/pricing.ejs, organizations.ejs and their side
+/* Admin › Billing rules and Organizations (views/admin/billingRules.ejs, organizations.ejs and their side
    panels), on top of public/css/adminHubs.css. */
 .ap-tabs { display: flex; gap: 4px; margin: 4px 0 18px; padding: 4px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; width: fit-content; max-width: 100%; overflow-x: auto; }
 .ap-tab { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; color: #475569; font: inherit; font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
@@ -179,4 +179,54 @@ a.ap-tab { text-decoration: none; }
   .ah table.ah-table.ap-products tbody tr > td:nth-child(3) { order: 2; grid-column: 1 / -1; }
   .ah table.ah-table.ap-products tbody tr > td:nth-child(5) { order: 3; grid-column: 1 / -1; }
   .ap-card td > .ap-unit-pick { width: 100%; min-width: 0; }
+}
+
+/* Billing rules › Products: a product opens to show its price in each country list.
+   The product's name is the button; its row below grows with a light transition (none for reduced motion). */
+.ap .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.ah button.ap-prod { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 6px 4px 0; border-radius: 8px; color: var(--ah-ink); font: inherit; font-size: .9rem; cursor: pointer; }
+.ah button.ap-prod:hover strong { text-decoration: underline; text-decoration-color: #94a3b8; text-underline-offset: 3px; }
+.ah button.ap-prod:focus-visible { outline: 2px solid var(--ah-brand); outline-offset: 2px; }
+.ap-prod__chev { flex: none; width: 14px; color: var(--ah-muted); font-size: .72rem; transition: transform .2s ease; }
+.ap-prow.is-open .ap-prod__chev { transform: rotate(90deg); }
+.ap-count { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--ah-brand-soft); color: var(--ah-brand-dark); font-size: .7rem; font-weight: 700; white-space: nowrap; }
+.ah table.ah-table.ap-products tr.ap-prow > td { border-bottom: 0 !important; }
+.ah table.ah-table.ap-products tr.ap-prow.is-open > td { background: #f8fafc !important; }
+.ah table.ah-table.ap-products tr.ap-srow > td { padding: 0 !important; border-bottom: 1px solid var(--ah-line) !important; background: transparent !important; }
+.ah table.ah-table.ap-products tr.ap-srow.is-open > td, .ah table.ah-table.ap-products tr.ap-srow:has(.ap-sub.is-open) > td { background: #f8fafc !important; }
+.ah table.ah-table.ap-products tbody tr.ap-srow:last-child > td { border-bottom: 0 !important; }
+.ap-sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease; }
+.ap-sub.is-open { grid-template-rows: 1fr; }
+.ap-sub__in { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s linear .22s; }
+.ap-sub.is-open .ap-sub__in { visibility: visible; transition-delay: 0s; }
+.ap-sub__pad { display: grid; gap: 10px; padding: 4px 16px 18px 46px; max-width: 760px; }
+.ap-sub__title { color: var(--ah-ink); font-size: .84rem; font-weight: 700; }
+.ap-sub__table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--ah-line); border-radius: 10px; overflow: hidden; }
+.ap-sub__table th { padding: 8px 12px; background: #f1f5f9; color: var(--ah-muted); font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
+.ap-sub__table td { padding: 8px 12px; border-top: 1px solid var(--ah-line); vertical-align: middle; font-size: .88rem; }
+.ap-sub__table td:last-child, .ap-sub__table th:last-child { width: 190px; }
+.ap-sub__table .ah-sub { display: block; margin-top: 1px; }
+.ap-sub__table .ahb-money { width: 150px; }
+.ap-savebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 18px; border: 1px solid var(--ah-line); border-radius: 12px; background: #fbfcfe; }
+.ap-promo-form { display: grid; grid-template-columns: minmax(160px, 1.4fr) minmax(120px, 1fr) minmax(150px, 1fr) auto; gap: 12px; align-items: end; padding: 0 18px 16px; }
+.ap-promo-form .ah-btn { height: 40px; }
+@media (max-width: 1100px) {
+  .ah table.ah-table.ap-products tr.ap-prow { border-bottom: 0 !important; padding-bottom: 6px; }
+  .ah table.ah-table.ap-products tr.ap-srow { display: block; padding: 0 !important; border-bottom: 1px solid var(--ah-line); }
+  .ah table.ah-table.ap-products tbody tr.ap-srow:last-child { border-bottom: 0; }
+  .ah table.ah-table.ap-products tr.ap-srow > td { display: block; border-bottom: 0 !important; }
+  .ap-sub__pad { padding: 4px 16px 16px; max-width: none; }
+  .ap-sub__table td:last-child, .ap-sub__table th:last-child { width: 150px; }
+  .ap-promo-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ap-promo-form .ah-btn { grid-column: 1 / -1; justify-self: start; }
+}
+@media (max-width: 560px) {
+  .ap-sub__table .ahb-money { width: 120px; }
+  .ap-sub__table td:last-child, .ap-sub__table th:last-child { width: 130px; }
+  .ap-promo-form { grid-template-columns: minmax(0, 1fr); }
+  .ap-savebar { flex-direction: column; align-items: stretch; }
+  .ap-savebar .ah-btn { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ap-sub, .ap-prod__chev, .ap-sub__in { transition: none; }
 }

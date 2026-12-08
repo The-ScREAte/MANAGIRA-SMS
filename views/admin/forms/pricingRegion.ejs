@@ -1,4 +1,4 @@
-<%# Admin › Pricing › a price list: the countries it prices, the length of a term, and each plan's
+<%# Admin › Billing rules › a price list: the countries it prices, the length of a term, and each plan's
     monthly price, free students and price per student. %>
 <% const _r = region || { name: '', term_months: defaultMonths, is_default: false, is_active: true, countries: [], prices: [] };
    const _chosen = new Set(_r.countries.map((c) => c.country_code));

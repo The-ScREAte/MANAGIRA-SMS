@@ -8,13 +8,13 @@
   const _cycleMonths = cycle ? Number(cycle.months) || 1 : 1;
   const _cycleOff = cycle ? Number(cycle.discount_percentage) || 0 : 0;
 %>
-<div data-ahd-title="Pricing" data-ahd-sub="<%= org.organization_name %>">
+<div data-ahd-title="This school's price" data-ahd-sub="<%= org.organization_name %>">
   <form action="/admin/organizations/<%= org.organization_id %>/pricing" method="POST" class="ahd-form" data-ap-school-pricing
         data-standard="<%= standard.monthly %>" data-months="<%= _cycleMonths %>" data-cycle-discount="<%= _cycleOff %>"
         data-max-discount="<%= maxDiscount %>">
     <section class="ahd-section">
       <h3 class="ahd-section__title">Plan price</h3>
-      <p class="ahd-section__sub">Standard <strong><%= _m(standard.monthly) %></strong> a month · <%= Number(standard.students || 0).toLocaleString('en-US') %> students</p>
+      <p class="ahd-section__sub">Standard <strong><%= _m(standard.monthly) %></strong> a month<%= standard.region ? ` (${standard.region} list)` : '' %> · <%= Number(standard.students || 0).toLocaleString('en-US') %> students. Standard prices are set in <a href="/admin/billing-rules" target="_blank" rel="noopener">Billing rules</a>; anything here is only for this school.</p>
       <div class="ahb-grid">
         <label class="ahb-field">
           <span class="ahb-label">Price a month</span>
@@ -75,7 +75,7 @@
              const mode = !own ? 'standard' : Number(_o.addonPrices[i.key]) > 0 ? 'own' : 'free';
              const std = stdEntry ? Number(stdEntry.price) : 0; %>
           <div class="ap-addon" data-ap-addon data-standard="<%= std %>" data-qty="<%= line ? line.quantity : 0 %>" data-note="<%= line ? (line.note || '') : 'Not used' %>">
-            <div class="ap-addon__name"><%= i.label %><small>Standard <%= std > 0 ? `${_m(std)} ${unitText}` : 'free' %><%= line && line.note ? ` · ${line.note}` : (line ? '' : ' · not used') %></small></div>
+            <div class="ap-addon__name"><%= i.label %><small>Standard <%= std > 0 ? `${_m(std)} ${unitText}` : 'free' %><%= stdEntry && stdEntry.regional ? ' (country list)' : '' %><%= line && line.note ? ` · ${line.note}` : (line ? '' : ' · not used') %></small></div>
             <div class="ap-addon__amount" data-ap-addon-amount><%= line && line.quantity ? `${_m(line.amount)} a month` : (line ? line.note : 'Not used') %></div>
             <div class="ap-addon__pick">
               <div class="ahb-seg ahb-seg--sm" role="radiogroup" aria-label="<%= i.label %> price">

@@ -1,12 +1,14 @@
 "use strict";
 
-// Admin › Pricing and Admin › Organizations, one way each:
+// Admin › Billing rules and Admin › Organizations, one way each:
 //
-//  Pricing (/admin/servicePricing), three tabs:
-//   - Schools: plans and what they include, prices by country, add-on prices, billing cycles
-//     and the free trial. A single school's bill is worked out in utils/orgPricing.js.
+//  Billing rules (/admin/billing-rules; /admin/servicePricing redirects to it), four tabs:
+//   - Schools: plans and what they include, price lists by country, and Products: every add-on's
+//     standard price, each product's price in a country's list (open the row) and the standard
+//     price of a bigger API allowance. A single school's bill is worked out in utils/orgPricing.js.
 //   - Hubs: the standard add-on prices a new hub starts with (a hub's own prices are on its
 //     Billing page) and the extra products hubs can add (utils/hubBilling.js).
+//   - Terms & discounts: billing cycles, the free trial and promo codes.
 //   - Payment settings: gateway, platform fee, Paystack and Stripe modes.
 //  Organizations (/admin/hubs), two tabs: single schools (with their own pricing, details,
 //  licenses, hold and delete) and hubs.
@@ -26,10 +28,11 @@ const { getPlatformFeeSettings } = require("../utils/platformFee");
 const { ensurePaymentProviderSchema } = require("../utils/paymentProviderSchema");
 const { invalidateAccessForPlan } = require("../utils/accessCache");
 
-const PRICING = "/admin/servicePricing";
+const PRICING = "/admin/billing-rules";
 const ORGS = "/admin/hubs";
 const subscriptionCancel = require("../utils/subscriptionCancel");
-const TABS = ["schools", "hubs", "payments"];
+const TABS = ["schools", "hubs", "terms", "payments"];
+const TAB_ALIASES = { discounts: "terms", cycles: "terms", trial: "terms", prices: "schools", products: "schools" };
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const toId = (value) => {
   const id = Number.parseInt(value, 10);
@@ -146,14 +149,14 @@ async function addonUse() {
   return use;
 }
 
-// ------------------------------------------------------------------ Pricing page
+// ------------------------------------------------------------------ Billing rules page
 
 async function pricingGet(req, res) {
   try {
     await ensurePaymentProviderSchema(db);
     await hubBilling.ensureHubBillingSchema(db);
     const [{ plans, features, catalog }, regions, cycles, schoolPrices, hubPrices, use, hubFees, addons, addonHubs, trialEnabled, trialDays,
-      paystack, stripe, provider, platformFee] = await Promise.all([
+      paystack, stripe, provider, platformFee, regionPrices, apiPrice, promoCodes] = await Promise.all([
       loadPlans(),
       loadRegions(),
       loadCycles(),
@@ -170,9 +173,14 @@ async function pricingGet(req, res) {
       getStripeSettings(db),
       getPaymentProvider(db),
       getPlatformFeeSettings(db),
+      orgPricing.loadRegionAddonPrices(db),
+      orgPricing.apiAllowanceStandardPrice(db),
+      db.query("SELECT id, code, discount_percentage, expiration_date FROM promo_codes ORDER BY expiration_date DESC, id DESC LIMIT 200").then((r) => r.rows).catch(() => []),
     ]);
-    // Schools given a bigger API allowance at a price (priced per school on API requests, not here).
-    const apiPriced = await db.query("SELECT COUNT(*)::int AS n FROM api_allowances WHERE monthly_price > 0").then((r) => r.rows[0].n).catch(() => 0);
+    // Schools given a bigger API allowance at a price: each grant has its own price (Admin › API requests);
+    // the standard one here is what a grant starts from.
+    const apiPriced = await db.query("SELECT COUNT(*)::int AS n, COALESCE(SUM(monthly_price), 0)::numeric AS total FROM api_allowances WHERE monthly_price > 0")
+      .then((r) => ({ schools: r.rows[0].n, total: Number(r.rows[0].total) })).catch(() => ({ schools: 0, total: 0 }));
     const stripeStatus = await getStripePlatformCredentials(db).catch(() => ({ mode: stripe.mode, issue: "Stripe platform key status could not be checked." }));
     // What each Stripe mode needs before it can take payments (the same checks as switching).
     const webhookSet = Boolean(String(process.env.STRIPE_FINANCE_WEBHOOK_SECRET || process.env.STRIPE_CONNECT_WEBHOOK_SECRET || process.env.STRIPE_WEBHOOK_SECRET || "").trim());
@@ -189,9 +197,9 @@ async function pricingGet(req, res) {
       ];
       return [mode, { checks, ready: checks.every((c) => c.ok || c.needed === false) }];
     }));
-    res.render("admin/pricing", {
-      title: "Pricing",
-      tab: TABS.includes(req.query.tab) ? req.query.tab : "schools",
+    res.render("admin/billingRules", {
+      title: "Billing rules",
+      tab: TABS.includes(req.query.tab) ? req.query.tab : (TAB_ALIASES[req.query.tab] || "schools"),
       plans,
       features,
       catalog,
@@ -202,6 +210,9 @@ async function pricingGet(req, res) {
       includedIn: planCatalog.addonTiers(),
       planTiers: planCatalog.TIERS,
       apiPriced,
+      apiPrice,
+      regionPrices,
+      promoCodes,
       unitsFor: hubBilling.unitsFor,
       unitOf: hubBilling.unitOf,
       unitLabel: hubBilling.unitLabel,
@@ -239,18 +250,42 @@ async function pricingGet(req, res) {
 }
 
 // Add-on prices, one tab at a time: a single school's standard monthly price (Schools), or the
-// standard price and billing mode a new hub starts with (Hubs).
+// standard price and billing mode a new hub starts with (Hubs). The Schools save is ONE write: the
+// standard prices, each price list's own prices and the API allowance price are checked first and
+// then saved together in one transaction, or not at all.
 async function addonsPost(req, res) {
   const forHubs = req.body.part === "hubs";
   try {
-    const result = forHubs
-      ? await hubBilling.saveIntegrationPrices(db, { integrations: req.body.hub || {} })
-      : await orgPricing.saveStandardAddonPrices(db, req.body.school || {});
-    if (result.errors.length) req.flash("error", result.errors.join(" "));
-    else req.flash("success", forHubs ? "Hub add-on prices saved. New hubs start with these; each hub keeps its own." : "School add-on prices saved. They apply from each school's next bill.");
+    if (forHubs) {
+      const result = await hubBilling.saveIntegrationPrices(db, { integrations: req.body.hub || {} });
+      if (result.errors.length) req.flash("error", result.errors.join(" "));
+      else req.flash("success", "Hub add-on prices saved. New hubs start with these; each hub keeps its own.");
+    } else {
+      const regions = (await db.query("SELECT id, name FROM pricing_regions").catch(() => ({ rows: [] }))).rows;
+      const standard = orgPricing.parseStandardAddonPrices(req.body.school || {});
+      const extra = orgPricing.parseRegionAndApiPrices({ byCountry: req.body.byCountry, api: req.body.apiPrice }, regions);
+      const errors = [...standard.errors, ...extra.errors];
+      if (errors.length) req.flash("error", errors.join(" "));
+      else {
+        const client = await db.connect();
+        try {
+          await client.query("BEGIN");
+          await orgPricing.saveProductPrices(client, { standard: standard.prices, byRegion: extra.byRegion, apiPrice: extra.apiPrice });
+          await client.query("COMMIT");
+        } catch (error) {
+          await client.query("ROLLBACK").catch(() => {});
+          throw error;
+        } finally {
+          client.release();
+        }
+        const countries = Object.values(extra.byRegion).reduce((n, entries) => n + Object.keys(entries).length, 0);
+        console.log(`[Admin billing rules] product prices saved by user ${req.session.userId || "?"}: ${Object.keys(standard.prices).length} standard, ${countries} by country, API allowance $${extra.apiPrice.toFixed(2)}`);
+        req.flash("success", "Product prices saved. They apply from each school's next bill.");
+      }
+    }
   } catch (error) {
-    console.error("[Admin pricing] add-ons:", error.message);
-    req.flash("error", "Could not save the add-on prices.");
+    console.error("[Admin billing rules] add-ons:", error.message);
+    req.flash("error", "Could not save the product prices.");
   }
   res.redirect(`${PRICING}?tab=${forHubs ? "hubs" : "schools"}`);
 }
@@ -523,6 +558,7 @@ async function regionDeletePost(req, res) {
       // Its countries and plan prices go with it; those schools then use the default list.
       await db.query("DELETE FROM pricing_regions WHERE id = $1", [regionId]);
       await db.query("DELETE FROM app_settings WHERE key = $1", [`dynamic_region_term_months_${regionId}`]);
+      await orgPricing.forgetRegionPrices(db, regionId).catch(() => {});
       req.flash("success", `${region.name} removed. Its countries now use the default prices.`);
     }
   } catch (error) {
@@ -532,35 +568,65 @@ async function regionDeletePost(req, res) {
   res.redirect(`${PRICING}?tab=schools`);
 }
 
-// ---------- billing cycles (their lengths stay: schools' payments are stored by cycle)
+// ---------- terms: billing cycles (their lengths stay: schools' payments are stored by cycle) and the free trial
 
-async function cyclesPost(req, res) {
-  try {
-    // Fields are named cycles[cycle_<id>][...]: a bare number would be read as an array index.
-    const rows = req.body.cycles && typeof req.body.cycles === "object" && !Array.isArray(req.body.cycles) ? req.body.cycles : {};
-    const ids = Object.keys(rows).filter((key) => /^cycle_\d+$/.test(key)).map((key) => toId(key.slice(6))).filter(Boolean);
-    const plan = [];
-    for (const id of ids) {
-      const row = rows[`cycle_${id}`] || {};
-      const label = String(row.label || "").trim().slice(0, 60);
-      const discount = Number(String(row.discount == null ? "" : row.discount).trim() || "0");
-      if (!label) throw Object.assign(new Error("Every cycle needs a name."), { shown: true });
-      if (!Number.isFinite(discount) || discount < 0 || discount > 50) throw Object.assign(new Error("A cycle's discount must be between 0 and 50%."), { shown: true });
-      plan.push([id, label, Math.round(discount), on(row.active)]);
-    }
-    if (plan.length && !plan.some((p) => p[3])) throw Object.assign(new Error("Keep at least one billing cycle on."), { shown: true });
-    await db.query(
-      `UPDATE dynamic_billing_cycles c SET label = v.label, discount_percentage = v.discount, is_active = v.active, updated_at = NOW()
-         FROM unnest($1::int[], $2::text[], $3::int[], $4::bool[]) AS v(id, label, discount, active)
-        WHERE c.id = v.id`,
-      [plan.map((p) => p[0]), plan.map((p) => p[1]), plan.map((p) => p[2]), plan.map((p) => p[3])]
-    );
-    req.flash("success", "Billing cycles saved.");
-  } catch (error) {
-    if (!error.shown) console.error("[Admin pricing] cycles:", error.message);
-    req.flash("error", error.shown ? error.message : "Could not save the billing cycles.");
+const TRIAL_DAYS = [1, 7, 14, 30, 60, 90, 120];
+
+// Billing cycles posted as cycles[cycle_<id>][...]: a bare number would be read as an array index.
+function parseCycles(body) {
+  const rows = body.cycles && typeof body.cycles === "object" && !Array.isArray(body.cycles) ? body.cycles : {};
+  const ids = Object.keys(rows).filter((key) => /^cycle_\d+$/.test(key)).map((key) => toId(key.slice(6))).filter(Boolean);
+  const plan = [];
+  for (const id of ids) {
+    const row = rows[`cycle_${id}`] || {};
+    const label = String(row.label || "").trim().slice(0, 60);
+    const discount = Number(String(row.discount == null ? "" : row.discount).trim() || "0");
+    if (!label) throw Object.assign(new Error("Every cycle needs a name."), { shown: true });
+    if (!Number.isFinite(discount) || discount < 0 || discount > 50) throw Object.assign(new Error("A cycle's discount must be between 0 and 50%."), { shown: true });
+    plan.push([id, label, Math.round(discount), on(row.active)]);
   }
-  res.redirect(`${PRICING}?tab=schools`);
+  if (plan.length && !plan.some((p) => p[3])) throw Object.assign(new Error("Keep at least one billing cycle on."), { shown: true });
+  return plan;
+}
+
+function parseTrial(body) {
+  const enabled = body.free_trial_enabled === "true" ? "true" : "false";
+  let days = "7";
+  if (body.free_trial_days === "5_minutes") days = "5_minutes";
+  else if (TRIAL_DAYS.includes(Number.parseInt(body.free_trial_days, 10))) days = String(Number.parseInt(body.free_trial_days, 10));
+  return { enabled, days };
+}
+
+// One Save for the tab: the cycles and the free trial are checked first, then written together.
+async function termsPost(req, res) {
+  try {
+    const plan = parseCycles(req.body);
+    const trial = parseTrial(req.body);
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `UPDATE dynamic_billing_cycles c SET label = v.label, discount_percentage = v.discount, is_active = v.active, updated_at = NOW()
+           FROM unnest($1::int[], $2::text[], $3::int[], $4::bool[]) AS v(id, label, discount, active)
+          WHERE c.id = v.id`,
+        [plan.map((p) => p[0]), plan.map((p) => p[1]), plan.map((p) => p[2]), plan.map((p) => p[3])]
+      );
+      for (const [key, value] of [["free_trial_enabled", trial.enabled], ["free_trial_days", trial.days]]) {
+        await client.query("INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [key, value]);
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+    req.flash("success", "Billing cycles and free trial saved.");
+  } catch (error) {
+    if (!error.shown) console.error("[Admin billing rules] terms:", error.message);
+    req.flash("error", error.shown ? error.message : "Could not save the billing cycles and free trial.");
+  }
+  res.redirect(`${PRICING}?tab=terms`);
 }
 
 // ------------------------------------------------------------------ Organizations page
@@ -690,7 +756,7 @@ async function schoolPricingGet(req, res) {
   const [standard, bill, schoolPrices, cycle] = await Promise.all([
     orgPricing.standardPlanMonthly(db, org).catch(() => ({ monthly: 0, students: 0, region: null })),
     orgPricing.standardPlanMonthly(db, org).then((s) => orgPricing.schoolBill(db, org.organization_id, s.monthly)).catch(() => null),
-    orgPricing.standardAddonPrices(db),
+    orgPricing.schoolStandardAddonPrices(db, org.organization_id),
     db.query(
       `SELECT c.label, c.months, c.discount_percentage FROM payments p JOIN dynamic_billing_cycles c ON c.cycle_key = p.billing_period_key
         WHERE p.organization_id = $1 ORDER BY p.created_at DESC NULLS LAST LIMIT 1`,
@@ -775,7 +841,7 @@ module.exports = {
   regionFormGet,
   regionPost,
   regionDeletePost,
-  cyclesPost,
+  termsPost,
   organizationsGet,
   schoolDetailsGet,
   schoolDocumentGet,

@@ -1,4 +1,4 @@
-<%# Admin › Pricing › a plan: its name and description, whether new schools can choose it, and
+<%# Admin › Billing rules › a plan: its name and description, whether new schools can choose it, and
     one plain list of what it includes (utils/planCatalog.js), in the order of the plans. %>
 <div data-ahd-title="<%= plan.plan_name %>" data-ahd-sub="<%= plan.schools %> school<%= plan.schools === 1 ? '' : 's' %>">
   <form action="/admin/pricing/plans/<%= plan.id %>" method="POST" class="ahd-form">
