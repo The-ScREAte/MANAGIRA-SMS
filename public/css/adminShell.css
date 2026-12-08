@@ -312,6 +312,17 @@ body.admin-area .ad-btn--danger, body.admin-area .ah .ah-btn--danger, body.admin
   color: var(--ad-danger); border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)); background: var(--ad-surface);
 }
 body.admin-area .ad-btn--danger:hover, body.admin-area .ah .ah-btn--danger:hover, body.admin-area .admin-btn-danger:hover, body.admin-area .admin-btn-delete:hover { background: var(--ad-danger-bg); }
+/* A submit button with the danger look keeps it (the neutral submit rule above is !important). */
+body.admin-area button[type="submit"].ad-btn--danger, body.admin-area button[type="submit"].admin-btn-danger, body.admin-area button[type="submit"].admin-btn-delete {
+  color: var(--ad-danger) !important; border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)) !important;
+}
+body.admin-area button[type="submit"].ad-btn--danger:hover, body.admin-area button[type="submit"].admin-btn-danger:hover, body.admin-area button[type="submit"].admin-btn-delete:hover { background: var(--ad-danger-bg) !important; }
+/* Cards side by side in a grid do not take the stacked-card top margin. */
+.ad-grid > .ad-card + .ad-card, .ad-grid--sidebar > .ad-card + .ad-card { margin-top: 0; }
+/* A form in two columns (one under 560px); a file input keeps its own height. */
+.ad-form-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) { .ad-form-grid--2 { grid-template-columns: minmax(0, 1fr); } }
+.ad-input[type="file"] { height: auto; padding: 6px 8px; }
 body.admin-area .admin-btn-secondary, body.admin-area .admin-btn-neutral, body.admin-area .admin-btn-view, body.admin-area .admin-btn-details, body.admin-area .admin-btn-edit,
 body.admin-area .admin-btn-warning, body.admin-area .admin-btn-hold, body.admin-area .admin-btn-resume { background: var(--ad-surface); color: var(--ad-ink); border-color: var(--ad-line); }
 body.admin-area .ad-btn--sm, body.admin-area .ah .ah-btn--sm, body.admin-area .admin-btn-sm { height: 30px; padding: 0 10px; font-size: var(--ad-fs-sm) !important; }
