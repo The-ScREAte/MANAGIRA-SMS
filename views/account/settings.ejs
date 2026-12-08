@@ -4319,6 +4319,7 @@
               ids, routes and password pop-ups are the ones the page always had: only their grouping changed. %>
           <link rel="stylesheet" href="<%= assetUrl('/css/productsIntegrations.css') %>" />
           <script src="<%= assetUrl('/js/productsIntegrations.js') %>" defer></script>
+          <script src="<%= assetUrl('/js/portalClose.js') %>" defer></script>
           <% const _piTab = ['products', 'integrations'].includes(String(typeof piTab !== 'undefined' ? piTab : '')) ? piTab : 'products'; %>
           <div class="pi-tabs" role="tablist" aria-label="Products and integrations" data-pi-tabs>
             <button type="button" class="pi-tab" role="tab" id="pi-tab-products" data-pi-tab="products" aria-controls="pi-pane-products" aria-selected="<%= _piTab === 'products' ? 'true' : 'false' %>" tabindex="<%= _piTab === 'products' ? '0' : '-1' %>">Products</button>
@@ -4362,7 +4363,7 @@
                 <% if (_piLast) { %><p class="pi-product__meta"><%- _piLast.replace(/<span class="text-muted-sm">/, '<span>') %></p><% } %>
                 <a href="#" class="integration-readmore-link" data-integration="<%= p.key %>">Learn more</a>
                 <%# The school's rule for closing portal accounts after a student leaves (feature portal_auto_close, utils/portalClose.js):
-                    one small row, the same in both portal cards, saved at once by public/js/productsIntegrations.js. %>
+                    one small row, the same in both portal cards, saved at once by public/js/portalClose.js. %>
                 <% if ((p.key === 'student-portal' || p.key === 'parent-portal') && typeof portalCloseRule !== 'undefined' && portalCloseRule && portalCloseRule.offered) { %>
                 <div class="pi-close" data-pi-close data-pi-when="on"<%= p.on ? '' : ' hidden' %>>
                   <div class="pi-close__row">
