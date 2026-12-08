@@ -549,6 +549,8 @@ test("the agenda shows posted lesson plans on their days and the homework line a
   await inRolledBack(async (db) => {
     if (!(await notesReady(db))) return t.skip("needs the lesson plans tables");
     const ids = await noteFixtures(db);
+    // Lesson plans are off in a class's menu until the class turns them on (utils/classSettings.js MENU_DEFAULTS).
+    await db.query("INSERT INTO class_settings (organization_id, class_id, settings) VALUES ($1, $2, $3::jsonb) ON CONFLICT (organization_id, class_id) DO UPDATE SET settings = class_settings.settings || EXCLUDED.settings", [ORG, CLASS, JSON.stringify({ lessonPlans: true })]);
     const orig = features.isOn;
     features.isOn = (key, o) => (key === "lesson_notes" ? true : orig(key, o));
     try {

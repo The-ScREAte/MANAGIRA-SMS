@@ -283,6 +283,8 @@ const give = async (db, userId, key = "inspect_lesson_notes") => {
 async function otherSchool(db) {
   const other = (await q(db, "INSERT INTO organizations (organization_name, organization_address, proof_of_existence_1, email, password) VALUES ('T Other school', 'x', 'x', $1, 'x') RETURNING organization_id", [`other-school-${Date.now()}@example.test`])).rows[0].organization_id;
   const klass = (await q(db, "INSERT INTO classes (class_name, organization_id) VALUES ('T Other class', $1) RETURNING class_id", [other])).rows[0].class_id;
+  // Lesson plans are off in a class's menu until the class turns them on (utils/classSettings.js MENU_DEFAULTS).
+  await q(db, "INSERT INTO class_settings (organization_id, class_id, settings) VALUES ($1, $2, $3::jsonb) ON CONFLICT (organization_id, class_id) DO UPDATE SET settings = class_settings.settings || EXCLUDED.settings", [other, klass, JSON.stringify({ lessonPlans: true })]);
   const subject = (await q(db, "INSERT INTO subjects (subject_name, class_id, organization_id) VALUES ('T Other maths', $1, $2) RETURNING subject_id", [klass, other])).rows[0].subject_id;
   const user = (await q(db, "INSERT INTO users (first_name, last_name, email, password, account_type, organization_id) VALUES ('O', 'Manager', $1, 'x', 'Manager', $2) RETURNING user_id", [`om-${Date.now()}@example.test`, other])).rows[0].user_id;
   return { other, klass, subject, user };
