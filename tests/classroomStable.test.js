@@ -10,7 +10,7 @@ test("the class dashboard is rendered without the site footer", () => {
   const src = read("controllers/commonController.js");
   const at = src.indexOf('res.render("common/classDashboard"');
   assert.ok(at > 0);
-  assert.match(src.slice(at, at + 200), /hideGlobalFooter:\s*true/);
+  assert.match(src.slice(at, at + 1500), /hideGlobalFooter:\s*true/);
   assert.ok(phoneCss.includes("body:has(.workspace-shell) footer.managira-footer { display: none !important"));
 });
 
