@@ -21,10 +21,10 @@ const TERM = 100;
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
 // ---------- the files: no database, always run ----------
-test("the feature is listed for a sandbox release, not for everyone", () => {
+test("the feature is released to everyone", () => {
   const { FEATURES } = require("../utils/shards/features");
   assert.ok(FEATURES.class_transport_tabs);
-  assert.equal(FEATURES.class_transport_tabs.access, "selected");
+  assert.equal(FEATURES.class_transport_tabs.access, "everyone"); // released 2026-12-08
 });
 
 test("the tab's script puts every name and place in with textContent, never innerHTML", () => {

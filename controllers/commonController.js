@@ -11828,6 +11828,23 @@ const commonController = {
         },
         PERMISSIONS.MANAGE_ASSESSMENTS
       ).catch(() => false);
+      // The pencil beside "Out of" in a column's heading: anyone who can manage assessments (a teacher only
+      // reaches the ones the page's scope check lets through).
+      const canModifyAssessments = viewerRole === "teacher"
+        ? await userHasPermission(
+            db,
+            {
+              userId: req.session.user?.user_id || req.session.userId || null,
+              userRole: req.session.userRole || req.session.user?.account_type || null,
+              organizationId,
+              accountType: req.session.accountType || req.session.user?.account_type || null,
+              userEmail: req.session.user?.email || null,
+            },
+            PERMISSIONS.MANAGE_ASSESSMENTS
+          ).catch(() => false)
+        : canUnlockAssessments;
+      const modifyAssessmentUrl = (groupId) =>
+        `/common/modifyAssessment?groupId=${encodeURIComponent(groupId)}&organizationId=${organizationId}&termId=${currentTerm.term_id}`;
       const unlockAssessmentUrl = (groupId) => {
         const page = `/common/manageAssessment?organizationId=${organizationId}&termId=${currentTerm.term_id}&focus=${encodeURIComponent(groupId)}`;
         return `/common/management?panel=assessment-scores&page=${encodeURIComponent(page)}&label=${encodeURIComponent("Assessments")}`;
@@ -11883,6 +11900,8 @@ const commonController = {
         canAddQuestions: canUseQuestionSetIntegration && setAssessmentQuestionsFeatureEnabled && canSetAssessmentQuestions,
         organizationId,
         canUnlockAssessments,
+        canModifyAssessments,
+        modifyAssessmentUrl,
         unlockAssessmentUrl,
         title: "Assessment",
         classId,

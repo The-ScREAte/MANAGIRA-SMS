@@ -328,3 +328,16 @@ html body main table thead th[data-gb-sum] .gb-sum-sub { margin-top: 1px; font-w
 
 /* The note under the gradebook (suggested scores). */
 .gb-how { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.45; color: #64748b; }
+
+/* The pencil beside "Out of", and its question. */
+th.gb-col .gb-edit-btn { display: inline-grid; place-items: center; width: 22px; height: 22px; margin: 0 0 0 6px; padding: 0; vertical-align: middle; border: 0; border-radius: 6px; background: transparent; color: #64748b; cursor: pointer; box-shadow: none; opacity: .75; }
+th.gb-col .gb-edit-btn:hover, th.gb-col .gb-edit-btn:focus-visible { opacity: 1; background: rgba(15, 23, 42, .07); color: var(--primary, #01535b); }
+th.gb-col .gb-edit-btn:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 1px; }
+html[data-appearance="dark"] th.gb-col .gb-edit-btn:hover { background: rgba(255, 255, 255, .1); }
+.gb-edit__lead { margin: 0; font-size: 13px; color: #64748b; }
+.gb-edit__name { margin: 2px 0 12px; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.gb-edit__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0 0 12px; }
+.gb-edit__facts dt { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #64748b; }
+.gb-edit__facts dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+.gb-edit__note { margin: 0; font-size: 13px; color: #64748b; }
+.gb-edit__warn { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 13px; }

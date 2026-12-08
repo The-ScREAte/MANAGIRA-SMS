@@ -12,6 +12,8 @@
 
   function isPhoneField(el) {
     if (!el || el.tagName !== "INPUT" || el.type === "hidden" || el.readOnly || el.disabled) return false;
+    // A switch, tick box or button is never a number, even when its id says "phone" (Report Settings' "Add their phone").
+    if (/^(checkbox|radio|button|submit|reset|image|file|range|color)$/i.test(el.type)) return false;
     if (el.getAttribute("data-phone-hint") === "off") return false;
     var name = (el.name || el.id || "") + "";
     if (el.type !== "tel" && !/phone/i.test(name)) return false;

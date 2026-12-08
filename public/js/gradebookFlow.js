@@ -245,6 +245,61 @@
     if (event.key === 'Enter' || event.key === ' ' || /^[0-9.]$/.test(event.key)) askToChange(td);
   }, true);
 
+  // ---- The pencil beside "Out of": a first question, then the assessment's edit page in the side panel.
+  function openEditAssessment(btn) {
+    var name = btn.getAttribute('data-gb-name') || 'this assessment';
+    var url = btn.getAttribute('data-gb-url');
+    if (!url) return;
+    var col = btn.getAttribute('data-gb-colidx');
+    var entered = 0;
+    document.querySelectorAll('td.gb-cell[data-gb-col="' + col + '"]').forEach(function (td) { var f = fieldOf(td); if (f && String(f.value).trim() !== '') entered += 1; });
+    var overlay = el('div', 'dlg-overlay');
+    var header = document.getElementById('top-header');
+    if (header && header.offsetHeight) overlay.style.top = header.offsetHeight + 'px';
+    var dlg = el('div', 'dlg dlg--sm'); dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-labelledby', 'gb-edit-title');
+    var head = el('div', 'dlg-head'); var title = el('h3', 'dlg-title', 'Edit this assessment?'); title.id = 'gb-edit-title';
+    var close = el('button', 'dlg-close'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.textContent = '×';
+    head.appendChild(title); head.appendChild(close);
+    var body = el('div', 'dlg-body');
+    body.appendChild(el('p', 'gb-edit__lead', 'You are about to edit'));
+    body.appendChild(el('p', 'gb-edit__name', name));
+    var facts = el('dl', 'gb-edit__facts');
+    [['Category', btn.getAttribute('data-gb-category')], ['Weight', btn.getAttribute('data-gb-weight')], ['Out of', btn.getAttribute('data-gb-max')], ['Status', btn.getAttribute('data-gb-status')], ['Scores entered', String(entered)]].forEach(function (f) {
+      if (!f[1] && f[1] !== '0') return;
+      var row = el('div'); row.appendChild(el('dt', '', f[0])); row.appendChild(el('dd', '', f[1])); facts.appendChild(row);
+    });
+    body.appendChild(facts);
+    body.appendChild(el('p', 'gb-edit__note', 'Changing the weight or “Out of” changes every student’s subject score.'));
+    if (hasUnsaved()) body.appendChild(el('p', 'gb-edit__warn', 'You have scores that are not saved yet. Save them first, or they will be lost when the page refreshes.'));
+    var foot = el('div', 'dlg-foot');
+    var no = el('button', 'dlg-btn', 'No'); no.type = 'button';
+    var yes = el('button', 'dlg-btn dlg-btn--primary', 'Yes, edit'); yes.type = 'button';
+    foot.appendChild(no); foot.appendChild(yes);
+    dlg.appendChild(head); dlg.appendChild(body); dlg.appendChild(foot); overlay.appendChild(dlg);
+    var onKey = function (e) { if (e.key === 'Escape') { e.stopPropagation(); done(); } };
+    function done() { document.removeEventListener('keydown', onKey, true); overlay.remove(); if (btn.isConnected) btn.focus(); }
+    close.addEventListener('click', done); no.addEventListener('click', done);
+    overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) done(); });
+    yes.addEventListener('click', function () {
+      done();
+      // The shared side panel (drawerLinks.js): opens in the window around the classroom, under the header,
+      // and refreshes this page when the form says it saved.
+      var link = document.createElement('a');
+      link.href = url + '&embed=workspace'; link.setAttribute('data-drawer', 'Edit assessment'); link.setAttribute('data-drawer-sub', name); link.setAttribute('data-drawer-after', 'reload');
+      link.style.display = 'none'; document.body.appendChild(link); link.click(); link.remove();
+    });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(overlay);
+    no.focus();
+  }
+  document.addEventListener('click', function (event) {
+    var btn = event.target.closest && event.target.closest('.gb-edit-btn');
+    if (!btn) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openEditAssessment(btn);
+  });
+
   // ---- ✓ on a column: post its waiting grades to parents.
   function hasUnsaved() {
     var save = document.getElementById('header-save-scores-button');
