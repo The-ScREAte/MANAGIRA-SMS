@@ -196,7 +196,7 @@ test("Scores list: an arrow for every category, the weight beside each assessmen
   assert.doesNotMatch(view, /ds-master-off-banner|No assessments in this category this term/);
   // Every on / off setting is a switch drawn on the checkbox itself: same inputs, 18x10 track, 6px knob, 120ms.
   assert.match(view, /input\[type="checkbox"\]:not\(\.ds-paygira-apply-class\)[^{]*\{\s*-webkit-appearance: none; appearance: none;[^}]*width: 18px; height: 10px/);
-  assert.match(view, /width: 12px; height: 12px; border-radius: 50%/);
+  assert.match(view, /width: 6px; height: 6px; border-radius: 50%/);
   assert.match(view, /transition: background-color 120ms ease/);
   assert.match(view, /prefers-reduced-motion: reduce/);
   assert.match(view, /html\[data-appearance="dark"\] #advancedDsAccordion #advancedDsPanel input\[type="checkbox"\]/);
