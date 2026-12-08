@@ -13,7 +13,7 @@ test("the view still compiles", () => {
 });
 
 test("every row with options has an arrow and a box that starts folded, remembered for the tab", () => {
-  for (const key of ["overall", "uniform", "promotion", "remarks", "forms", "teachers"]) {
+  for (const key of ["overall", "promotion", "remarks", "forms", "teachers"]) {
     assert.match(view, new RegExp(`rsSubArrow\\('${key}'`), `${key} has its arrow`);
     assert.match(view, new RegExp(`id="rs-subs-${key}"[^>]*data-sub-box="${key}"|data-sub-box="\\$\\{asSub\\}"`), `${key} has its box`);
   }
@@ -23,14 +23,18 @@ test("every row with options has an arrow and a box that starts folded, remember
 });
 
 test("the arrow and the count go when the row's own switch is off, and the switches are untouched", () => {
-  for (const id of ["ds-adv-overall", "ds-uniform-scaling-enabled", "ds-adv-activatePromotion", "ds-adv-teachers"]) {
+  for (const id of ["ds-adv-overall", "ds-adv-activatePromotion", "ds-adv-teachers"]) {
     assert.ok(view.includes(`:has(#${id}:not(:checked)) .rs-sub-arrow`), id);
   }
-  for (const id of ["ds-adv-overall", "ds-adv-overallScore", "ds-adv-overallPercent", "ds-uniform-scaling-enabled", "ds-uniform-scaling-base", "ds-adv-activatePromotion", "ds-adv-teachers", "ds-adv-teachersPhone", "ds-adv-teachersMain", "ds-adv-teachersAssistants"]) {
+  for (const id of ["ds-adv-overall", "ds-adv-overallScore", "ds-adv-overallPercent", "ds-adv-activatePromotion", "ds-adv-teachers", "ds-adv-teachersPhone", "ds-adv-teachersMain", "ds-adv-teachersAssistants"]) {
     assert.equal((view.match(new RegExp(`id="${id}"`, "g")) || []).length, 1, `${id} kept once`);
   }
   assert.match(view, /class="ds-adv-remarks-all"/);
   assert.match(view, /class="ds-adv-cf-all"/);
+});
+
+test("Score every subject out of the same total is gone from the page", () => {
+  assert.doesNotMatch(view, /ds-uniform-scaling|Score every subject out of the same total|normalizeUniformSubjectScalingState/);
 });
 
 test("the summary counts the options that are on, only when there is more than one", () => {

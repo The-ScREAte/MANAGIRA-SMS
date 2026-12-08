@@ -48,8 +48,9 @@ test("missing assessment weights fall back to raw maximums and config defaults s
     () => "other"
   );
   assert.equal(scaled.totalScore, 50);
+  // The setting is retired: whatever was saved, it never applies.
   assert.deepEqual(normalizeUniformSubjectScaling({ enabled: true, baseMaxScore: 0 }), {
-    enabled: true,
+    enabled: false,
     baseMaxScore: 100,
     applyToClasses: [],
   });

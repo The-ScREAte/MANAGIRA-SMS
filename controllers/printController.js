@@ -2860,6 +2860,26 @@ const printController = (db) => ({
     await ensureOrganizationCustomRemarkTypesTable(db);
 
     try {
+      // The terms to choose from (the page works on one term; it opens on the current one), and, for a term
+      // that isn't the current one, the classes that term actually has (those with enrolled students; a term with none lists every class).
+      // Read before the carry-forward below, which adds settings.
+      const termChoices = (await db.query(
+        `SELECT t.term_id, t.term_name, t.current, sy.year_label
+           FROM terms t LEFT JOIN school_years sy ON sy.id = t.school_year_id
+          WHERE t.organization_id = $1 ORDER BY t.start_date DESC, t.term_id DESC`,
+        [organizationId],
+      )).rows;
+      let termClassIds = null;
+      const wantedTerm = Number(termId);
+      const wantedRow = termChoices.find((t) => Number(t.term_id) === wantedTerm);
+      if (wantedRow && !wantedRow.current) {
+        const had = await db.query(
+          `SELECT DISTINCT es.class_id FROM enrolled_students es JOIN enrollments e ON e.enrollment_id = es.enrollment_id
+            WHERE e.organization_id = $1 AND e.term_id = $2`,
+          [organizationId, wantedTerm],
+        );
+        if (had.rows.length) termClassIds = new Set(had.rows.map((r) => Number(r.class_id)));
+      }
       if (Number.isInteger(Number(termId)) && Number(termId) > 0) {
         await require("../utils/promotionSettings").carryForwardQuietly(db, organizationId, Number(termId));
         await require("../utils/promotionSettings").carryForwardReportSettingsQuietly(db, organizationId, Number(termId), { defaultScale: buildDefaultScoreRemarkRows() });
@@ -2875,9 +2895,11 @@ const printController = (db) => ({
       );
       // A teacher sets up reports for the classes they teach.
       const teacherClasses = await require("../utils/classScope").listScope(db, req);
-      const organizationClasses = teacherClasses
+      const ownClasses = teacherClasses
         ? organizationClassesResult.rows.filter((cls) => teacherClasses.has(Number(cls.class_id)))
         : organizationClassesResult.rows;
+      const inTerm = termClassIds ? ownClasses.filter((cls) => termClassIds.has(Number(cls.class_id))) : ownClasses;
+      const organizationClasses = inTerm.length ? inTerm : ownClasses;
 
       const currentTermResult = await db.query(
         `SELECT term_id FROM terms WHERE organization_id = $1 AND current = TRUE ORDER BY start_date DESC LIMIT 1`,
@@ -3486,6 +3508,7 @@ const printController = (db) => ({
         classTeachersMap[id] = { main: strip(info.main), assistants: strip(info.assistants), phoneShared: info.phoneShared, subjects: info.subjects.map((s) => ({ id: s.id, name: s.name, teachers: strip(s.teachers) })) };
       });
       res.render("print/reportSettings", {
+        termChoices,
         classTeachersMap,
         classServicesMap,
         classServicesWhy,

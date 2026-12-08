@@ -3,7 +3,9 @@ const subjectScore = require("./subjectScore");
 const UNIFORM_SUBJECT_SCALING_TERM_ID = -3;
 
 function normalizeUniformSubjectScaling(value = {}) {
-  const enabled = value?.enabled === true;
+  // "Score every subject out of the same total" is retired: grading follows the school's own weights. A value
+  // saved earlier stays stored but never applies (every reader goes through this function).
+  const enabled = false;
   const baseMaxScore = Number(value?.baseMaxScore);
   const applyToClasses = Array.isArray(value?.applyToClasses)
     ? [...new Set(value.applyToClasses.map(Number).filter((id) => Number.isInteger(id) && id > 0))]
