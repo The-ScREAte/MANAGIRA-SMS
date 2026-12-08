@@ -116,8 +116,10 @@
       return (row && row.querySelector('[data-cs-msg]')) || root.querySelector('[data-cs-status]');
     }
     // The classroom says "Saved" beside the switch; the table says what changed, at the top.
+    var MENU_KEYS = ['transportTab', 'transportBus', 'transportCarpool', 'discussions', 'lessonPlans', 'docsSheets', 'financeTab', 'parentMessages'];
     function describe(input, on, isAll) {
-      if (input.closest('[data-cs-row]')) return 'Saved';
+      // In the classroom the Class menu follows a switch that is turned off at once; turned on, it shows once the page is loaded again.
+      if (input.closest('[data-cs-row]')) return from === 'classroom' && MENU_KEYS.indexOf(input.getAttribute('data-cs-key')) >= 0 && (on || /^transport(Bus|Carpool)$/.test(input.getAttribute('data-cs-key'))) ? 'Saved. Reload the class to see it in the menu.' : 'Saved';
       var what = input.getAttribute('data-cs-what') || 'has this setting';
       var row = input.closest('[data-cs-name]');
       var where = isAll ? 'Every class' : (row ? row.getAttribute('data-cs-name') : 'This class');
@@ -164,11 +166,11 @@
       }).then(function () { input.removeAttribute('aria-busy'); });
     });
 
-    // Attendance, Lunch and Discussions rows ("Share with" and the attendance notices) show only while the class takes them:
-    // their own switch is on. In the table, "All classes" shows them while any class takes them.
+    // Rows that follow another switch ("Share with" Attendance, Lunch, Discussions and Lesson plans, the attendance notices, School bus and
+    // Carpool under Transportation, Inspect lesson plans under Lesson plans) show only while that switch is on. In the table, "All classes" shows them while any class takes them.
     function syncNeeds(input) {
       var key = input && input.getAttribute('data-cs-key');
-      if (key !== 'attendance' && key !== 'lunch' && key !== 'discussions') return;
+      if (['attendance', 'lunch', 'discussions', 'lessonPlans', 'transportTab'].indexOf(key) < 0) return;
       var scope = from === 'management' ? input.closest('.cset-crow') : root;
       var on = input.checked || input.indeterminate;
       if (scope) scope.querySelectorAll('[data-cs-needs="' + key + '"]').forEach(function (el) { el.hidden = !on; });

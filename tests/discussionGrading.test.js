@@ -56,6 +56,9 @@ async function school(tag) {
   out.s = { ann: await student("Ann", "Rivera", out.classA), ben: await student("Ben", "Rivera", out.classA), cara: await student("Cara", "Kim", out.classA), dan: await student("Dan", "Lopez", out.classA), other: await student("Olly", "Other", out.classB) };
   out.parent = (await q("INSERT INTO guardian_profiles (organization_id, first_name, last_name) VALUES ($1, 'Pat', 'Parent') RETURNING guardian_id", [org]))[0].guardian_id;
   await q("INSERT INTO guardian_students (guardian_id, student_id) VALUES ($1, $2)", [out.parent, out.s.ann]);
+  // Discussions are off in a class until it turns them on (Class settings › Class menu): the fixture's classes have them on.
+  await classSettings.save(pool, org, [out.classA, out.classB], { discussions: true, "parents.discussions": true }, {});
+  classSettings.forget(org);
   return out;
 }
 async function wipe(s) {

@@ -491,7 +491,7 @@ async function metaFor(db, scope) {
     subjects: mine, alsoClasses, ready: await ready(db), canAdd: scope.member || scope.manager,
     studentsShare: await studentsSeeAgenda(db, scope.organizationId, scope.classId),
     // The Lesson plans button in the Agenda's header (feature lesson_notes).
-    lessonNotes: await require("./lessonNotes").ready(db).then((ok) => ok && require("./lessonNotes").featureOn(scope.organizationId)).catch(() => false),
+    lessonNotes: await require("./lessonNotes").ready(db).then(async (ok) => ok && require("./lessonNotes").featureOn(scope.organizationId) && await classSettings.menuItemOn(db, scope.organizationId, scope.classId, "lessonPlans")).catch(() => false),
     // Deadlines (feature due_markers): the Add pop-up asks for an optional Due time once the column is there.
     dueMarkers: deadlines.featureOn(scope.organizationId),
     dueTime: deadlines.featureOn(scope.organizationId) && (await dueTimeThere(db)),
@@ -650,7 +650,7 @@ async function familyFeed(db, { organizationId, student, audience, start, end, v
   if (!featureOn(organizationId) || !student || !student.classId) return empty;
   const settings = await classSettings.settingsFor(db, organizationId, student.classId).catch(() => null);
   const agendaShared = !(settings && (settings[audience] || {}).agenda === false);
-  const notesShared = Boolean(settings && (settings[audience] || {}).lessonNotes === true);
+  const notesShared = Boolean(settings && settings.lessonPlans === true && (settings[audience] || {}).lessonNotes === true);
   if (!agendaShared && !notesShared) return empty;
   const cls = await db.query("SELECT class_name FROM classes WHERE class_id = $1 AND organization_id = $2", [student.classId, organizationId]);
   if (!cls.rows.length) return empty;
@@ -780,7 +780,7 @@ async function tickForChild(db, { organizationId, studentId, itemId, key = null,
     );
     if (!rows.length) throw new AgendaError("That item isn't on this agenda.", 404);
   } else {
-    if (!settings || (settings[audience] || {}).lessonNotes !== true) throw new AgendaError("That isn't shared with you.", 403);
+    if (!settings || settings.lessonPlans !== true || (settings[audience] || {}).lessonNotes !== true) throw new AgendaError("That isn't shared with you.", 403);
     const notes = require("./lessonNotes");
     const found = await notes.familyItems(db, { organizationId, classId: me.class_id, start: addDays(target.day, 0), end: addDays(target.day, 1), student: { id: studentId, termId: term }, audience });
     if (!found.some((i) => i.tickKey === `note:${target.id}:${target.day}`)) throw new AgendaError("That item isn't on this agenda.", 404);

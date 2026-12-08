@@ -12,8 +12,15 @@ const classSwitches = [
   { key: "attendance", label: "Take attendance", help: "" },
   { key: "lunch", label: "Take lunch", help: "" },
   { key: "portal", label: "Student portal", help: "" },
+  { key: "transportTab", label: "Transportation", help: "" },
+  { key: "transportBus", label: "School bus", help: "" },
+  { key: "transportCarpool", label: "Carpool", help: "" },
   { key: "discussions", label: "Discussions", help: "" },
+  { key: "lessonPlans", label: "Lesson plans", help: "" },
   { key: "inspectNotes", label: "Inspect lesson plans", help: "" },
+  { key: "docsSheets", label: "Docs & sheets", help: "" },
+  { key: "financeTab", label: "Finance (PayGira)", help: "" },
+  { key: "parentMessages", label: "Parent messages", help: "" },
 ];
 const shareItems = [
   { key: "attendance", label: "Attendance", help: "", needs: "attendance" },
@@ -26,14 +33,14 @@ const groups = (over = {}) => render("views/partials/classSettingsGroups.ejs", {
 
 test("a class's settings are short groups with plain headings, and the long lists are closed folds", () => {
   const html = groups();
-  ["Attendance and lunch", "Student portal", "Discussions", "Lesson plans"].forEach((title) => assert.match(html, new RegExp(`cset-group__title">${title}<`)));
+  ["Attendance and lunch", "Student portal", "Class menu"].forEach((title) => assert.match(html, new RegExp(`cset-group__title">${title}<`)));
   assert.match(html, /<details class="cset-fold" data-cs-fold="share">/);
   assert.match(html, /<details class="cset-fold" data-cs-fold="notices"/);
   assert.doesNotMatch(html, /<details[^>]* open/, "folds start closed");
   assert.match(html, /Share with parents and students/);
-  // Five switches outside the folds: that is all someone sees at first.
+  // The switches outside the folds: that is all someone sees at first (the Class menu's School bus, Carpool and Inspect lesson plans sit under theirs).
   const beforeFolds = html.slice(0, html.indexOf("<details"));
-  assert.equal((beforeFolds.match(/role="switch"/g) || []).length, 5);
+  assert.equal((beforeFolds.match(/role="switch"/g) || []).length, classSwitches.length);
   // Every switch keeps the key and class the save route and script read.
   keys.forEach((k) => assert.match(html, new RegExp(`data-cs-key="${k.replace(".", "\\.")}" data-cs-class="7"`)));
 });
@@ -45,7 +52,7 @@ test("padlocks: none for a teacher unless locked, buttons for a manager, a quiet
   assert.match(locked, /Locked by management/);
   assert.doesNotMatch(locked, /data-cs-lock\b/, "a teacher gets no lock button");
   const manager = groups({ canLock: true, r: r({ locked: { portal: true } }) });
-  assert.equal((manager.match(/data-cs-lock-keys="/g) || []).length, 5 + shareItems.length);
+  assert.equal((manager.match(/data-cs-lock-keys="/g) || []).length, classSwitches.length + shareItems.length);
   assert.match(manager, /data-cs-lock-keys="portal"[^>]*aria-pressed="true"[^>]*aria-label="Locked for teachers\. Unlock"/);
   assert.match(manager, /data-cs-lock-keys="parents\.reportCards,students\.reportCards"/);
   assert.match(manager, /tabindex="-1" data-cs-lock/);

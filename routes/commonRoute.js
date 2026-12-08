@@ -1394,7 +1394,9 @@ module.exports = (db) => {
         const scope = await require("../utils/classScope").assignedClasses(db, req);
         if (scope && scope.size) {
           const { rows } = await db.query("SELECT class_id, class_name FROM classes WHERE organization_id = $1 AND class_id = ANY($2::int[]) ORDER BY class_name", [req.session.organizationId, [...scope]]);
-          classes = rows.map((row) => ({ id: row.class_id, name: row.class_name }));
+          // Each class's Class menu (Class settings): a class page is listed only where the class's menu has it.
+          const menus = await require("../utils/classSettings").menuForClasses(db, req.session.organizationId, rows.map((row) => row.class_id)).catch(() => new Map());
+          classes = rows.map((row) => ({ id: row.class_id, name: row.class_name, lessonPlans: (menus.get(Number(row.class_id)) || {}).lessonPlans === true }));
         }
       } catch (error) { classes = []; }
       return res.json({

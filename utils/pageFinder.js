@@ -107,8 +107,9 @@ function classPages(classes, on) {
   const list = (classes || []).slice(0, 60);
   const pages = list.map((c) => ({ label: String(c.name || `Class ${c.id}`), group: "Your classes", url: `/common/classDashboard/${Number(c.id)}`, words: "class workspace students" }));
   // The classroom's Lesson plans page (feature lesson_notes), one per class they lead: written and read there.
+  // Only for a class whose Class menu has Lesson plans on (Class settings); the page lists none for a class that turned it off.
   if (on("lesson_notes")) {
-    list.slice(0, 20).forEach((c) => pages.push({ label: `Lesson plans: ${String(c.name || `Class ${c.id}`)}`, group: "Your classes", url: `/common/classDashboard/${Number(c.id)}/lesson-plans`, words: "lesson plans plan notes teach homework objectives write" }));
+    list.filter((c) => c.lessonPlans !== false).slice(0, 20).forEach((c) => pages.push({ label: `Lesson plans: ${String(c.name || `Class ${c.id}`)}`, group: "Your classes", url: `/common/classDashboard/${Number(c.id)}/lesson-plans`, words: "lesson plans plan notes teach homework objectives write" }));
   }
   return pages;
 }

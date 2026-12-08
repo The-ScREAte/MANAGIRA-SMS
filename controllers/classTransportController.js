@@ -27,12 +27,19 @@ async function people(req, res, db) {
     if (!(await require("./carpoolController").staffSeesClass(db, req, classId))) {
       return res.status(403).json({ success: false, message: "You can only see your own classes." });
     }
+    // The class's own Class menu (Class settings): Transportation, and each of School bus and Carpool, can be off for this class.
+    // Nothing is changed or deleted; the page just answers with a sentence.
+    const carpoolOn = await carpools.stateFor(db, organizationId).then((state) => state.on).catch(() => false);
+    const settings = await require("../utils/classSettings").settingsFor(db, organizationId, classId, { raw: true });
+    const shown = require("../utils/classSettings").transportShown(settings, { bus: true, carpool: carpoolOn });
+    if (settings.transportTab === false) return res.status(403).json({ success: false, off: true, message: "Transportation is off for this class. Turn it on in Class settings." });
+    if (tab === "bus" && !shown.bus) return res.status(403).json({ success: false, off: true, message: "The School bus tab is off for this class. Turn it on in Class settings." });
+    if (tab === "carpool" && carpoolOn && !shown.carpool) return res.status(403).json({ success: false, off: true, message: "The Carpool tab is off for this class. Turn it on in Class settings." });
     const displayName = typeof res.locals.formatDisplayName === "function"
       ? res.locals.formatDisplayName
       : (person) => [person.first_name, person.last_name].filter(Boolean).join(" ").trim();
     if (tab === "carpool") {
-      const state = await carpools.stateFor(db, organizationId);
-      if (!state.on) return res.json({ success: true, tab, enabled: false });
+      if (!carpoolOn) return res.json({ success: true, tab, enabled: false });
       // A carpool's meeting points show only to staff who hold Carpools, as they do on the school's own carpool list.
       const perms = require("../middleware/permissionMiddleware");
       const canPins = await perms.userHasPermission(db, perms.sessionActor(req), perms.PERMISSIONS.TRANSPORT_CARPOOLS).catch(() => false);

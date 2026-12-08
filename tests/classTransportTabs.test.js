@@ -53,9 +53,10 @@ test("the maps use the app's own basemap and its stop, school and route pieces",
 
 test("the page draws the old Transportation panel unless the feature is on", () => {
   const view = read("views/common/classDashboard.ejs");
-  assert.match(view, /transportActive && _ctTabs/);
-  assert.match(view, /else if \(transportActive\)/);
-  assert.match(view, /!\(locals\.classTransportTabs && classTransportTabs\.on\)/);
+  // (the class's own Transportation switch, Class settings › Class menu, decides first: _transportItem)
+  assert.match(view, /_transportItem && _ctTabs/);
+  assert.match(view, /else if \(_transportItem && !_transportFeature\)/);
+  assert.match(view, /_transportItem && !_transportFeature && classTransportationMapRows\.length/);
 });
 
 // ---------- the data: one read per tab ----------

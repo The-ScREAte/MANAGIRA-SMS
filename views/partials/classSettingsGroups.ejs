@@ -1,5 +1,7 @@
 <%# One class's (or "All classes") settings in short groups with plain headings: Attendance and lunch, Student portal,
-    Discussions, Lesson plans, then two closed folds (Share with parents and students, Notices). Used by the
+    Class menu (which items this class's Class Tools menu has: Transportation with School bus and Carpool under it, Discussions,
+    Lesson plans with Inspect lesson plans under it, Docs & sheets, Finance (PayGira), Parent messages), then two closed folds
+    (Share with parents and students, Notices). Used by the
     classroom's Class settings and by Management › Class settings (the All classes row, and each class's row when it opens).
     Locals: r ({ id, on: { key: bool }, locked: { key: bool }, any?: { key: bool } (All classes), notices? }),
     mode ('all' | 'class' | 'classroom'), canLock, classSwitches ([{ key, label, help }]), shareItems, audiences,
@@ -15,16 +17,18 @@
   const _off = (key) => Boolean(locals.disabled && locals.disabled[key]);
   const _label = _all ? 'All classes' : (r.name || 'This class');
   const _lockArgs = (keys) => ({ locked: keys.every(_locked), keys: keys, canLock: Boolean(locals.canLock), classId: _all ? null : (r.id || locals.classId), isAll: _all });
-  const _what = { attendance: 'takes attendance', lunch: 'takes lunch', portal: 'lets students use the student portal', discussions: 'has Discussions', inspectNotes: 'inspects lesson plans' };
-  const _rowLabel = { portal: 'Students can use the student portal', discussions: 'Teachers can start discussions', inspectNotes: 'Inspect lesson plans' };
+  const _what = { attendance: 'takes attendance', lunch: 'takes lunch', portal: 'lets students use the student portal', discussions: 'has Discussions in its menu', inspectNotes: 'inspects lesson plans', transportTab: 'has Transportation in its menu', transportBus: 'has the School bus tab', transportCarpool: 'has the Carpool tab', lessonPlans: 'has Lesson plans in its menu', docsSheets: 'has Docs & sheets in its menu', financeTab: 'has Finance (PayGira) in its menu', parentMessages: 'has Parent messages in its menu' };
+  const _rowLabel = { portal: 'Students can use the student portal' };
+  // A switch that sits under another and shows only while that one is on.
+  const _under = { transportBus: 'transportTab', transportCarpool: 'transportTab', inspectNotes: 'lessonPlans' };
   const _by = Object.fromEntries(classSwitches.map((s) => [s.key, s]));
   const _groups = [
     { title: 'Attendance and lunch', keys: ['attendance', 'lunch'] },
     { title: 'Student portal', keys: ['portal'] },
-    { title: 'Discussions', keys: ['discussions'] },
-    { title: 'Lesson plans', keys: ['inspectNotes'] },
+    { title: 'Class menu', keys: ['transportTab', 'transportBus', 'transportCarpool', 'discussions', 'lessonPlans', 'inspectNotes', 'docsSheets', 'financeTab', 'parentMessages'] },
   ].map((g) => Object.assign({}, g, { items: g.keys.map((k) => _by[k]).filter(Boolean) })).filter((g) => g.items.length);
   const _needsOff = (item) => item.needs && (r.any ? r.any[item.needs] === false : r.on[item.needs] === false);
+  const _underOff = (key) => _under[key] && (r.any ? r.any[_under[key]] === false : r.on[_under[key]] === false);
   const _boxes = shareItems.reduce((n, item) => n + audiences.length, 0);
   const _boxesOn = shareItems.reduce((n, item) => n + audiences.filter((a) => _on(a.key + '.' + item.key)).length, 0);
   const _rm = _room ? ' data-cs-row' : '';
@@ -35,7 +39,7 @@
     <h4 class="cset-group__title"><%= g.title %></h4>
     <ul class="cset-list">
       <% g.items.forEach((s) => { const _id = 'cs-' + _uid + '-' + s.key; %>
-      <li class="cset-row"<%- _rm %> title="<%= s.help %>">
+      <li class="cset-row<%= _under[s.key] ? ' cset-row--sub' : '' %>"<%- _rm %><%- _under[s.key] ? ' data-cs-needs="' + _under[s.key] + '"' + (_underOff(s.key) ? ' hidden' : '') : '' %> title="<%= s.help %>">
         <label class="cset-row__label" for="<%= _id %>"><%= _rowLabel[s.key] || s.label %></label>
         <% if (_room) { %><p class="cset-msg" data-cs-msg role="status" aria-live="polite"></p><% } %>
         <span class="cset-cells cset-cells--one"><span class="cset-cell">

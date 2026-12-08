@@ -299,6 +299,10 @@ label.cset-row__label { cursor: pointer; }
 .cset-preview-open { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid var(--border, #d0d5dd); border-radius: 8px; color: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; background: #fff; }
 .cset-preview-open[aria-disabled="true"] { opacity: .5; cursor: default; }
 
+/* A switch under another (School bus and Carpool under Transportation, Inspect lesson plans under Lesson plans): indented, lighter, shown only while the one above is on. */
+.cset .cset-row--sub, .cset-page .cset-row--sub { padding-top: 8px; padding-bottom: 8px; border-top-style: dashed; }
+.cset .cset-row--sub .cset-row__label, .cset-page .cset-row--sub .cset-row__label { padding-left: 22px; font-size: 13.5px; font-weight: 400; color: var(--cs-muted); }
+
 /* Attendance and Lunch rows follow the class's own switch for them (public/js/classSettings.js). */
 .cset [data-cs-needs][hidden], .cset-page [data-cs-needs][hidden] { display: none !important; }
 

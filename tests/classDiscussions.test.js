@@ -133,29 +133,33 @@ test.after(async () => {
 });
 
 // ── Class settings ────────────────────────────────────────────────────────────────────────────
-test("Discussions is a class switch that starts on, and Share with starts on for parents and students", () => {
+test("Discussions is a class switch that starts OFF (Class settings › Class menu), and Share with starts on for parents and students", () => {
   const defaults = classSettings.withDefaults(null);
-  assert.equal(defaults.discussions, true);
+  assert.equal(defaults.discussions, false);
+  assert.equal(classSettings.MENU_DEFAULTS.discussions, false);
   assert.equal(defaults.parents.discussions, true);
   assert.equal(defaults.students.discussions, true);
   // The two switches are written only once someone chooses them, so a class that never chose follows the default.
   const saved = classSettings.applyChanges(null, { lunch: false });
   assert.ok(!("discussions" in saved) && !("discussions" in saved.parents) && !("discussions" in saved.students), JSON.stringify(saved));
-  const chosen = classSettings.applyChanges(saved, { discussions: false, "parents.discussions": false });
-  assert.equal(chosen.discussions, false);
+  const chosen = classSettings.applyChanges(saved, { discussions: true, "parents.discussions": false });
+  assert.equal(chosen.discussions, true);
   assert.equal(chosen.parents.discussions, false);
   assert.ok(!("discussions" in chosen.students));
-  assert.equal(classSettings.applyChanges(chosen, { lunch: true }).discussions, false, "an explicit choice stays as saved");
+  assert.equal(classSettings.applyChanges(chosen, { lunch: true }).discussions, true, "an explicit choice stays as saved");
   const keys = classSettings.SWITCHES.map((s) => s.key);
   ["discussions", "parents.discussions", "students.discussions"].forEach((key) => assert.ok(keys.includes(key), key));
   assert.equal(classSettings.SWITCHES.find((s) => s.key === "discussions").group, "class");
 });
 
-maybe("the class's switch decides: on by default, off when a class turns it off, then each audience's Share with", async () => {
+maybe("the class's switch decides: off by default, on when a class turns it on, then each audience's Share with", async () => {
   const s = await school("cs");
   try {
-    assert.equal(await classSettings.discussionsOn(pool, s.org, s.classA, "staff"), true, "on by default");
-    assert.equal(await classSettings.discussionsOn(pool, s.org, s.classA, "students"), true);
+    assert.equal(await classSettings.discussionsOn(pool, s.org, s.classA, "staff"), false, "off by default");
+    assert.equal(await classSettings.discussionsOn(pool, s.org, s.classA, "students"), false);
+    assert.equal(await classSettings.discussionsOn(pool, s.org, s.classA, "parents"), false);
+    await setClass(s, s.classA, { discussions: true });
+    assert.equal(await classSettings.discussionsOn(pool, s.org, s.classA, "staff"), true);
     assert.equal(await classSettings.discussionsOn(pool, s.org, s.classA, "parents"), true);
     await setClass(s, s.classA, { discussions: false });
     assert.equal(await classSettings.discussionsOn(pool, s.org, s.classA, "staff"), false);
@@ -175,6 +179,7 @@ maybe("the class's switch decides: on by default, off when a class turns it off,
     await setClass(s, s.classA, { "lock:discussions": true });
     assert.equal(classSettings.isLocked(await classSettings.settingsFor(pool, s.org, s.classA, { raw: true }), "discussions"), true);
     await setClass(s, s.classB, { discussions: false });
+    await setClass(s, s.classA, { discussions: true });
     const many = await classSettings.discussionsOnFor(pool, s.org, [s.classA, s.classB], "staff");
     assert.equal(many.get(s.classA), true);
     assert.equal(many.get(s.classB), false);

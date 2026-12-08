@@ -18158,17 +18158,36 @@ NUMBERING:
         }
       }
 
-      // The Transportation tab's two tabs (feature class_transport_tabs): School bus, and Carpool where carpools are on.
+      // The class's own Class menu (Class settings): which of Transportation, Discussions, Lesson plans, Docs & sheets, Finance (PayGira) and
+      // Parent messages are in this class's Class Tools. Every item is on where the school has no class settings.
+      const classMenu = await require("../utils/classSettings").menuFor(db, organizationId, Number(classId)).catch(() => ({}));
+      // The Transportation tab's two tabs (feature class_transport_tabs): School bus, and Carpool where carpools are on, each only
+      // where the class has it switched on (Class settings › Class menu › Transportation, School bus, Carpool).
       const classTransportTabs = {
         on: false,
         carpool: false,
+        bus: false,
+        // The Transportation item itself (with the feature off: the old panel, whenever the class has Transportation on).
+        item: false,
+        feature: false,
         termId: Number(currentTerm.term_id),
         // ?tab=bus|carpool: the workspace tidies the address before the page's script runs, so the server keeps it.
         start: req.query.tab === "carpool" ? "carpool" : req.query.tab === "bus" ? "bus" : "",
       };
-      if (transportationIntegration.activated && require("../utils/shards/features").isOn("class_transport_tabs", { organizationId: Number(organizationId) })) {
-        classTransportTabs.on = true;
-        classTransportTabs.carpool = await require("../utils/carpools").stateFor(db, Number(organizationId)).then((state) => state.on).catch(() => false);
+      if (transportationIntegration.activated) {
+        const tabsFeature = require("../utils/shards/features").isOn("class_transport_tabs", { organizationId: Number(organizationId) });
+        const carpoolReady = tabsFeature ? await require("../utils/carpools").stateFor(db, Number(organizationId)).then((state) => state.on).catch(() => false) : false;
+        classTransportTabs.feature = tabsFeature;
+        if (tabsFeature) {
+          const shown = require("../utils/classSettings").transportShown(Object.fromEntries(["transportTab", "transportBus", "transportCarpool"].map((k) => [k, classMenu[k] !== false])), { bus: true, carpool: carpoolReady });
+          classTransportTabs.on = shown.item;
+          classTransportTabs.bus = shown.bus;
+          classTransportTabs.carpool = shown.carpool;
+          classTransportTabs.item = shown.item;
+          if (classTransportTabs.start && !classTransportTabs[classTransportTabs.start]) classTransportTabs.start = "";
+        } else {
+          classTransportTabs.item = classMenu.transportTab !== false;
+        }
       }
 
       const classTransportationSnapshot = transportationIntegration.activated
@@ -18373,6 +18392,7 @@ NUMBERING:
         !classDashOrgSwitchRestriction.isRestricted
         || classDashOrgSwitchRestriction.flags.canViewBilling
         || classDashOrgSwitchRestriction.flags.canViewPaygira)
+        && classMenu.financeTab !== false
         && await isBillCollectorP;
 
       // ?tab=schedule or ?tab=calendar (an older style of link) names the panel when the path doesn't.
@@ -18387,14 +18407,14 @@ NUMBERING:
 
       if (routePanel === 'attendance') {
         initialWorkspaceRoute = { panel: 'attendance', itemId: '' };
-      } else if (routePanel === 'reports') {
+      } else if (routePanel === 'reports' && classMenu.parentMessages !== false) {
         initialWorkspaceRoute = { panel: queryReportId ? 'report-detail' : 'reports', itemId: queryReportId };
       } else if (routePanel === 'schedule' || routePanel === 'calendar' || routePanel === 'agenda') {
         // /agenda, /schedule/agenda and ?view=agenda open the Agenda side of Agenda & schedule; /calendar, /schedule/calendar
         // and ?view=calendar (the earlier name) do too. The page reads itemId only while the class_agenda feature is on.
         const wantsAgenda = routePanel !== 'schedule' || ['agenda', 'calendar'].includes(routeItemId) || ['agenda', 'calendar'].includes(String(req.query.view || ''));
         initialWorkspaceRoute = { panel: 'schedule', itemId: wantsAgenda ? 'agenda' : '' };
-      } else if (routePanel === 'transportation') {
+      } else if (routePanel === 'transportation' && classTransportTabs.item) {
         initialWorkspaceRoute = { panel: 'transportation', itemId: '' };
       } else if (routePanel === 'activities') {
         initialWorkspaceRoute = { panel: 'activities', itemId: '' };
@@ -18408,7 +18428,7 @@ NUMBERING:
         initialWorkspaceRoute = { panel: 'subjects', itemId: '' };
       } else if (routePanel === 'class-exams' && canManageAllClassAssessmentExams) {
         initialWorkspaceRoute = { panel: 'assessment-questions', itemId: '' };
-      } else if (routePanel === 'paygira') {
+      } else if (routePanel === 'paygira' && canOpenPaygiraWorkspace && classMenu.financeTab !== false) {
         initialWorkspaceRoute = { panel: 'paygira', itemId: '' };
       } else if (routePanel === 'briefing') {
         initialWorkspaceRoute = { panel: 'briefing', itemId: '' };
@@ -18416,7 +18436,7 @@ NUMBERING:
         initialWorkspaceRoute = { panel: 'student', itemId: routeItemId };
       } else if (routePanel === 'subject' && routeItemId) {
         initialWorkspaceRoute = { panel: 'subject', itemId: routeItemId };
-      } else if (routePanel === 'docs') {
+      } else if (routePanel === 'docs' && classMenu.docsSheets === true) {
         initialWorkspaceRoute = { panel: 'docs', itemId: '' };
       } else if (routePanel === 'pickup') {
         initialWorkspaceRoute = { panel: 'pickup', itemId: '' };
@@ -18426,7 +18446,7 @@ NUMBERING:
         initialWorkspaceRoute = { panel: 'forms', itemId: /^\d+$/.test(routeItemId) ? routeItemId : '' };
       } else if (routePanel === 'settings') {
         initialWorkspaceRoute = { panel: 'settings', itemId: '' };
-      } else if (routePanel === 'lesson-plans' && res.locals.featureOn && res.locals.featureOn('lesson_notes')) {
+      } else if (routePanel === 'lesson-plans' && res.locals.featureOn && res.locals.featureOn('lesson_notes') && classMenu.lessonPlans === true) {
         // The class's Lesson plans page (feature lesson_notes); ?lessonNote=12 (the bell's link) opens that plan.
         initialWorkspaceRoute = { panel: 'lesson-plans', itemId: '' };
       } else if (routePanel === 'discussions') {
@@ -18516,6 +18536,7 @@ NUMBERING:
         transportationIntegration,
         classTransportationSnapshot,
         classTransportTabs,
+        classMenu,
         classPickup,
         classCarpoolPickup,
         classTransportationSchoolDestination,
@@ -24217,6 +24238,10 @@ NUMBERING:
 
       if (!classId || !userId) {
         return res.status(400).json({ success: false, error: "Missing classId" });
+      }
+      // The class's Class menu (Class settings): with Parent messages off, its message list answers with a sentence (nothing is deleted).
+      if (!(await require("../utils/classSettings").menuFor(db, organizationId, Number(classId)).then((menu) => menu.parentMessages !== false).catch(() => true))) {
+        return res.status(403).json({ success: false, error: "Parent messages are off for this class. Turn them on in Class settings." });
       }
 
       const result = await db.query(
