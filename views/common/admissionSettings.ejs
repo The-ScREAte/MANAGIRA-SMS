@@ -366,6 +366,35 @@
     </script>
     <% } %>
 
+    <% if (locals.noteSettings) { %>
+    <%# A note box on the online application (utils/studentNotes.js settingsFor). Off until chosen. %>
+    <div class="as-filesrow" id="asNoteCard">
+      <label class="as-switch">
+        <span class="as-toggle"><input type="checkbox" id="asNoteOn" <%= noteSettings.onApplication ? 'checked' : '' %> /><i></i></span>
+        <span><strong>Ask families for a note on the online application</strong><span id="asNoteState"><%= noteSettings.onApplication ? 'On. It becomes the student\'s first note when you approve' : 'Off' %></span></span>
+      </label>
+    </div>
+    <script nonce="<%= locals.cspNonce || '' %>">
+      (function () {
+        var box = document.getElementById('asNoteOn');
+        if (!box || box.dataset.bound) return;
+        box.dataset.bound = '1';
+        var state = document.getElementById('asNoteState');
+        var text = function (on) { return on ? 'On. It becomes the student\'s first note when you approve' : 'Off'; };
+        box.addEventListener('change', function () {
+          var wanted = box.checked;
+          box.disabled = true;
+          state.textContent = 'Saving…';
+          fetch('/common/admissionSettings/note', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ onApplication: wanted }) })
+            .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.success) throw new Error(j.error || 'Not saved'); return j; }); })
+            .then(function (j) { box.checked = j.onApplication; state.textContent = text(j.onApplication) + ' · Saved'; })
+            .catch(function (e) { box.checked = !wanted; state.textContent = (e.message || 'Not saved') + '. ' + text(!wanted); })
+            .then(function () { box.disabled = false; });
+        });
+      })();
+    </script>
+    <% } %>
+
     <div class="as-card">
       <div class="as-card__head">
         <div>

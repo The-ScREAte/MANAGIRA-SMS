@@ -1,0 +1,26 @@
+<%# An optional note on Add student and Edit student (feature student_notes, utils/studentNotes.js saveFromForm).
+    Locals: nf { canManagers, limits }, noteKey (Add student: "__INDEX__", replaced with the form's number; Edit student: "new").
+    Collapsed under "Add a note (optional)"; the editor is made the first time it opens (public/js/studentNoteField.js) and
+    sends studentNote_<key> (formatted text), studentNoteTitle_<key> and studentNoteVisibility_<key>. It adds a NEW note;
+    notes already on the student are changed on the student's Notes tab. Styles: public/css/studentNoteField.css. %>
+<div class="snf-field" data-snf data-snf-key="<%= noteKey %>" data-snf-managers="<%= nf.canManagers ? '1' : '' %>">
+  <button type="button" class="snf-field__open" data-snf-open aria-expanded="false">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    Add a note (optional)
+  </button>
+  <div class="snf-field__body" data-snf-body hidden>
+    <p class="snf-field__hint">Only staff see notes. They show on the student's Notes tab.</p>
+    <label class="snf-field__row"><span>Title <em>(optional)</em></span>
+      <input type="text" name="studentNoteTitle_<%= noteKey %>" maxlength="<%= nf.limits.title %>" placeholder="For example: Settling in">
+    </label>
+    <div class="snf-field__row"><span>Note</span><div data-snf-editor></div></div>
+    <% if (nf.canManagers) { %>
+    <label class="snf-field__row"><span>Who can see it</span>
+      <select name="studentNoteVisibility_<%= noteKey %>">
+        <option value="staff">Everyone who can open this student</option>
+        <option value="managers">Managers and supervisors only</option>
+      </select>
+    </label>
+    <% } %>
+  </div>
+</div>

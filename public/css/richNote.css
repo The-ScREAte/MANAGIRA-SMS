@@ -1,0 +1,30 @@
+/* The rich text editor for notes (public/js/richNote.js) and the way a note's formatted text is drawn (.rn-text). */
+.rn { --rn-brand: var(--org-primary-color, #01535b); border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; overflow: hidden; }
+.rn:focus-within { border-color: var(--rn-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rn-brand) 16%, transparent); }
+.rn__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+.rn__sep { width: 1px; height: 18px; margin: 0 4px; background: #e2e8f0; }
+html body .rn .rn__btn { display: grid; place-items: center; width: 32px; height: 32px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: #475569; cursor: pointer; }
+html body .rn .rn__btn:hover { background: #e9eef4; color: #0f172a; }
+html body .rn .rn__btn.is-on { background: color-mix(in srgb, var(--rn-brand) 14%, #fff); color: var(--rn-brand); }
+html body .rn .rn__btn:focus-visible { outline: 2px solid var(--rn-brand); outline-offset: -2px; }
+.rn__link { display: flex; gap: 6px; padding: 6px; border-bottom: 1px solid #e2e8f0; background: #fff; }
+.rn__link[hidden] { display: none; }
+html body .rn .rn__input { flex: 1; min-width: 0; height: 34px; margin: 0; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 14px; }
+html body .rn .rn__input[aria-invalid="true"] { border-color: #dc2626; }
+html body .rn .rn__mini { width: auto; height: 34px; margin: 0; padding: 0 12px; border: 0; border-radius: 8px; background: var(--rn-brand); box-shadow: none; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+html body .rn .rn__mini--quiet { background: #eef2f6; color: #334155; }
+.rn__area { position: relative; min-height: 150px; max-height: 340px; overflow-y: auto; padding: 12px 14px; color: #0f172a; font-size: 14.5px; line-height: 1.55; outline: none; overflow-wrap: anywhere; }
+.rn__area.is-empty::before { content: attr(data-placeholder); position: absolute; left: 14px; top: 12px; right: 14px; color: #94a3b8; pointer-events: none; }
+.rn__area :is(h3, h4), .rn-text :is(h3, h4) { margin: .9em 0 .35em; font-weight: 700; line-height: 1.3; text-align: left; }
+.rn__area h3, .rn-text h3 { font-size: 1.05em; }
+.rn__area h4, .rn-text h4 { font-size: .95em; color: #475569; }
+.rn__area p, .rn-text p { margin: 0 0 .65em; }
+.rn__area :is(ul, ol), .rn-text :is(ul, ol) { margin: 0 0 .65em; padding-left: 1.4em; list-style: revert; }
+.rn__area li, .rn-text li { margin: 0 0 .2em; }
+.rn__area a, .rn-text a { color: var(--rn-brand, var(--org-primary-color, #01535b)); text-decoration: underline; }
+.rn-text > :first-child { margin-top: 0; }
+.rn-text > :last-child { margin-bottom: 0; }
+html[data-appearance="dark"] .rn, html[data-appearance="dark"] .rn__link { background: var(--ap-surface-2, #2a2f36); border-color: var(--ap-line, #3a424c); }
+html[data-appearance="dark"] .rn__bar { background: rgba(255, 255, 255, .05); border-color: var(--ap-line, #3a424c); }
+html[data-appearance="dark"] .rn__area { color: var(--ap-text, #e5e7eb); }
+@media (max-width: 640px) { .rn__area { min-height: 130px; font-size: 16px; } html body .rn .rn__btn { width: 38px; height: 38px; } }

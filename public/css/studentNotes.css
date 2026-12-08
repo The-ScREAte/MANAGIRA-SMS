@@ -1,0 +1,40 @@
+/* The student page's Notes tab (views/partials/studentNotesTab.ejs, public/js/studentNotes.js). */
+.sn { --sn-brand: var(--org-primary-color, #01535b); }
+.sn__bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; }
+.sn .sn__title { display: flex; align-items: center; gap: 8px; margin: 0; }
+.sn__count { display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: 11px; font-weight: 700; }
+.sn .sn__add { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 34px; margin: 0; padding: 0 14px; border: 1px solid transparent; border-radius: 9px; background: var(--sn-brand); box-shadow: none; color: #fff; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.sn .sn__add:hover { filter: brightness(1.08); }
+.sn .sn__add:focus-visible { outline: 2px solid var(--sn-brand); outline-offset: 2px; }
+.sn__list { display: grid; gap: 12px; }
+.sn__empty { margin: 0; padding: 28px 18px; border: 1px dashed #dbe2ea; border-radius: 12px; color: #64748b; font-size: 13.5px; text-align: center; }
+.sn__empty strong { display: block; margin: 0 0 4px; color: #0f172a; font-size: 14px; }
+.sn__note { position: relative; padding: 14px 16px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; text-align: left; }
+.sn__note.is-pinned { border-color: #f1d9a0; background: #fffdf6; }
+.sn__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+.sn__who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; color: #64748b; font-size: 12.5px; }
+.sn__who strong { color: #0f172a; font-size: 13px; font-weight: 650; }
+.sn__edited { color: #94a3b8; }
+.sn__chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; background: #eef2f6; color: #475569; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.sn__chip--managers { background: #fef3c7; color: #92400e; }
+.sn__chip--pin { background: #fde68a; color: #92400e; }
+.sn__acts { display: flex; flex: none; gap: 2px; }
+.sn .sn__act { display: grid; place-items: center; width: 30px; height: 30px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: #64748b; cursor: pointer; }
+.sn .sn__act:hover { background: #eef2f6; color: #0f172a; }
+.sn .sn__act.is-on { color: #b45309; }
+.sn .sn__act--danger:hover { background: #fee2e2; color: #b91c1c; }
+.sn .sn__act:focus-visible { outline: 2px solid var(--sn-brand); outline-offset: -2px; }
+.sn__ttl { margin: 0 0 6px; color: #0f172a; font-size: 15px; font-weight: 700; line-height: 1.35; text-align: left; }
+.sn__body { color: #1e293b; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.sn__body.is-clamped { max-height: 9.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.sn .sn__more { display: inline-block; width: auto; height: auto; margin: 6px 0 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--sn-brand); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.sn .sn__more-list { justify-self: center; width: auto; height: 36px; margin: 4px 0 0; padding: 0 16px; border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; box-shadow: none; color: #0f172a; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.sn .sn__more-list:disabled { opacity: .6; cursor: default; }
+html[data-appearance="dark"] .sn__note { background: var(--ap-surface-2, #232830); border-color: var(--ap-line, #3a424c); }
+html[data-appearance="dark"] .sn__note.is-pinned { background: #2d2a1d; border-color: #5b4a1b; }
+html[data-appearance="dark"] .sn__body, html[data-appearance="dark"] .sn__ttl, html[data-appearance="dark"] .sn__who strong { color: var(--ap-text, #e5e7eb); }
+@media (max-width: 640px) {
+  .sn__note { padding: 12px 12px; }
+  .sn .sn__act { width: 36px; height: 36px; }
+  .sn .sn__add { height: 38px; }
+}

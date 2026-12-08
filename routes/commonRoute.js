@@ -396,6 +396,7 @@ module.exports = (db) => {
   router.get("/admissionSettings", checkFeatureAccess, isAuthenticated, blockGuardians, admissionSettingsController.page);
   router.post("/admissionSettings/fields", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.fieldsApi("create"));
   router.post("/admissionSettings/files", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.filesApi);
+  router.post("/admissionSettings/note", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.noteApi);
   router.post("/admissionSettings/fields/order", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.fieldsApi("order"));
   router.post("/admissionSettings/fields/indicators", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.fieldsApi("indicators"));
   router.post("/admissionSettings/fields/:id(\\d+)", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.fieldsApi("update"));

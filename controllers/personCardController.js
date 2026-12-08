@@ -61,7 +61,7 @@ async function student(req, res, db) {
   );
   const s = rows[0];
   if (!s) return notAvailable(req, res);
-  const [parents, lead, canEdit] = await Promise.all([
+  const [parents, lead, canEdit, notesCount] = await Promise.all([
     db.query(
       `SELECT gp.guardian_id, gp.first_name, gp.last_name, gp.phone, gp.email, gp.image_url, gs.relationship
          FROM guardian_students gs JOIN guardian_profiles gp ON gp.guardian_id = gs.guardian_id AND gp.organization_id = $2
@@ -75,6 +75,12 @@ async function student(req, res, db) {
     ).then((r) => r.rows[0] || null).catch(() => null) : null,
     // As on the student page: Edit Students, and not for teachers and supervisors.
     can(db, req, PERMISSIONS.STUDENTS_EDIT).then((ok) => ok && !["teacher", "supervisor", "superviser"].includes(roleOf(req))),
+    // Student notes: the card offers the Notes tab to people who can open the student page (Manage Students) and see notes.
+    (async () => {
+      const notesModule = require("../utils/studentNotes");
+      if (!notesModule.featureOn(organizationId) || !(await notesModule.ready(db).catch(() => false)) || !(await can(db, req, PERMISSIONS.MANAGE_STUDENTS))) return null;
+      return notesModule.countFor(db, organizationId, studentId, { manager: notesModule.seesManagersOnly(req) });
+    })().catch(() => null),
   ]);
   const canSeeParents = parents.length > 0;
   const termId = req.session.currentTermId || "";
@@ -103,6 +109,13 @@ async function student(req, res, db) {
       // A teacher gets these only for a class they can open; nothing sends them elsewhere.
       inClass ? { label: "Open in class", href: home, top: true, primary: !canEdit } : null,
       !inClass && home && !isTeacher ? { label: "Open student page", href: home, top: true, primary: !canEdit } : null,
+      notesCount !== null && home ? {
+        label: notesCount ? `Notes (${notesCount})` : "Notes",
+        href: inClass
+          ? home + (home.includes("?") ? "&" : "?") + "tab=notes"
+          : `/common/admissions?panel=all-students&page=${encodeURIComponent(`/common/studentDetails?studentId=${s.student_id}&tab=notes`)}&label=${encodeURIComponent("All students")}`,
+        top: true,
+      } : null,
       canEdit ? {
         label: "Edit student",
         href: inClass

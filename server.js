@@ -1481,6 +1481,7 @@ app.use("/student/discussions", discussionDoors.student);
 app.use("/guardian/child/discussions", discussionDoors.parent);
 // A student's documents on the student page.
 app.use("/common/student-documents", require("./routes/studentDocumentsRoute"));
+app.use("/common/student-notes", require("./routes/studentNotesRoute"));
 // The weekly briefing's settings and preview (feature weekly_briefing).
 app.use("/common/briefing", require("./routes/briefingRoute"));
 // Lesson plans (feature lesson_notes): the classroom writes them, Management › Lesson plans inspects them.

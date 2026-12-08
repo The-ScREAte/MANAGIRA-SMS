@@ -1129,6 +1129,17 @@
     </div>
     <% } %>
 
+    <% if (locals.studentNoteForm) { %>
+    <link rel="stylesheet" href="<%= assetUrl('/css/richNote.css') %>" />
+    <link rel="stylesheet" href="<%= assetUrl('/css/studentNoteField.css') %>" />
+    <script src="<%= assetUrl('/js/richNote.js') %>" defer></script>
+    <script src="<%= assetUrl('/js/studentNoteField.js') %>" defer></script>
+    <div class="es-card" id="student-note">
+      <h3 class="es-section-title">Note</h3>
+      <%- include('../partials/studentNoteField', { nf: studentNoteForm, noteKey: 'new' }) %>
+    </div>
+    <% } %>
+
     <div class="es-card">
       <h3 class="es-section-title">Subjects</h3>
       <div class="es-subject-note" id="esSubjectChangeNote"></div>

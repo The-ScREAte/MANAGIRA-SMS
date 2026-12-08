@@ -1,0 +1,12 @@
+/* The optional note on Add student and Edit student (views/partials/studentNoteField.ejs). */
+.snf-field { margin: 4px 0 0; text-align: left; }
+.snf-field button.snf-field__open { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 36px; margin: 0; padding: 0 14px; border: 1px dashed #cbd5e1; border-radius: 9px; background: #fff; box-shadow: none; color: #334155; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.snf-field button.snf-field__open:hover { border-color: var(--org-primary-color, #0f766e); color: var(--org-primary-color, #0f766e); }
+.snf-field button.snf-field__open[aria-expanded="true"] { display: none; }
+.snf-field__body { display: grid; gap: 12px; margin: 0; padding: 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+.snf-field__body[hidden] { display: none; }
+.snf-field__hint { margin: 0; color: #64748b; font-size: 12.5px; }
+.snf-field__row { display: grid; gap: 6px; margin: 0; }
+.snf-field__row > span { color: #334155; font-size: 13px; font-weight: 650; }
+.snf-field__row em { color: #94a3b8; font-style: normal; font-weight: 500; }
+.snf-field__row input[type="text"], .snf-field__row select { width: 100%; height: 40px; margin: 0; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; color: #0f172a; font: inherit; font-size: 14px; font-weight: 400; }
