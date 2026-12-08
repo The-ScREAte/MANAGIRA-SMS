@@ -29,7 +29,7 @@ test("every door asks utils/portalAccess.js, and the close is one rule", () => {
 
 test("the job, the migration and the feature are in place", () => {
   assert.match(read("jobs", "scheduler.js"), /'portal-close'/);
-  assert.match(read("utils", "shards", "features.js"), /portal_auto_close: \{[^\n]*access: "selected"/);
+  assert.match(read("utils", "shards", "features.js"), /portal_auto_close: \{[^\n]*access: "everyone"/);
   const sql = read("database", "migrations", "2027-03-08_portal_auto_close.sql");
   assert.match(sql, /ADD COLUMN IF NOT EXISTS closed_at/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS portal_close_notices/);
