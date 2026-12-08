@@ -118,6 +118,10 @@ const PATTERNS = [
     const home = await studentHome(db, req, Number(m[1]), {}).catch(() => null);
     return home ? `${home}#${m[2] === "portfolio" ? "portfolio" : "files"}` : null;
   }],
+  [/^\/common\/student-notes\/(\d+)\/(new|\d+\/edit)$/, async (req, db, m) => {
+    const home = await studentHome(db, req, Number(m[1]), {}).catch(() => null);
+    return home ? `${home}#notes` : null;
+  }],
   [/^\/documents\/(edit\/.*|\d+)$/, staffOrTeacher(management("documents", "Docs & sheets"), "docs")],
   [/^\/common\/lesson-notes\/manage\/(\d+)$/, (req, db, m) => management("lesson-notes", "Lesson plans")({ originalUrl: `/common/lesson-notes/manage?open=${m[1]}` })],
   // A carpool opened in the drawer from Transportation › Carpools goes to that place in Transportation's own workspace.

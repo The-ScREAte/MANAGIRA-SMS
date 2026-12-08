@@ -2405,6 +2405,7 @@
 
 
       
+      <% if (locals.studentNoteForm) { %><link rel="stylesheet" href="<%= assetUrl('/css/richNote.css') %>" /><link rel="stylesheet" href="<%= assetUrl('/css/studentNoteField.css') %>" /><script src="<%= assetUrl('/js/richNote.js') %>" defer></script><script src="<%= assetUrl('/js/studentNoteField.js') %>" defer></script><% } %>
       <% if (locals.studentFiles) { %><link rel="stylesheet" href="<%= assetUrl('/css/studentFilesFields.css') %>" /><script src="<%= assetUrl('/js/studentFilesFields.js') %>" defer></script><% } %>
       <% if (locals.advancedOptions) { %><link rel="stylesheet" href="<%= assetUrl('/css/advancedEnrolment.css') %>" /><script nonce="<%= locals.cspNonce || '' %>" id="advancedPageData" type="application/json"><%- JSON.stringify({ portalOffClasses: advancedOptions.portalOffClasses || [], bus: Boolean(advancedOptions.bus), portal: Boolean(advancedOptions.portal), importColumns: locals.advancedImportHeaders || [] }) %></script><script src="<%= assetUrl('/js/advancedEnrolment.js') %>" defer></script><% } %>
       <form id="addStudentFormMain" action="/common/addStudent" method="post" enctype="multipart/form-data" data-onsubmit="common-addStudent.3">
@@ -2642,6 +2643,17 @@
                 <span class="form-section-hint"><%= studentFiles.required ? 'Required' : 'Optional' %></span>
               </div>
               <%- include('../partials/studentFilesFields', { sf: studentFiles, keyPrefix: '__INDEX___' }) %>
+            </div>
+            <% } %>
+
+            <% if (locals.studentNoteForm) { %>
+            <!-- ── Section: Note (optional) ─── -->
+            <div class="form-section">
+              <div class="form-section-header">
+                <h3 class="form-section-title">Note</h3>
+                <span class="form-section-hint">Optional</span>
+              </div>
+              <%- include('../partials/studentNoteField', { nf: studentNoteForm, noteKey: '__INDEX__' }) %>
             </div>
             <% } %>
 

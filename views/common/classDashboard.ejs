@@ -1964,10 +1964,12 @@
       function takeEditFlag() {
         try {
           var url = new URL(window.location.href);
-          if (url.searchParams.get('edit') !== '1') return '';
+          var flag = url.searchParams.get('edit') === '1' ? '&edit=1' : (url.searchParams.get('tab') === 'notes' ? '&tab=notes' : '');
+          if (!flag) return '';
           url.searchParams.delete('edit');
+          url.searchParams.delete('tab');
           history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-          return '&edit=1';
+          return flag;
         } catch (err) { return ''; }
       }
 

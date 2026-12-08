@@ -17,6 +17,8 @@ const NOISE_PATH_PREFIXES = [
   "/guardian/child/discussions",
   // Lesson plans write their own lines (who wrote, posted or reviewed what); the note's words are never copied into the log.
   "/common/lesson-notes",
+  // Student notes write their own lines (who added, edited, pinned or deleted a note); the note's words are never copied into the log.
+  "/common/student-notes",
   // Form approvals write their own lines (who approved, declined, acknowledged, skipped or moved what, and why; utils/formFlows.js).
   "/common/forms/flow",
   "/common/custom-forms/flow",

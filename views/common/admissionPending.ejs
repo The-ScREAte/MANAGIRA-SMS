@@ -817,6 +817,13 @@ async function loadStudentDetails(id) {
               : '<p class="rv-muted">No subjects</p>'}
           </section>
 
+          ${data.admissionNote ? `
+          <section class="rv-section">
+            <h2>Note from the family</h2>
+            <p class="rv-answers" style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:.92rem;">${paEsc(data.admissionNote)}</p>
+            <p class="rv-muted" style="margin:6px 0 0;">Becomes the student's first note when you approve.</p>
+          </section>` : ''}
+
           ${(data.customAnswers || []).length ? `
           <section class="rv-section">
             <h2>More details</h2>

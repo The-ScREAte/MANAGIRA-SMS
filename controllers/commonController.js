@@ -5179,6 +5179,7 @@ const commonController = {
         studentFiles: await studentDocsForm(db, req),
         advancedOptions,
         advancedImportHeaders: advancedOptions ? require("../utils/advancedEnrolment").importHeaders(advancedOptions) : [],
+        studentNoteForm: await studentNoteFormConfig(db, req),
         customFields,
         isEmbedded,
         hideGlobalHeader: isEmbedded,
@@ -5997,6 +5998,17 @@ const commonController = {
         fileProblems.push(...result.problems);
       }
       if (filesAdded) filesMessage = ` ${filesAdded} file${filesAdded === 1 ? "" : "s"} added.`;
+      // The optional note typed with each student.
+      let notesAdded = 0;
+      for (const [formIndex, newStudentId] of savedStudentIdByIndex) {
+        const noted = await require("../utils/studentNotes").saveFromForm(db, req, { studentId: newStudentId, key: formIndex, body: req.body || {} }).catch((error) => {
+          console.error("[AddStudent] note:", error.message);
+          return { added: 0, problem: "A note couldn't be saved. Add it from the student's page." };
+        });
+        notesAdded += noted.added || 0;
+        if (noted.problem) fileProblems.push(noted.problem);
+      }
+      if (notesAdded) filesMessage += ` ${notesAdded} note${notesAdded === 1 ? "" : "s"} added.`;
       if (fileProblems.length) req.flash("error", `Not saved: ${fileProblems.slice(0, 3).join(" ")}`);
       req.flash("success", `${saveSummaryMessage}${skipSummaryMessage}${filesMessage}`);
       // The students are saved; what was chosen under Advanced is set up now, and can fail on its own.
@@ -6702,6 +6714,8 @@ const commonController = {
         // Advanced enrolment: the optional questions this school turned on (how the child gets to school, a portal login).
         advancedAsks: await advancedEnrolmentUtil.asksFor(db, organizationId).catch(() => null),
         advancedRides: advancedEnrolmentUtil.RIDES,
+        // A box for the family's own note, when the school asked for it (Admission Settings › Student fields).
+        admissionNoteOn: await require("../utils/studentNotes").askedOnApplication(db, Number(organizationId)).catch(() => false),
         classes: classResult.rows,
         graduationYearGroups: graduationYearGroupResult.rows,
         subjects: subjectResult.rows,
@@ -6838,6 +6852,14 @@ const commonController = {
 
       const pendingStudentId = insertResult.rows[0].pending_id;
       await studentFormFields.saveApplicationAnswers(db, organizationId, pendingStudentId, applicationAnswers);
+      // The family's own note (plain text, 5,000 characters at most), only where the school asks for it.
+      {
+        const familyNote = require("../utils/studentNotes").applicationText(body.admissionNote);
+        if (familyNote && await require("../utils/studentNotes").askedOnApplication(db, Number(organizationId)).catch(() => false)) {
+          await db.query("UPDATE pending_students SET admission_note = $1 WHERE pending_id = $2 AND organization_id = $3", [familyNote, pendingStudentId, organizationId])
+            .catch((error) => console.error("[Admission] note:", error.message));
+        }
+      }
 
       // Advanced enrolment: what the family asked for (only the questions this school turned on). It is only
       // ever a request; staff decide when they approve the application. Never blocks the application.
@@ -7969,6 +7991,8 @@ const commonController = {
         classes: classResult.rows || [],
         graduationYearGroups: gradGroupResult.rows || [],
         schoolYears, // ✅ now passed to frontend
+        // What the family wrote in the note box (plain text), for the reviewer to read.
+        admissionNote: String((student && student.admission_note) || ""),
         // Answers to the school's own application fields.
         customAnswers: (await studentFormFields.answersFor(db, organizationId, { pendingId: Number(id) }, "application").catch(() => []))
           .filter((f) => f.value)
@@ -8206,6 +8230,18 @@ const commonController = {
       );
 
       const studentId = inserted.rows[0].student_id;
+
+      // The family's note on the application becomes the student's first note (it never stops an approval).
+      if (student.admission_note) {
+        await client.query("SAVEPOINT application_note");
+        try {
+          await require("../utils/studentNotes").approveApplicationNote(client, { orgId: organizationId, studentId, applicationNote: student.admission_note, createdAt: student.submitted_at });
+          await client.query("RELEASE SAVEPOINT application_note");
+        } catch (noteError) {
+          console.error("[Admission] note:", noteError.message);
+          await client.query("ROLLBACK TO SAVEPOINT application_note");
+        }
+      }
 
       // The application's answers to the school's own fields go to the student.
       await studentFormFields.ensureStudentFormFieldsSchema(db);
@@ -8891,13 +8927,24 @@ const commonController = {
       // The student's documents: what this person may see.
       const studentDocs = require("../utils/studentDocuments");
       // Everything below is independent: read side by side (each is its own round trip).
-      const [documentsList, oldSystem, archiveStatus, customAnswerRows, classHistory] = await Promise.all([
+      const studentNotesModule = require("../utils/studentNotes");
+      const [documentsList, oldSystem, archiveStatus, customAnswerRows, classHistory, notesTab] = await Promise.all([
         (async () => ((await studentDocs.ready(db).catch(() => false))
           ? await studentDocs.listFor(db, req.session.organizationId, student.student_id, { req }).catch(() => []) : null))(),
         require("./dataMigrationController").studentOldSystem(db, req, student.student_id).catch(() => null),
         getStudentArchiveStatus(db, req.session.organizationId, student.student_id),
         studentFormFields.answersFor(db, req.session.organizationId, { studentId: student.student_id }, "student").catch(() => []),
         require("../utils/placements").historyForPage(db, req.session.organizationId, student.student_id, termId).catch(() => null),
+        // Student notes (feature student_notes): the tab and its count; the notes themselves load when the tab is opened.
+        (async () => {
+          if (!studentNotesModule.featureOn(req.session.organizationId) || !(await studentNotesModule.ready(db).catch(() => false))) return null;
+          const manager = studentNotesModule.seesManagersOnly(req);
+          const [count, canWrite] = await Promise.all([
+            studentNotesModule.countFor(db, req.session.organizationId, student.student_id, { manager }),
+            studentNotesModule.canWrite(db, req, student).catch(() => false),
+          ]);
+          return { count, canWrite };
+        })().catch(() => null),
       ]);
       const documentsOn = documentsList !== null;
       // What this student's class takes (school and class switches): the Attendance tab and old-system attendance follow it.
@@ -8907,6 +8954,7 @@ const commonController = {
       res.render("common/studentDetails", {
         isEmbedded,
         studentServices,
+        studentNotes: notesTab,
         studentDocuments: documentsOn
           ? { portfolio: true, list: documentsList, types: studentDocs.TYPES, sharing: studentDocs.SHARING, manager: studentDocs.isManagerRole(req), maxMb: studentDocs.MAX_MB }
           : null,
@@ -9070,6 +9118,7 @@ const commonController = {
       res.render("common/editStudent", {
         title: "Edit Student",
         studentFiles: filesConfig,
+        studentNoteForm: await studentNoteFormConfig(db, req),
         customFields: customAnswers.filter((f) => f.status === "active"),
         customValues: Object.fromEntries(customAnswers.map((f) => [f.id, f.value])),
         hideGlobalHeader: true,
@@ -9477,6 +9526,13 @@ const commonController = {
         if (parts.length) successMessages.push(`Files: ${parts.join(", ")}.`);
         if (filesResult.problems && filesResult.problems.length) req.flash("error", `Not saved: ${filesResult.problems.slice(0, 3).join(" ")}`);
       }
+      // A note typed on the form is added as a new note (the ones already there are changed on the student's page).
+      const noteSaved = await require("../utils/studentNotes").saveFromForm(db, req, { studentId: Number(studentId), key: "new", body: req.body || {} }).catch((error) => {
+        console.error("[EditStudent] note:", error.message);
+        return { added: 0, problem: "The note couldn't be saved. Add it from the student's Notes tab." };
+      });
+      if (noteSaved.added) successMessages.push("Note added.");
+      if (noteSaved.problem) req.flash("error", `Not saved: ${noteSaved.problem}`);
       if (subjectCarryoverNotice.message) successMessages.push(subjectCarryoverNotice.message);
       if (subjectCarryoverNotice.skippedMessage) successMessages.push(subjectCarryoverNotice.skippedMessage);
       req.flash("success", successMessages.join(' '));
@@ -26716,6 +26772,13 @@ async function runAdvancedEnrolment(db, req, entries) {
     console.error("[Advanced enrolment]", error.message);
     req.flash("error", "The students were added, but their extras (bus, portal) couldn't be set up. Set them on each student's page.");
   }
+}
+
+// The optional note on Add student and Edit student (feature student_notes), or null when it isn't offered.
+async function studentNoteFormConfig(db, req) {
+  const notesModule = require("../utils/studentNotes");
+  if (!notesModule.featureOn(req.session.organizationId) || !(await notesModule.ready(db).catch(() => false))) return null;
+  return { canManagers: notesModule.seesManagersOnly(req), limits: notesModule.LIMITS };
 }
 
 // Saves the files sent with Add student or Edit student; a flash note says what was added or refused.

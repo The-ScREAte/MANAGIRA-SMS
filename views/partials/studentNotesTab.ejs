@@ -1,0 +1,20 @@
+<%# The student page's Notes tab (feature student_notes, routes/studentNotesRoute.js, public/js/studentNotes.js).
+    Locals: student, studentNotes { count, canWrite }, _name. The notes load when the tab is first opened. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/richNote.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/studentNotes.css') %>" />
+<div class="sd-panel" id="sd-panel-notes" role="tabpanel" aria-labelledby="sd-tab-notes" data-sd-panel="notes" hidden>
+  <section class="sd-card sn" id="sdNotes" data-student="<%= student.student_id %>" data-can-write="<%= studentNotes.canWrite ? '1' : '' %>" data-name="<%= _name %>">
+    <div class="sn__bar">
+      <h3 class="sd-card__title sn__title">Notes <span class="sn__count" id="snCount"><%= studentNotes.count %></span></h3>
+      <% if (studentNotes.canWrite) { %>
+      <button type="button" class="sn__add" id="snAdd">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Add note
+      </button>
+      <% } %>
+    </div>
+    <div class="sn__list" id="snList" aria-live="polite"><div class="sd-loading" role="status" aria-label="Loading"><span class="sd-spin"></span></div></div>
+  </section>
+</div>
+<script src="<%= assetUrl('/js/richNote.js') %>"></script>
+<script src="<%= assetUrl('/js/studentNotes.js') %>"></script>

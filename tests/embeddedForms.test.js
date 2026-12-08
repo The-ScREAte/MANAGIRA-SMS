@@ -26,6 +26,8 @@ const DRAWER_CONTROLS = [
   { file: "views/partials/classSettingsCalendar.ejs", name: "Change in Settings (calendar)", needle: /data-drawer="School calendar"[^>]*>Change in Settings/, route: "/account/settings" },
   { file: "views/common/studentDetails.ejs", name: "Invite to the student portal without an email: opens the Edit student drawer", needle: /const editLink = document\.getElementById\('studentEditLink'\);\s*if \(editLink\) editLink\.click\(\)/, route: "/common/editStudent" },
   { file: "views/common/allStudents.ejs", name: "All students: a student opens as a card", needle: /data-person="student:' \+ s\.i \+ '"/, route: "/common/person-card/student/1" },
+  // Student notes (feature student_notes): Add note / Edit note open the form page in the right-hand drawer under the header.
+  { file: "public/js/studentNotes.js", name: "Add note / Edit note (student page › Notes)", needle: /exactWidth: true, belowHeader: true[\s\S]*openForm\(BASE \+ '\/new'\)/, route: "/common/student-notes/1/new" },
   // Carpools (feature transport_carpools): a parent's pages, not a workspace's, so a top-level visit stays as it is.
   { file: "public/js/carpoolParent.js", name: "Find or start a carpool", needle: /"data-drawer": "Find or start a carpool"[^}]*"data-drawer-after": "reload"/, route: null },
   { file: "views/guardian/carpoolDetail.ejs", name: "Edit carpool", needle: /data-drawer="Edit carpool" data-drawer-after="reload"/, route: null },

@@ -276,7 +276,7 @@ const PROVIDERS = {
   notes: async (db, c, like, q, past) => {
     const scope = "AND ($4::int[] IS NULL OR s.class_id = ANY($4::int[]))";
     const gate = `($3::boolean OR ${activeSql("s")})`;
-    const [alerts, portfolio, archive] = await Promise.all([
+    const [alerts, portfolio, archive, studentNotes] = await Promise.all([
       db.query(`SELECT a.alert_id AS id, a.kind, a.label, a.text, s.student_id, s.first_name, s.last_name, ${pastSql("s")} AS past FROM student_alerts a JOIN students s ON s.student_id = a.student_id AND s.organization_id = a.organization_id
           WHERE a.organization_id = $1 AND ${gate} ${scope} AND (COALESCE(a.text, '') ILIKE $2 ESCAPE '\\' OR COALESCE(a.label, '') ILIKE $2 ESCAPE '\\') ORDER BY a.created_at DESC LIMIT ${PER_TYPE}`, [c.organizationId, like, past, c.classIds]),
       db.query(`SELECT i.item_id AS id, i.title, i.note, s.student_id, s.first_name, s.last_name, ${pastSql("s")} AS past FROM student_portfolio_items i JOIN students s ON s.student_id = i.student_id AND s.organization_id = i.organization_id
@@ -286,8 +286,14 @@ const PROVIDERS = {
         ? db.query(`SELECT a.id, a.reason, a.reason_note, s.student_id, s.first_name, s.last_name FROM archived_student_info a JOIN students s ON s.student_id = a.student_id AND s.organization_id = a.organization_id
             WHERE a.organization_id = $1 AND (COALESCE(a.reason, '') ILIKE $2 ESCAPE '\\' OR COALESCE(a.reason_note, '') ILIKE $2 ESCAPE '\\') ORDER BY a.archived_at DESC LIMIT ${PER_TYPE}`, [c.organizationId, like])
         : Promise.resolve({ rows: [] }),
+      // Student notes (feature student_notes): the plain copy of each note, managers-only ones only for managers and supervisors.
+      require("./studentNotes").featureOn(c.organizationId)
+        ? db.query(`SELECT n.id, n.title, n.body_text, s.student_id, s.first_name, s.last_name, ${pastSql("s")} AS past FROM student_notes n JOIN students s ON s.student_id = n.student_id AND s.organization_id = n.organization_id
+            WHERE n.organization_id = $1 AND ${gate} ${scope} AND ($5::boolean OR n.visibility <> 'managers') AND (COALESCE(n.body_text, '') ILIKE $2 ESCAPE '\\' OR COALESCE(n.title, '') ILIKE $2 ESCAPE '\\') ORDER BY n.created_at DESC LIMIT ${PER_TYPE}`, [c.organizationId, like, past, c.classIds, c.seesManagersFiles]).catch(() => ({ rows: [] }))
+        : Promise.resolve({ rows: [] }),
     ]);
     return [
+      ...studentNotes.rows.map((r) => ({ type: "notes", id: `n${r.id}`, title: `${fullName(r)} · ${r.title || "Note"}`, person: `student:${r.student_id}`, past: r.past, text: snippet(r.body_text, q), meta: "Student note", rank: rankOf(r.title, q, r.body_text) })),
       ...alerts.rows.map((r) => ({ type: "notes", id: `a${r.id}`, title: `${fullName(r)} · ${r.label || r.kind || "Alert"}`, person: `student:${r.student_id}`, past: r.past, text: snippet(r.text, q), meta: "Student alert", rank: rankOf(r.label, q, r.text) })),
       ...portfolio.rows.map((r) => ({ type: "notes", id: `p${r.id}`, title: `${fullName(r)} · ${r.title || "Portfolio"}`, person: `student:${r.student_id}`, past: r.past, text: snippet(r.note, q), meta: "Portfolio note", rank: rankOf(r.title, q, r.note) })),
       ...archive.rows.map((r) => ({ type: "notes", id: `x${r.id}`, title: `${fullName(r)} · Why they left`, person: `student:${r.student_id}`, past: true, text: snippet([r.reason, r.reason_note].filter(Boolean).join(" · "), q), meta: "Past student", rank: rankOf("", q, r.reason, r.reason_note) })),

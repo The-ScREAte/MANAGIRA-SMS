@@ -902,6 +902,7 @@
         <% if (_hasBills) { %><button type="button" role="tab" class="sd-tab" id="sd-tab-bills" data-sd-tab="bills" aria-controls="sd-panel-bills" aria-selected="false" tabindex="-1">Bills</button><% } %>
         <% if (_hasFiles) { %><button type="button" role="tab" class="sd-tab" id="sd-tab-files" data-sd-tab="files" aria-controls="sd-panel-files" aria-selected="false" tabindex="-1">Files <span class="sd-tab__n"><%= studentDocuments.list.length %></span></button><% } %>
         <% if (_hasPortfolio) { %><button type="button" role="tab" class="sd-tab" id="sd-tab-portfolio" data-sd-tab="portfolio" aria-controls="sd-panel-portfolio" aria-selected="false" tabindex="-1">Portfolio</button><% } %>
+        <% if (_isStaff && locals.studentNotes) { %><button type="button" role="tab" class="sd-tab" id="sd-tab-notes" data-sd-tab="notes" aria-controls="sd-panel-notes" aria-selected="false" tabindex="-1">Notes <span class="sd-tab__n" id="sdNotesBadge" <%= studentNotes.count ? '' : 'hidden' %>><%= studentNotes.count %></span></button><% } %>
         <% if (locals.transportationSnapshot) { %><button type="button" role="tab" class="sd-tab" id="sd-tab-transport" data-sd-tab="transport" aria-controls="sd-panel-transport" aria-selected="false" tabindex="-1">Transport</button><% } %>
         <% if (_hasRecords) { %><button type="button" role="tab" class="sd-tab" id="sd-tab-records" data-sd-tab="records" aria-controls="sd-panel-records" aria-selected="false" tabindex="-1">Old records</button><% } %>
       </div>
@@ -1193,6 +1194,7 @@
       </div>
       <% } %>
       <% if (locals.transportationSnapshot) { %>
+      <% if (_isStaff && locals.studentNotes) { %><%- include('../partials/studentNotesTab', { _name: _name }) %><% } %>
       <div class="sd-panel" id="sd-panel-transport" role="tabpanel" aria-labelledby="sd-tab-transport" data-sd-panel="transport" hidden>
       <% if (locals.transportationSnapshot) { const _ts = transportationSnapshot;
            // "07:37:00" reads as "7:37 AM"; distances in miles.
@@ -1357,6 +1359,8 @@
             else if (event.key === 'ArrowLeft') { event.preventDefault(); show(tabs[(i - 1 + tabs.length) % tabs.length].getAttribute('data-sd-tab'), true); }
           });
           var wanted = String(location.hash || '').replace('#', '');
+          // A person card's Notes button opens the student on that tab (?tab=notes).
+          if (!wanted) { try { wanted = new URLSearchParams(location.search).get('tab') || ''; } catch (_e) { wanted = ''; } }
           if (wanted) show(alias[wanted] || wanted);
         })();
       </script>

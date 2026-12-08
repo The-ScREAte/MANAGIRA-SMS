@@ -61,6 +61,10 @@ module.exports = {
       // Student files on Add student (student files): required or not, off by default.
       const studentDocs = require("../utils/studentDocuments");
       const filesSettings = canAdmissions ? await studentDocs.settingsFor(db, organizationId) : null;
+      // A note box on the online application (student notes): offered only where the feature is on and the school has online admission.
+      const studentNotes = require("../utils/studentNotes");
+      const noteSettings = canAdmissions && website && studentNotes.featureOn(organizationId) && (await studentNotes.applicationReady(db).catch(() => false)) && (await studentNotes.ready(db).catch(() => false))
+        ? await studentNotes.settingsFor(db, organizationId) : null;
       // Application fees are paid online to the school's own account: say whether that is set up.
       const payments = website
         ? await require("../utils/payoutDestination").resolveSchoolPayoutDestination(organizationId, db)
@@ -87,6 +91,7 @@ module.exports = {
         formFields: list,
         askChoices,
         filesSettings: filesSettings && filesSettings.ready ? filesSettings : null,
+        noteSettings: noteSettings && noteSettings.ready ? noteSettings : null,
         fieldTypes: fields.FIELD_TYPES,
         standardFields: fields.STANDARD_FIELDS,
         indicatorLabels: fields.INDICATORS.map((i) => i.label),
@@ -130,6 +135,20 @@ module.exports = {
       return res.json({ success: true, key, on: Boolean(saved && saved[key]) });
     } catch (err) {
       return fail(res, err, "Could not save the question.");
+    }
+  },
+
+  // POST /common/admissionSettings/note { onApplication }: whether the online application asks the family for a note.
+  noteApi: async (req, res) => {
+    try {
+      if (!(await canManage(req))) return res.status(403).json({ success: false, error: "You don't have permission to change admission settings." });
+      const organizationId = Number(req.session.organizationId);
+      const studentNotes = require("../utils/studentNotes");
+      if (!studentNotes.featureOn(organizationId)) return res.status(404).json({ success: false, error: "Not available." });
+      const saved = await studentNotes.saveSettings(db, organizationId, { onApplication: req.body && req.body.onApplication === true }, actor(req).userId);
+      return res.json({ success: true, onApplication: saved.onApplication });
+    } catch (err) {
+      return fail(res, err, "Could not save the setting.");
     }
   },
 

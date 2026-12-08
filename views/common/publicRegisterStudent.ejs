@@ -764,6 +764,12 @@
                   <input type="file" name="studentImage" accept="image/*" required />
                 </div>
                 <%- include('../partials/studentCustomFields', { customFields: (typeof customFields !== 'undefined' ? customFields : []), nameSuffix: '', groupClass: 'form-group', labelClass: '', inputClass: '', requiredMark: ' *' }) %>
+                <% if (locals.admissionNoteOn) { %>
+                <div class="form-group full-width">
+                  <label for="admissionNote">Anything we should know? <span style="color:#94a3b8;font-weight:400;">(Optional)</span></label>
+                  <textarea id="admissionNote" name="admissionNote" rows="4" maxlength="5000" placeholder="For example: allergies, learning needs, or anything that helps us welcome your child" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;resize:vertical;"></textarea>
+                </div>
+                <% } %>
               </div>
             </div>
           </div>
