@@ -1408,60 +1408,43 @@ const adminController = {
     }
   },
 
-  createPromoPage: async (req, res) => {
-    try {
-      const promoCodesResult = await db.query(
-        "SELECT * FROM promo_codes ORDER BY expiration_date DESC"
-      );
-
-      if (!promoCodesResult.rows.length) {
-      }
-
-      // Ensure promoCodes is always an array
-      const promoCodes = promoCodesResult.rows || [];
-
-      // Log what is being sent to the frontend
-
-      res.render("admin/createPromo", {
-        title: "Create Promo Code",
-        promoCodes, // ✅ Ensure promoCodes is passed correctly
-        messages: req.flash(),
-        showFooterTopSection: true
-      });
-    } catch (error) {
-            req.flash("error", "Failed to load promo codes.");
-      res.redirect("/admin");
-    }
-  },
-
   createPromoCode: async (req, res) => {
     const { code, discount, expirationDate } = req.body;
 
     if (!code || !discount || !expirationDate) {
       req.flash("error", "All fields are required.");
-      return res.redirect("/admin/create-promo");
+      return res.redirect("/admin/billing-rules?tab=terms");
+    }
+    const percent = Number(discount);
+    if (!Number.isFinite(percent) || percent < 1 || percent > 100) {
+      req.flash("error", "The discount must be between 1% and 100%.");
+      return res.redirect("/admin/billing-rules?tab=terms");
+    }
+    if (!/^[A-Za-z0-9_-]{2,40}$/.test(String(code).trim()) || Number.isNaN(Date.parse(expirationDate))) {
+      req.flash("error", "Use letters and numbers for the code, and a real expiry date.");
+      return res.redirect("/admin/billing-rules?tab=terms");
     }
 
     try {
       const existingPromo = await db.query(
         "SELECT * FROM promo_codes WHERE code = $1",
-        [code.toUpperCase()]
+        [String(code).trim().toUpperCase()]
       );
       if (existingPromo.rows.length > 0) {
         req.flash("error", "Promo code already exists.");
-        return res.redirect("/admin/create-promo");
+        return res.redirect("/admin/billing-rules?tab=terms");
       }
 
       await db.query(
         "INSERT INTO promo_codes (code, discount_percentage, expiration_date, is_active) VALUES ($1, $2, $3, TRUE)",
-        [code.toUpperCase(), discount, expirationDate]
+        [String(code).trim().toUpperCase(), Math.round(percent), expirationDate]
       );
 
       req.flash("success", "Promo code created successfully!");
-      return res.redirect("/admin/create-promo");
+      return res.redirect("/admin/billing-rules?tab=terms");
     } catch (error) {
             req.flash("error", "An error occurred. Please try again.");
-      return res.redirect("/admin/create-promo");
+      return res.redirect("/admin/billing-rules?tab=terms");
     }
   },
 
@@ -1470,17 +1453,17 @@ const adminController = {
 
     if (!id) {
       req.flash("error", "Invalid promo code ID.");
-      return res.redirect("/admin/create-promo");
+      return res.redirect("/admin/billing-rules?tab=terms");
     }
 
     try {
       await db.query("DELETE FROM promo_codes WHERE id = $1", [id]);
 
       req.flash("success", "Promo code deleted successfully!");
-      return res.redirect("/admin/create-promo");
+      return res.redirect("/admin/billing-rules?tab=terms");
     } catch (error) {
             req.flash("error", "Failed to delete promo code.");
-      return res.redirect("/admin/create-promo");
+      return res.redirect("/admin/billing-rules?tab=terms");
     }
   },
 
@@ -2999,34 +2982,6 @@ const adminController = {
   },
 
 
-  updateFreeTrialSettings: async (req, res) => {
-    try {
-      const { free_trial_enabled, free_trial_days } = req.body;
-      const enabled = free_trial_enabled === 'true' ? 'true' : 'false';
-      let days;
-      if (free_trial_days === '5_minutes') {
-        days = '5_minutes';
-      } else {
-        const numDays = parseInt(free_trial_days, 10);
-        if ([1, 7, 14, 30, 60, 90, 120].includes(numDays)) {
-          days = String(numDays);
-        } else {
-          days = '7'; // Default fallback
-        }
-      }
-      await db.query(`INSERT INTO app_settings(key, value) VALUES ('free_trial_enabled', $1)
-        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [enabled]);
-      await db.query(`INSERT INTO app_settings(key, value) VALUES ('free_trial_days', $1)
-        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [days]);
-      req.flash('success', 'Free trial settings updated.');
-    } catch (error) {
-            req.flash('error', 'Failed to update free trial settings.');
-    }
-    res.redirect('/admin/servicePricing');
-  },
-
-  
-
   updatePlatformFeeSettings: async (req, res) => {
     try {
       const percentage = normalizePlatformFeePercentage(req.body?.platform_fee_percentage, 2);
@@ -3035,7 +2990,7 @@ const adminController = {
     } catch (error) {
       req.flash('error', 'Failed to update platform fee settings.');
     }
-    return res.redirect('/admin/servicePricing');
+    return res.redirect('/admin/billing-rules?tab=payments');
   },
 
 
@@ -3051,12 +3006,12 @@ const adminController = {
 
       if (mode === "live" && (!existing.liveSecretKey || !existing.livePublicKey)) {
         req.flash("error", "Live mode requires both live secret and live public keys.");
-        return res.redirect("/admin/servicePricing");
+        return res.redirect("/admin/billing-rules?tab=payments");
       }
 
       if (mode === "test" && (!existing.testSecretKey || !existing.testPublicKey)) {
         req.flash("error", "Test mode requires both test secret and test public keys.");
-        return res.redirect("/admin/servicePricing");
+        return res.redirect("/admin/billing-rules?tab=payments");
       }
 
       await upsertPaystackSettings(
@@ -3071,7 +3026,7 @@ const adminController = {
       req.flash("error", "Failed to update Paystack settings.");
     }
 
-    return res.redirect("/admin/servicePricing");
+    return res.redirect("/admin/billing-rules?tab=payments");
   },
 
   updatePaymentProviderSettings: async (req, res) => {
@@ -3087,7 +3042,7 @@ const adminController = {
       req.flash("error", "Failed to update default payment provider.");
     }
 
-    return res.redirect("/admin/servicePricing");
+    return res.redirect("/admin/billing-rules?tab=payments");
   },
 
   updateStripeSettings: async (req, res) => {
@@ -3100,17 +3055,17 @@ const adminController = {
 
       if (!readiness.activeSecretKey || !readiness.activePublicKey) {
         req.flash("error", `${mode.toUpperCase()} Stripe mode requires both ${mode} secret and ${mode} publishable keys.`);
-        return res.redirect("/admin/servicePricing");
+        return res.redirect("/admin/billing-rules?tab=payments");
       }
 
       if (mode === "live" && (!settings.liveSecretKey || !settings.livePublicKey)) {
         req.flash("error", "Live Stripe mode requires both live secret and live publishable keys.");
-        return res.redirect("/admin/servicePricing");
+        return res.redirect("/admin/billing-rules?tab=payments");
       }
 
       if (mode === "test" && (!settings.testSecretKey || !settings.testPublicKey)) {
         req.flash("error", "Test Stripe mode requires both test secret and test publishable keys.");
-        return res.redirect("/admin/servicePricing");
+        return res.redirect("/admin/billing-rules?tab=payments");
       }
 
       if (!readiness.fullPlatformSecret) {
@@ -3118,7 +3073,7 @@ const adminController = {
           "error",
           `${mode.toUpperCase()} Stripe mode requires a full platform secret key (${mode === "live" ? "sk_live_" : "sk_test_"}) for Connect and destination-charge flows. Add STRIPE_CONNECT_${mode.toUpperCase()}_SECRET_KEY or a full ${mode} secret key.`
         );
-        return res.redirect("/admin/servicePricing");
+        return res.redirect("/admin/billing-rules?tab=payments");
       }
 
       if (mode === "live" && !readiness.hasWebhookSecret) {
@@ -3126,7 +3081,7 @@ const adminController = {
           "error",
           "Live Stripe mode requires a webhook secret. Set STRIPE_CONNECT_WEBHOOK_SECRET (preferred) or STRIPE_WEBHOOK_SECRET before switching to LIVE."
         );
-        return res.redirect("/admin/servicePricing");
+        return res.redirect("/admin/billing-rules?tab=payments");
       }
 
       await upsertStripeSettings({ stripe_mode: mode }, db);
@@ -3135,7 +3090,7 @@ const adminController = {
       req.flash("error", "Failed to update Stripe settings.");
     }
 
-    return res.redirect("/admin/servicePricing");
+    return res.redirect("/admin/billing-rules?tab=payments");
   },
 
   // Admin › Subscription Cancellation: schools whose subscription ends on a set day, and schools
@@ -3165,26 +3120,6 @@ const adminController = {
   },
 
   
-
-  updateFeature: async (req, res) => {
-    const { featureId, featureName, priceUsd } = req.body;
-    try {
-      await db.query(
-        "UPDATE features SET feature_name = $1, price_usd = $2 WHERE id = $3",
-        [featureName, priceUsd, featureId]
-      );
-      req.flash("success", "Feature updated successfully.");
-      res.redirect("/admin/servicePricing");
-    } catch (error) {
-            req.flash("error", "Failed to update feature.");
-      res.redirect("/admin/servicePricing");
-    }
-  },
-
-
-
-
-
 
   permanentlyDeleteOrganization: async (req, res) => {
     // Dedicated connection: BEGIN/COMMIT on the pool can run on different
@@ -4379,48 +4314,6 @@ const adminController = {
       return res.redirect("/admin/email-suppressions");
     }
   },
-
-  // Standalone form page, loaded inside the ManagiraDrawer iframe from the
-  // "+ New Announcement" button on /admin/announcements (see adminDrawer.js).
-  // Posts to the existing /admin/announcements route unchanged - on success
-  // that redirects back to /admin/announcements, which the drawer detects
-  // via iframe path match and reloads the parent list, same convention as
-  // the Modify Employee drawer.
-  newAdminAnnouncementForm: async (req, res) => {
-    res.render("admin/adminAnnouncementForm", {
-      title: "New Admin Announcement",
-      messages: req.flash(),
-      hideGlobalHeader: true,
-      hideGlobalFooter: true,
-    });
-  },
-
-  createAdminAnnouncement: async (req, res) => {
-    const { title, description } = req.body;
-    const showForAdmins = req.body.show_for_admins === 'on'
-      || req.body.show_for_admins === 'true'
-      || req.body.show_for_admins === '1';
-    if (!title || !description) {
-      req.flash("error", "Both title and description are required.");
-      return res.redirect("/admin/announcements");
-    }
-
-    try {
-      await ensureAdminAnnouncementSchema(db);
-      await db.query(
-        `INSERT INTO admin_announcements (title, description, is_active, show_for_admins)
-         VALUES ($1, $2, TRUE, $3)`,
-        [title, description, showForAdmins]
-      );
-      req.flash("success", "Announcement created.");
-    } catch (error) {
-            req.flash("error", "Failed to create announcement.");
-    }
-
-    res.redirect("/admin/announcements");
-  },
-
-
 
   // POST /admin/broadcasts/:id/active { active } and /admin/broadcasts/:id/delete
   setBroadcastActive: async (req, res) => {

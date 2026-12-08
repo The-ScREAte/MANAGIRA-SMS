@@ -45,7 +45,7 @@ const PARENT_PORTAL_ON_SQL = (o) => `COALESCE((to_jsonb(${o}) ->> 'parent_portal
 // Every entry names: `key`, `label`, how "on" is read (`columns` of organizations, or `sql`), the kind of
 // `seat` it can be priced by, its default `unit` ("school" | "seat"), `where` (where a school switches it
 // on, for the admin) and `help` (one line for the admin's tooltip). A new product goes here and nowhere
-// else: Admin › Pricing, the school's and the hub's price pages, both bills and the school's Billing card
+// else: Admin › Billing rules, the school's and the hub's price pages, both bills and the school's Billing card
 // all read this list, and an unpriced one adds nothing (docs/ADDON_PRICING.md, tests/addonCatalog.test.js).
 const INTEGRATIONS = [
   { key: 'mira', label: 'Mira AI assistant', columns: ['mira_activated'], seat: 'staff', unit: 'seat',

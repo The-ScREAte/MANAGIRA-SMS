@@ -1,13 +1,17 @@
-<%# Admin › Pricing (controllers/adminPricingController.js): every price in one place.
-    Schools: plans, prices by country, add-ons, billing cycles, free trial. Hubs: the add-on
-    prices a new hub starts with and the extra products hubs can add. Payment settings. %>
+<%# Admin › Billing rules (controllers/adminPricingController.js): every money rule in one place.
+    Schools: plans, price lists by country, Products (standard price, each country's price, the API
+    allowance). Hubs: the add-on prices a new hub starts with and the extra products hubs can add.
+    Terms & discounts: billing cycles, the free trial, promo codes. Payment settings. %>
 <%
   const _fmt = (n, d = 2) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   const _money = (n) => '$' + _fmt(n);
   const _rate = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   const _activePlans = plans.filter((p) => p.is_active);
   const _gridPlans = plans.filter((p) => p.is_active || regions.some((r) => r.prices.some((x) => Number(x.plan_id) === Number(p.id) && Number(x.base_price_usd) > 0)));
-  const _tabs = [['schools', 'Schools', 'fa-school'], ['hubs', 'Hubs', 'fa-network-wired'], ['payments', 'Payment settings', 'fa-credit-card']];
+  const _tabs = [['schools', 'Schools', 'fa-school'], ['hubs', 'Hubs', 'fa-network-wired'], ['terms', 'Terms & discounts', 'fa-percent'], ['payments', 'Payment settings', 'fa-credit-card']];
+  const _defaultList = regions.find((r) => r.is_default) || null;
+  const _priced = (key) => regions.filter((r) => (regionPrices[String(r.id)] || {})[key]).length;
+  const _date = (d) => d ? new Date(d).toISOString().slice(0, 10) : '';
   // A small (i) after a product's name: what it is and who counts as a seat, in the product's own words.
   const _tip = (i) => {
     const text = (i.help || `A seat is ${seatWho(i.key)}.`).replace(/"/g, '&quot;');
@@ -29,17 +33,17 @@
   <%- include('../partials/flash') %>
 
   <nav class="ah-crumbs" aria-label="Breadcrumb">
-    <a href="/admin">Admin</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span>Pricing</span>
+    <a href="/admin">Admin</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span>Billing rules</span>
   </nav>
 
   <header class="ah-head">
     <div>
-      <h1 class="ah-head__title">Pricing</h1>
-      <p class="ah-head__sub">The standard prices. One school's or hub's own price is set from Organizations.</p>
+      <h1 class="ah-head__title">Billing rules</h1>
+      <p class="ah-head__sub">What Managira charges: prices by country, products, billing cycles, discounts and how payments are taken. One school's or hub's own price is set from <a href="/admin/hubs">Organizations</a>.</p>
     </div>
   </header>
 
-  <div class="ap-tabs" role="tablist" aria-label="Pricing">
+  <div class="ap-tabs" role="tablist" aria-label="Billing rules">
     <% _tabs.forEach(([key, label, icon]) => { %>
       <button type="button" role="tab" class="ap-tab<%= tab === key ? ' is-on' : '' %>" aria-selected="<%= tab === key %>" data-ap-tab="<%= key %>"><i class="fa-solid <%= icon %>" aria-hidden="true"></i> <%= label %></button>
     <% }) %>
@@ -79,7 +83,7 @@
       <div class="ap-card__head">
         <div>
           <h2 class="ah-card__title" id="apCountry">Prices by country</h2>
-          <p class="ap-card__sub">A month's price, plus a price per student above the free ones. Countries in no list pay the default.</p>
+          <p class="ap-card__sub">One list for each country or group of countries: a month's price, plus a price per student above the free ones, in US dollars. A school is billed from the list its country is in.<% if (_defaultList) { %> Countries in no list use the <strong><%= _defaultList.name %></strong> list.<% } %></p>
         </div>
         <a class="ah-btn ah-btn--primary" href="/admin/pricing/regions/new" data-ah-drawer><i class="fa-solid fa-plus" aria-hidden="true"></i> New price list</a>
       </div>
@@ -136,98 +140,56 @@
       <div class="ap-card__head">
         <div>
           <h2 class="ah-card__title" id="apAddons">Products</h2>
-          <p class="ap-card__sub">A month's price for each product a school switches on. Empty is free.</p>
+          <p class="ap-card__sub">A month's price for each product a school switches on, in US dollars. Empty is free. Open a product to give a country list its own price.</p>
         </div>
         <span class="ah-bill ah-bill--blue"><%= !use.total ? 'No single schools yet' : 'Charged to every school' %></span>
       </div>
-      <form action="/admin/pricing/addons" method="POST" data-ah-ajax>
+      <form action="/admin/pricing/addons" method="POST" data-ah-ajax data-ap-products-form>
         <input type="hidden" name="part" value="schools" />
         <div class="ah-scroll">
-          <table class="ah-table ap-products">
+          <table class="ah-table ap-products ap-products--open">
             <thead><tr><th>Product</th><th>Price a month</th><th>Charged per</th><th>Free in plans</th><th class="ah-num">Schools using it</th></tr></thead>
             <tbody>
-              <% integrations.forEach((i) => { const sp = schoolPrices[i.key]; const u = use[i.key] || {}; %>
-                <tr>
-                  <td><strong><%= i.label %></strong><%- _tip(i) %></td>
+              <% integrations.forEach((i) => { const sp = schoolPrices[i.key]; const u = use[i.key] || {}; const n = _priced(i.key); %>
+                <tr class="ap-prow" data-ap-product="<%= i.key %>">
+                  <td>
+                    <button type="button" class="ap-prod" aria-expanded="false" aria-controls="ap-sub-<%= i.key %>" data-ap-toggle><i class="fa-solid fa-chevron-right ap-prod__chev" aria-hidden="true"></i><strong><%= i.label %></strong><span class="sr-only"> prices by country</span></button><%- _tip(i) %>
+                    <% if (n) { %><span class="ap-count" title="<%= n %> price list<%= n === 1 ? '' : 's' %> with their own price"><%= n %> by country</span><% } %>
+                  </td>
                   <td><span class="ahb-money"><span>$</span><input type="text" inputmode="decimal" name="school[<%= i.key %>][price]" class="ahb-input" value="<%= sp ? _fmt(sp.price) : '' %>" placeholder="Free" aria-label="<%= i.label %>: price a month" /></span></td>
                   <td><%- _unitPick(`school[${i.key}][unit]`, i.key, sp && sp.unit) %></td>
                   <td><% if (includedIn[i.key]) { %><span class="ah-bill ah-bill--green"><%= includedIn[i.key] === planTiers[0] ? 'Every plan' : `${includedIn[i.key]} and up` %></span><% } else { %><span class="ap-note">&mdash;</span><% } %></td>
                   <td class="ah-num"><%= u.schools || 0 %><% if (u.schools && perSeat(i.key, sp && sp.unit)) { %><span class="ah-sub"><%= seatCount(i.key, u.seats || 0) %></span><% } %></td>
                 </tr>
+                <tr class="ap-srow">
+                  <td colspan="5"><div class="ap-sub" id="ap-sub-<%= i.key %>" data-ap-sub><div class="ap-sub__in" inert><div class="ap-sub__pad">
+                    <%- include('partials/billingRulesCountries', { pkey: i.key, plabel: i.label, regions, regionPrices, standardText: sp ? `${_money(sp.price)} a month` : 'free' }) %>
+                  </div></div></div></td>
+                </tr>
               <% }) %>
-              <tr class="ap-row-elsewhere">
-                <td><strong>Bigger API allowance</strong><span class="ap-tip" tabindex="0" role="note" title="Set for one school when its request is approved. It is added to that school's bill each month." aria-label="Set for one school when its request is approved. It is added to that school's bill each month.">i</span></td>
-                <td colspan="3"><a href="/admin/api-requests">Set per school in API requests</a></td>
-                <td class="ah-num"><%= apiPriced || 0 %></td>
+              <% const _apiN = _priced('api_allowance'); %>
+              <tr class="ap-prow" data-ap-product="api_allowance">
+                <td>
+                  <button type="button" class="ap-prod" aria-expanded="false" aria-controls="ap-sub-api_allowance" data-ap-toggle><i class="fa-solid fa-chevron-right ap-prod__chev" aria-hidden="true"></i><strong>Bigger API allowance</strong><span class="sr-only"> prices by country</span></button><span class="ap-tip" tabindex="0" role="note" title="For schools that ask for more calls to the Managira API. This is the price a grant starts from; you can change it for one school when you approve its request in API requests." aria-label="For schools that ask for more calls to the Managira API. This is the price a grant starts from; you can change it for one school when you approve its request in API requests.">i</span>
+                  <% if (_apiN) { %><span class="ap-count" title="<%= _apiN %> price list<%= _apiN === 1 ? '' : 's' %> with their own price"><%= _apiN %> by country</span><% } %>
+                </td>
+                <td><span class="ahb-money"><span>$</span><input type="text" inputmode="decimal" name="apiPrice" class="ahb-input" value="<%= apiPrice > 0 ? _fmt(apiPrice) : '' %>" placeholder="Free" aria-label="Bigger API allowance: standard price a month" /></span></td>
+                <td><span class="ap-unit">Per school</span></td>
+                <td><span class="ap-note">&mdash;</span></td>
+                <td class="ah-num"><%= apiPriced.schools || 0 %><% if (apiPriced.schools) { %><span class="ah-sub"><%= _money(apiPriced.total) %> a month in all</span><% } %></td>
+              </tr>
+              <tr class="ap-srow">
+                <td colspan="5"><div class="ap-sub" id="ap-sub-api_allowance" data-ap-sub><div class="ap-sub__in" inert><div class="ap-sub__pad">
+                  <%- include('partials/billingRulesCountries', { pkey: 'api_allowance', plabel: 'Bigger API allowance', regions, regionPrices, standardText: apiPrice > 0 ? `${_money(apiPrice)} a month` : 'free' }) %>
+                  <p class="ap-note">Each grant has its own price, set when you approve a school's request in <a href="/admin/api-requests">API requests</a>. These prices are only where a grant starts.</p>
+                </div></div></div></td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div class="ap-card__foot"><span class="ap-note">Where a plan includes a product, schools on that plan pay nothing for it.</span><button type="submit" class="ah-btn ah-btn--primary"><i class="fa-solid fa-check" aria-hidden="true"></i> Save prices</button></div>
+        <div class="ap-card__foot"><span class="ap-note">Where a plan includes a product, schools on that plan pay nothing for it. A school's own price (Organizations) beats a country's, and a country's beats the standard.</span><button type="submit" class="ah-btn ah-btn--primary"><i class="fa-solid fa-check" aria-hidden="true"></i> Save prices</button></div>
       </form>
     </section>
-
-    <div class="ap-two">
-      <section class="ah-card ap-card" aria-labelledby="apCycles">
-        <div class="ap-card__head">
-          <div>
-            <h2 class="ah-card__title" id="apCycles">Billing cycles</h2>
-            <p class="ap-card__sub">Discounts for paying ahead.</p>
-          </div>
-        </div>
-        <form action="/admin/pricing/cycles" method="POST" data-ah-ajax>
-          <div class="ah-scroll">
-            <table class="ah-table">
-              <thead><tr><th>Cycle</th><th>Discount</th><th class="ah-num">Schools</th><th>On</th></tr></thead>
-              <tbody>
-                <% cycles.forEach((c) => { %>
-                  <tr>
-                    <td>
-                      <input type="text" name="cycles[cycle_<%= c.id %>][label]" class="ahb-input ap-input-name" value="<%= c.label %>" maxlength="60" aria-label="Name of the <%= c.months %>-month cycle" />
-                      <span class="ah-sub"><%= c.months %> month<%= c.months === 1 ? '' : 's' %></span>
-                    </td>
-                    <td><span class="ap-pct"><input type="number" min="0" max="50" step="1" name="cycles[cycle_<%= c.id %>][discount]" class="ahb-input" value="<%= Number(c.discount_percentage || 0) %>" aria-label="<%= c.label %> discount" /><span>%</span></span></td>
-                    <td class="ah-num"><%= c.schools || 0 %></td>
-                    <td>
-                      <input type="hidden" name="cycles[cycle_<%= c.id %>][active]" value="0" />
-                      <label class="ahb-switch ap-switch"><input type="checkbox" name="cycles[cycle_<%= c.id %>][active]" value="1" <%= c.is_active ? 'checked' : '' %> aria-label="Offer <%= c.label %>" /><span class="ahb-switch__track" aria-hidden="true"></span></label>
-                    </td>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
-          <div class="ap-card__foot"><span></span><button type="submit" class="ah-btn ah-btn--primary"><i class="fa-solid fa-check" aria-hidden="true"></i> Save cycles</button></div>
-        </form>
-      </section>
-
-      <section class="ah-card ap-card" aria-labelledby="apTrial">
-        <div class="ap-card__head">
-          <div>
-            <h2 class="ah-card__title" id="apTrial">Free trial</h2>
-            <p class="ap-card__sub">For new schools.</p>
-          </div>
-        </div>
-        <form action="/admin/updateFreeTrialSettings" method="POST" data-ah-ajax class="ap-stack">
-          <label class="ahb-field">
-            <span class="ahb-label">New schools get a free trial</span>
-            <select name="free_trial_enabled" class="ahb-input">
-              <option value="true" <%= freeTrialEnabled ? 'selected' : '' %>>Yes</option>
-              <option value="false" <%= freeTrialEnabled ? '' : 'selected' %>>No</option>
-            </select>
-          </label>
-          <label class="ahb-field">
-            <span class="ahb-label">How long</span>
-            <select name="free_trial_days" class="ahb-input">
-              <% [['1', '1 day'], ['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['60', '60 days'], ['90', '90 days'], ['120', '120 days'], ['5_minutes', '5 minutes (testing)']].forEach(([v, l]) => { %>
-                <option value="<%= v %>" <%= freeTrialDays === v ? 'selected' : '' %>><%= l %></option>
-              <% }) %>
-            </select>
-          </label>
-          <div class="ap-card__foot"><span></span><button type="submit" class="ah-btn ah-btn--primary"><i class="fa-solid fa-check" aria-hidden="true"></i> Save trial</button></div>
-        </form>
-      </section>
-    </div>
   </div>
 
   <%# ----------------------------------------------------------------- Hubs %>
@@ -301,6 +263,109 @@
         </div>
       <% } else { %>
         <div class="ah-empty ah-empty--sm"><i class="fa-solid fa-box-open" aria-hidden="true"></i><p>No extra products yet.</p></div>
+      <% } %>
+    </section>
+  </div>
+
+  <%# ----------------------------------------------------------------- Terms & discounts %>
+  <div class="ap-panel" data-ap-panel="terms"<%= tab === 'terms' ? '' : ' hidden' %>>
+    <form action="/admin/pricing/terms" method="POST" data-ah-ajax>
+      <div class="ap-two">
+        <section class="ah-card ap-card" aria-labelledby="apCycles">
+          <div class="ap-card__head">
+            <div>
+              <h2 class="ah-card__title" id="apCycles">Billing cycles</h2>
+              <p class="ap-card__sub">How often a school can pay, and the discount for paying ahead. A school keeps a cycle it already pays on even after it is turned off here.</p>
+            </div>
+          </div>
+          <div class="ah-scroll">
+            <table class="ah-table">
+              <thead><tr><th>Cycle</th><th>Discount</th><th class="ah-num">Schools</th><th>Offered</th></tr></thead>
+              <tbody>
+                <% cycles.forEach((c) => { %>
+                  <tr>
+                    <td>
+                      <input type="text" name="cycles[cycle_<%= c.id %>][label]" class="ahb-input ap-input-name" value="<%= c.label %>" maxlength="60" aria-label="Name of the <%= c.months %>-month cycle" />
+                      <span class="ah-sub"><%= c.months %> month<%= c.months === 1 ? '' : 's' %></span>
+                    </td>
+                    <td><span class="ap-pct"><input type="number" min="0" max="50" step="1" name="cycles[cycle_<%= c.id %>][discount]" class="ahb-input" value="<%= Number(c.discount_percentage || 0) %>" aria-label="<%= c.label %> discount" /><span>%</span></span></td>
+                    <td class="ah-num"><%= c.schools || 0 %></td>
+                    <td>
+                      <input type="hidden" name="cycles[cycle_<%= c.id %>][active]" value="0" />
+                      <label class="ahb-switch ap-switch"><input type="checkbox" name="cycles[cycle_<%= c.id %>][active]" value="1" <%= c.is_active ? 'checked' : '' %> aria-label="Offer <%= c.label %>" /><span class="ahb-switch__track" aria-hidden="true"></span></label>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ah-card ap-card" aria-labelledby="apTrial">
+          <div class="ap-card__head">
+            <div>
+              <h2 class="ah-card__title" id="apTrial">Free trial</h2>
+              <p class="ap-card__sub">For new schools.</p>
+            </div>
+          </div>
+          <div class="ap-stack">
+            <label class="ahb-field">
+              <span class="ahb-label">New schools get a free trial</span>
+              <select name="free_trial_enabled" class="ahb-input">
+                <option value="true" <%= freeTrialEnabled ? 'selected' : '' %>>Yes</option>
+                <option value="false" <%= freeTrialEnabled ? '' : 'selected' %>>No</option>
+              </select>
+            </label>
+            <label class="ahb-field">
+              <span class="ahb-label">How long</span>
+              <select name="free_trial_days" class="ahb-input">
+                <% [['1', '1 day'], ['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['60', '60 days'], ['90', '90 days'], ['120', '120 days'], ['5_minutes', '5 minutes (testing)']].forEach(([v, l]) => { %>
+                  <option value="<%= v %>" <%= freeTrialDays === v ? 'selected' : '' %>><%= l %></option>
+                <% }) %>
+              </select>
+            </label>
+          </div>
+        </section>
+      </div>
+      <div class="ap-savebar"><span class="ap-note">One Save for the cycles and the free trial.</span><button type="submit" class="ah-btn ah-btn--primary"><i class="fa-solid fa-check" aria-hidden="true"></i> Save</button></div>
+    </form>
+
+    <section class="ah-card ap-card" aria-labelledby="apPromo">
+      <div class="ap-card__head">
+        <div>
+          <h2 class="ah-card__title" id="apPromo">Discounts</h2>
+          <p class="ap-card__sub">Promo codes a school can enter when it pays: a percent off, until the expiry day.</p>
+        </div>
+      </div>
+      <form action="/admin/create-promo" method="POST" data-ah-ajax class="ap-promo-form">
+        <label class="ahb-field"><span class="ahb-label">Code</span><input type="text" name="code" class="ahb-input" maxlength="40" placeholder="e.g. SPRING25" required pattern="[A-Za-z0-9_\-]{2,40}" /></label>
+        <label class="ahb-field"><span class="ahb-label">Percent off</span><span class="ap-pct"><input type="number" name="discount" min="1" max="100" step="1" class="ahb-input" placeholder="25" required /><span>%</span></span></label>
+        <label class="ahb-field"><span class="ahb-label">Last day</span><input type="date" name="expirationDate" class="ahb-input" required /></label>
+        <button type="submit" class="ah-btn ah-btn--primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add code</button>
+      </form>
+      <% if (promoCodes.length) { %>
+        <div class="ah-scroll">
+          <table class="ah-table">
+            <thead><tr><th>Code</th><th class="ah-num">Percent off</th><th>Last day</th><th>Status</th><th class="ah-num"></th></tr></thead>
+            <tbody>
+              <% promoCodes.forEach((promo) => { const over = promo.expiration_date && new Date(promo.expiration_date) < new Date(); %>
+                <tr>
+                  <td><strong><%= promo.code %></strong></td>
+                  <td class="ah-num"><%= promo.discount_percentage %>%</td>
+                  <td><%= _date(promo.expiration_date) %></td>
+                  <td><% if (over) { %><span class="ah-bill ah-bill--muted">Expired</span><% } else { %><span class="ah-bill ah-bill--green">Active</span><% } %></td>
+                  <td class="ah-actions-cell">
+                    <form action="/admin/delete-promo/<%= promo.id %>" method="POST" data-ah-ajax data-ah-danger data-ah-ask-ok="Delete" data-ah-ask="Delete the code <%= promo.code %>? Schools can no longer use it.">
+                      <button type="submit" class="ah-btn ah-btn--sm ah-btn--icon" aria-label="Delete <%= promo.code %>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    </form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="ah-empty ah-empty--sm"><i class="fa-solid fa-tags" aria-hidden="true"></i><p>No promo codes yet.</p></div>
       <% } %>
     </section>
   </div>

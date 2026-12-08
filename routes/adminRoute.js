@@ -322,7 +322,8 @@ module.exports = (db) => {
         }
     });
 
-    router.get('/create-promo', ensureAdmin, adminController.createPromoPage);
+    // Promo codes are the Discounts tab of Billing rules; the old address lands there.
+    router.get('/create-promo', ensureAdmin, (req, res) => res.redirect('/admin/billing-rules?tab=terms'));
 
     router.get('/employment', isAuthenticated, ensureAdmin, adminController.getEmploymentAdmin);
     router.get('/employment/applications/overview', isAuthenticated, ensureAdmin, adminController.getEmploymentApplicationsAjax);
@@ -519,13 +520,18 @@ module.exports = (db) => {
     router.post('/restoreMessage', ensureAdmin, adminController.restoreMessage);
     router.post('/permanentDeleteMessage', ensureAdmin, adminController.permanentDeleteMessage); 
 
-    // Pricing, one page (controllers/adminPricingController.js): plans, prices by country,
+    // Billing rules, one page (controllers/adminPricingController.js): plans, prices by country,
     // add-ons, billing cycles and the free trial for schools; add-on prices and extra products
     // for hubs; payment settings.
     const adminPricing = require('../controllers/adminPricingController');
-    router.get('/servicePricing', ensureAdmin, adminPricing.pricingGet);
+    router.get('/billing-rules', ensureAdmin, adminPricing.pricingGet);
+    // The page was called Pricing: the old address (and ?tab=) still lands on Billing rules.
+    router.get('/servicePricing', ensureAdmin, (req, res) => {
+        const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+        res.redirect('/admin/billing-rules' + query);
+    });
     router.post('/pricing/addons', ensureAdmin, adminPricing.addonsPost);
-    router.post('/pricing/cycles', ensureAdmin, adminPricing.cyclesPost);
+    router.post('/pricing/terms', ensureAdmin, adminPricing.termsPost);
     router.get('/pricing/plans/:planId(\\d+)/edit', ensureAdmin, adminPricing.planFormGet);
     router.post('/pricing/plans/:planId(\\d+)', ensureAdmin, adminPricing.planPost);
     router.get('/pricing/regions/new', ensureAdmin, adminPricing.regionFormGet);
@@ -534,7 +540,6 @@ module.exports = (db) => {
     router.post('/pricing/regions/:regionId(\\d+)', ensureAdmin, adminPricing.regionPost);
     router.post('/pricing/regions/:regionId(\\d+)/delete', ensureAdmin, adminPricing.regionDeletePost);
 
-    router.post('/updateFreeTrialSettings', ensureAdmin, adminController.updateFreeTrialSettings);
     router.post('/updatePlatformFeeSettings', ensureAdmin, adminController.updatePlatformFeeSettings);
     router.post('/updatePaymentProviderSettings', ensureAdmin, adminController.updatePaymentProviderSettings);
     router.post('/updatePaystackSettings', ensureAdmin, adminController.updatePaystackSettings);
@@ -583,7 +588,7 @@ module.exports = (db) => {
     router.get('/hubs/:hubId/organizations', ensureAdmin, adminController.hubOrganizationsGet);
     // Hub billing (contract, Stripe payment link, charges, holds) and the add-on catalog.
     const hubBilling = require('../controllers/hubBillingController');
-    router.get('/hubs/add-ons', ensureAdmin, (req, res) => res.redirect('/admin/servicePricing?tab=hubs'));
+    router.get('/hubs/add-ons', ensureAdmin, (req, res) => res.redirect('/admin/billing-rules?tab=hubs'));
     router.get('/hubs/add-ons/new', ensureAdmin, hubBilling.adminAddonFormGet);
     router.get('/hubs/add-ons/:addonId(\\d+)/edit', ensureAdmin, hubBilling.adminAddonFormGet);
     router.post('/hubs/add-ons', ensureAdmin, hubBilling.adminAddonSavePost);

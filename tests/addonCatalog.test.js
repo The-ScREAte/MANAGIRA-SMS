@@ -1,5 +1,5 @@
 // The add-on catalog: every product a school or hub can be charged for is one entry of
-// hubBilling.INTEGRATIONS, priced in Admin › Pricing, and an entry nobody has priced adds nothing
+// hubBilling.INTEGRATIONS, priced in Admin › Billing rules, and an entry nobody has priced adds nothing
 // to any bill. The last test needs the local database (DB_CONNECTION_STRING at the local copy), read only.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -51,8 +51,8 @@ test("every product in the list says what it is, how it is on and what a seat is
   Object.keys(planCatalog.addonTiers()).forEach((key) => assert.ok(keys.has(key), `${key} is a product`));
 });
 
-test("Admin › Pricing and both price pages are built from the one list", () => {
-  const pricing = view("views", "admin", "pricing.ejs");
+test("Admin › Billing rules and both price pages are built from the one list", () => {
+  const pricing = view("views", "admin", "billingRules.ejs");
   assert.equal((pricing.match(/integrations\.forEach/g) || []).length, 2, "Schools and Hubs each list every product");
   assert.match(pricing, /name="school\[<%= i\.key %>\]\[price\]"/);
   assert.match(pricing, /name="hub\[<%= i\.key %>\]\[price\]"/);
@@ -60,7 +60,7 @@ test("Admin › Pricing and both price pages are built from the one list", () =>
   assert.ok(view("views", "admin", "forms", "schoolPricing.ejs").includes("integrations.forEach"));
   assert.ok(view("views", "admin", "partials", "hubBillingFields.ejs").includes("b.INTEGRATIONS.forEach"));
   const controller = view("controllers", "adminPricingController.js");
-  assert.equal((controller.match(/integrations: hubBilling\.INTEGRATIONS/g) || []).length, 2, "the Pricing page and a school's panel");
+  assert.equal((controller.match(/integrations: hubBilling\.INTEGRATIONS/g) || []).length, 2, "the Billing rules page and a school's panel");
 });
 
 test("a product nobody has priced adds nothing to a school's bill", async () => {

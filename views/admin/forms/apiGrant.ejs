@@ -9,7 +9,14 @@
       <div class="ahb-grid">
         <label class="ahb-field">
           <span class="ahb-label">Monthly price</span>
-          <span class="ahb-money"><span>$</span><input type="text" inputmode="decimal" name="monthlyPrice" class="ahb-input" value="<%= Number(request.current_price) > 0 ? Number(request.current_price).toFixed(2) : '' %>" placeholder="0.00" required /></span>
+          <span class="ahb-money"><span>$</span><input type="text" inputmode="decimal" name="monthlyPrice" class="ahb-input" value="<%= Number(request.current_price) > 0 ? Number(request.current_price).toFixed(2) : (starting && starting.price > 0 ? Number(starting.price).toFixed(2) : '') %>" placeholder="0.00" required /></span>
+          <% if (Number(request.current_price) > 0) { %>
+            <span class="ahb-hint">The school's price now.</span>
+          <% } else if (starting && starting.price > 0) { %>
+            <span class="ahb-hint">Starts at the <%= starting.source === 'country' ? `${starting.region} price` : 'standard price' %> from <a href="/admin/billing-rules" target="_blank" rel="noopener">Billing rules</a>. Change it for this school if it differs.</span>
+          <% } else { %>
+            <span class="ahb-hint">No standard price yet. Set one in <a href="/admin/billing-rules" target="_blank" rel="noopener">Billing rules</a>.</span>
+          <% } %>
         </label>
         <label class="ahb-field"><span class="ahb-label">Note</span><input type="text" name="note" class="ahb-input" maxlength="1000" placeholder="Optional note to the school" /></label>
       </div>

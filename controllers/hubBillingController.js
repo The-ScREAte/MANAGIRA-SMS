@@ -337,7 +337,7 @@ const hubBillingController = {
   },
 
   adminAddonFormGet: async (req, res) => {
-    if (!panelOnly(req, res, '/admin/servicePricing?tab=hubs')) return;
+    if (!panelOnly(req, res, '/admin/billing-rules?tab=hubs')) return;
     await billing.ensureHubBillingSchema(db);
     let addon = null;
     if (req.params.addonId) {
@@ -617,8 +617,8 @@ const hubBillingController = {
       await billing.ensureHubBillingSchema(db);
       const name = String(req.body.name || '').trim().slice(0, 120);
       const price = billing.parseMoney(req.body.unitPrice, { label: 'Price', allowBlank: false });
-      if (!name) { req.flash('error', 'Give the add-on a name.'); return res.redirect('/admin/servicePricing?tab=hubs'); }
-      if (price.error || !(price.value > 0)) { req.flash('error', price.error || 'Enter a price above 0.'); return res.redirect('/admin/servicePricing?tab=hubs'); }
+      if (!name) { req.flash('error', 'Give the add-on a name.'); return res.redirect('/admin/billing-rules?tab=hubs'); }
+      if (price.error || !(price.value > 0)) { req.flash('error', price.error || 'Enter a price above 0.'); return res.redirect('/admin/billing-rules?tab=hubs'); }
       const values = [name, String(req.body.description || '').trim().slice(0, 500) || null, billing.round2(price.value), req.body.frequency === 'once' ? 'once' : 'recurring'];
       const id = parseInt(req.params.addonId, 10);
       if (Number.isInteger(id)) {
@@ -632,7 +632,7 @@ const hubBillingController = {
       console.error('[adminAddonSavePost]', err.message);
       req.flash('error', 'Could not save the add-on.');
     }
-    res.redirect('/admin/servicePricing?tab=hubs');
+    res.redirect('/admin/billing-rules?tab=hubs');
   },
 
 
@@ -643,7 +643,7 @@ const hubBillingController = {
     } catch (err) {
       req.flash('error', 'Could not change the add-on.');
     }
-    res.redirect('/admin/servicePricing?tab=hubs');
+    res.redirect('/admin/billing-rules?tab=hubs');
   },
 
   // ------------------------------------------------------------ the hub's Billing page

@@ -1,6 +1,10 @@
 // Admin -> API requests: schools asking for a bigger Managira API allowance.
-// Grant (with a monthly price that goes on the school's bill) or decline.
+// Grant (with a monthly price that goes on the school's bill) or decline. The price a grant starts
+// from is the standard one in Admin › Billing rules › Products (or the school's country's); the
+// admin can change it for this school.
 const allowance = require("../utils/apiAllowance");
+const orgPricing = require("../utils/orgPricing");
+const db = require("../config/db");
 
 const PAGE = "/admin/api-requests";
 const panelOnly = (req, res) => {
@@ -19,6 +23,7 @@ module.exports = {
         requests,
         allowances,
         standard: allowance.DEFAULT_ALLOWANCE,
+        standardPrice: await orgPricing.apiAllowanceStandardPrice(db),
         messages: req.flash(),
         showFooterTopSection: false,
       });
@@ -41,7 +46,8 @@ module.exports = {
     if (!panelOnly(req, res)) return;
     const request = await findRequest(req.params.id);
     if (!request || request.status !== "pending") return res.status(404).send('<p class="ahd-missing">This request was already answered.</p>');
-    res.render("admin/forms/apiGrant", { request });
+    const starting = await orgPricing.apiAllowanceStartingPrice(db, request.organization_id).catch(() => ({ price: 0, source: "none", region: null }));
+    res.render("admin/forms/apiGrant", { request, starting });
   },
 
   declineForm: async (req, res) => {
