@@ -19,8 +19,8 @@ module.exports = [
       {
         title: "Discussions in Class Tools",
         steps: [
-          "<strong>Discussions</strong> is in Class Tools for every class. Nothing exists until you start a discussion.",
-          "To turn it off for a class, open <strong>Class &amp; notif. settings</strong> and switch off <strong>Discussions</strong>. A manager can lock it (a closed padlock) or switch it off for every class.",
+          "<strong>Discussions</strong> is off until a school turns it on. Open <strong>Class &amp; notif. settings</strong>, find <strong>Class menu</strong> and switch on <strong>Discussions</strong>; it then shows in that class's Class Tools. Nothing exists until you start a discussion.",
+          "To turn it off for a class again, switch off <strong>Discussions</strong> there. A manager can lock it (a closed padlock) or switch it on or off for every class.",
           "Under <strong>Share with</strong>, the <strong>Discussions</strong> row has <strong>Students</strong> and <strong>Parents</strong>, both on. Switching <strong>Parents</strong> off takes this class's parents out of every discussion; <strong>Students</strong> off keeps students out.",
         ],
         note: "While Discussions is off for a class, nothing shows for it anywhere: no Class Tools item, no student or parent tile. What was posted is kept, and returns when you switch it back on.",
@@ -177,7 +177,7 @@ module.exports = [
       },
     ],
     faq: [
-      ["Why don't I see Discussions in Class Tools?", "It is switched off for this class (Class &amp; notif. settings › <strong>Discussions</strong>), or you can't open this class."],
+      ["Why don't I see Discussions in Class Tools?", "It is off until it is switched on for this class (Class &amp; notif. settings › Class menu › <strong>Discussions</strong>), or you can't open this class."],
       ["Can parents post?", "Yes, in a discussion where you ticked <strong>Include their parents</strong>. They read and post like students do, with the same file and rate limits, and you can pause or remove a parent, hide their posts or close the discussion."],
       ["Why can't I turn on grading?", "The option shows only if you hold <strong>Manage Assessments &amp; Scores</strong> and teach at least one subject in the class. Ask a manager if it's missing."],
       ["A grade changed nothing for parents.", "A saved grade waits for your approval. Select <strong>Post grades</strong> on the marking screen or the ✓ in the gradebook."],

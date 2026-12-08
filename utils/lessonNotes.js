@@ -122,10 +122,21 @@ const like = (value) => `%${String(value || "").replace(/[\\%_]/g, (c) => `\\${c
 // its main or assistant teacher, otherwise only their subjects; a limited supervisor their own classes; another school's
 // class is "not found"), turned into this module's errors.
 async function scopeFor(db, req, classId) {
+  let scope;
   try {
-    return await require("./classAgenda").scopeFor(db, req, classId);
+    scope = await require("./classAgenda").scopeFor(db, req, classId);
   } catch (error) {
     if (error && error.status) throw new LessonNoteError(error.message, error.status);
+    throw error;
+  }
+  await requireOn(db, scope.organizationId, scope.classId, scope.className);
+  return scope;
+}
+// A class whose Class menu has Lesson plans off (Class settings) has no lesson plan routes: nothing written is changed or deleted.
+async function requireOn(db, organizationId, classId, className = "") {
+  if (!(await classSettings.menuItemOn(db, organizationId, classId, "lessonPlans"))) {
+    const error = new LessonNoteError(`Lesson plans are off for ${className || "this class"}. Turn them on in Class settings.`, 403);
+    error.off = true;
     throw error;
   }
 }
@@ -137,6 +148,7 @@ async function privilegedScope(db, req, classId) {
   if (!organizationId || !id) throw new LessonNoteError("Choose a class.", 400);
   const found = await db.query("SELECT class_name FROM classes WHERE class_id = $1 AND organization_id = $2 AND obsolete_at IS NULL", [id, organizationId]);
   if (!found.rows.length) throw new LessonNoteError("That class isn't part of this school.", 404);
+  await requireOn(db, organizationId, id, found.rows[0].class_name);
   return {
     organizationId, classId: id, className: found.rows[0].class_name, role: String((req.session && (req.session.userRole || (req.session.user && req.session.user.account_type))) || "").trim().toLowerCase(),
     userId: Number((req.session && (req.session.userId || (req.session.user && req.session.user.user_id))) || 0) || 0,
@@ -332,6 +344,10 @@ async function targets(db, scope, req) {
     `SELECT class_id, class_name FROM classes WHERE organization_id = $1 AND obsolete_at IS NULL ${limit} ORDER BY LOWER(class_name) LIMIT 100`,
     params
   );
+  // Only classes whose Class menu has Lesson plans on.
+  const menu = await classSettings.menuForClasses(db, scope.organizationId, rows.map((r) => Number(r.class_id)));
+  const open = rows.filter((r) => (menu.get(Number(r.class_id)) || {}).lessonPlans === true);
+  rows.length = 0; rows.push(...open);
   const ids = rows.map((r) => Number(r.class_id));
   if (!ids.length) return [];
   const { rows: subjectRows } = await db.query(
@@ -392,6 +408,7 @@ async function resolveOthers(db, scope, req, classIds, subjectName) {
   for (const classId of ids) {
     let target;
     try { target = scope.privileged ? await privilegedScope(db, req, classId) : await scopeFor(db, req, classId); } catch (error) {
+      if (error.off) throw error;
       if (error.status === 403 || error.status === 404) throw new LessonNoteError("You can post to the classes you teach.", 403);
       throw error;
     }
@@ -640,6 +657,7 @@ const OVERLAP = "COALESCE(n.end_date, n.note_date) >= $3::date AND n.note_date <
 // subjects and the ones for no subject in particular.
 async function agendaItems(db, scope, { start, end }) {
   if (!featureOn(scope.organizationId) || !(await ready(db))) return [];
+  if (!(await classSettings.menuItemOn(db, scope.organizationId, scope.classId, "lessonPlans"))) return [];
   const params = [scope.organizationId, scope.classId, start, end];
   let filter = "";
   if (!scope.whole) { params.push(scope.subjectIds || []); filter = `AND (n.subject_id IS NULL OR n.subject_id = ANY($${params.length}::int[]))`; }
@@ -667,6 +685,7 @@ async function agendaItems(db, scope, { start, end }) {
 // student takes. Never the full note, a file or a review.
 async function familyItems(db, { organizationId, classId, start, end, student, audience = "parents" }) {
   if (!featureOn(organizationId) || !(await ready(db))) return [];
+  if (!(await classSettings.menuItemOn(db, organizationId, classId, "lessonPlans"))) return [];
   const takes = require("./studentSubjects").takesSql("$5::int", "n.subject_id", "$6");
   const flag = audience === "students" ? "n.to_students" : "n.to_parents";
   const { rows } = await qd(db, organizationId, 
@@ -851,7 +870,9 @@ async function review(db, { organizationId, reviewerId = null, reviewerName = "A
 // ---- Management: the classes the form's first field offers ----------------------------------------------------------------
 async function manageClasses(db, organizationId) {
   const { rows } = await db.query("SELECT class_id, class_name FROM classes WHERE organization_id = $1 AND obsolete_at IS NULL ORDER BY LOWER(class_name) LIMIT 300", [organizationId]);
-  return rows.map((r) => ({ id: Number(r.class_id), name: r.class_name }));
+  // Only classes whose Class menu has Lesson plans on can be written for.
+  const menu = await classSettings.menuForClasses(db, organizationId, rows.map((r) => Number(r.class_id)));
+  return rows.filter((r) => (menu.get(Number(r.class_id)) || {}).lessonPlans === true).map((r) => ({ id: Number(r.class_id), name: r.class_name }));
 }
 
 // ---- Families: the "Lesson plans" page of a child (parents) and of a student ----------------------------------------------------
@@ -862,7 +883,8 @@ const familyWhere = (audience) => `n.status = 'posted' AND ${audience === "stude
 async function classSharesWith(db, organizationId, classId, audience) {
   if (!featureOn(organizationId) || !classId) return false;
   const settings = await classSettings.settingsFor(db, organizationId, classId).catch(() => null);
-  return Boolean(settings && (settings[audience] || {}).lessonNotes === true);
+  // The class must have Lesson plans in its own menu too (Class settings › Class menu), besides sharing them with this audience.
+  return Boolean(settings && settings.lessonPlans === true && (settings[audience] || {}).lessonNotes === true);
 }
 const planRow = (row) => ({
   id: Number(row.id), title: row.title, subjectId: row.subject_id ? Number(row.subject_id) : null, subject: row.subject_name || "",

@@ -132,7 +132,7 @@ async function annotate(db, organizationId, rows) {
 async function classShares(db, organizationId, classId, audience) {
   if (!featureOn(organizationId) || !classId) return false;
   const settings = await classSettings.settingsFor(db, organizationId, classId).catch(() => null);
-  return Boolean(settings && (settings[audience] || {}).lessonNotes === true);
+  return Boolean(settings && settings.lessonPlans === true && (settings[audience] || {}).lessonNotes === true);
 }
 
 // The resource rows a family may see in a list: lesson-note ones only where the class shares them with that audience.

@@ -89,7 +89,7 @@ test("Class settings: Inspect lesson plans is a class switch, off by default, lo
   assert.equal(settings.withDefaults({ parents: { lessonNotes: true } }).parents.lessonNotes, true);
   ["parents.lessonNotes", "students.lessonNotes"].forEach((key) => assert.ok(settings.SWITCHES.some((s) => s.key === key && s.group === "share")));
   const controller = read("controllers/classSettingsController.js");
-  assert.match(controller, /\(key !== "lessonNotes" && key !== "inspectNotes"\) \|\| lessonNotesFeatureOn\(organizationId\)/);
+  assert.match(controller, /\(key !== "lessonNotes" && key !== "inspectNotes" && key !== "lessonPlans"\) \|\| lessonNotesFeatureOn\(organizationId\)/);
   assert.match(controller, /key === "inspectNotes" && !lockOp && !granted\.all\) return fail\(res, 403/);
   assert.match(controller, /key === "inspectNotes" && !granted\.all/);
   assert.match(read("views/common/classSettings.ejs"), /inspectNotes: 'inspects lesson plans'/);
@@ -141,7 +141,7 @@ test("the agenda draws a lesson plan's title as a button, and prints it as text"
   assert.match(week, /it\.openable && options\.onOpen/);
   assert.match(week, /\.ag-row__link/);
   assert.match(read("public/js/classAgenda.js"), /actions: \[\{ label: 'Lesson plans'/);
-  assert.match(read("views/common/classDashboard.ejs"), /featureOn\('lesson_notes'\)[\s\S]{0,300}lessonNotes\.js/);
+  assert.match(read("views/common/classDashboard.ejs"), /_lessonPlansShown = Boolean\(locals\.featureOn && featureOn\('lesson_notes'\) && _cm\.lessonPlans === true\)[\s\S]{0,20000}_lessonPlansShown[\s\S]{0,300}lessonNotes\.js/);
 });
 
 test("help guides: writing a note, inspecting notes, and Class settings mention the switch and the row", () => {
@@ -250,6 +250,8 @@ async function inRolledBack(work, { lessonNotes = true } = {}) {
     await client.query("DELETE FROM lesson_notes WHERE organization_id = $1", [ORG]);
     await client.query("UPDATE class_settings SET settings = settings - 'inspectNotes' WHERE organization_id = $1", [ORG]).catch(() => {});
     await client.query("UPDATE class_settings SET settings = (settings - 'parents') - 'students' WHERE organization_id = $1 AND (settings->'parents' ? 'lessonNotes' OR settings->'students' ? 'lessonNotes')", [ORG]).catch(() => {});
+    // Lesson plans are off in a class's menu until someone turns them on (Class settings › Class menu): every class of the school has them on here.
+    await client.query("INSERT INTO class_settings (organization_id, class_id, settings) SELECT $1, class_id, '{\"lessonPlans\":true}'::jsonb FROM classes WHERE organization_id = $1 ON CONFLICT (organization_id, class_id) DO UPDATE SET settings = class_settings.settings || '{\"lessonPlans\":true}'::jsonb", [ORG]).catch(() => {});
     require("../utils/classSettings").forget(ORG);
     require("../utils/classAgenda").forget(ORG);
     perms.invalidateUserPermissionCache && perms.invalidateUserPermissionCache(ORG);
@@ -721,7 +723,7 @@ test("families see a posted note on the agenda only where the class shares Lesso
     assert.deepEqual(titles(await ask("parents")), []);
     assert.deepEqual(titles(await ask("students")), []);
     await q(db, `INSERT INTO class_settings (organization_id, class_id, settings) VALUES ($1, $2, $3::jsonb)
-                 ON CONFLICT (organization_id, class_id) DO UPDATE SET settings = EXCLUDED.settings`, [ORG, CLASS, JSON.stringify({ parents: { lessonNotes: true } })]);
+                 ON CONFLICT (organization_id, class_id) DO UPDATE SET settings = EXCLUDED.settings`, [ORG, CLASS, JSON.stringify({ lessonPlans: true, parents: { lessonNotes: true } })]);
     require("../utils/classSettings").forget(ORG);
     const parents = await ask("parents");
     assert.deepEqual(titles(parents), ["Family visible"]);
@@ -1165,7 +1167,7 @@ test("families and students: each audience needs its own yes on the note, the cl
     await mk({ title: "Neither" });
     await mk({ title: "Not yet", toParents: true, toStudents: true, visibleFrom: "2099-01-01" });
     await mk({ title: "A draft for both", toParents: true, toStudents: true, status: "draft" });
-    await q(db, "INSERT INTO class_settings (organization_id, class_id, settings) VALUES ($1, $2, $3::jsonb) ON CONFLICT (organization_id, class_id) DO UPDATE SET settings = EXCLUDED.settings", [ORG, CLASS, JSON.stringify({ parents: { lessonNotes: true }, students: { lessonNotes: true } })]);
+    await q(db, "INSERT INTO class_settings (organization_id, class_id, settings) VALUES ($1, $2, $3::jsonb) ON CONFLICT (organization_id, class_id) DO UPDATE SET settings = EXCLUDED.settings", [ORG, CLASS, JSON.stringify({ lessonPlans: true, parents: { lessonNotes: true }, students: { lessonNotes: true } })]);
     require("../utils/classSettings").forget(ORG);
     const ask = async (audience) => (await agenda.familyFeed(db, { organizationId: ORG, student: { id: 1, classId: CLASS, termId: 101 }, audience, start: "2027-03-01", end: "2027-03-08" })).items.filter((i) => i.layer === "lessonnote").map((i) => i.title).sort();
     assert.deepEqual(await ask("parents"), ["Parents only", "Both", "Both", "Both", "Both", "Both"].sort());
@@ -1363,7 +1365,7 @@ test("families' Lesson plans: three conditions, the child's own class and subjec
     // the class doesn't share yet: nothing, and nothing opens
     assert.deepEqual([(await ask("parents")).total, (await ask("parents")).shared], [0, false]);
     assert.equal(await notes.familyPlan(db, { organizationId: ORG, noteId: both.id, student, audience: "parents" }), null);
-    await q(db, "INSERT INTO class_settings (organization_id, class_id, settings) VALUES ($1, $2, $3::jsonb) ON CONFLICT (organization_id, class_id) DO UPDATE SET settings = EXCLUDED.settings", [ORG, CLASS, JSON.stringify({ parents: { lessonNotes: true }, students: { lessonNotes: true } })]);
+    await q(db, "INSERT INTO class_settings (organization_id, class_id, settings) VALUES ($1, $2, $3::jsonb) ON CONFLICT (organization_id, class_id) DO UPDATE SET settings = EXCLUDED.settings", [ORG, CLASS, JSON.stringify({ lessonPlans: true, parents: { lessonNotes: true }, students: { lessonNotes: true } })]);
     require("../utils/classSettings").forget(ORG);
     assert.deepEqual((await ask("parents")).plans.map((p) => p.title).sort(), ["Both", "Parents only"]);
     assert.deepEqual((await ask("students")).plans.map((p) => p.title).sort(), ["Both", "Students only"]);

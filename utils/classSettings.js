@@ -14,6 +14,17 @@
 //  - neither: nothing, and the page isn't offered.
 // The school's attendance calendar stays in Settings › School rules (one per school and term);
 // Class settings shows it and links there.
+//
+// "Class menu": which items a class's own Class Tools menu offers (the item, its panel, its address and, where the item has
+// them, its routes and page-finder line). One switch each; a class that never chose has the default, which is never written to
+// its row until someone chooses (so a default can change later; applyChanges prunes them, see MENU_DEFAULTS):
+//   transportTab (on)  Transportation: the class's School bus / Carpool page. Its sub-switches transportBus and transportCarpool
+//                      (on) say which of the two tabs the class has; at least one stays on while transportTab is on. A tab
+//                      also needs the school to really have it (Transportation integration, carpools.stateFor): transportShown.
+//                      (Distinct from the Share with item "transport", which is what parents and students see.)
+//   discussions (OFF)  Discussions;  lessonPlans (OFF)  Lesson plans;  docsSheets (OFF)  Docs & sheets;
+//   financeTab (on)    Finance (PayGira), the class collector's page;  parentMessages (on)  Parent messages.
+// Turning one off only hides it and refuses its class-scoped routes; nothing saved is changed or deleted.
 
 const { BoundedMap } = require("./boundedMap");
 
@@ -71,6 +82,14 @@ function normalizeNotices(raw) {
   }));
 }
 
+// The Class menu's defaults, in one place: off for Discussions, Lesson plans and Docs & sheets until a school turns them on.
+const MENU_DEFAULTS = Object.freeze({
+  transportTab: true, transportBus: true, transportCarpool: true,
+  discussions: false, lessonPlans: false, docsSheets: false,
+  financeTab: true, parentMessages: true,
+});
+const MENU_KEYS = Object.freeze(Object.keys(MENU_DEFAULTS));
+
 const DEFAULTS = Object.freeze({
   // Take attendance on the class's attendance page; off, the class has no attendance anywhere (utils/schoolServices.js classServices).
   attendance: true,
@@ -79,9 +98,8 @@ const DEFAULTS = Object.freeze({
   // Whether this class's students may use the student portal: on, and management or the class can
   // turn it off (the invite on a student's page and its endpoints follow it).
   portal: true,
-  // Discussion boards in this class (feature class_discussions): on, like everything else; nothing exists until a
-  // teacher starts a discussion, and a class (or management) can switch it off.
-  discussions: true,
+  // The Class menu (see the header): every default is in MENU_DEFAULTS, above.
+  ...MENU_DEFAULTS,
   // Lesson plans posted in this class go to the school's inspection queue (feature lesson_notes): off until management turns it on.
   inspectNotes: false,
   parents: shareDefaults("parents"),
@@ -93,8 +111,16 @@ const SWITCHES = [
   { key: "attendance", group: "class", label: "Take attendance", help: "Daily attendance for this class: its page, report cards, student pages, the portals and notices. Off: none of it shows for this class (what was saved stays)." },
   { key: "lunch", group: "class", label: "Take lunch", help: "A plate beside each student's checkbox on the attendance page, saved with attendance." },
   { key: "portal", group: "class", label: "Student portal", help: "Lets this class's students use the student portal; it decides who can be invited." },
-  { key: "discussions", group: "class", label: "Discussions", help: "Lets this class's teachers open discussion boards where invited students and parents talk, share pictures and files, and teachers moderate. Off: no Discussions anywhere for this class (what was posted is kept)." },
+  // The Class menu: whether each item is in the class's Class Tools menu.
+  { key: "transportTab", group: "class", label: "Transportation", help: "Shows Transportation in this class's menu: who rides the school bus and who is in a carpool. Off: it isn't in the menu (nothing about buses or carpools is changed)." },
+  { key: "transportBus", group: "class", label: "School bus", help: "The School bus tab on this class's Transportation page." },
+  { key: "transportCarpool", group: "class", label: "Carpool", help: "The Carpool tab on this class's Transportation page." },
+  { key: "discussions", group: "class", label: "Discussions", help: "Lets this class's teachers open discussion boards where invited students and parents talk, share pictures and files, and teachers moderate. Off until you turn it on. Off: no Discussions anywhere for this class (what was posted is kept)." },
+  { key: "lessonPlans", group: "class", label: "Lesson plans", help: "Shows Lesson plans in this class's menu, and lets its teachers write them and families read the ones shared. Off until you turn it on. Off: no Lesson plans for this class (what was written is kept)." },
   { key: "inspectNotes", group: "class", label: "Inspect lesson plans", help: "Every lesson plan posted in this class goes to the school's inspection queue and the people who inspect are alerted. Off: managers can still read the notes, but nothing is queued. Only management changes it." },
+  { key: "docsSheets", group: "class", label: "Docs & sheets", help: "Shows Docs & sheets in this class's menu. Off until you turn it on. Off: it isn't in the menu (the documents are kept)." },
+  { key: "financeTab", group: "class", label: "Finance (PayGira)", help: "Shows Finance (PayGira) in this class's menu, for the people who collect for the class. Off: it isn't in the menu (the school's Finance is not changed)." },
+  { key: "parentMessages", group: "class", label: "Parent messages", help: "Shows Parent messages in this class's menu. Off: it isn't in the menu and this class's message pages say so (messages already sent are kept; the school's Mail Room and the parents' own messages are not changed)." },
   ...SHARE_ITEMS.flatMap((item) => AUDIENCES.map((audience) => ({
     key: `${audience.key}.${item.key}`, group: "share", item: item.key, audience: audience.key,
     label: `${item.label} · ${audience.label}`, help: item.help,
@@ -115,11 +141,12 @@ function withDefaults(stored) {
   // Settings management has locked: the class's own teachers can't change them (only Every Class can).
   const locks = {};
   if (raw.locks && typeof raw.locks === "object") Object.keys(raw.locks).forEach((key) => { if (SWITCH_KEYS.has(key) && raw.locks[key] === true) locks[key] = true; });
-  return { attendance: bool(raw.attendance, DEFAULTS.attendance), lunch: bool(raw.lunch, DEFAULTS.lunch), portal: bool(raw.portal, DEFAULTS.portal), discussions: bool(raw.discussions, DEFAULTS.discussions), inspectNotes: bool(raw.inspectNotes, DEFAULTS.inspectNotes), parents: share("parents"), students: share("students"), notices: normalizeNotices(raw.notices), locks };
+  const menu = Object.fromEntries(MENU_KEYS.map((key) => [key, bool(raw[key], DEFAULTS[key])]));
+  return { attendance: bool(raw.attendance, DEFAULTS.attendance), lunch: bool(raw.lunch, DEFAULTS.lunch), portal: bool(raw.portal, DEFAULTS.portal), ...menu, inspectNotes: bool(raw.inspectNotes, DEFAULTS.inspectNotes), parents: share("parents"), students: share("students"), notices: normalizeNotices(raw.notices), locks };
 }
 
-// Where the feature is off for a school, every class behaves as before: everything on.
-const everythingOn = () => ({ ...withDefaults(null), portal: true });
+// Where the feature is off for a school there are no switches, so every class behaves as before: everything on (every menu item too).
+const everythingOn = () => ({ ...withDefaults(null), portal: true, ...Object.fromEntries(MENU_KEYS.map((key) => [key, true])) });
 const isLocked = (settings, key) => Boolean(settings && settings.locks && settings.locks[key] === true);
 
 // A school's rows, read at most every few seconds (pages ask once per class or student).
@@ -171,8 +198,11 @@ async function ready(db) {
 function overlay(settings, svc) {
   const attendance = svc.attendance && settings.attendance !== false;
   const lunch = svc.lunch && settings.lunch !== false;
-  if (attendance && lunch) return settings;
+  // A class without Lesson plans in its own menu shares none with anyone (Share with › Lesson plans reads off).
+  const plans = settings.lessonPlans === true;
+  if (attendance && lunch && (plans || (!settings.parents.lessonNotes && !settings.students.lessonNotes))) return settings;
   const next = { ...settings, attendance, lunch, parents: { ...settings.parents }, students: { ...settings.students }, notices: { absent: { ...settings.notices.absent }, late: { ...settings.notices.late } } };
+  if (!plans) { next.parents.lessonNotes = false; next.students.lessonNotes = false; }
   if (!lunch) { next.parents.lunch = false; next.students.lunch = false; }
   if (!attendance) {
     next.parents.attendance = false; next.students.attendance = false;
@@ -275,6 +305,51 @@ async function inspectsNotesFor(db, organizationId, classIds) {
   return out;
 }
 
+// What is stored (not the defaults) for some classes: Map(classId -> settings object or undefined).
+async function storedFor(db, organizationId, classIds) {
+  const rows = await schoolRows(db, organizationId);
+  return new Map((classIds || []).map((id) => [Number(id), rows.get(Number(id))]));
+}
+
+// Whether a change would leave Transportation on with neither tab (the save route refuses it with a sentence).
+function transportConflict(current, key, on) {
+  if (!["transportTab", "transportBus", "transportCarpool"].includes(key)) return false;
+  const before = withDefaults(current);
+  const after = withDefaults(applyChanges(current, { [key]: on }));
+  // applyChanges ignores such a change, so it conflicts when the value didn't move although it was asked to.
+  return after[key] !== Boolean(on) && before[key] !== Boolean(on);
+}
+
+// What a class's Transportation page offers: { item, bus, carpool }. `has` says what the school really has (bus: the Transportation
+// integration is on; carpool: carpools.stateFor is on). A tab shows only when the class's switch is on AND the school has it; when the
+// school has only one of the two, that one shows whenever the class has Transportation on (the sub-switches are not offered then).
+function transportShown(settings, has = {}) {
+  const s = settings || withDefaults(null);
+  const bus = Boolean(has.bus), carpool = Boolean(has.carpool);
+  if (s.transportTab === false || (!bus && !carpool)) return { item: false, bus: false, carpool: false };
+  const both = bus && carpool;
+  const showBus = bus && (!both || s.transportBus !== false);
+  const showCarpool = carpool && (!both || s.transportCarpool !== false);
+  return { item: showBus || showCarpool, bus: showBus, carpool: showCarpool };
+}
+
+// The Class menu for one class: { discussions, lessonPlans, docsSheets, financeTab, parentMessages, transportTab, transportBus, transportCarpool },
+// booleans from the class's own switches (every one on where the school has no class settings).
+async function menuFor(db, organizationId, classId) {
+  const settings = await settingsFor(db, organizationId, classId, { raw: true });
+  return Object.fromEntries(MENU_KEYS.map((key) => [key, settings[key] === true]));
+}
+// The same for many classes: Map(classId -> menu).
+async function menuForClasses(db, organizationId, classIds) {
+  const byClass = await settingsForClasses(db, organizationId, classIds, { raw: true });
+  return new Map([...byClass].map(([id, settings]) => [id, Object.fromEntries(MENU_KEYS.map((key) => [key, settings[key] === true]))]));
+}
+// One item of it, for a route that has to refuse: menuItemOn(db, org, class, "lessonPlans").
+async function menuItemOn(db, organizationId, classId, key) {
+  if (!MENU_KEYS.includes(key) || !classId) return false;
+  return (await settingsFor(db, organizationId, classId, { raw: true }))[key] === true;
+}
+
 const parentsSee = (db, organizationId, studentId, key) => shared(db, organizationId, studentId, "parents", key);
 const parentsSeeFor = (db, organizationId, studentIds) => sharedFor(db, organizationId, studentIds, "parents");
 const studentsSee = (db, organizationId, studentId, key) => shared(db, organizationId, studentId, "students", key);
@@ -284,12 +359,17 @@ const studentsSeeFor = (db, organizationId, studentIds) => sharedFor(db, organiz
 // stored object, keeping only known keys.
 function applyChanges(current, changes) {
   const next = withDefaults(current);
-  // The Discussions switches start on: they are written only once someone chose them, so a default that changes
-  // later reaches every class that never chose.
-  const chose = { discussions: Boolean(current && typeof current === "object" && typeof current.discussions === "boolean"), parents: Boolean(current && current.parents && typeof current.parents.discussions === "boolean"), students: Boolean(current && current.students && typeof current.students.discussions === "boolean") };
+  const given = (key) => Boolean(changes && Object.prototype.hasOwnProperty.call(changes, key));
+  // The Class menu's switches and the Discussions share switches are written only once someone chose them, so a default that
+  // changes later reaches every class that never chose.
+  const chosen = (key) => Boolean(current && typeof current === "object" && typeof current[key] === "boolean");
+  const chose = { parents: Boolean(current && current.parents && typeof current.parents.discussions === "boolean"), students: Boolean(current && current.students && typeof current.students.discussions === "boolean") };
+  const before = { transportBus: next.transportBus, transportCarpool: next.transportCarpool, transportTab: next.transportTab };
   const prune = () => {
-    if (!chose.discussions && !(changes && Object.prototype.hasOwnProperty.call(changes, "discussions"))) delete next.discussions;
-    ["parents", "students"].forEach((who) => { if (!chose[who] && !(changes && Object.prototype.hasOwnProperty.call(changes, `${who}.discussions`))) delete next[who].discussions; });
+    // Transportation keeps at least one of its two tabs: a change that would leave none is ignored.
+    if (next.transportTab && !next.transportBus && !next.transportCarpool) { next.transportBus = before.transportBus; next.transportCarpool = before.transportCarpool; next.transportTab = before.transportTab; }
+    MENU_KEYS.forEach((key) => { if (!chosen(key) && !given(key)) delete next[key]; });
+    ["parents", "students"].forEach((who) => { if (!chose[who] && !given(`${who}.discussions`)) delete next[who].discussions; });
     return next;
   };
   Object.entries(changes || {}).forEach(([key, value]) => {
@@ -379,7 +459,7 @@ async function access(db, req) {
 const canManage = (granted, classId) => Boolean(granted && granted.on && (granted.all || (granted.classIds && granted.classIds.has(Number(classId)))));
 
 module.exports = {
-  FEATURE, DEFAULTS, SHARE_ITEMS, AUDIENCES, SWITCHES, isOn, ready, withDefaults, settingsFor, settingsForClasses,
+  FEATURE, DEFAULTS, MENU_DEFAULTS, MENU_KEYS, transportShown, transportConflict, storedFor, menuFor, menuForClasses, menuItemOn, SHARE_ITEMS, AUDIENCES, SWITCHES, isOn, ready, withDefaults, settingsFor, settingsForClasses,
   isLocked, portalOn, discussionsOn, discussionsOnFor, inspectsNotes, inspectsNotesFor, shared, sharedFor, parentsSee, parentsSeeFor, studentsSee, studentsSeeFor, applyChanges, save, access, canManage, forget,
   NOTICE_DEFAULTS, NOTICE_MAX, normalizeNotices,
 };

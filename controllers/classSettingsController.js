@@ -46,22 +46,33 @@ const alertsOn = (organizationId) => features.isOn("alert_rules", { organization
 const discussionsFeatureOn = (organizationId) => features.isOn("class_discussions", { organizationId: Number(organizationId) });
 const agendaFeatureOn = (organizationId) => features.isOn("class_agenda", { organizationId: Number(organizationId) });
 const lessonNotesFeatureOn = (organizationId) => features.isOn("lesson_notes", { organizationId: Number(organizationId) });
-const offered = (organizationId, key) => (key !== "alerts" || alertsOn(organizationId)) && (key !== "gpa" || gpaOn(organizationId)) && (key !== "discussions" || discussionsFeatureOn(organizationId)) && (key !== "agenda" || agendaFeatureOn(organizationId)) && ((key !== "lessonNotes" && key !== "inspectNotes") || lessonNotesFeatureOn(organizationId))
+const offered = (organizationId, key) => (key !== "alerts" || alertsOn(organizationId)) && (key !== "gpa" || gpaOn(organizationId)) && (key !== "discussions" || discussionsFeatureOn(organizationId)) && (key !== "agenda" || agendaFeatureOn(organizationId)) && ((key !== "lessonNotes" && key !== "inspectNotes" && key !== "lessonPlans") || lessonNotesFeatureOn(organizationId))
   && (!String(key).startsWith("teacher") || teacherCardsOn(organizationId));
+// The Class menu's Transportation row is offered where the school has Transportation (Integrations); its School bus and Carpool
+// switches only where the school really has both ways (the class Transportation tabs are released and carpools are on).
+// { on, subs }: both true when nothing is said (a lock or a save names a switch whatever the school has).
+const transportFor = async (db, organizationId) => {
+  const on = await require("../utils/transportation").getTransportationIntegrationStatus(db, organizationId).then((status) => Boolean(status && status.activated)).catch(() => false);
+  const subs = on && features.isOn("class_transport_tabs", { organizationId: Number(organizationId) })
+    && await require("../utils/carpools").stateFor(db, Number(organizationId)).then((state) => Boolean(state.on)).catch(() => false);
+  return { on, subs: Boolean(subs) };
+};
+const transportOffered = (transport, key) => !transport || (key === "transportTab" ? transport.on : (key === "transportBus" || key === "transportCarpool") ? transport.subs : true);
 // The Student portal switch is offered only where the school has the student portal on (Integrations).
 const portalOffered = (db, organizationId) => require("../utils/studentPortal").getStudentPortalIntegrationStatus(db, organizationId)
   .then((status) => Boolean(status && status.activated)).catch(() => false);
 // What the school itself turned off (the "School" card on the Management page, utils/schoolServices.js) is left out:
 // no lunch switch, no sharing row and no notices for a service the school doesn't use in Managira.
 const SERVICE_KEYS = ["attendance", "lunch"];
-// Rows that follow a class switch of their own (hidden while it is off): attendance, lunch and, for Share with, discussions.
-const NEEDS_KEYS = [...SERVICE_KEYS, "discussions"];
+// Rows that follow a class switch of their own (hidden while it is off): attendance, lunch and, for Share with, discussions and lesson plans.
+// (Share with › Lesson plans follows the class's Lesson plans switch.)
+const NEEDS = { attendance: "attendance", lunch: "lunch", discussions: "discussions", lessonNotes: "lessonPlans" };
 const usedItem = (svc, key) => !svc || !((key === "attendance" && !svc.attendance) || (key === "lunch" && !svc.lunch));
-const switchesFor = (organizationId, { portal = true, svc = null } = {}) => classSettings.SWITCHES
-  .filter((s) => offered(organizationId, s.item || s.key) && (s.key !== "portal" || portal) && usedItem(svc, s.item || s.key));
+const switchesFor = (organizationId, { portal = true, svc = null, transport = null } = {}) => classSettings.SWITCHES
+  .filter((s) => offered(organizationId, s.item || s.key) && (s.key !== "portal" || portal) && usedItem(svc, s.item || s.key) && transportOffered(transport, s.key));
 const shareItemsFor = (organizationId, svc = null) => classSettings.SHARE_ITEMS.filter((item) => offered(organizationId, item.key) && usedItem(svc, item.key));
 // For the management table: the items with whether each needs a class switch (Attendance and Lunch rows follow the class's own).
-const shareItemsOut = (organizationId, svc) => shareItemsFor(organizationId, svc).map((item) => ({ key: item.key, label: item.label, help: item.help, needs: NEEDS_KEYS.includes(item.key) ? item.key : null }));
+const shareItemsOut = (organizationId, svc) => shareItemsFor(organizationId, svc).map((item) => ({ key: item.key, label: item.label, help: item.help, needs: NEEDS[item.key] || null }));
 // Briefing sections of a service the school turned off stay in the form, hidden (a save keeps their choices), marked `off`.
 const sectionsFor = (briefing, svc) => briefing.SECTIONS.map((section) => ({ ...section, off: !usedItem(svc, section.key) }));
 // A switch's value in a settings object ("lunch", "parents.attendance", "students.lunch").
@@ -213,10 +224,11 @@ async function classroomPanel(db, req, { classId, term } = {}) {
   const ready = await classSettings.ready(db);
   const svc = await schoolServices.services(db, organizationId);
   const settings = ready ? await classSettings.settingsFor(db, organizationId, classId, { raw: true }) : classSettings.withDefaults(null);
-  const classSwitches = switchesFor(organizationId, { portal: await portalOffered(db, organizationId), svc }).filter((s) => s.group === "class")
+  const transport = await transportFor(db, organizationId);
+  const classSwitches = switchesFor(organizationId, { portal: await portalOffered(db, organizationId), svc, transport }).filter((s) => s.group === "class")
     .map((s) => ({ key: s.key, label: s.label, help: s.help }));
   const shareItems = shareItemsOut(organizationId, svc);
-  const allKeys = switchesFor(organizationId, { portal: true, svc }).map((s) => s.key);
+  const allKeys = switchesFor(organizationId, { portal: true, svc, transport }).map((s) => s.key);
   // One shape for every Class settings screen (views/partials/classSettingsGroups.ejs): what is on, what management locked,
   // and what this person can't change (a locked row for a class's own teacher; lesson plan inspection is management's).
   const r = {
@@ -309,7 +321,7 @@ async function managementPage(req, res, db) {
       require("../utils/mainTeacher").mainTeachersByClass(db, organizationId).catch(() => new Map()),
     ]);
     const svc = await schoolServices.services(db, organizationId);
-    const switches = switchesFor(organizationId, { portal: await portalOffered(db, organizationId), svc });
+    const switches = switchesFor(organizationId, { portal: await portalOffered(db, organizationId), svc, transport: await transportFor(db, organizationId) });
     const rows = classes.map((c) => {
       const settings = byClass.get(c.id) || classSettings.withDefaults(null);
       const lead = leads.get(c.id);
@@ -371,7 +383,7 @@ async function managementRows(req, res, db) {
     const svc = await schoolServices.services(db, organizationId);
     const [byClass, switches] = await Promise.all([
       classSettings.settingsForClasses(db, organizationId, [classId], { raw: true }),
-      portalOffered(db, organizationId).then((portal) => switchesFor(organizationId, { portal, svc })),
+      Promise.all([portalOffered(db, organizationId), transportFor(db, organizationId)]).then(([portal, transport]) => switchesFor(organizationId, { portal, svc, transport })),
     ]);
     const settings = byClass.get(classId) || classSettings.withDefaults(null);
     const r = { ...classes[0], notices: settings.notices, on: Object.fromEntries(switches.map((sw) => [sw.key, valueAt(settings, sw.key)])), locked: Object.fromEntries(switches.map((sw) => [sw.key, classSettings.isLocked(settings, sw.key)])) };
@@ -469,7 +481,7 @@ async function save(req, res, db) {
     if (!organizationId || !classSettings.isOn(organizationId)) return fail(res, 404, "Class settings aren't available for this school.");
     const body = req.body || {};
     const key = String(body.key || "");
-    const s = switchesFor(organizationId, { svc: await schoolServices.services(db, organizationId) }).find((item) => item.key === key);
+    const s = switchesFor(organizationId, { svc: await schoolServices.services(db, organizationId), transport: await transportFor(db, organizationId) }).find((item) => item.key === key);
     if (!s) return fail(res, 400, "That setting isn't available.");
     const lockOp = typeof body.lock === "boolean";
     if (!lockOp && typeof body.on !== "boolean") return fail(res, 400, "Choose on or off.");
@@ -504,6 +516,12 @@ async function save(req, res, db) {
     }
 
     const before = await classSettings.settingsForClasses(db, organizationId, classIds, { raw: true });
+    // Transportation keeps its School bus or its Carpool: a change that would leave a class with neither is refused.
+    if (["transportTab", "transportBus", "transportCarpool"].includes(key)) {
+      const stored = await classSettings.storedFor(db, organizationId, classIds);
+      const clash = classIds.filter((id) => classSettings.transportConflict(stored.get(id), key, on));
+      if (clash.length) return fail(res, 409, all ? "Some classes would have neither School bus nor Carpool. Keep one of them on, or turn Transportation off for those classes first." : "Keep School bus or Carpool on, or turn Transportation off.");
+    }
     const saved = await classSettings.save(db, organizationId, classIds, { [key]: on }, { userId: req.session.userId || (req.session.user && req.session.user.user_id) || null });
     if (!saved.length) return fail(res, 404, "That class wasn't found in your school.");
     const changed = saved.filter((id) => valueAt(before.get(id) || classSettings.withDefaults(null), key) !== on);
