@@ -2343,16 +2343,8 @@ const printController = (db) => ({
         // yet or not: a subject with nothing entered adds 0 to the total and its full maximum to what the
         // overall is out of, so "0 / 1000" before any score and a missing subject costs what it's worth.
         // A subject that is scored keeps the maximum of what was scored in it, as the subject's own % does.
-        // One line on the card about what the scores are based on: a blank assessment is not graded yet and
-        // is left out, never counted as 0 (utils/subjectScore.js).
-        {
-          const partial = student.subjects.filter((sub) => Number.isFinite(sub.gradedShare) && sub.gradedShare < 100 && sub.totalScore !== "-");
-          const anyScored = student.subjects.some((sub) => sub.totalScore !== "-");
-          student.gradingNote = !anyScored ? ""
-            : partial.length
-              ? `Based on the assessments graded so far (${partial.slice(0, 3).map((sub) => `${sub.subject_name} ${sub.gradedShare}%`).join(", ")}${partial.length > 3 ? ` and ${partial.length - 3} more` : ""} of the term's weight). Assessments not yet graded are left out, not counted as 0.`
-              : "Based on 100% of the term's assessments graded.";
-        }
+        // No line about what the scores are based on: the card shows the scores the school's own weights give.
+        student.gradingNote = "";
         student.overallPossible = Number(student.subjects.reduce((sum, sub) => sum + (Number(sub.possibleMax) || 0), 0).toFixed(2));
         const everySubjectMax = student.subjects.reduce((sum, sub) => sum + (sub.maxScore !== null && sub.maxScore !== undefined ? Number(sub.maxScore) : (Number(sub.possibleMax) || 0)), 0);
         if (everySubjectMax > 0) totalMaxScoreSum = everySubjectMax;
