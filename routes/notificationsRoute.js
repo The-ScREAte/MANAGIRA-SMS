@@ -115,14 +115,25 @@ function startOfDay(dateLike) {
   return d;
 }
 
-function formatDateLabel(value) {
+// A moment's day as the school reads it (pass the school's zone for a timestamp such as a test
+// closing; a date column or a day string is written as it is).
+function formatDateLabel(value, timeZone) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  const options = { year: 'numeric', month: 'short', day: 'numeric' };
+  if (timeZone) {
+    try { return date.toLocaleDateString('en-US', { ...options, timeZone }); } catch (_e) { /* use the server's */ }
+  }
+  return date.toLocaleDateString(undefined, options);
+}
+
+// The school's clock as a local Date: its local getters (getMonth, getDate, getFullYear) and
+// startOfDay() then read the school's day, wherever the server runs.
+function schoolWall(timeZone, at) {
+  try {
+    const p = require('../utils/schoolTime').parts(timeZone || require('../utils/localDate').timeZoneOf(null), at);
+    return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  } catch (_e) { return new Date(); }
 }
 
 function diffDays(from, to) {
@@ -161,8 +172,8 @@ function isManagerOrSupervisorSession(req) {
 // tests they can take now or that open within two weeks (when their school has the Testing Room),
 // and grades their teacher posted and shared with them. Gradebook-only assessments, closed tests
 // and anything for staff never show.
-async function buildStudentNotifications(db, { orgId, studentId, testingRoom = false }) {
-  const now = new Date();
+async function buildStudentNotifications(db, { orgId, studentId, testingRoom = false, timeZone = null }) {
+  const now = schoolWall(timeZone);
   const DAY = 24 * 60 * 60 * 1000;
   const items = [];
 
@@ -235,7 +246,7 @@ async function buildStudentNotifications(db, { orgId, studentId, testingRoom = f
         title: `Happy Birthday, ${studentName}!`,
         body: 'Wishing you joy, growth, and a wonderful school year ahead.',
         link: '/student/dashboard',
-        created_at: now.toISOString(),
+        created_at: new Date().toISOString(),
       });
     }
   }
@@ -254,9 +265,9 @@ async function buildStudentNotifications(db, { orgId, studentId, testingRoom = f
         id: `student-test-ready-${row.assessment_id}`,
         type: 'assessment_unlocked',
         title: `Ready to take: ${row.title}`,
-        body: `${row.subject_name || 'Online test'}${closes ? ` · closes ${formatDateLabel(closes)}` : ''}`,
+        body: `${row.subject_name || 'Online test'}${closes ? ` · closes ${formatDateLabel(closes, timeZone)}` : ''}`,
         link: '/student/testing-room',
-        created_at: new Date(row.latest_question_update || now).toISOString(),
+        created_at: new Date(row.latest_question_update || Date.now()).toISOString(),
       });
     });
     // Tests opening within two weeks.
@@ -278,12 +289,12 @@ async function buildStudentNotifications(db, { orgId, studentId, testingRoom = f
     ).catch(() => ({ rows: [] }));
     soon.rows.forEach((row) => {
       const opens = new Date(row.edit_window_start);
-      const days = Math.max(1, diffDays(now, opens));
+      const days = Math.max(1, diffDays(now, timeZone ? schoolWall(timeZone, opens) : opens));
       items.push({
         id: `student-test-soon-${row.assessment_id}`,
         type: 'assessment_created',
         title: `Opens soon: ${row.title}`,
-        body: `${row.subject_name || 'Online test'} · in ${days} day${days === 1 ? '' : 's'} (${formatDateLabel(opens)})`,
+        body: `${row.subject_name || 'Online test'} · in ${days} day${days === 1 ? '' : 's'} (${formatDateLabel(opens, timeZone)})`,
         link: '/student/testing-room',
         created_at: new Date(opens.getTime() - 14 * DAY).toISOString(),
       });
@@ -303,6 +314,9 @@ async function buildStudentNotifications(db, { orgId, studentId, testingRoom = f
     });
   });
 
+  // Discussions the student was invited to in the last two weeks (feature class_discussions); never one line per post.
+  items.push(...await require('../utils/classDiscussions').bellItemsForStudent(db, orgId, Number(studentId)));
+
   // Grades the teacher posted and shared (the assessments flow).
   if (require('../utils/assessmentApproval').flowOn(orgId)) {
     const shared = await require('../utils/testResults').sharedResults(db, orgId, Number(studentId), { classId, termId: term.term_id }).catch(() => []);
@@ -314,7 +328,7 @@ async function buildStudentNotifications(db, { orgId, studentId, testingRoom = f
         title: `Grade posted: ${row.title}`,
         body: [row.subject, grade].filter(Boolean).join(' · '),
         link: row.full ? `/student/testing-room/result/${row.attemptId}` : '/student/testing-room',
-        created_at: new Date(row.submittedAt || now).toISOString(),
+        created_at: new Date(row.submittedAt || Date.now()).toISOString(),
       });
     });
   }
@@ -490,7 +504,7 @@ router.get('/student-birthday-popup', requireAuth, async (req, res) => {
       return res.json({ success: true, shouldShow: false });
     }
 
-    const todayKey = startOfDay(new Date()).toISOString().slice(0, 10);
+    const todayKey = require('../utils/localDate').todayKeyFor(req);
     const { state, readIds, dismissedIds } = getStudentNotifState(req);
 
     const studentResult = await db.query(
@@ -507,7 +521,7 @@ router.get('/student-birthday-popup', requireAuth, async (req, res) => {
     }
 
     const dob = new Date(student.date_of_birth);
-    const now = new Date();
+    const now = schoolWall(req._notifCtx.timeZone);
     const isBirthdayToday = dob.getMonth() === now.getMonth() && dob.getDate() === now.getDate();
     const notifId = `student-birthday-${student.student_id}-${now.getFullYear()}`;
 
@@ -613,5 +627,8 @@ router.get('/new-term-popup', requireAuth, async (req, res) => {
     return res.json({ success: true, shouldShow: false });
   }
 });
+
+router.schoolWall = schoolWall;
+router.formatDateLabel = formatDateLabel;
 
 module.exports = router;

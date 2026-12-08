@@ -57,9 +57,17 @@
 .fp-tabs { width: fit-content; max-width: 100%; }
 .fp .fp-tabs button { height: 36px; padding: 0 18px; font-size: .86rem; }
 .fpo-nocard { margin: 0; }
+.fpo-nocard .fs-link { display: inline; width: auto; margin: 0 0 0 6px; padding: 0; text-decoration: underline; }
 .fp-drawer-note { margin: 0; }
 .fs-head-tools [hidden] { display: none !important; }
 @media (max-width: 640px) { #fpRoot .fp-table th:nth-child(4), #fpRoot .fp-table td:nth-child(4) { display: none; } #fpoRoot .fp-table th:nth-child(4), #fpoRoot .fp-table td:nth-child(4) { display: none; } }
 @media (max-width: 640px) { .fp-table .fp-act { flex-direction: column; align-items: flex-end; gap: 2px; } .fp-table th, .fp-table td { padding-left: 8px; padding-right: 8px; } }
 @media (max-width: 640px) { .fp-table { min-width: 0; } }
 .fp-table td:first-child { white-space: nowrap; }
+
+/* Phones hide the Bill and How paid columns: they go under the student's name instead. */
+.fp-sm-only { display: none !important; }
+@media (max-width: 640px) { .fp-sm-only { display: block !important; } }
+
+/* An empty list on a phone stays inside the screen even when the table behind it scrolls sideways. */
+@media (max-width: 640px) { .fp-table td[colspan] .fs-empty { position: sticky; left: 8px; width: min(100%, calc(100vw - 72px)); box-sizing: border-box; white-space: normal; } .fp-table td[colspan] { white-space: normal; } }

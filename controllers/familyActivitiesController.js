@@ -7,9 +7,9 @@ const { childrenOf } = require("./parentHubController");
 const DAY_MS = 86400000;
 const dayKey = (date) => date.toISOString().slice(0, 10);
 
-async function upcomingFor(organizationId, people) {
-  const from = dayKey(new Date());
-  const to = dayKey(new Date(Date.now() + 90 * DAY_MS));
+async function upcomingFor(organizationId, people, today) {
+  const from = today || dayKey(new Date());
+  const to = today ? require("../utils/schoolTime").addDays(today, 90) : dayKey(new Date(Date.now() + 90 * DAY_MS));
   const classIds = [...new Set(people.map((p) => Number(p.classId)).filter(Boolean))];
   const list = await listActivities(db, organizationId, { classIds, studentIds: people.map((p) => Number(p.id)), from, to });
   // Whose activity it is, in words a family uses.
@@ -34,7 +34,7 @@ module.exports = {
     const organizationId = Number(req.session.organizationId);
     try {
       const children = await childrenOf(db, organizationId, req.session.guardianId);
-      const activities = children.length ? await upcomingFor(organizationId, children) : [];
+      const activities = children.length ? await upcomingFor(organizationId, children, require("../utils/localDate").todayKeyFor(req)) : [];
       return render(res, "parent", { activities, calendarHref: "/guardian/calendar", title: "Activities" });
     } catch (error) {
       console.error("[Family activities] parent:", error.message);
@@ -51,7 +51,7 @@ module.exports = {
         "SELECT student_id, first_name, class_id FROM students WHERE organization_id = $1 AND student_id = $2",
         [organizationId, req.session.studentId]
       )).rows[0];
-      const activities = me ? await upcomingFor(organizationId, [{ id: me.student_id, name: me.first_name, classId: me.class_id }]) : [];
+      const activities = me ? await upcomingFor(organizationId, [{ id: me.student_id, name: me.first_name, classId: me.class_id }], require("../utils/localDate").todayKeyFor(req)) : [];
       activities.forEach((a) => { if (a.studentId) a.who = "Just for you"; });
       return render(res, "student", { activities, calendarHref: "/student/calendar", title: "Activities" });
     } catch (error) {

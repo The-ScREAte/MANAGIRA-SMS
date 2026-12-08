@@ -97,6 +97,16 @@ async function guarded(req, res, db, allowed, handler) {
   }
 }
 
+// The lesson plan behind a resource, for one of this parent's children: the resource's set must be one shown to the child's parents.
+async function familyNoteFor(req, db, child, audience, resourceId) {
+  const organizationId = req.session.organizationId;
+  const resources = require("../utils/lessonNoteResources");
+  const sets = await parentResources.termSetsForChild(db, organizationId, child.id, child.classId, child.termId);
+  const note = await resources.familyNote(db, { organizationId, resourceId, audience, classId: child.classId });
+  if (!note || !sets.some((row) => Number(row.question_set_id) === Number(note.setId))) return null;
+  return note;
+}
+
 const withChild = (handler) => async (req, res, db) => {
   const child = await childFor(req, db);
   if (!child) return backToDashboard(req, res, "You do not have access to that student.");
@@ -140,7 +150,13 @@ module.exports = {
     const gpaInfo = see.gpa !== false && features.isOn("family_gpa", { organizationId: req.session.organizationId })
       ? await require("../utils/gpa").familyGpa(db, req.session.organizationId, child.id, { termGrades: [] }).catch(() => null)
       : null;
+    // Discussions the parent is in (feature class_discussions): a tile with the new posts, only when there is one.
+    const classDiscussions = require("../utils/classDiscussions");
+    const discussionsTile = classDiscussions.featureOn(req.session.organizationId) && req.session.guardianId
+      ? await classDiscussions.guardianTile(db, Number(req.session.organizationId), Number(req.session.guardianId), child.id)
+      : { show: false };
     res.render("guardian/childHub", {
+      discussionsTile,
       title: child.name,
       child,
       gpaInfo,
@@ -153,10 +169,16 @@ module.exports = {
       showActivities: true,
       // The class may keep the bus from parents (Class settings).
       showTransport: Boolean(integration && integration.activated) && see.transport !== false,
+      // A Carpool tile where the school has carpools on (feature transport_carpools) and the class shares the bus and transport.
+      showCarpool: Boolean(integration && integration.activated) && see.transport !== false && await require("../utils/carpools").stateFor(db, req.session.organizationId).then((state) => state.on).catch(() => false),
       // Forms the school gave a tile of their own (read from the school's cached list).
       formTiles: await require("../utils/customForms").tilesFor(db, req.session.organizationId, "parent", { classId: child.classId }).catch(() => []),
       showTeachers: require("../utils/teacherCards").isOn(req.session.organizationId),
       showLunch: await lunchShownFor(db, req.session.organizationId, child).catch(() => false),
+      // The class agenda, unless the class keeps it from parents (feature class_agenda).
+      showAgenda: require("../utils/classAgenda").featureOn(req.session.organizationId) && see.agenda !== false && Boolean(child.classId),
+      // The lesson plans the class shares with parents (feature lesson_notes; Class settings › Share with › Lesson plans, off until turned on).
+      showLessonPlans: require("../utils/lessonNotes").featureOn(req.session.organizationId) && see.lessonNotes === true && Boolean(child.classId),
       // Opened from the parent's sign-in at another school (feature family_link): which school this is.
       childSchool: req.session.familyHome
         ? { name: (req.session.orgNickNameDisplay && req.session.orgNickNameDisplay !== req.session.orgNickName ? req.session.orgNickNameDisplay : req.session.organizationName) || "", logo: req.session.logo || null }
@@ -171,7 +193,7 @@ module.exports = {
       const child = await childFor(req, db);
       if (!child) return res.status(403).json({ success: false });
       const organizationId = req.session.organizationId;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = require("../utils/localDate").todayKeyFor(req);
       const see = await parentsSeeChild(db, organizationId, child.id);
       const [work, sets, upcoming, transport] = await Promise.all([
         hasQuestions(res) ? openWorkFor(db, organizationId, child) : [],
@@ -181,7 +203,7 @@ module.exports = {
         see.transport !== false ? getStudentTransportationSnapshot(db, organizationId, child.id, { imageUrl: res.locals.publicImageUrl }).catch(() => null) : null,
       ]);
       const [files, results, forms, schoolDocs] = await Promise.all([
-        parentResources.filesForSets(db, organizationId, sets.map((row) => Number(row.question_set_id))),
+        parentResources.filesForSets(db, organizationId, sets.map((row) => Number(row.question_set_id)), { audience: "parents", classId: child.classId }),
         hasQuestions(res) ? resultsFor(req, db, child) : [],
         // Forms the school asks this family to fill in.
         require("./customFormsController").guardianToDo(db, req, child).catch(() => ({ forms: 0, tiles: {}, gone: [] })),
@@ -292,7 +314,7 @@ module.exports = {
 
   activities: guard(withChild(async (req, res, db, child) => {
     const all = await listActivities(db, req.session.organizationId, { classIds: child.classId ? [child.classId] : [] });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = require("../utils/localDate").todayKeyFor(req);
     res.render("guardian/childList", {
       title: "Activities",
       child,
@@ -327,7 +349,7 @@ module.exports = {
   documents: guard(withChild(async (req, res, db, child) => {
     const organizationId = req.session.organizationId;
     const sets = await parentResources.termSetsForChild(db, organizationId, child.id, child.classId, child.termId);
-    const files = await parentResources.filesForSets(db, organizationId, sets.map((row) => Number(row.question_set_id)));
+    const files = await parentResources.filesForSets(db, organizationId, sets.map((row) => Number(row.question_set_id)), { audience: "parents", classId: child.classId });
     const setById = new Map(sets.map((row) => [Number(row.question_set_id), row]));
     const [results, schoolDocs] = await Promise.all([resultsFor(req, db, child), familyDocsFor(req, db, child)]);
     res.render("guardian/childList", {
@@ -350,7 +372,7 @@ module.exports = {
     }
     const [questions, files] = await Promise.all([
       parentResources.questionsForParents(db, organizationId, setId),
-      parentResources.filesForSets(db, organizationId, [setId]),
+      parentResources.filesForSets(db, organizationId, [setId], { audience: "parents", classId: child.classId }),
     ]);
     return res.render("guardian/childWork", {
       title: work.title,
@@ -382,6 +404,33 @@ module.exports = {
     }
     res.set("Cache-Control", "private, no-store");
     return res.redirect(link);
+  })),
+
+  // A lesson plan a teacher added as a resource (feature lesson_notes), read only. The set must be one shown to this child's parents
+  // (the same rule as the other resources), and the class must share lesson plans with parents (utils/lessonNoteResources.js).
+  lessonNote: guard(withChild(async (req, res, db, child) => {
+    const back = `/guardian/child/documents?studentId=${child.id}`;
+    const note = await familyNoteFor(req, db, child, "parents", req.params.resourceId);
+    if (!note) {
+      req.flash("error", "That lesson plan isn't available.");
+      return res.redirect(back);
+    }
+    res.set("Cache-Control", "private, no-store");
+    return res.render("guardian/childLessonNote", {
+      title: note.gone ? "Lesson plan" : note.title, child, note, back,
+      fileBase: `/guardian/child/lesson-note/${Number(req.params.resourceId)}/file`, q: `studentId=${child.id}`,
+    });
+  })),
+
+  lessonNoteFile: guard(withChild(async (req, res, db, child) => {
+    const resources = require("../utils/lessonNoteResources");
+    const file = await resources.familyNoteFile(db, { organizationId: req.session.organizationId, resourceId: req.params.resourceId, audience: "parents", classId: child.classId, fileId: req.params.fileId });
+    const shown = file && await familyNoteFor(req, db, child, "parents", req.params.resourceId);
+    if (!file || !shown) {
+      req.flash("error", "That file isn't available.");
+      return res.redirect(`/guardian/child/documents?studentId=${child.id}`);
+    }
+    return require("../utils/lessonNoteFiles").open(res, file);
   })),
 
   // A document the school shared with this child's parents: a link that works for a few minutes.

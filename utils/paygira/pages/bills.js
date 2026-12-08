@@ -5,6 +5,8 @@
 // New bill panel needs (classes, students, terms, collectors, ways to pay, saved bills). The page
 // sends compact rows and draws them in the browser.
 const agreements = require("../agreements");
+const billOptions = require("../billOptions");
+const installmentPlans = require("../installmentPlans");
 
 const KIND = { one_time: "once", recurring: "repeating", installment: "installments" };
 const day = (v) => (v ? (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10) : "");
@@ -15,6 +17,7 @@ async function load(ctx) {
   const { fin, db, organizationId, psp, stripeRuntime, access } = ctx;
   const familyBillingPage = require("../familyBillingPage");
 
+  const [optionsOn, plansOn] = await Promise.all([billOptions.active(db, organizationId).catch(() => false), installmentPlans.active(db, organizationId).catch(() => false)]);
   const schoolOpts = await require("../schoolOptions").optionsFor(organizationId, psp).catch(() => ({ agreements: true }));
   const [refs, templates, destinations, family, agreementBillIds] = await Promise.all([
     fin.loadClassesAndStudents(organizationId, { includeEnrollmentLinks: false }),
@@ -45,6 +48,7 @@ async function load(ctx) {
       due: day(b.due_date), rec: b.recurrence || "", end: day(b.recurrence_end_date), amt: num(b.amount), billed: num(b.total_amount), paid: num(b.total_paid),
       by: (b.assignee_ids || []).map((id) => people.get(Number(id))).filter(Boolean).join(", "), term: b.term_id || 0, year: b.school_year_id || 0,
       occ: (b.scheduled_occurrence_dates || []).length,
+      kind: b.kind || "", plan: Boolean(b.plan_request_id),
     };
   });
 
@@ -73,8 +77,17 @@ async function load(ctx) {
     agreementsOn: !!family.agreementsFeature && !!schoolOpts.agreements,
     discountsOn: await (async () => { const d = require("../discounts"); return d.isOn(organizationId) && (await d.ready(db)); })().catch(() => false),
     agreementYears: (family.agreementYears || []).map((y) => ({ id: y.id, name: y.year_label, current: !!y.current })),
+    // More ways to make a bill (feature finance_bill_options): the kinds to choose from, and whether the panel shows its extras.
+    billOptions: optionsOn,
+    kinds: optionsOn ? await billOptions.kindsFor(db, organizationId).catch(() => billOptions.BUILT_IN_KINDS) : [],
+    // Installments after a bill exists (feature paygira_installment_requests): requests waiting, as the list's own rows.
+    installments: plansOn ? await (async () => {
+      const [requests, settings] = await Promise.all([installmentPlans.listForSchool(db, organizationId).catch(() => []), installmentPlans.settingsFor(organizationId, psp)]);
+      return { on: true, asking: settings.on, maxParts: settings.maxParts, requests };
+    })() : null,
     can: { create: !!access.bills, remove: !!access.canDeleteBills },
-    today: new Date().toISOString().slice(0, 10),
+    // The school's own day (utils/schoolTime.js), for the form's "not in the past" check.
+    today: await require("../../schoolTime").today(organizationId).catch(() => new Date().toISOString().slice(0, 10)),
   };
   return { data, canCreate: !!access.bills };
 }

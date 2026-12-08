@@ -11,7 +11,7 @@
         <% if (row.full) { %><a class="ph-row ph-row--link" href="/guardian/child/result/<%= row.attemptId %>?<%= _q %>"><% } else { %><div class="ph-row"><% } %>
           <div class="ph-row__text">
             <strong><%= row.title %></strong>
-            <small><%= [row.subject, row.submittedAt ? 'Finished ' + new Date(row.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ') %></small>
+            <small><%= [row.subject, row.submittedAt ? 'Finished ' + (locals.schoolTime ? schoolTime.formatDate(row.submittedAt, { month: 'short', day: 'numeric' }) : new Date(row.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : ''].filter(Boolean).join(' · ') %></small>
           </div>
           <span class="ph-grade"><%= _grade(row) %></span>
           <% if (row.full) { %><span class="ph-chev" aria-hidden="true">›</span><% } %>
@@ -115,13 +115,30 @@
     <% if (files.length) { %>
       <div class="ph-list">
         <% files.forEach((file) => { %>
-          <a class="ph-row ph-row--link" href="/guardian/child/file/<%= file.id %>?<%= _q %>" target="_blank" rel="noopener" data-no-spa>
+          <% if (file.lessonNote) { %>
+            <% if (file.lessonNote.available) { %>
+            <a class="ph-row ph-row--link" href="/guardian/child/lesson-note/<%= file.id %>?<%= _q %>">
+              <span class="ph-file"><%- navIcon('lessonNotes') %></span>
+              <div class="ph-row__text">
+                <strong><%= file.name %></strong>
+                <small><%= ['Lesson plan', file.lessonNote.subject, file.lessonNote.date ? new Date(file.lessonNote.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ') %></small>
+              </div>
+            </a>
+            <% } else { %>
+            <div class="ph-row">
+              <span class="ph-file"><%- navIcon('lessonNotes') %></span>
+              <div class="ph-row__text"><strong><%= file.name %></strong><small>Lesson plan · <%= file.lessonNote.soon ? 'Not available yet' : 'No longer available' %></small></div>
+            </div>
+            <% } %>
+          <% } else { %>
+                    <a class="ph-row ph-row--link" href="/guardian/child/file/<%= file.id %>?<%= _q %>" target="_blank" rel="noopener" data-no-spa>
             <span class="ph-file"><%- navIcon('docs') %></span>
             <div class="ph-row__text">
               <strong><%= file.name %></strong>
               <small><%= [file.subject, file.title].filter(Boolean).join(' · ') %></small>
             </div>
           </a>
+          <% } %>
         <% }) %>
       </div>
     <% } else if (!(locals.schoolDocs && schoolDocs.length)) { %>

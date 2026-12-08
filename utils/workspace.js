@@ -213,6 +213,8 @@ function baseUrl(req) {
 // Tasks and tagged events for one person's "Activity & Announcements" card.
 async function loadViewerActivity(db, { organizationId, actorId }) {
   await ensureWorkspaceSchema(db);
+  // "Today" in these lists is the school's day (utils/schoolTime.js), not the database's (UTC).
+  const zone = await require("./schoolTime").zoneOf(organizationId).catch(() => "UTC");
   const [tasks, tagged] = await Promise.all([
     db.query(
       `SELECT t.task_id, t.title, t.details, t.due_date, t.due_time, t.priority, t.created_by, t.created_by_name,
@@ -240,15 +242,15 @@ async function loadViewerActivity(db, { organizationId, actorId }) {
       `SELECT * FROM (
          SELECT 'event' AS kind, e.id, e.name, e.event_date, e.start_time, e.all_day, e.location, NULL::text AS owner_name
            FROM school_event_tags tg JOIN school_events e ON e.id = tg.event_id
-          WHERE tg.organization_id = $1 AND tg.user_id = $2 AND COALESCE(e.end_date, e.event_date) >= CURRENT_DATE - 1
+          WHERE tg.organization_id = $1 AND tg.user_id = $2 AND COALESCE(e.end_date, e.event_date) >= (NOW() AT TIME ZONE $3)::date - 1
          UNION ALL
          SELECT 'personal', p.id, p.title, p.event_date, p.start_time, p.all_day, p.location, p.owner_name
            FROM personal_event_tags tg JOIN personal_events p ON p.id = tg.event_id
-          WHERE p.organization_id = $1 AND tg.user_id = $2 AND p.owner_id <> $2 AND COALESCE(p.end_date, p.event_date) >= CURRENT_DATE - 1
+          WHERE p.organization_id = $1 AND tg.user_id = $2 AND p.owner_id <> $2 AND COALESCE(p.end_date, p.event_date) >= (NOW() AT TIME ZONE $3)::date - 1
        ) x
        ORDER BY event_date, start_time NULLS FIRST
        LIMIT 10`,
-      [organizationId, actorId]
+      [organizationId, actorId, zone]
     ),
   ]);
   // Dated things coming up for this person (next 30 days): open tasks and personal events.
@@ -257,7 +259,7 @@ async function loadViewerActivity(db, { organizationId, actorId }) {
        SELECT 'task' AS kind, t.task_id AS id, t.title AS name, t.due_date AS event_date, t.due_time AS start_time,
               (t.due_time IS NULL) AS all_day, NULL::text AS location
          FROM org_tasks t
-        WHERE t.organization_id = $1 AND t.due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 30
+        WHERE t.organization_id = $1 AND t.due_date BETWEEN (NOW() AT TIME ZONE $3)::date AND (NOW() AT TIME ZONE $3)::date + 30
           AND (
             EXISTS (SELECT 1 FROM org_task_assignees a WHERE a.task_id = t.task_id AND a.user_id = $2 AND a.status = 'open')
             OR (t.created_by = $2 AND EXISTS (SELECT 1 FROM org_task_assignees a WHERE a.task_id = t.task_id AND a.status = 'open'))
@@ -265,12 +267,12 @@ async function loadViewerActivity(db, { organizationId, actorId }) {
        UNION ALL
        SELECT 'personal', p.id, p.title, p.event_date, p.start_time, p.all_day, p.location
          FROM personal_events p
-        WHERE p.organization_id = $1 AND COALESCE(p.end_date, p.event_date) >= CURRENT_DATE AND p.event_date <= CURRENT_DATE + 30
+        WHERE p.organization_id = $1 AND COALESCE(p.end_date, p.event_date) >= (NOW() AT TIME ZONE $3)::date AND p.event_date <= (NOW() AT TIME ZONE $3)::date + 30
           AND (p.owner_id = $2 OR EXISTS (SELECT 1 FROM personal_event_tags g WHERE g.event_id = p.id AND g.user_id = $2))
      ) x
      ORDER BY event_date, start_time NULLS FIRST
      LIMIT 12`,
-    [organizationId, actorId]
+    [organizationId, actorId, zone]
   );
   return { tasks: tasks.rows, taggedEvents: tagged.rows, upcoming: upcoming.rows };
 }

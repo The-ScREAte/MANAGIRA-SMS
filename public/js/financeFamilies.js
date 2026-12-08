@@ -44,13 +44,15 @@
   function drawNumbers() {
     var n = D.numbers || {};
     var pct = n.billed > 0 ? Math.round(n.collected / n.billed * 100) : 0;
+    var m = function (v) { return '<em class="fs-inl" data-fs-money>' + esc(money(v)) + '</em>'; }; // amounts hide with the eye
     var items = [
-      ['Billed', money(n.billed), 'Every bill this period', ''],
+      ['Billed', money(n.billed), 'All bills in this term', ''],
       ['Collected', money(n.collected), pct + '% of billed', 'is-good'],
-      ['Still owed', money(n.owed), plural(n.owedStudents, 'student owes', 'students owe') + (n.credit > 0 ? ' · ' + money(n.credit) + ' held as credit' : ''), ''],
-      ['Overdue', money(n.over30), n.over30Students ? plural(n.over30Students, 'student', 'students') + ' · 30+ days' : 'Nothing 30+ days late', n.over30 > 0 ? 'is-bad' : '']
+      // Money still owed counts dates that haven't come yet (installments, a yearly agreement, a repeating bill): say how much of it is due so far.
+      ['Still owed', money(n.owed), esc(plural(n.owedStudents, 'student owes', 'students owe')) + (n.owed - n.owedNow > 0.004 ? ' · ' + m(n.owedNow) + ' due so far' : '') + (n.credit > 0 ? ' · ' + m(n.credit) + ' held as credit' : ''), '', true],
+      ['Late 30+ days', money(n.over30), n.over30Students ? plural(n.over30Students, 'student', 'students') + ' · 30+ days late' : 'Nothing 30+ days late', n.over30 > 0 ? 'is-bad' : '']
     ];
-    $('ffNums').innerHTML = items.map(function (i) { return '<div class="fs-num ' + i[3] + '"><span>' + i[0] + '</span><b data-fs-money>' + esc(i[1]) + '</b><small>' + esc(i[2]) + '</small></div>'; }).join('');
+    $('ffNums').innerHTML = items.map(function (i) { return '<div class="fs-num ' + i[3] + '"><span>' + i[0] + '</span><b data-fs-money>' + esc(i[1]) + '</b><small>' + (i[4] ? i[2] : esc(i[2])) + '</small></div>'; }).join('');
   }
 
   /* ---------- needs attention ---------- */
@@ -384,28 +386,53 @@
     // autopay
     if (flags.autopay) {
       var ap = d.autopay || [];
-      h += '<div class="fs-sec"><h3>Autopay</h3>' + (ap.length ? ap.map(function (a) { return '<div class="fs-line"><span>' + esc(a.parent) + '<small>' + esc(a.card || 'Saved card') + '</small></span><span><span class="fs-pill is-paid">On</span> <button type="button" class="fs-link" data-autopay-off="' + Number(a.guardianId) + '" data-student="' + Number(r.id) + '">Turn off</button></span></div>'; }).join('') : '<div class="fs-muted">Not set up.</div>') + (r.af ? '<div class="fs-flash is-bad">A recent automatic payment didn’t go through.</div>' : '') + '</div>';
+      h += '<div class="fs-sec"><h3>Automatic payments</h3>' + (ap.length ? ap.map(function (a) { return '<div class="fs-line"><span>' + esc(a.parent) + '<small>' + esc(a.card || 'Saved card') + (a.kinds ? ' · only ' + esc(a.kinds.toLowerCase()) : '') + '</small></span><span><span class="fs-pill is-paid">On</span>' + (a.required ? ' <span class="fs-pill is-part">Required</span>' : '') + ' <button type="button" class="fs-link" data-autopay-off="' + Number(a.guardianId) + '" data-student="' + Number(r.id) + '">Turn off</button></span></div>'; }).join('') : '<div class="fs-muted">Not turned on. A parent can turn it on from their Finance page.</div>') + (r.af ? '<div class="fs-flash is-bad">A recent automatic payment didn’t go through. The family was told.</div>' : '') + '</div>';
     }
-    // bills
-    h += '<div class="fs-sec"><h3>Bills</h3>' + (d.bills.length ? d.bills.map(function (b) {
-      var bal = Number(b.balance || 0);
-      return '<div class="fs-line"><span>' + esc(b.title) + '<small>' + (b.due_date ? 'Due ' + esc(day(b.due_date)) : 'No due date') + (Number(b.discount_amount) > 0 ? ' · ' + esc(b.discount_label || 'Discount') + ' −<span data-fs-money>' + money(b.discount_amount) + '</span>' : '') + ' · ' + (bal > 0.004 ? 'owes <span data-fs-money>' + money(bal) + '</span>' : 'paid') + '</small></span><span class="n"><span data-fs-money>' + money(b.amount) + '</span> <a class="fs-link" target="_blank" rel="noopener" href="' + BASE + '/my-paygira/invoice/' + b.assignment_id + '">Invoice</a></span></div>';
-    }).join('') : '<div class="fs-muted">No bills.</div>') + '</div>';
+    // payments a parent started that haven't cleared (a bank debit takes days): not counted yet
+    if ((d.onTheWay || []).length) {
+      h += '<div class="fs-sec"><h3>On its way</h3>' + d.onTheWay.map(function (w) {
+        var note = w.verify
+          ? (w.parent ? esc(w.parent) : 'The parent') + ' needs to confirm the bank account with two small deposits (1 to 2 business days). Nothing for you to do: the bill stays unpaid until the bank clears it.'
+          : (w.bank ? 'Bank payment' : 'Payment') + (w.parent ? ' from ' + esc(w.parent) : '') + (w.since ? ' · started ' + esc(day(w.since)) : '') + ' · counts once it clears' + (w.bank ? ' (a few business days)' : '');
+        return '<div class="fs-line"><span>' + esc(w.bill) + '<small>' + note + '</small></span><span class="n" data-fs-money>' + money(w.amount) + '</span></div>';
+      }).join('') + '</div>';
+    }
+    // bills: what is owed first, soonest date at the top; paid ones after
+    var shownBills = d.bills.slice().sort(function (x, y) {
+      var ox = Number(x.balance || 0) > 0.004 ? 0 : 1, oy = Number(y.balance || 0) > 0.004 ? 0 : 1;
+      if (ox !== oy) return ox - oy;
+      return String(x.due_date || '9999').localeCompare(String(y.due_date || '9999'));
+    });
+    // A family's request for installments, or a plan waiting for them to accept (feature paygira_installment_requests).
+    if (d.installments && d.installments.length) {
+      h += '<div class="fs-sec"><h3>Installments</h3>' + d.installments.map(function (r) {
+        return '<div class="fs-line"><span>' + (r.status === 'offered' ? 'Plan sent, waiting for the family' : 'Asked to pay in installments') + '<small>' + r.parts + ' payments · <span data-fs-money>' + money(r.owed) + '</span> owed' + (r.parent ? ' · ' + esc(r.parent) : '') + '</small></span><span class="n"><a class="fs-link" data-fs-go href="/account/settings/finance?section=bills&request=' + r.id + '">Review</a></span></div>';
+      }).join('') + '</div>';
+    }
+    h += '<div class="fs-sec"><h3>Bills</h3>' + (shownBills.length ? shownBills.map(function (b) {
+      var bal = Number(b.balance || 0), repeats = b.bill_type === 'recurring' && Number(b.dates) > 1;
+      var disc = Number(b.discount_amount) > 0 ? ' · ' + esc(b.discount_label || 'Discount') + ' −<span data-fs-money>' + money(b.discount_amount) + '</span>' + (repeats ? ' each time' : '') : '';
+      var when = repeats ? 'Repeats ' + esc(b.recurrence || '') + ' · ' + b.dates + ' payments of <span data-fs-money>' + money(b.amount_each) + '</span>, from ' + esc(day(b.due_date)) : (b.due_date ? 'Due ' + esc(day(b.due_date)) : 'No due date');
+      return '<div class="fs-line"><span>' + esc(b.title) + (b.kind ? ' <span class="fs-tag">' + esc(b.kind) + '</span>' : '') + '<small>' + (b.items && b.items.length ? b.items.map(function (i) { return esc(i.name) + ' <span data-fs-money>' + money(i.amount) + '</span>'; }).join(' · ') + '<br>' : '') + when + disc + ' · ' + (bal > 0.004 ? 'owes <span data-fs-money>' + money(bal) + '</span>' : 'paid') + '</small></span><span class="n"><span data-fs-money>' + money(b.amount) + '</span> <a class="fs-link" target="_blank" rel="noopener" href="' + BASE + '/my-paygira/invoice/' + b.assignment_id + '">Invoice</a></span></div>';
+    }).join('') : '<div class="fs-muted">No bills yet.</div>') + '</div>';
     // payments
     h += '<div class="fs-sec"><h3>Payments</h3>' + (d.payments.length ? d.payments.map(function (p) {
       var who = d.paidBy && d.paidBy[p.payment_id];
-      return '<div class="fs-line"><span>' + esc(p.bill_title || 'Payment') + '<small>' + esc(day(p.received_at)) + ' · ' + esc(String(p.method || '').replace(/_/g, ' ')) + (who ? ' · paid by ' + esc(who) : '') + '</small></span><span class="n"><span data-fs-money>' + money(p.amount) + '</span> <a class="fs-link" target="_blank" rel="noopener" href="' + BASE + '/my-paygira/receipt/' + p.payment_id + '">Receipt</a></span></div>';
+      // A refund is a negative row; a payment can be refunded while something of it is left (where refunds are on).
+      var tag = p.is_refund ? ' · <b class="ff-refund">Refund</b>' : (p.refunded > 0.004 ? ' · ' + (p.refundable > 0.004 ? 'part refunded' : 'refunded') : '');
+      var act = can.refund && !p.is_refund && p.refundable > 0.004 ? ' <button type="button" class="fs-link" data-refund="' + p.payment_id + '">Refund</button>' : '';
+      return '<div class="fs-line"><span>' + esc(p.bill_title || 'Payment') + '<small>' + esc(day(p.received_at)) + ' · ' + esc(p.how || 'Payment') + (who ? ' · paid by ' + esc(who) : '') + tag + '</small></span><span class="n"><span data-fs-money>' + money(p.amount) + '</span> <a class="fs-link" target="_blank" rel="noopener" href="' + BASE + '/my-paygira/receipt/' + p.payment_id + '">Receipt</a>' + act + '</span></div>';
     }).join('') : '<div class="fs-muted">No payments yet.</div>') + '</div>';
     // who pays
     var py = d.payers;
     if (flags.shared && can.payers && py && py.parents && py.parents.length >= 2) {
       var parents = py.parents, even = Math.floor(10000 / parents.length) / 100;
-      h += '<div class="fs-sec" id="ffWho"><h3>Who pays</h3><div class="ff-radio"><label><input type="radio" name="ffMode" value="whole"' + (py.shared ? '' : ' checked') + '> The whole family</label><label><input type="radio" name="ffMode" value="shared"' + (py.shared ? ' checked' : '') + '> Shared</label></div>' +
+      h += '<div class="fs-sec" id="ffWho"><h3>Who pays</h3><div class="ff-radio"><label><input type="radio" name="ffMode" value="whole"' + (py.shared ? '' : ' checked') + '> Any parent pays the whole bill</label><label><input type="radio" name="ffMode" value="shared"' + (py.shared ? ' checked' : '') + '> Split by percent</label></div>' +
         '<div id="ffShares"' + (py.shared ? '' : ' hidden') + '>' + parents.map(function (p, i) {
           var pc = p.percent != null ? p.percent : (i === parents.length - 1 ? Math.round((100 - even * (parents.length - 1)) * 100) / 100 : even);
           return '<div class="ff-who-row"><span>' + esc(p.name) + (p.relationship ? '<small class="fs-muted"> ' + esc(p.relationship) + '</small>' : '') + '</span><span><input class="ff-pct" type="number" min="0" max="100" step="0.01" data-g="' + p.guardianId + '" value="' + pc + '" aria-label="Percent for ' + esc(p.name) + '"> %</span></div>';
         }).join('') + '</div>' +
-        '<details><summary class="fs-link">A bill one parent pays alone</summary>' + (d.bills.length ? d.bills.map(function (b) {
+        '<details><summary class="fs-link">Give one bill to one parent</summary>' + (d.bills.length ? d.bills.map(function (b) {
           var cur = py.soleParents && py.soleParents[b.assignment_id];
           return '<div class="ff-who-row"><span>' + esc(b.title) + '</span><select class="ff-sole" data-a="' + b.assignment_id + '"><option value="">As above</option>' + parents.map(function (p) { return '<option value="' + p.guardianId + '"' + (String(cur) === String(p.guardianId) ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></div>';
         }).join('') : '') + '</details>' +
@@ -414,6 +441,16 @@
     // notes
     if (can.recovery) h += '<div class="fs-sec"><h3>Follow-up notes</h3><div class="ff-notes" id="ffNotes"></div><div class="fs-field"><textarea id="ffNote" rows="2" placeholder="Add a note, e.g. promised to pay Friday" aria-label="Add a note"></textarea></div><div><button type="button" class="fs-btn" id="ffNoteSave">Save note</button></div></div>';
     $('ffStudentBody').innerHTML = h;
+    // Refund: the shared window; afterwards the page is drawn again with every number from the server.
+    Array.prototype.forEach.call($('ffStudentBody').querySelectorAll('[data-refund]'), function (b) {
+      b.addEventListener('click', function () {
+        if (!window.FSRefund) return;
+        window.FSRefund.open(Number(b.getAttribute('data-refund')), { onDone: function () {
+          var u = new URL(location.href); u.searchParams.set('student', String(r.id));
+          setTimeout(function () { location.href = u.href; }, 600);
+        } });
+      });
+    });
     var foot = '';
     if (d.payUrl) foot += '<button type="button" class="fs-btn" id="ffCopy">Copy pay link</button>';
     if (can.request && owes(r)) foot += '<button type="button" class="fs-btn" id="ffAsk">Email a payment request</button>';
@@ -436,7 +473,7 @@
       Array.prototype.forEach.call(document.querySelectorAll('.ff-sole'), function (s) { sole[s.getAttribute('data-a')] = s.value; });
       var b = this; b.disabled = true;
       FSx.post(BASE + '/finance/students/' + r.id + '/payers', { shares: shares, soleParents: sole }).then(function (res) {
-        b.disabled = false; FSx.toast(res && res.success ? 'Saved who pays.' : ((res && res.message) || 'That didn’t save.'), res && res.success);
+        b.disabled = false; FSx.toast(res && res.success ? 'Saved. Each parent now sees their own part.' : ((res && res.message) || 'That didn’t save.'), res && res.success);
         if (res && res.success) { r.sh = shared ? 1 : 0; draw(); }
       });
     });

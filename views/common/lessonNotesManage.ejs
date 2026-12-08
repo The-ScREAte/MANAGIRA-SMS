@@ -1,0 +1,76 @@
+<%# Management › Lesson plans (feature lesson_notes, permission Inspect Lesson Plans): every posted lesson plan of the school, with
+    filters, 20 to a page, and each note opening read only in the right-hand drawer, where it is marked Reviewed or Needs changes.
+    controllers/lessonNotesController.js manage.page; public/js/lessonNotesManage.js draws the list. Locals: ready, filters, open. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/manage.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/staffList.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/lessonNotes.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/adminDrawer.css') %>" />
+<script src="<%= assetUrl('/js/listPager.js') %>"></script>
+<script src="<%= assetUrl('/js/adminDrawer.js') %>"></script>
+<%# The form's script (Write a lesson plan from here; the form asks for the class first). %>
+<script src="<%= assetUrl('/js/lessonNotes.js') %>"></script>
+<div class="ws-root ln-page" data-ln-manage data-open="<%= open || 0 %>" data-list-url="/common/lesson-notes/manage/list.json" data-note-url="/common/lesson-notes/manage/">
+  <header class="ws-head">
+    <div class="ws-head__text">
+      <h1 class="ws-head__title">Lesson plans</h1>
+      <p class="ws-head__sub">Every posted lesson plan, from every class. Open one to read it, review it or change it.</p>
+    </div>
+    <div class="ws-head__actions">
+      <span class="ln-page__count" data-ln-waiting role="status" aria-live="polite"></span>
+      <% if (ready && locals.canWrite) { %><button type="button" class="ws-btn ws-btn--primary" data-ln-write><%- navIcon('plus', 18) %><span class="ws-btn__label">Write a lesson plan</span></button><% } %>
+      <% if (ready) { %><button type="button" class="ws-btn" data-ln-refresh><%- navIcon('roundabout', 16) %><span class="ws-btn__label">Refresh</span></button><% } %>
+    </div>
+  </header>
+
+  <% if (!ready) { %>
+  <div class="ws-card"><p class="ws-empty">Lesson plans are still being set up for your school. Try again in a few minutes.</p></div>
+  <% } else { %>
+  <form class="sl-bar ln-bar" data-ln-filters novalidate role="search" aria-label="Find lesson plans">
+    <label class="sl-field sl-field--search"><span>Search</span><input class="ln-q" id="lnmQ" type="search" name="q" placeholder="Topic, subject, class or teacher" autocomplete="off" maxlength="80" /></label>
+    <button type="button" class="ws-btn ln-filters-btn" data-ln-toggle aria-expanded="false" aria-controls="lnmMore"><%- navIcon('filter', 16) %><span class="ws-btn__label">Filters</span> <span class="sl-count" data-ln-count hidden></span></button>
+    <div class="sl-more ln-more" id="lnmMore" data-ln-more>
+      <label class="sl-field sl-field--pick"><span>Class</span>
+        <select id="lnmClass" name="classId">
+          <option value="">All classes</option>
+          <% filters.classes.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
+        </select>
+      </label>
+      <label class="sl-field sl-field--pick"><span>Subject</span>
+        <select id="lnmSubject" name="subject">
+          <option value="">All subjects</option>
+          <% filters.subjects.forEach((s) => { %><option value="<%= s %>"><%= s %></option><% }) %>
+        </select>
+      </label>
+      <label class="sl-field sl-field--pick"><span>Teacher</span>
+        <select id="lnmTeacher" name="teacherId">
+          <option value="">All teachers</option>
+          <% filters.teachers.forEach((t) => { %><option value="<%= t.id %>"><%= t.name %></option><% }) %>
+        </select>
+      </label>
+      <label class="sl-field sl-field--pick"><span>Status</span>
+        <select id="lnmStatus" name="status">
+          <option value="">Any status</option>
+          <option value="waiting">Waiting for review</option>
+          <option value="reviewed">Reviewed</option>
+          <option value="changes">Needs changes</option>
+          <option value="none">Not inspected</option>
+        </select>
+      </label>
+      <label class="sl-field sl-field--pick"><span>From</span><input id="lnmFrom" type="date" name="from" /></label>
+      <label class="sl-field sl-field--pick"><span>To</span><input id="lnmTo" type="date" name="to" /></label>
+      <div class="ln-more__go">
+        <button type="button" class="ws-btn" data-ln-clear>Clear</button>
+        <button type="submit" class="ws-btn ws-btn--primary" data-ln-apply>Apply</button>
+      </div>
+    </div>
+  </form>
+  <div class="ln-chips" data-ln-chips aria-label="Active filters" hidden></div>
+
+  <section class="ws-table-wrap ln-results" aria-label="Lesson plans">
+    <div data-ln-body aria-live="polite"><p class="ws-empty">Loading…</p></div>
+    <div class="ln-pager" data-ln-pager></div>
+  </section>
+  <% } %>
+</div>
+<% if (ready) { %><script src="<%= assetUrl('/js/lessonNotesManage.js') %>" defer></script><% } %>

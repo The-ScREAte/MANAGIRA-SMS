@@ -11,11 +11,12 @@ if (require("./utils/clusterPrimary").start()) return;
 // A failed background promise or a stray error must not take the whole site down.
 // Node's default is to exit with status 1, which is what the host reports as a crash.
 require("./utils/processGuards").install("Server");
-const { isSettingsEncryptionKeyConfigured } = require("./utils/encryption");
+const { isSettingsEncryptionKeyConfigured, settingsKeyState } = require("./utils/encryption");
 const publicImageUrl = require("./utils/publicImageUrl");
 
 if (!isSettingsEncryptionKeyConfigured()) {
-  console.error("[Settings encryption] SETTINGS_ENCRYPTION_KEY is missing or invalid. Integration credentials cannot be safely stored or read.");
+  // One warning at start (the cause names the variable; schools only ever see a calm sentence, utils/secretsUnavailable.js).
+  require("./utils/secretsUnavailable").logOnce(`SETTINGS_ENCRYPTION_KEY is ${settingsKeyState()}. Integration keys, sign-in secrets and stored report files cannot be safely saved or read until it is set (docs/SETTINGS_ENCRYPTION_KEY.md).`);
 }
 
 const suppressCronMissedExecutionLogs = process.env.SUPPRESS_NODE_CRON_MISSED_LOGS !== "false";
@@ -623,6 +624,7 @@ Disallow: /stats/
 Disallow: /student/
 Disallow: /transcript/
 Disallow: /transportation/
+Disallow: /carpool/
 
 Sitemap: ${schoolSitemap}
 Sitemap: https://managira.com/sitemap-schools.xml`
@@ -752,7 +754,7 @@ serverHealth.startMonitoring();
 app.get("/health/detail", (req, res) => {
   if (!serverHealth.mayReadDetail(req)) return res.sendStatus(404);
   res.set("Cache-Control", "no-store");
-  return res.json(serverHealth.detail(db, require("./utils/cpuPool")));
+  return res.json({ ...serverHealth.detail(db, require("./utils/cpuPool")), settingsKey: settingsKeyState() });
 });
 
 // Static files with long-term caching should bypass session middleware.
@@ -1054,13 +1056,17 @@ app.use(async (req, res, next) => {
   next();
 });
 
+// The signed-in school's own time zone (utils/schoolTime.js: one cached read per school): "today",
+// times and dates for everyone in the school follow it, not the browser's or the server's zone.
+app.use(require("./utils/schoolTime").middleware());
+
 app.use((req, res, next) => {
   const displayPreferences = getSessionDisplayPreferences(req.session || {});
   res.locals.displayPreferences = displayPreferences;
   res.locals.formatDisplayName = (person = {}) =>
     formatDisplayName(person, displayPreferences.nameDisplayFormat);
   res.locals.formatDisplayDate = (value) =>
-    formatDisplayDate(value, displayPreferences.dateDisplayFormat);
+    formatDisplayDate(value, displayPreferences.dateDisplayFormat, req.schoolTimeZone);
   next();
 });
 
@@ -1356,6 +1362,9 @@ app.post(
   (req, res) => financeController.financeStripeWebhookPost(req, res, db)
 );
 
+// A local copy's stand-in Stripe (never reachable on a server: needs PAYGIRA_FAKE_STRIPE=1 and a database on this machine).
+if (require("./utils/paygira/fakeStripe").allowed()) app.use("/__fake-stripe", require("./utils/paygira/fakeStripeRoutes").router());
+
 // 10mb (Express default is 100kb) - Mira's internal API forwards an
 // already-attached chat image (base64, up to ~5MB raw -> ~6.7MB encoded)
 // straight through as a JSON body when publishing it to the school
@@ -1417,6 +1426,7 @@ const guardianRoute = require("./routes/guardianRoute")(db);
 const studentRoute = require("./routes/studentRoute")(db);
 const documentRoute = require("./routes/documentRoute")(db);
 const transportationRoute = require("./routes/transportationRoute")(db);
+const carpoolRoute = require("./routes/carpoolRoute")(db);
 const driverRoute = require("./routes/driverRoute")(db);
 const internalApiRoute = require("./routes/internalApiRoute");
 const announcementRoute = require("./routes/announcementRoute")(db);
@@ -1464,10 +1474,17 @@ app.get("/calendar/ics/:token([a-f0-9]{48}).ics", (req, res) =>
 app.get("/calendar/family/:token([a-f0-9]{48}).ics", (req, res) =>
   require("./controllers/familyCalendarController").ics(req, res, db)
 );
+// Class discussions (feature class_discussions): staff, students and parents each have their own door.
+const discussionDoors = require("./routes/discussionsRoute")(db);
+app.use("/common/discussions", discussionDoors.staff);
+app.use("/student/discussions", discussionDoors.student);
+app.use("/guardian/child/discussions", discussionDoors.parent);
 // A student's documents on the student page.
 app.use("/common/student-documents", require("./routes/studentDocumentsRoute"));
 // The weekly briefing's settings and preview (feature weekly_briefing).
 app.use("/common/briefing", require("./routes/briefingRoute"));
+// Lesson plans (feature lesson_notes): the classroom writes them, Management › Lesson plans inspects them.
+app.use("/common/lesson-notes", require("./routes/lessonNotesRoute"));
 app.use("/common", commonRoute);
 // Service accounts, access tokens and client secrets (school admin screens).
 app.use("/api-access", require("./routes/apiAccessRoute"));
@@ -1529,6 +1546,7 @@ app.use("/documents", documentRoute);
 // Who sees each feature is known before the first request, so nothing starts in the wrong state.
 require("./utils/shards/features").keepFresh();
 app.use("/transportation", transportationRoute);
+app.use("/carpool", carpoolRoute);
 app.use("/driver", driverRoute);
 app.use("/hub", require("./routes/hubRoute")); // Hub routes
 

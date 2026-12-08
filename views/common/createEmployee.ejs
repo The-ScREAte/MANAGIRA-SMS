@@ -733,6 +733,11 @@
       const list = document.getElementById('collapse-all-classes');
       if (list && window.ManagiraEmployeeClasses) window.ManagiraEmployeeClasses.setOpen(true);
       if (!box.checked) { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
+      // "Add a teacher" from the staff list's no-main-teacher notice: they lead this class (only where nobody does yet).
+      if (new URLSearchParams(window.location.search).get('main') === '1') {
+        const lead = box.closest('.class-checkbox') && box.closest('.class-checkbox').querySelector('input[name="mainClasses"]:not([disabled])');
+        if (lead && !lead.checked) { lead.checked = true; lead.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
       box.closest('.class-checkbox') && box.closest('.class-checkbox').scrollIntoView({ block: 'center' });
     })();
   </script>

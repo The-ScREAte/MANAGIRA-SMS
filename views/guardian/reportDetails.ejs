@@ -492,7 +492,7 @@
         <span class="rd-meta-label">Student</span>
         <strong><%= report.student_name %></strong>
       </div>
-      <div class="rd-keyline-date"><%= new Date(report.created_at).toLocaleDateString() %></div>
+      <div class="rd-keyline-date"><%= (locals.schoolTime ? schoolTime.formatDate(report.created_at, { year: 'numeric', month: 'numeric', day: 'numeric' }) : new Date(report.created_at).toLocaleDateString()) %></div>
     </div>
 
     <div class="rd-meta-inline">
@@ -527,7 +527,7 @@
             </span>
           </div>
           <p class="rd-reply-msg"><%= report.message %></p>
-          <span class="rd-reply-date"><%= new Date(report.created_at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) %></span>
+          <span class="rd-reply-date"><%= (locals.schoolTime ? schoolTime.formatDateTime(report.created_at, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : new Date(report.created_at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})) %></span>
         </div>
 
         <% if (replies && replies.length > 0) { %>
@@ -553,7 +553,7 @@
                 </span>
               </div>
               <p class="rd-reply-msg"><%= reply.message %></p>
-              <span class="rd-reply-date"><%= new Date(reply.created_at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) %></span>
+              <span class="rd-reply-date"><%= (locals.schoolTime ? schoolTime.formatDateTime(reply.created_at, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : new Date(reply.created_at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})) %></span>
             </div>
           <% }); %>
         <% } %>

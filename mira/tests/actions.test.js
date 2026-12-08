@@ -2,6 +2,8 @@
 // permissions, sign-in, integrations or permanent student deletion, in Mira or in the
 // internal API it calls), the confirmation gate in code, and the forms questions reaching
 // the Forms & requests tools.
+// These tests call the internal client with a stand-in fetch; the client refuses to run with no service token, so give it a made-up one.
+if (!process.env.MIRA_SERVICE_TOKEN) process.env.MIRA_SERVICE_TOKEN = "test-token-not-a-secret";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");

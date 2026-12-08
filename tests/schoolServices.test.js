@@ -143,7 +143,8 @@ test("the names and icons: both, one, or neither", () => {
 
 test("Take attendance is a lockable class switch, first in the list, on by default", () => {
   const keys = classSettings.SWITCHES.filter((s) => s.group === "class").map((s) => s.key);
-  assert.deepStrictEqual(keys, ["attendance", "lunch", "portal"]);
+  // Attendance, lunch and the portal come first; later switches (Discussions, ...) follow them.
+  assert.deepStrictEqual(keys.slice(0, 3), ["attendance", "lunch", "portal"]);
   assert.strictEqual(classSettings.SWITCHES[0].label, "Take attendance");
   assert.strictEqual(classSettings.DEFAULTS.attendance, true);
   assert.strictEqual(classSettings.withDefaults(null).attendance, true);

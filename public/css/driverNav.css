@@ -130,10 +130,13 @@ html.drv-navigating .chatbot-toggle, html.drv-navigating .chatbot-container { di
 .drvn-dot[data-state="off"] { background: #d92d20; }
 .drvn-open { position: relative; flex: none; }
 .drvn .drvn-openbtn { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 10px !important; border: 0; border-radius: 999px; background: var(--n-soft); color: var(--n-text); font-size: 13px; font-weight: 600; cursor: pointer; }
-.drvn-menu { position: absolute; z-index: 6; right: 0; bottom: calc(100% + 8px); min-width: 170px; padding: 6px; border-radius: 12px; background: var(--n-surface); box-shadow: var(--n-shadow); }
+.drvn-menu { position: absolute; z-index: 6; right: 0; bottom: calc(100% + 8px); width: 224px; max-width: calc(100vw - 32px); padding: 6px; border-radius: 12px; background: var(--n-surface); box-shadow: var(--n-shadow); }
 .drvn-menu[hidden] { display: none; }
-.drvn .drvn-menu button { display: block; width: 100% !important; padding: 10px 12px !important; border: 0; border-radius: 8px; background: none; color: var(--n-text); font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+.drvn .drvn-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; width: 100% !important; padding: 10px 12px !important; border: 0; border-radius: 8px; background: none; color: var(--n-text); font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
 .drvn .drvn-menu button:active { background: var(--n-soft); }
+
+.drvn .drvn-menu button span { white-space: nowrap; }
+.drvn .drvn-menu button small { white-space: nowrap; color: var(--n-muted); font-size: 11.5px; font-weight: 500; }
 .drvn .drvn-end { flex: none; height: 40px; padding: 0 16px !important; border: 0; border-radius: 999px; background: #d92d20; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
 .drvn .drvn-end:disabled { opacity: .6; }
 .drvn-more { overflow-y: auto; padding: 0 16px 16px; -webkit-overflow-scrolling: touch; }

@@ -43,7 +43,10 @@ const gpaOn = (organizationId) => features.isOn("family_gpa", { organizationId }
 // A teacher's email, phone and About me only where the school has the Teachers page (teacher_cards).
 const teacherCardsOn = (organizationId) => features.isOn("teacher_cards", { organizationId: Number(organizationId) });
 const alertsOn = (organizationId) => features.isOn("alert_rules", { organizationId: Number(organizationId) });
-const offered = (organizationId, key) => (key !== "alerts" || alertsOn(organizationId)) && (key !== "gpa" || gpaOn(organizationId))
+const discussionsFeatureOn = (organizationId) => features.isOn("class_discussions", { organizationId: Number(organizationId) });
+const agendaFeatureOn = (organizationId) => features.isOn("class_agenda", { organizationId: Number(organizationId) });
+const lessonNotesFeatureOn = (organizationId) => features.isOn("lesson_notes", { organizationId: Number(organizationId) });
+const offered = (organizationId, key) => (key !== "alerts" || alertsOn(organizationId)) && (key !== "gpa" || gpaOn(organizationId)) && (key !== "discussions" || discussionsFeatureOn(organizationId)) && (key !== "agenda" || agendaFeatureOn(organizationId)) && ((key !== "lessonNotes" && key !== "inspectNotes") || lessonNotesFeatureOn(organizationId))
   && (!String(key).startsWith("teacher") || teacherCardsOn(organizationId));
 // The Student portal switch is offered only where the school has the student portal on (Integrations).
 const portalOffered = (db, organizationId) => require("../utils/studentPortal").getStudentPortalIntegrationStatus(db, organizationId)
@@ -51,12 +54,14 @@ const portalOffered = (db, organizationId) => require("../utils/studentPortal").
 // What the school itself turned off (the "School" card on the Management page, utils/schoolServices.js) is left out:
 // no lunch switch, no sharing row and no notices for a service the school doesn't use in Managira.
 const SERVICE_KEYS = ["attendance", "lunch"];
+// Rows that follow a class switch of their own (hidden while it is off): attendance, lunch and, for Share with, discussions.
+const NEEDS_KEYS = [...SERVICE_KEYS, "discussions"];
 const usedItem = (svc, key) => !svc || !((key === "attendance" && !svc.attendance) || (key === "lunch" && !svc.lunch));
 const switchesFor = (organizationId, { portal = true, svc = null } = {}) => classSettings.SWITCHES
   .filter((s) => offered(organizationId, s.item || s.key) && (s.key !== "portal" || portal) && usedItem(svc, s.item || s.key));
 const shareItemsFor = (organizationId, svc = null) => classSettings.SHARE_ITEMS.filter((item) => offered(organizationId, item.key) && usedItem(svc, item.key));
 // For the management table: the items with whether each needs a class switch (Attendance and Lunch rows follow the class's own).
-const shareItemsOut = (organizationId, svc) => shareItemsFor(organizationId, svc).map((item) => ({ key: item.key, label: item.label, help: item.help, needs: SERVICE_KEYS.includes(item.key) ? item.key : null }));
+const shareItemsOut = (organizationId, svc) => shareItemsFor(organizationId, svc).map((item) => ({ key: item.key, label: item.label, help: item.help, needs: NEEDS_KEYS.includes(item.key) ? item.key : null }));
 // Briefing sections of a service the school turned off stay in the form, hidden (a save keeps their choices), marked `off`.
 const sectionsFor = (briefing, svc) => briefing.SECTIONS.map((section) => ({ ...section, off: !usedItem(svc, section.key) }));
 // A switch's value in a settings object ("lunch", "parents.attendance", "students.lunch").
@@ -109,7 +114,7 @@ async function currentTermOf(db, organizationId) {
 // A read-only summary of the school's attendance calendar for one term: weekends, public
 // holidays (and their country) and the days off still to come. Never writes anything.
 async function calendarSummary(db, organizationId, term, todayKey) {
-  const today = todayKey || new Date().toISOString().slice(0, 10);
+  const today = todayKey || require("../utils/localDate").dateKeyIn("UTC");
   const start = dayKey(term && term.start_date);
   const end = dayKey(term && term.end_date);
   const summary = {
@@ -174,6 +179,30 @@ async function calendarCard(db, req, term) {
   return { summary, settingsUrl: canChange ? CALENDAR_SETTINGS_URL : null };
 }
 
+// The card at the top of Class & notif. settings (Management and the classroom): when the weekly summary email goes out,
+// from what the school saved (utils/weeklyBriefing.js). A manager can change it (Management's card); everyone else
+// who sees the page reads the line. Null where the school hasn't got the weekly briefing.
+async function weeklySummary(db, organizationId, { canChange = false } = {}) {
+  if (!features.isOn("weekly_briefing", { organizationId })) return null;
+  try {
+    const briefing = require("../utils/weeklyBriefing");
+    const all = await briefing.settingsFor(db, organizationId, { fresh: true });
+    if (all.ready === false) return null;
+    const zone = briefing.TIME_ZONES.find(([id]) => id === all.schedule.timeZone);
+    const zoneLabel = zone ? zone[1] : String(all.schedule.timeZone || "").split("/").pop().replace(/_/g, " ");
+    return {
+      when: `${briefing.DAYS[all.schedule.day]}s at ${briefing.hourLabel(all.schedule.hour)}`,
+      zone: zoneLabel,
+      off: !all.school.parents.on && !all.school.students.on,
+      canChange,
+      changeUrl: canChange ? hubUrl(`${PAGE}?focus=briefing`) : null,
+    };
+  } catch (error) {
+    console.error("[Class settings] weekly summary:", error.message);
+    return null;
+  }
+}
+
 // What the classroom's Class settings panel needs, or null when it isn't offered (the feature is
 // off for the school, or the person can't manage this class).
 async function classroomPanel(db, req, { classId, term } = {}) {
@@ -185,19 +214,19 @@ async function classroomPanel(db, req, { classId, term } = {}) {
   const svc = await schoolServices.services(db, organizationId);
   const settings = ready ? await classSettings.settingsFor(db, organizationId, classId, { raw: true }) : classSettings.withDefaults(null);
   const classSwitches = switchesFor(organizationId, { portal: await portalOffered(db, organizationId), svc }).filter((s) => s.group === "class")
-    .map((s) => ({ key: s.key, label: s.label, help: s.help, on: valueAt(settings, s.key), locked: classSettings.isLocked(settings, s.key) }));
-  const share = shareItemsFor(organizationId, svc).map((item) => ({
-    key: item.key,
-    label: item.label,
-    help: item.help,
-    // Attendance and Lunch rows are left out while this class's own switch for it is off (the page shows them again when it is on).
-    needs: SERVICE_KEYS.includes(item.key) ? item.key : null,
-    hidden: SERVICE_KEYS.includes(item.key) && settings[item.key] === false,
-    // Locked when management locked the item for either audience (it locks both together).
-    locked: classSettings.AUDIENCES.some((audience) => classSettings.isLocked(settings, `${audience.key}.${item.key}`)),
-    lockKeys: classSettings.AUDIENCES.map((audience) => `${audience.key}.${item.key}`),
-    boxes: classSettings.AUDIENCES.map((audience) => ({ key: `${audience.key}.${item.key}`, audience: audience.key, label: audience.label, on: valueAt(settings, `${audience.key}.${item.key}`) })),
-  }));
+    .map((s) => ({ key: s.key, label: s.label, help: s.help }));
+  const shareItems = shareItemsOut(organizationId, svc);
+  const allKeys = switchesFor(organizationId, { portal: true, svc }).map((s) => s.key);
+  // One shape for every Class settings screen (views/partials/classSettingsGroups.ejs): what is on, what management locked,
+  // and what this person can't change (a locked row for a class's own teacher; lesson plan inspection is management's).
+  const r = {
+    id: Number(classId),
+    on: Object.fromEntries(allKeys.map((key) => [key, valueAt(settings, key)])),
+    locked: Object.fromEntries(allKeys.map((key) => [key, classSettings.isLocked(settings, key)])),
+    notices: settings.notices,
+  };
+  const canLock = Boolean(granted.all) && isManager(req);
+  const disabled = Object.fromEntries(allKeys.map((key) => [key, (r.locked[key] && !canLock) || (key === "inspectNotes" && !granted.all)]));
   // The class's weekly briefing, drawn right in this panel (managers, where the school has it): its own choices,
   // or the school's when it has none of its own.
   let weeklyBriefing = null;
@@ -223,12 +252,15 @@ async function classroomPanel(db, req, { classId, term } = {}) {
   return {
     ready,
     svc,
-    canLock: Boolean(granted.all) && isManager(req),
+    canLock,
     classSwitches,
-    notices: noticesOn ? { ...settings.notices, max: classSettings.NOTICE_MAX } : null,
-    noticesHidden: settings.attendance === false,
+    shareItems,
+    audiences: classSettings.AUDIENCES,
+    r,
+    disabled,
+    noticesOn: Boolean(noticesOn),
     weeklyBriefing,
-    share,
+    summary: await weeklySummary(db, organizationId, { canChange: isManager(req) && Boolean(granted.all) }),
     calendar: await calendarCard(db, req, term),
     saveUrl: `${PAGE}/save`,
   };
@@ -290,7 +322,7 @@ async function managementPage(req, res, db) {
         const all = await briefing.settingsFor(db, organizationId, { fresh: true });
         schoolBriefing = {
           settings: all.school, schedule: all.schedule, sections: sectionsFor(briefing, svc), days: briefing.DAYS,
-          timeZones: briefing.TIME_ZONES, hourLabel: briefing.hourLabel,
+          timeZones: briefing.zoneOptions(req.schoolTimeZone), hourLabel: briefing.hourLabel,
           ownClasses: classes.filter((c) => all.classes.has(c.id)).map((c) => c.name),
           // The preview picker: every class, then its students (GET /common/briefing/students).
           classes: classes.map((c) => ({ id: c.id, name: c.name })),
@@ -301,6 +333,7 @@ async function managementPage(req, res, db) {
     }
     return res.render("common/classSettings", {
       schoolBriefing,
+      summary: await weeklySummary(db, organizationId, { canChange: isManager(req) }),
       svc,
       canEditSchool: isManager(req),
       title: LABEL,
@@ -344,6 +377,7 @@ async function managementRows(req, res, db) {
     const r = { ...classes[0], notices: settings.notices, on: Object.fromEntries(switches.map((sw) => [sw.key, valueAt(settings, sw.key)])), locked: Object.fromEntries(switches.map((sw) => [sw.key, classSettings.isLocked(settings, sw.key)])) };
     const html = await new Promise((resolve, reject) => req.app.render("partials/classSettingsRows", {
       r, isAll: false, canLock: isManager(req), shareItems: shareItemsOut(organizationId, svc),
+      classSwitches: switches.filter((sw) => sw.group === "class").map((sw) => ({ key: sw.key, label: sw.label, help: sw.help })),
       audiences: classSettings.AUDIENCES, assetUrl: res.locals.assetUrl,
       noticesOn: svc.attendance && require("../utils/shards/features").isOn("attendance_notices", { organizationId }),
     }, (error, out) => (error ? reject(error) : resolve(out))));
@@ -442,6 +476,7 @@ async function save(req, res, db) {
     const on = body.on;
     const all = body.all === true;
     const granted = await classSettings.access(db, req);
+    if (key === "inspectNotes" && !lockOp && !granted.all) return fail(res, 403, "Only management can turn lesson plan inspection on or off for a class.");
     // Locking is management's: Class Settings with Every Class. Keys: one, or the item's pair.
     const lockKeys = lockOp ? [].concat(Array.isArray(body.keys) ? body.keys : [key]).map(String).filter((k) => switchesFor(organizationId).some((item) => item.key === k)) : [];
     if (lockOp && (!granted.all || !isManager(req) || !lockKeys.length)) return fail(res, 403, "Only a manager can lock a setting.");

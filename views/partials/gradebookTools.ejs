@@ -2,7 +2,7 @@
     one Filter at the far right (students, and how many assessments show), and the legend for
     the dots. gbPlace: start | end | legend. %>
 <% if (gbPlace === 'start') { %>
-  <button type="button" class="gb-add" id="gb-add-assessment" title="Add an assessment (questions optional)">
+  <button type="button" class="gb-add" id="gb-add-assessment" title="New assessment (questions optional)">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     <span>Assessment</span>
   </button>
@@ -40,14 +40,16 @@
     </select>
   </div>
 <% } else if (gbPlace === 'legend') { %>
-  <div class="gb-legend" aria-label="What the dots mean">
-    <span><i class="gb-dot gb-dot--posted"></i>Posted</span>
-    <span><i class="gb-dot gb-dot--waiting"></i>Ready to post</span>
-    <span><i class="gb-dot gb-dot--new"></i>New online result</span>
-    <% if ((locals.assessments || []).some(function (a) { return Number(a.waiting_count || 0) > 0; })) { %>
-    <span class="gb-legend__hint">Press <b>✓</b> Post to send new grades to families.</span>
-    <% } %>
+  <%# The legend is also a filter: each item is a toggle that highlights the cells in that state (public/js/gradebookFlow.js), with a count of the
+      cells showing now. %>
+  <div class="gb-legend" role="group" aria-label="What the dots mean. Choose one to highlight those cells." id="gb-legend">
+    <button type="button" class="gb-legend__item" data-gb-legend="posted" aria-pressed="false" title="Posted: parents and the student can see it"><i class="gb-dot gb-dot--posted"></i><span>Posted</span></button>
+    <button type="button" class="gb-legend__item" data-gb-legend="waiting" aria-pressed="false" title="Ready to post: waiting for your approval"><i class="gb-dot gb-dot--waiting"></i><span>Ready</span></button>
+    <button type="button" class="gb-legend__item" data-gb-legend="new" aria-pressed="false" title="New online result: waiting for your approval"><i class="gb-dot gb-dot--new"></i><span>New</span></button>
+    <button type="button" class="gb-legend__clear" id="gb-legend-clear" hidden>Clear</button>
   </div>
+  <%# Says so when the Show filter hides a column that still counts in the totals (public/js/gradebookFlow.js). %>
+  <div class="gb-hidden-note" id="gb-hidden-note" hidden role="status"><span class="gb-hidden-note__text"></span> <button type="button" class="gb-hidden-note__btn" id="gb-hidden-showall">Show all</button></div>
   <div class="gb-sum-pop" id="gb-sum-pop" role="menu" hidden>
     <p class="gb-menu__title">Totals to show</p>
     <% [['raw', 'Total subject score'], ['scaled', 'Scaled score'], ['percent', 'Total percentage'], ['grade', 'Grade'], ['position', 'Position']].forEach(function (col) { %>

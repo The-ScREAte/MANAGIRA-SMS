@@ -57,15 +57,11 @@
 </head>
 <body>
 <%
-  const _mLabels = {
-    stripe: 'Card / Wallet', card: 'Card / Wallet', paystack: 'Card / Mobile Money',
-    bank_transfer: 'Bank Transfer', mobile_money: 'Mobile Money',
-    cash: 'Cash', credit: 'Balance Credit', other: 'Other'
-  };
+  // How it was paid, in plain words (utils/paygira/methodNames.js); the provider's name only where it helps a family.
   const _mProviders = { stripe: 'Stripe', card: 'Stripe', paystack: 'Paystack' };
   function fmtPayMethod(m) {
     const key = String(m || '').toLowerCase();
-    return { label: _mLabels[key] || m || '—', provider: _mProviders[key] || null };
+    return { label: typeof payMethodName === 'function' ? payMethodName(m) : (m || '—'), provider: _mProviders[key] || null };
   }
 %>
 <%
@@ -76,7 +72,17 @@
   // Everyday words for what the bill is and where it stands, and dates as the school shows them.
   const _every = { daily: 'every day', weekly: 'every week', monthly: 'every month', term: 'every term', year: 'every year' };
   const _statusWords = { paid: 'Paid', partial: 'Part paid', pending: 'Due', overdue: 'Overdue', draft: 'Draft', cancelled: 'Cancelled' };
-  const _when = (value) => (typeof formatDisplayDate === 'function' ? formatDisplayDate(value) : new Date(value).toLocaleDateString());
+  // "Dec 8, 2026": never 08/12/2026, which reads as two different days. A plain date (no time) is read as that day.
+  const _when = (value) => {
+    if (!value) return '—';
+    const text = String(value);
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(text.slice(0, 10)) && text.length <= 10 ? new Date(text + 'T00:00:00Z') : new Date(value);
+    if (isNaN(d)) return '—';
+    const _midnight = d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: /^\d{4}-\d{2}-\d{2}$/.test(text) ? 'UTC' : (_midnight || !locals.schoolTime ? undefined : schoolTime.zone) });
+  };
+  const _lines = Array.isArray(locals.scheduleLines) ? locals.scheduleLines : [];
+  const _billed = locals.billedTotal != null ? Number(billedTotal) : Number(assignment.amount || 0);
 %>
 <div class="doc">
   <div class="head">
@@ -91,13 +97,13 @@
         <%= assignment.org_address || '' %><br>
         <%= [assignment.org_phone, assignment.org_email].filter(Boolean).join(' · ') %>
       </div>
-      <span class="badge">🔒 PayGira Secure</span>
+      <span class="badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg> PayGira Secure</span>
     </div>
     <div class="doc-title">
       <div class="label">PayGira Invoice</div>
-      <h2><%= moneyFmt(Number(assignment.amount) + Number(assignment.late_fee_applied || 0)) %></h2>
-      <% if (usdEq(Number(assignment.amount) + Number(assignment.late_fee_applied || 0))) { %>
-        <div style="margin-top:4px;font-size:.78rem;color:#5a6378;">Approx. <%= usdEq(Number(assignment.amount) + Number(assignment.late_fee_applied || 0)) %></div>
+      <h2><%= moneyFmt(_billed + Number(assignment.late_fee_applied || 0)) %></h2>
+      <% if (usdEq(_billed + Number(assignment.late_fee_applied || 0))) { %>
+        <div style="margin-top:4px;font-size:.78rem;color:#5a6378;">Approx. <%= usdEq(_billed + Number(assignment.late_fee_applied || 0)) %></div>
       <% } %>
       <div class="num">#INV-<%= String(assignment.assignment_id).padStart(6,'0') %></div>
       <div style="margin-top:6px;">
@@ -115,9 +121,10 @@
     <div class="card">
       <div class="label">Bill</div>
       <div class="val"><%= assignment.bill_title %></div>
+      <% if (typeof billExtras !== 'undefined' && billExtras && billExtras.kind) { %><div style="font-size:.78rem;color:#5a6378;margin-top:3px;"><%= billExtras.kind %></div><% } %>
       <div style="font-size:.78rem;color:#5a6378;margin-top:3px;">
         <% if (assignment.bill_type === 'recurring') { %>Repeats <%= _every[assignment.recurrence] || '' %><% } else if (assignment.bill_type === 'installment') { %>In installments<% } else { %>One payment<% } %>
-        · Due <%= assignment.due_date ? (typeof formatDisplayDate === 'function' ? formatDisplayDate(assignment.due_date) : new Date(assignment.due_date).toLocaleDateString()) : '—' %>
+        <% if (_lines.length) { %>· <%= _lines.length %> payments, <%= _when(_lines[0].date) %> to <%= _when(_lines[_lines.length - 1].date) %><% } else { %>· Due <%= _when(assignment.due_date) %><% } %>
       </div>
     </div>
   </div>
@@ -127,7 +134,7 @@
   <% } %>
 
   <% if (Number(platformFeePercentage || 0) > 0) { %>
-    <p style="color:#5a6378;font-size:.82rem;margin:0 0 14px;">PayGira card and wallet payments currently include a <strong style="color:#1a1f2e;"><%= Number(platformFeePercentage || 0).toFixed(2).replace(/\.00$/, '') %>% platform fee</strong> when charged online.</p>
+    <p style="color:#5a6378;font-size:.82rem;margin:0 0 14px;">A <strong style="color:#1a1f2e;"><%= Number(platformFeePercentage || 0).toFixed(2).replace(/\.00$/, '') %>% service fee</strong> may apply to payments made online.</p>
   <% } %>
 
   <table>
@@ -136,11 +143,18 @@
     </tr></thead>
     <tbody>
       <% const _discount = Number(assignment.discount_amount || 0); const _hasDiscount = _discount > 0 && assignment.original_amount != null; %>
-      <% if (_hasDiscount) { %>
-        <tr><td><%= assignment.bill_title %></td><td class="amt"><%= moneyFmt(assignment.original_amount) %></td></tr>
-        <tr><td><%= assignment.discount_label || 'Discount' %></td><td class="amt">−<%= moneyFmt(_discount) %></td></tr>
+      <% const _x = (typeof billExtras !== 'undefined' && billExtras) || {}; const _fee = Number(_x.planFee || 0); const _items = Array.isArray(_x.items) ? _x.items : []; %>
+      <% if (_lines.length) { %>
+        <%# A repeating bill: one line for each date (each already has any discount taken off). %>
+        <% _lines.forEach(function (l) { %><tr><td><%= assignment.bill_title %>, <%= _when(l.date) %></td><td class="amt"><%= moneyFmt(l.amount) %></td></tr><% }); %>
+        <% if (_hasDiscount) { %><tr><td colspan="2" style="color:#5a6378;font-size:.8rem;"><%= assignment.discount_label || 'Discount' %> of <%= moneyFmt(_discount) %> is already taken off each date.</td></tr><% } %>
       <% } else { %>
-      <tr><td><%= assignment.bill_title %></td><td class="amt"><%= moneyFmt(assignment.amount) %></td></tr>
+        <%# Several items: each is its own line. Otherwise one line for the bill, before any discount and without a plan fee. %>
+        <% if (_items.length) { _items.forEach(function (it) { %><tr><td><%= it.name %></td><td class="amt"><%= moneyFmt(it.amount) %></td></tr><% }); } else { %>
+        <tr><td><%= assignment.bill_title %></td><td class="amt"><%= moneyFmt(_hasDiscount ? assignment.original_amount : Number(assignment.amount) - _fee) %></td></tr>
+        <% } %>
+        <% if (_hasDiscount) { %><tr><td><%= assignment.discount_label || 'Discount' %></td><td class="amt">−<%= moneyFmt(_discount) %></td></tr><% } %>
+        <% if (_fee > 0) { %><tr><td>Payment plan fee</td><td class="amt"><%= moneyFmt(_fee) %></td></tr><% } %>
       <% } %>
       <% if (Number(assignment.late_fee_applied) > 0) { %>
         <tr><td>Late fee</td><td class="amt"><%= moneyFmt(assignment.late_fee_applied) %></td></tr>
@@ -148,10 +162,13 @@
     </tbody>
   </table>
 
+  <% const _late = (typeof billExtras !== 'undefined' && billExtras && billExtras.lateFeeText) || ''; if (_late) { %><p style="color:#5a6378;font-size:.82rem;margin:12px 0 0;"><%= _late %></p><% } %>
+  <% if (typeof billExtras !== 'undefined' && billExtras && billExtras.movedToPlan) { %><p style="color:#5a6378;font-size:.82rem;margin:12px 0 0;">This bill was moved to an installment plan. Each payment of the plan has its own invoice.</p><% } %>
+
   <% if (payments && payments.length) { %>
     <h3 style="margin:22px 0 8px;font-size:.92rem;text-transform:uppercase;letter-spacing:.08em;color:#5a6378;">Payments received</h3>
     <table>
-      <thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="amt">Applied</th><th class="amt">Charges</th><th class="amt">Total</th></tr></thead>
+      <thead><tr><th>Date</th><th>How paid</th><th>Reference</th><th class="amt">Applied</th><th class="amt">Charges</th><th class="amt">Total</th></tr></thead>
       <tbody>
         <% payments.forEach(p => { %>
           <% const _pBearer = String(p.platform_fee_bearer || 'parent').toLowerCase() === 'school' ? 'school' : 'parent'; %>
@@ -161,17 +178,17 @@
           <tr>
             <td><%= _when(p.received_at) %></td>
             <% const _ipm = fmtPayMethod(p.method); const _ipmBg = _ipm.provider === 'Paystack' ? 'rgba(80,140,233,.12)' : 'rgba(99,91,255,.1)'; const _ipmColor = _ipm.provider === 'Paystack' ? '#1d4ed8' : '#4338ca'; %>
-            <td><%= _ipm.label %><% if (_ipm.provider) { %> <span style="padding:1px 6px;border-radius:5px;font-size:.62rem;font-weight:700;vertical-align:middle;background:<%= _ipmBg %>;color:<%= _ipmColor %>"><%= _ipm.provider %></span><% } %></td>
+            <td><%= _ipm.label %><% if (p.is_refund) { %> <span style="padding:1px 6px;border-radius:5px;font-size:.62rem;font-weight:700;vertical-align:middle;background:rgba(185,28,28,.1);color:#b91c1c">Refund</span><% } %><% if (_ipm.provider) { %> <span style="padding:1px 6px;border-radius:5px;font-size:.62rem;font-weight:700;vertical-align:middle;background:<%= _ipmBg %>;color:<%= _ipmColor %>"><%= _ipm.provider %></span><% } %></td>
             <td style="color:#5a6378;font-size:.8rem;"><%= p.reference || '—' %></td>
             <td class="amt"><%= moneyFmt(p.amount) %></td>
             <td class="amt">
-              <%= paymentCharges > 0 ? moneyFmt(paymentCharges) : '—' %>
-              <% if (paymentCharges > 0) { %>
+              <%= paymentCharges !== 0 ? moneyFmt(paymentCharges) : '—' %>
+              <% if (paymentCharges !== 0) { %>
                 <div style="color:#5a6378;font-size:.72rem;margin-top:4px;line-height:1.45;">
-                  <% if (_pPayerFee > 0) { %>
+                  <% if (_pPayerFee !== 0) { %>
                     <div>Fee <%= moneyFmt(_pPayerFee) %></div>
                   <% } %>
-                  <% if (Number(p.tax_amount || 0) > 0) { %>
+                  <% if (Number(p.tax_amount || 0) !== 0) { %>
                     <div>Tax <%= moneyFmt(p.tax_amount) %></div>
                   <% } %>
                 </div>
@@ -185,16 +202,16 @@
   <% } %>
 
   <div class="totals">
-    <div class="row"><div>Subtotal</div><div class="v"><%= moneyFmt(assignment.amount) %></div></div>
+    <div class="row"><div><%= _lines.length ? 'Total of all dates' : 'Total' %></div><div class="v"><%= moneyFmt(_billed) %></div></div>
     <% if (Number(assignment.late_fee_applied) > 0) { %>
       <div class="row"><div>Late fee</div><div class="v"><%= moneyFmt(assignment.late_fee_applied) %></div></div>
     <% } %>
-    <div class="row"><div>Paid</div><div class="v" style="color:#00845f;">−<%= moneyFmt(assignment.amount_paid) %></div></div>
-    <div class="row grand"><div>Balance Due</div><div class="v"><%= moneyFmt(balance) %></div></div>
+    <div class="row"><div>Paid</div><% const _paidSoFar = Number(assignment.amount_paid || 0); %><div class="v"<% if (_paidSoFar > 0) { %> style="color:#00845f;"<% } %>><%= _paidSoFar > 0 ? '−' : '' %><%= moneyFmt(_paidSoFar) %></div></div>
+    <div class="row grand"><div>Balance due</div><div class="v"><%= moneyFmt(balance) %></div></div>
   </div>
 
   <div class="actions">
-    <button class="btn ghost" data-onclick="finance-invoice.1">🖨️ Print</button>
+    <button class="btn ghost" data-onclick="finance-invoice.1">Print</button>
     <button class="btn primary" data-onclick="finance-invoice.2">Close</button>
   </div>
 

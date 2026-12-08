@@ -1,0 +1,6 @@
+<%# The list of lesson plans shared with a child or a student (public/js/familyLessonPlans.js draws it). Locals: listUrl, planBase, query. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/lessonNotes.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/listPager.css') %>" />
+<script src="<%= assetUrl('/js/listPager.js') %>"></script>
+<div class="lp ln-fam" data-lp-root data-list-url="<%= listUrl %>" data-plan-base="<%= planBase %>" data-query="<%= query || '' %>"></div>
+<script src="<%= assetUrl('/js/familyLessonPlans.js') %>" defer></script>

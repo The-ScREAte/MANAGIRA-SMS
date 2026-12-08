@@ -384,6 +384,8 @@
    * opts: { type, canPublish, hasWebsite, start: Date, end: Date, allDay, event (for editing), onSaved }
    */
   function open(opts = {}) {
+    // The one Create pop-up (feature unified_create) when the page loaded it.
+    if (window.ManagiraCreate && !opts.classic) return window.ManagiraCreate.open(opts);
     if (!dialog) buildDialog();
     current = { ...opts };
     const form = dialog.querySelector('form');
@@ -408,7 +410,7 @@
     form.ev_visibility.innerHTML = editingPersonal ? personalVis : (editingSchool ? schoolVis : (canPublish ? schoolVis + personalVis : personalVis));
     form.an_visibility.innerHTML = schoolVis;
 
-    const start = opts.start || new Date();
+    const start = opts.start || (window.ManagiraTime ? window.ManagiraTime.wall() : new Date());
     const end = opts.end || null;
     const allDay = opts.allDay !== false;
     form.ev_date.value = dateKey(start);

@@ -1,0 +1,20 @@
+<%# A parent's Carpool page: today first (the answer, one button), then their carpools and one button to find or start another.
+    Drawn in the browser from the data below (public/js/carpoolParent.js); everything a person typed goes in as text. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/staffList.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/carpool.css') %>" />
+<div class="ph cp" id="cpApp" data-view="home">
+  <%- include('../partials/flash') %>
+  <%- include('../partials/portalHead', {
+    title: 'Carpool',
+    icon: 'carpool',
+    sub: 'Share the ride to school with other families',
+    back: { href: data.selectedId ? '/guardian/child?studentId=' + Number(data.selectedId) : '/guardian/dashboard', label: 'Back' }
+  }) %>
+  <div id="cpRoot"><p class="cp-empty">Loading…</p></div>
+</div>
+<script type="application/json" id="cpData" nonce="<%= locals.cspNonce || '' %>"><%- JSON.stringify(data) %></script>
+<script src="<%= assetUrl('/js/carpoolCore.js') %>"></script>
+<script src="<%= assetUrl('/js/carpoolParent.js') %>"></script>

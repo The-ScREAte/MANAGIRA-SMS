@@ -72,6 +72,8 @@
       if (ap === 'on' && !on.checked) req.checked = false;
       var row = sec.querySelector('[data-autopay-req-row]');
       if (row) row.hidden = !on.checked;
+      var rules = sec.querySelector('[data-autopay-rules]');
+      if (rules) rules.hidden = !(on.checked && req.checked);
       sec.querySelector('input[name="autopay"]').value = !on.checked ? 'off' : (req.checked ? 'required' : 'offered');
       save(sec, function () { el.checked = !el.checked; });
       return;

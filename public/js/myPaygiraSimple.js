@@ -66,7 +66,7 @@
     var step = STEP[String(b.recurrence || '').toLowerCase()];
     if (!step) return [];
     var off = {}; (b.signed_off_dates || []).forEach(function (v) { off[String(v)] = 1; });
-    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var today = window.ManagiraTime ? window.ManagiraTime.todayDate() : new Date(); today.setHours(0, 0, 0, 0);
     var rows = [];
     function add(d) {
       if (off[iso(d)]) return;

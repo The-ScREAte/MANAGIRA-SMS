@@ -400,7 +400,7 @@ const transcriptController = (db) => ({
                 ],
                 details: [
                     { label: 'Student', value: escapeHtml(studentFullName) },
-                    { label: 'Date issued', value: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) },
+                    { label: 'Date issued', value: require('../utils/schoolTime').formatDate(req, new Date(), { year: 'numeric', month: 'long', day: 'numeric' }) },
                 ],
                 note: 'If you have questions about this transcript, please contact the school.',
                 schoolName,

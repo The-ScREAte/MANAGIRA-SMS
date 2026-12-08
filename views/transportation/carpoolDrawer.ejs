@@ -1,0 +1,7 @@
+<%# One carpool for the school, opened in the right-hand drawer from Transportation › Carpools (public/js/carpoolDrawer.js draws
+    it from /carpool/admin/carpool/:id.json; everything people typed goes in as text). Local: carpoolId. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/staffList.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/carpool.css') %>" />
+<div class="cp cp-drawer" id="cpDrawer" data-carpool="<%= Number(carpoolId) %>"><p class="cp-empty">Loading…</p></div>
+<script src="<%= assetUrl('/js/carpoolCore.js') %>"></script>
+<script src="<%= assetUrl('/js/carpoolDrawer.js') %>"></script>

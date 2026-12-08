@@ -21,9 +21,17 @@
       <h2>Resources</h2>
       <div class="ph-files">
         <% files.forEach((file) => { %>
+          <% if (file.lessonNote && file.lessonNote.available) { %>
+          <a class="ph-filelink" href="/guardian/child/lesson-note/<%= file.id %>?<%= _q %>">
+            <span class="ph-file"><%- navIcon('lessonNotes') %></span><span><%= file.name %> <small>Lesson plan</small></span>
+          </a>
+          <% } else if (file.lessonNote) { %>
+          <span class="ph-filelink"><span class="ph-file"><%- navIcon('lessonNotes') %></span><span><%= file.name %> <small><%= file.lessonNote.soon ? 'Not available yet' : 'No longer available' %></small></span></span>
+          <% } else { %>
           <a class="ph-filelink" href="/guardian/child/file/<%= file.id %>?<%= _q %>" target="_blank" rel="noopener" data-no-spa>
             <span class="ph-file"><%- navIcon('docs') %></span><span><%= file.name %></span>
           </a>
+          <% } %>
         <% }) %>
       </div>
     </section>

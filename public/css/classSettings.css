@@ -220,7 +220,7 @@ label.cset-row__label { cursor: pointer; }
 .cset-crow__name { flex: 1; min-width: 0; display: grid; }
 .cset-crow__name strong { font-size: 14px; font-weight: 500; }
 .cset-crow__name small { color: var(--cs-muted); font-size: 12px; }
-.cset-hcell { display: flex; flex: none; align-items: center; gap: 10px; width: 200px; }
+.cset-hcell { display: flex; flex: none; align-items: center; gap: 10px; width: 128px; } /* five class switches (with Discussions and Inspect lesson plans) still leave the class name room */
 .cset-hcell__label { flex: 1; margin: 0; font-size: 13px; font-weight: 500; color: var(--cs-muted); cursor: pointer; }
 .cset-crow__toggle { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: 0 0 0 6px; padding: 0; border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface); color: var(--cs-muted); cursor: pointer; }
 .cset-crow__toggle:hover { border-color: var(--cs-brand); color: var(--cs-brand); }
@@ -301,3 +301,93 @@ label.cset-row__label { cursor: pointer; }
 
 /* Attendance and Lunch rows follow the class's own switch for them (public/js/classSettings.js). */
 .cset [data-cs-needs][hidden], .cset-page [data-cs-needs][hidden] { display: none !important; }
+
+/* Class rows: the switches are named once, in the column headings, so every row lines up. */
+.cset-colheads { display: none; }
+@media (min-width: 901px) {
+  .cset-colheads { display: flex; align-items: flex-end; gap: 12px; padding: 8px 20px; border-top: 1px solid var(--cs-line); background: var(--cs-soft); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--cs-muted); }
+  .cset-colheads__name { flex: 1; min-width: 0; }
+  .cset-colheads .cset-hcell { align-items: flex-end; line-height: 1.25; }
+  .cset-colheads .cset-hcell__label { color: var(--cs-muted); font-size: 11.5px; font-weight: 700; cursor: default; }
+  .cset-colheads__end { flex: none; width: 36px; }
+  .cset-crow__head .cset-hcell__label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; flex: none; }
+  .cset-crow__head .cset-hcell { gap: 8px; }
+}
+
+/* ---------- Simple Class settings: short groups, closed folds, padlocks only in "Manage locks" ---------- */
+/* Padlocks: hidden until a manager turns on Manage locks; a locked setting keeps one quiet closed padlock. */
+.cset-lock:not(.is-locked) { display: none; }
+.is-lock-mode .cset-lock:not(.is-locked) { display: inline-grid; }
+.cset-lock.is-locked:not(.is-static) { pointer-events: none; background: transparent; opacity: .8; }
+.is-lock-mode .cset-lock.is-locked:not(.is-static) { pointer-events: auto; background: color-mix(in srgb, var(--cs-brand) 10%, var(--cs-surface)); opacity: 1; }
+.is-lock-mode .cset-lock { opacity: 1; border-color: var(--cs-line); }
+.cset-lockmode { flex: none; height: 32px; margin: 0; padding: 0 14px; border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface); color: var(--cs-brand-text); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; box-shadow: none; }
+.cset-lockmode:hover { border-color: var(--cs-brand); }
+.cset-lockmode[aria-pressed="true"] { background: var(--cs-brand); border-color: var(--cs-brand); color: #fff; }
+.cset-lockbar { margin: 0 16px 10px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--cs-brand) 8%, var(--cs-surface)); font-size: 13px; color: var(--cs-text); }
+.cset-lockbar[hidden] { display: none; }
+.cset-top .cset-lockmode { margin-left: auto; }
+
+/* Groups: a small plain heading over each short list. */
+.cset-groups { display: grid; }
+.cset-group + .cset-group { border-top: 1px solid var(--cs-line); }
+.cset-group__title { margin: 0; padding: 12px 16px 2px; font-size: 11.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--cs-muted); }
+.cset-groups .cset-group .cset-row { border-top: 0; }
+.cset-card--groups { overflow: visible; }
+.cset-crow__body .cset-groups .cset-row { padding-left: 20px; padding-right: 16px; border-top-color: transparent; }
+.cset-crow__body .cset-group__title { padding-left: 20px; }
+.cset-crow__body { padding: 0 0 6px; }
+.cset-groups > .cset-fold { border-top: 1px solid var(--cs-line); }
+.cset-crow__body .cset-fold .cset-colhead { border-top: 0; }
+
+/* Folds: closed by default, one line each with a short hint. */
+.cset-fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; cursor: pointer; }
+.cset-fold > summary::-webkit-details-marker { display: none; }
+.cset-fold > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-left: 4px; border-right: 2px solid var(--cs-muted); border-bottom: 2px solid var(--cs-muted); transform: rotate(-45deg); transition: transform .15s ease; }
+.cset-fold[open] > summary::after { transform: rotate(45deg); }
+.cset-fold > summary:hover { background: color-mix(in srgb, var(--cs-brand) 4%, var(--cs-surface)); }
+.cset-fold > summary:focus-visible { outline: 2px solid var(--cs-brand); outline-offset: -2px; }
+.cset-fold__title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+.cset-fold__hint { font-size: 12.5px; color: var(--cs-muted); text-align: right; }
+.cset-fold--card > summary { padding: 14px 16px; }
+.cset-fold[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .cset-fold > summary::after { transition: none; } }
+
+/* The weekly summary email: one line at the top. */
+.cset-weekly { overflow: visible; }
+.cset-weekly__line { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.cset-weekly__icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--cs-brand) 10%, var(--cs-surface)); color: var(--cs-brand-text); }
+.cset-weekly__text { flex: 1; min-width: 0; margin: 0; display: grid; gap: 1px; }
+.cset-weekly__text strong { font-size: 14px; font-weight: 650; }
+.cset-weekly__text span { font-size: 13px; color: var(--cs-muted); }
+button.cset-link { margin: 0; font-family: inherit; cursor: pointer; box-shadow: none; }
+.cset-weekly__edit { border-top: 1px solid var(--cs-line); }
+.cset-weekly__edit[hidden] { display: none; }
+.cset-weekly__edit .cset-brief-when { border-top: 0; }
+
+/* A class's row: its name, three quiet pills (what it has on) and one button to open it. */
+.cset-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.cset-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border: 1px solid transparent; border-radius: 999px; font-size: 11.5px; font-weight: 650; white-space: nowrap; }
+.cset-pill.is-on { background: color-mix(in srgb, var(--cs-brand) 11%, var(--cs-surface)); color: var(--cs-brand-text); }
+.cset-pill.is-off { border-color: var(--cs-line); color: var(--cs-muted); text-decoration: line-through; }
+.cset-pill.is-mixed { border: 1px dashed color-mix(in srgb, var(--cs-brand) 55%, var(--cs-line)); color: var(--cs-brand-text); }
+.cset-pill--lock { border-color: var(--cs-line); color: var(--cs-muted); }
+.cset-pill[hidden] { display: none; }
+.cset-crow__head { cursor: pointer; }
+@media (max-width: 900px) {
+  .cset-pills { order: 3; flex: 1 1 100%; justify-content: flex-start; }
+}
+@media (max-width: 640px) {
+  .cset-weekly__line { flex-wrap: wrap; padding: 12px 14px; }
+  .cset-group__title { padding-left: 14px; }
+  .cset-fold > summary { padding: 12px 14px; }
+  .cset-fold__hint { display: none; }
+  .cset-crow__body .cset-groups .cset-row, .cset-crow__body .cset-group__title { padding-left: 14px; }
+}
+/* The app's own button rules stretch a button; these stay their size. */
+:is(.cset, .cset-page) :is(button.cset-link, .cset-lockmode) { width: auto; min-width: 0; max-width: none; }
+.cset-crow__toggle { width: 30px; min-width: 30px; }
+.cset-weekly__text { flex: 1 1 0; width: auto; }
+.cset-weekly__line .cset-msg { flex: none; }
+:is(.cset, .cset-page) h4.cset-group__title { color: var(--cs-muted); text-align: left; }
+@media (max-width: 640px) { .cset-card__head .cset-lockmode { align-self: flex-start; } }

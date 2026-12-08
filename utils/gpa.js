@@ -329,14 +329,15 @@ async function endedTermGrades(db, organizationId, studentId, { families = false
       WHERE ar.student_id = $1 AND ar.organization_id = $2
         AND (
           t.current = FALSE
-          OR (t.end_date IS NOT NULL AND t.end_date < CURRENT_DATE)
+          OR (t.end_date IS NOT NULL AND t.end_date < (NOW() AT TIME ZONE $3)::date)
         )
         -- a term that hasn't started yet isn't finished, whatever its "current" flag says
-        AND (t.start_date IS NULL OR t.start_date <= CURRENT_DATE)
+        AND (t.start_date IS NULL OR t.start_date <= (NOW() AT TIME ZONE $3)::date)
       GROUP BY sub.subject_id, sub.subject_name, t.term_name, t.start_date, t.end_date, sy.year_label
      HAVING NOT BOOL_OR(${waiting})
       ORDER BY COALESCE(t.end_date, t.start_date), t.start_date, sub.subject_name`,
-    [studentId, organizationId]
+    // "A finished term" is counted in the school's own days (utils/schoolTime.js), not the database's (UTC).
+    [studentId, organizationId, await require("./schoolTime").zoneOf(organizationId).catch(() => "UTC")]
   );
   return rows;
 }

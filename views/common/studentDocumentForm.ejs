@@ -68,7 +68,7 @@
       <span class="sdf__label">File</span>
       <div class="sdf__file">
         <span class="sdf__ext"><%= (String(doc.fileName).split('.').pop() || 'FILE').toUpperCase().slice(0, 4) %></span>
-        <div><strong><%= doc.fileName %></strong><small>Added <%= new Date(doc.uploadedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %><% if (doc.uploadedBy) { %> by <%= doc.uploadedBy %><% } %></small></div>
+        <div><strong><%= doc.fileName %></strong><small>Added <%= (locals.schoolTime ? schoolTime.formatDate(doc.uploadedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : new Date(doc.uploadedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) %><% if (doc.uploadedBy) { %> by <%= doc.uploadedBy %><% } %></small></div>
         <a href="/common/student-documents/file/<%= doc.id %>" target="_blank" rel="noopener">Open</a>
       </div>
     </div>

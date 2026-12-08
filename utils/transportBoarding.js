@@ -15,11 +15,14 @@ const TABLE_MISSING = "42P01";
 const days = new BoundedMap(5000); // "org:day" -> { at, reading }
 const families = new BoundedMap(20000); // "org:guardian" -> { at, studentIds, riders }
 
-// The phone's own date, since a school's morning can be yesterday in UTC.
-function dayFrom(value) {
+// The phone's own date, since a school's morning can be yesterday in UTC. With no date (or one that is
+// not within a couple of days) it is the school's today: pass the school (id or zone) as `school`
+// (utils/schoolTime.js), so the day is the school's, not the server's UTC day.
+function dayFrom(value, school) {
   const text = String(value || "");
   const asked = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(`${text}T12:00:00Z`) : NaN;
   if (Number.isFinite(asked) && Math.abs(asked - Date.now()) < 2 * DAY_MS) return text;
+  if (school) { try { return require("./schoolTime").todayKey(school); } catch (_e) { /* the server's day below */ } }
   return new Date().toISOString().slice(0, 10);
 }
 
@@ -28,7 +31,11 @@ function intList(value) {
 }
 
 async function readDay(db, organizationId, day) {
-  const [notRiding, boardings] = await Promise.all([
+  // Children who go another way for this ride (a carpool, a walk or a parent) are not on the bus: school carpools
+  // (utils/carpools.js) add them to the list for the direction the clock says. Nothing when carpools are off.
+  const carpools = require("./carpools");
+  const otherWay = carpools.featureOn(organizationId) ? carpools.busExclusions(db, organizationId, day).catch(() => []) : Promise.resolve([]);
+  const [notRiding, boardings, otherWayIds] = await Promise.all([
     db.query("SELECT student_id, set_by FROM transport_not_riding WHERE organization_id = $1 AND ride_date = $2", [organizationId, day]),
     db.query(
       `SELECT b.boarding_id, b.student_id, b.boarded, b.stop_name, b.recorded_at, s.first_name
@@ -38,9 +45,14 @@ async function readDay(db, organizationId, day) {
         ORDER BY b.recorded_at`,
       [organizationId, RECENT_HOURS]
     ),
+    otherWay,
   ]);
+  const away = new Set(notRiding.rows.map((row) => Number(row.student_id)));
   return {
-    notRiding: notRiding.rows.map((row) => ({ studentId: Number(row.student_id), by: row.set_by })),
+    notRiding: [
+      ...notRiding.rows.map((row) => ({ studentId: Number(row.student_id), by: row.set_by })),
+      ...otherWayIds.filter((id) => !away.has(id)).map((id) => ({ studentId: id, by: "ride" })),
+    ],
     events: boardings.rows.map((row) => ({
       id: Number(row.boarding_id),
       studentId: Number(row.student_id),
@@ -83,6 +95,8 @@ async function setRiding(db, organizationId, studentId, day, coming, who) {
          DO UPDATE SET set_by = EXCLUDED.set_by, set_by_name = EXCLUDED.set_by_name, created_at = NOW()`,
         [organizationId, studentId, day, who.by, who.name || null]
       )));
+  // "Riding after all" also takes back today's other-way answer (carpool, walking, parent) for this part of the day.
+  if (coming && require("./carpools").featureOn(organizationId)) await require("./carpools").backToBus(db, organizationId, studentId, day).catch(() => {});
   days.delete(`${organizationId}:${day}`);
   if (!coming) require("./alertRules").onRiderNotComing(db, organizationId, studentId, day);
 }
@@ -197,4 +211,9 @@ async function askToStopBus(db, organizationId, studentId, parentName) {
   );
 }
 
-module.exports = { dayFrom, schoolDay, setRiding, saveBoarding, tripBoardings, familyOf, forStudents, askToStopBus };
+// A change to who rides (a carpool made or answered) shows on the bus driver's list at once, not after the shared read's few seconds.
+function forgetSchool(organizationId) {
+  [...days.keys()].filter((key) => key.startsWith(`${organizationId}:`)).forEach((key) => days.delete(key));
+}
+
+module.exports = { forgetSchool, dayFrom, schoolDay, setRiding, saveBoarding, tripBoardings, familyOf, forStudents, askToStopBus };

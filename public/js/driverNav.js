@@ -1,5 +1,5 @@
 // The driver's trip: a plain page with a small map, then on Go a large navigation map
-// under the app's header, with directions, the stops, Google or Apple Maps a tap away,
+// under the app's header, with directions, the stops, Google Maps, Apple Maps or Waze a tap away,
 // and a button to minimize it while the trip keeps running.
 (function () {
   'use strict';
@@ -444,7 +444,7 @@
       +   '<button type="button" class="drvn-grab" id="drvn-grab" aria-label="Show stops" aria-expanded="false"><i></i></button>'
       +   '<div class="drvn-eta"><div class="drvn-eta__text"><strong class="drvn-eta__time" id="drvn-eta-time">–</strong><span class="drvn-eta__sub"><i class="drvn-dot" id="drvn-dot" aria-hidden="true"></i><span id="drvn-eta-sub">Finding GPS…</span></span></div>'
       +     '<div class="drvn-open"><button type="button" class="drvn-openbtn" id="drvn-open" aria-haspopup="menu" aria-expanded="false">' + sharedIcon('navigate', 16) + 'Navigate</button>'
-      +       '<div class="drvn-menu" id="drvn-menu" role="menu" hidden>' + (cfg.navApps || []).map(function (app) { return '<button type="button" role="menuitem" data-nav-app="' + esc(app.key) + '">' + esc(app.label) + '</button>'; }).join('') + '<p class="drvn-menu__note">Families see an estimate until you return.</p></div></div>'
+      +       '<div class="drvn-menu" id="drvn-menu" role="menu" hidden>' + (cfg.navApps || []).map(function (app) { return '<button type="button" role="menuitem" data-nav-app="' + esc(app.key) + '"><span>' + esc(app.label) + '</span>' + (app.hint ? '<small>' + esc(app.hint) + '</small>' : '') + '</button>'; }).join('') + '<p class="drvn-menu__note">Families see an estimate until you return.</p></div></div>'
       +     '<button type="button" class="drvn-end" id="drvn-end">' + sharedIcon('stop', 16) + 'End</button></div>'
       +   '<div class="drvn-confirm" id="drvn-confirm" hidden><div class="drvn-confirm__head"><p id="drvn-confirm-title"></p><small id="drvn-arrival-count"></small></div><input type="search" class="drvn-search" id="drvn-arrival-search" placeholder="Search students" autocomplete="off" aria-label="Search students" hidden /><div class="drvn-arrivals" id="drvn-arrivals" hidden></div><div class="drvn-confirm__btns drvn-confirm__main" id="drvn-arrive-answer"><button type="button" class="drvn-plain drvn-plain--yes" id="drvn-arrive-yes">Yes</button><button type="button" class="drvn-plain drvn-plain--no" id="drvn-arrive-no">No</button></div><button type="button" class="drvn-plain drvn-plain--danger drvn-endmain" id="drvn-end-yes" hidden>End trip</button><div class="drvn-confirm__btns drvn-confirm__minor"><button type="button" class="drvn-plain" id="drvn-except-back" hidden>Back</button><button type="button" class="drvn-plain" id="drvn-no-students">No students</button><button type="button" class="drvn-plain" id="drvn-keep">Keep driving</button></div></div>'
       +   '<div class="drvn-more" id="drvn-more" hidden>'
@@ -959,6 +959,7 @@
       if (distM(fix, card.from) > LEAVE_STOP_M) settleBoarding(true);
     }
     function localDay() {
+      if (window.ManagiraTime) return window.ManagiraTime.todayKey();   // the school's day, as the server counts it
       var d = new Date();
       var two = function (n) { return (n < 10 ? '0' : '') + n; };
       return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
@@ -1258,13 +1259,16 @@
       });
       return st.endSending;
     }
+    // Google Maps takes the whole run (up to nine stops, the school last); Apple Maps and Waze
+    // take one destination, so they get the next stop (the school once the stops are done).
+    // Stops without a usable position never get here: setRoute leaves them out.
     function openNavApp(app) {
       var pts = remaining().map(function (s) { return [s.lat, s.lng]; });
       if (st.dest) pts.push([st.dest.lat, st.dest.lng]);
       if (!pts.length) { toast('No stops left.'); return; }
-      var dest = pts[pts.length - 1], via = pts.slice(0, -1), url;
-      if (app === 'waze') url = 'https://waze.com/ul?ll=' + dest[0] + ',' + dest[1] + '&navigate=yes';
-      else if (app === 'apple') url = 'https://maps.apple.com/?saddr=Current%20Location&daddr=' + pts.map(function (p) { return p[0] + ',' + p[1]; }).join('+to:') + '&dirflg=d';
+      var next = pts[0], dest = pts[pts.length - 1], via = pts.slice(0, -1), url;
+      if (app === 'waze') url = 'https://waze.com/ul?ll=' + next[0] + ',' + next[1] + '&navigate=yes';
+      else if (app === 'apple') url = 'https://maps.apple.com/?saddr=Current%20Location&daddr=' + next[0] + ',' + next[1] + '&dirflg=d';
       else {
         url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=' + dest[0] + ',' + dest[1];
         if (via.length) url += '&waypoints=' + encodeURIComponent(via.slice(0, 9).map(function (p) { return p[0] + ',' + p[1]; }).join('|'));

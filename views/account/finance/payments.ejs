@@ -16,7 +16,7 @@
   <% } %>
 
 <% if (can.payments) { %>
-  <div class="fp" id="fpRoot" data-pane="payments" <%= tab === 'payments' ? '' : 'hidden' %> data-can-record="<%= can.record ? 1 : 0 %>" data-can-remove="<%= can.remove ? 1 : 0 %>" data-open-record="<%= openRecord %>">
+  <div class="fp" id="fpRoot" data-pane="payments" <%= tab === 'payments' ? '' : 'hidden' %> data-can-record="<%= can.record ? 1 : 0 %>" data-can-remove="<%= can.remove ? 1 : 0 %>" data-can-refund="<%= can.refund ? 1 : 0 %>" data-open-record="<%= openRecord %>">
     <div class="fs-nums is-3" id="fpNums">
       <div class="fs-num"><span>This week</span><b id="fpNumWeek" data-fs-money>&nbsp;</b><small>Collected since Monday</small></div>
       <div class="fs-num"><span>Online</span><b id="fpNumOnline" data-fs-money>&nbsp;</b><small>Last 30 days</small></div>
@@ -25,7 +25,7 @@
     <div class="fs-tools">
       <input type="search" id="fpSearch" placeholder="Search student, parent or reference" aria-label="Search payments">
       <select id="fpHow" aria-label="How paid">
-        <option value="">How paid: any</option><option value="card">Card</option><option value="autopay">Autopay</option><option value="cash">Cash</option>
+        <option value="">How paid: any</option><option value="card">Card</option><option value="bank_account">Bank account (ACH)</option><option value="autopay">Automatic payment</option><option value="cash">Cash</option>
         <option value="check">Check</option><option value="bank">Bank transfer</option><option value="credit">Credit</option><option value="other">Other</option>
       </select>
     </div>
@@ -71,13 +71,13 @@
     <div class="fs-field"><label for="fpBill">Bill</label><select id="fpBill" disabled><option value="">Choose a student first</option></select><small id="fpBillHint"></small></div>
     <div class="fs-row2">
       <div class="fs-field"><label for="fpAmount">Amount</label><input id="fpAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></div>
-      <div class="fs-field"><label for="fpMethod">How</label><select id="fpMethod"><option value="cash">Cash</option><option value="cheque">Check</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></div>
+      <div class="fs-field"><label for="fpMethod">How it was paid</label><select id="fpMethod"><option value="cash">Cash</option><option value="cheque">Check</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></div>
     </div>
     <div class="fs-row2">
       <div class="fs-field"><label for="fpRef">Reference</label><input id="fpRef" maxlength="120" placeholder="Check or transfer number"></div>
       <div class="fs-field"><label for="fpDate">Date received</label><input id="fpDate" type="date"></div>
     </div>
-    <div class="fs-field"><label for="fpPayer">Paid by</label><select id="fpPayer"><option value="">Not saved</option></select></div>
+    <div class="fs-field"><label for="fpPayer">Which parent paid (optional)</label><select id="fpPayer"><option value="">Don’t say who paid</option></select><small>Only needed when a bill is split between parents.</small></div>
     <div class="fs-field"><label for="fpNotes">Note</label><input id="fpNotes" maxlength="200" placeholder="Optional"></div>
     <p class="fs-flash is-bad" id="fpRecordErr" role="alert" hidden></p>
   </form>
@@ -139,5 +139,9 @@
 <%- include('_cards') %>
 <script src="<%= assetUrl('/js/financeCards.js') %>" defer></script>
 <script src="<%= assetUrl('/js/financePayouts.js') %>" defer></script>
+<% } %>
+<% if (can.refund) { %>
+<link rel="stylesheet" href="<%= assetUrl('/css/financeRefund.css') %>">
+<script src="<%= assetUrl('/js/financeRefund.js') %>" defer></script>
 <% } %>
 <script src="<%= assetUrl('/js/financePayments.js') %>" defer></script>

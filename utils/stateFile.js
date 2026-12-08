@@ -269,7 +269,7 @@ function fileNameFor(pattern, { report, school, day }) {
 // (utils/encryption.js). Nothing is stored unless the key is set.
 function lock(buffer) {
   const { encryptSecret, isSettingsEncryptionKeyConfigured } = require("./encryption");
-  if (!isSettingsEncryptionKeyConfigured()) throw Object.assign(new Error("This server can't store files safely yet (SETTINGS_ENCRYPTION_KEY isn't set). Contact Managira support."), { status: 503 });
+  if (!isSettingsEncryptionKeyConfigured()) throw require("./secretsUnavailable").secretsUnavailable("SETTINGS_ENCRYPTION_KEY is missing or invalid: a state report file could not be stored.", "This file can't be stored safely right now. Please contact Managira support.");
   return encryptSecret(zlib.gzipSync(buffer).toString("base64"));
 }
 function unlock(text) {

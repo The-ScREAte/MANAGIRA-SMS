@@ -13,9 +13,10 @@ const { isAuthenticated } = require("../middleware/authMiddleware");
 const { upload } = require("../middleware/s3Upload");
 const db = require("../config/db");
 const checkFeatureAccess = require("../middleware/checkFeatureAccess");
-const { requirePermission, PERMISSIONS } = require("../middleware/permissionMiddleware");
+const { requirePermission, PERMISSIONS, userHasPermission, sessionActor, isPortalRole } = require("../middleware/permissionMiddleware");
 const websiteController = require("../controllers/websiteController");
 const { messagingGate } = require("../utils/messagingGate");
+const { requireSecretsReady } = require("../utils/secretsUnavailable");
 
 // Registration Routes
 router.get("/register", (req, res) => accountController.registerGet(req, res));
@@ -32,9 +33,25 @@ router.post("/payment", (req, res) => accountController.paymentPost(req, res, db
 router.post("/payment/stripe-intent", (req, res) => accountController.createStripePaymentIntentPost(req, res, db));
 router.post("/payment/confirm", (req, res) => accountController.paymentConfirmPost(req, res, db));
 
-// Service Plan Route
-router.get("/service-plan", (req, res) => accountController.servicePlanGet(req, res));
-router.post("/service-plan", (req, res) => accountController.servicePlanPost(req, res));
+// Service Plan Route. A public page (a new school chooses its plan here), but a member of staff already
+// signed in to a school reaches it only with Manage Billing: plans and prices belong to whoever manages
+// the school's billing, so a teacher, supervisor or driver is sent back to their own page.
+async function billingStaffOnly(req, res, next) {
+  try {
+    const held = req.session || {};
+    const signedInStaff = Boolean(held.organizationId && (held.user || held.userId) && !held.guardianId && !held.studentId
+      && !isPortalRole(held.userRole) && !isPortalRole(held.accountType) && !held.hubId);
+    if (!signedInStaff || await userHasPermission((req.app && req.app.get("db")) || db, sessionActor(req), PERMISSIONS.MANAGE_BILLING)) return next();
+  } catch (_error) {
+    return next(); // the page is public: a failed check never blocks it
+  }
+  const message = "You do not have permission to access this page.";
+  if (req.xhr || /application\/json/i.test(String(req.headers.accept || ""))) return res.status(403).json({ success: false, message });
+  req.flash("error", message);
+  return res.redirect(String(req.session.userRole || "").toLowerCase() === "driver" ? "/driver/dashboard" : "/common/orgDashboard");
+}
+router.get("/service-plan", billingStaffOnly, (req, res) => accountController.servicePlanGet(req, res));
+router.post("/service-plan", billingStaffOnly, (req, res) => accountController.servicePlanPost(req, res));
 router.post("/geo-hint", (req, res) => {
   const countryCode = String(req.body?.countryCode || "").trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(countryCode)) {
@@ -193,6 +210,18 @@ router.post("/personalization", isAuthenticated, requirePermission(PERMISSIONS.S
 router.post("/personalization/logo", isAuthenticated, requirePermission(PERMISSIONS.SETTINGS_PROFILE), upload.single("logo"), (req, res) =>
   accountController.personalizationLogoPost(req, res, db)
 );
+// The time zones a country has (Settings > School details and first-time setup show them when the
+// country changes): only that country's zones, its main one first. Nothing is saved here.
+router.get("/time-zones.json", isAuthenticated, requirePermission(PERMISSIONS.SETTINGS_PROFILE), async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const schoolTime = require("../utils/schoolTime");
+    const entry = await schoolTime.entryFor(req.session.organizationId, db);
+    return res.json(schoolTime.describeCountry(String(req.query.country || "").slice(0, 60), entry.saved));
+  } catch (_e) {
+    return res.json(require("../utils/schoolTime").describeCountry(""));
+  }
+});
 router.post("/personalization/name", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.SETTINGS_PROFILE), (req, res) =>
   accountController.updateOrgNamePost(req, res, db)
 );
@@ -328,11 +357,13 @@ router.get("/settings", isAuthenticated, (req, res) => {
   res.locals.alertRulesOn = require("../utils/alertRules").featureOn(req.session && req.session.organizationId);
   return accountController.settingsGet(req, res, db);
 });
-// Integrations: a page of its own, opened in Management (middleware/workspaceOnly.js), built
-// from the same data and checks as Settings, showing only its section.
-router.get("/integrations", isAuthenticated, (req, res) => {
+// Products & integrations (the address stays /account/integrations): a page of its own, opened in
+// Management (middleware/workspaceOnly.js), built from the same data and checks as Settings,
+// showing only its section, in two tabs (utils/productsIntegrations.js: ?tab=products|integrations).
+router.get("/integrations", isAuthenticated, requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS), (req, res) => {
   req.query.section = "integrations";
   res.locals.integrationsPage = true;
+  res.locals.piTab = require("../utils/productsIntegrations").tabFor(req.query);
   return accountController.settingsGet(req, res, db);
 });
 router.get(
@@ -467,18 +498,6 @@ router.post(
   accountController.transportationActivationPost
 );
 router.post(
-  "/transportation/google-maps-nav/activate",
-  isAuthenticated,
-  requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
-  accountController.googleMapsNavActivationPost
-);
-router.post(
-  "/transportation/apple-maps-nav/activate",
-  isAuthenticated,
-  requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
-  accountController.appleMapsNavActivationPost
-);
-router.post(
   "/whatsapp/activate",
   isAuthenticated,
   requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
@@ -518,18 +537,21 @@ router.post(
   "/sms/settings",
   isAuthenticated,
   requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
+  requireSecretsReady("/account/integrations?tab=integrations"),
   accountController.smsSettingsSavePost
 );
 router.post(
   "/sms/check",
   isAuthenticated,
   requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
+  requireSecretsReady("/account/integrations?tab=integrations"),
   accountController.smsCheckConnectionPost
 );
 router.post(
   "/sms/test-message",
   isAuthenticated,
   requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
+  requireSecretsReady("/account/integrations?tab=integrations"),
   accountController.smsTestMessagePost
 );
 router.get(

@@ -2929,6 +2929,11 @@
       .cz-label { display: block; font-size: 13px; font-weight: 600; color: inherit; }
       .cz-label .cz-hint { display: inline; margin-left: 4px; font-weight: 400; }
       .cz-label--sm { font-size: 12px; color: var(--muted, #64748b); }
+      .cz-tz-line { font-size: 14px; }
+      .cz-tz:not(:has(#cz-tz-select)) #cz-tz-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .cz-tz-confirm { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid rgba(15,23,42,.12); border-radius: 10px; font-size: 13px; }
+      .cz-tz-confirm[hidden], .cz-tz-line[hidden], #cz-tz-select[hidden] { display: none; }
+      .cz-tz-actions { display: flex; gap: 8px; justify-content: flex-end; }
       .cz-hint { display: block; font-size: 12.5px; line-height: 1.45; color: var(--muted, #64748b); margin: 0; }
       #customize .cz-body .form-input,
       #customize .cz-body .form-select { width: 100%; max-width: none; height: 42px; min-height: 42px; padding: 0 12px; font-size: 15px; line-height: 40px; border-radius: 9px; background-color: #fff; }
@@ -3311,7 +3316,7 @@
                     <label class="cz-label" for="cz-org-address">Address</label>
                     <input type="text" id="cz-org-address" name="orgAddress" value="<%= org?.organization_address || '' %>" class="form-input" placeholder="Street, city" />
                   </div>
-                  <% const selectedOrgCountryForCustomize = (org && org.organization_country ? String(org.organization_country).toUpperCase() : ''); %>
+                  <% const selectedOrgCountryForCustomize = (locals.schoolTimeInfo && schoolTimeInfo.country) || (org && org.organization_country ? String(org.organization_country).toUpperCase() : ''); %>
                   <div class="cz-field">
                     <label class="cz-label" for="cz-org-country">Country</label>
                     <select id="cz-org-country" name="orgCountry" class="form-select" required>
@@ -3324,6 +3329,30 @@
                     </select>
                     <span class="cz-hint">Currency: <strong><%= activeSettingsCurrencyCode %></strong>, set from the country.</span>
                   </div>
+                  <% if (locals.schoolTimeInfo) { const _tz = schoolTimeInfo; %>
+                  <div class="cz-field cz-tz" id="cz-tz" data-current-zone="<%= _tz.currentZone %>" data-current-label="<%= _tz.currentLabel %>" data-initial-country="<%= _tz.country %>">
+                    <span class="cz-label" id="cz-tz-title">Time zone</span>
+                    <% if (!_tz.known) { %>
+                      <span class="cz-tz-line" id="cz-tz-line">Time zone: <strong>UTC (GMT+0)</strong></span>
+                    <% } else if (_tz.single) { %>
+                      <span class="cz-tz-line" id="cz-tz-line">Time zone: <strong><%= _tz.label %></strong></span>
+                    <% } else { %>
+                      <span class="cz-tz-line" id="cz-tz-line" hidden>Time zone: <strong><%= _tz.label %></strong></span>
+                      <select id="cz-tz-select" name="timeZone" class="form-select" aria-labelledby="cz-tz-title">
+                        <% _tz.zones.forEach((z) => { %><option value="<%= z.zone %>" <%= z.zone === _tz.zone ? 'selected' : '' %>><%= z.label %></option><% }) %>
+                      </select>
+                    <% } %>
+                    <span class="cz-hint" id="cz-tz-hint"><%= !_tz.known ? 'Choose your country to set your time zone. Until then your school uses UTC.' : (_tz.single ? 'Set from your country. Dates and "today" follow it.' : 'Pick the zone your school is in. Dates and "today" follow it.') %></span>
+                    <div class="cz-tz-confirm" id="cz-tz-confirm" role="alert" hidden>
+                      <span id="cz-tz-confirm-text"></span>
+                      <span class="cz-tz-actions">
+                        <button type="button" class="btn-secondary" id="cz-tz-cancel">Cancel</button>
+                        <button type="button" class="btn-primary" id="cz-tz-go">Change</button>
+                      </span>
+                    </div>
+                  </div>
+                  <script src="<%= assetUrl('/js/schoolTimeZone.js') %>" defer></script>
+                  <% } %>
                   <button class="btn-primary btn-link" type="submit">Save details</button>
                 </form>
               </div>
@@ -3762,7 +3791,7 @@
             <h4>About me</h4>
             <small>A fun fact and up to two photos. Families see them on their child's Teachers page when your school shares them.</small>
             <p style="margin:10px 0 12px;color:#334155;"><%= _am.funFact ? _am.funFact : 'Nothing added yet.' %><% if (_am.photos && _am.photos.length) { %> · <%= _am.photos.length %> photo<%= _am.photos.length === 1 ? '' : 's' %><% } %></p>
-            <a class="btn-link" href="/account/update#about-me">Edit About me</a>
+            <a class="btn-link" href="/account/update#about-me" data-drawer="Update account" data-drawer-sub="About me, name, password" data-drawer-after="close">Edit About me</a>
           </div>
           <% } %>
         </section>
@@ -4209,11 +4238,12 @@
         <%# Integrations is a page of its own (/account/integrations): Settings never shows it, so it isn't sent with Settings. %>
         <% if (_canIntegrationSettings && !_isOnHoldRestricted && _integrationsPage) { %>
         <section id="integrations" class="settings-section<%= _integrationsPage ? ' is-default' : '' %>"<%= _integrationsPage ? '' : ' hidden' %>>
-          <h1><i class="fa-solid fa-plug settings-h1-icon" aria-hidden="true"></i> Integrations</h1>
-          <p class="lead">Connect the services your school uses.</p>
-          <% if (settingsEncryptionKeyConfigured === false) { %>
-          <div class="notice is-visible" role="alert" style="margin-bottom:16px;">
-            Integration credentials cannot be saved or checked. Set a valid <code>SETTINGS_ENCRYPTION_KEY</code> in the server environment and restart the app.
+          <h1><span class="settings-h1-icon" aria-hidden="true"><%- navIcon('integrations') %></span> Products &amp; integrations</h1>
+          <p class="lead">Switch on Managira's own products, and connect the services your school already uses.</p>
+          <% if (typeof secretsNotice !== 'undefined' && secretsNotice) { %>
+          <div class="notice is-visible" role="status" id="secretsNotice" style="margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+            <span><%= secretsNotice.message %></span>
+            <a class="btn" href="<%= secretsNotice.supportUrl %>" target="_blank" rel="noopener">Contact support</a>
           </div>
           <% } %>
 
@@ -4265,8 +4295,6 @@
               'student-portal': null,
               'parent-portal': null,
               transportation: null,
-              'google-maps': null,
-              'apple-maps': null,
               'google-classroom': null,
               whatsapp: null,
               mira: null,
@@ -4287,284 +4315,75 @@
             }
           %>
 
-          <div class="card">
-            <h4>
-              <span class="student-portal-title">
-                <img class="student-portal-logo" src="/images/icons/managira-256.png" alt="Managira logo" />
-                <span>Student Portal</span>
-              </span>
-              <span
-                class="pill"
-                id="student-portal-status-pill"
-                data-activated="<%= spiActivated ? '1' : '0' %>"
-                style="background:<%= spiActivated ? '#dcfce7' : '#fef3c7' %>;color:<%= spiActivated ? '#166534' : '#92400e' %>">
-                <%= spiActivated ? 'Active' : 'Inactive' %>
-              </span>
-              <%- integrationCoverageBadge('student-portal') %>
-            </h4>
-            <small class="google-integration-description">
-              Activate Student Portal to control school-level access to student-facing portal features and flows.
-              <%- integrationActivityLine('Student Portal') %>
-            </small>
-
-            <div class="google-integration-toolbar">
-              <div class="google-integration-actions">
-                <a href="#" class="integration-readmore-link" data-integration="student-portal">Read more</a>
-                <details class="google-actions-menu" style="display:inline-flex !important;align-items:center !important;">
-                  <summary class="google-actions-toggle" aria-label="Student Portal actions"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></summary>
-                  <div class="google-actions-menu-list">
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-student-portal-activate-modal"
-                      style="display:<%= spiActivated ? 'none' : 'block' %>;">Activate</a>
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-student-portal-deactivate-modal"
-                      style="display:<%= spiActivated ? 'block' : 'none' %>;">Deactivate</a>
-                  </div>
-                </details>
-              </div>
-            </div>
-
-            <form id="student-portal-activation-form" action="/account/student-portal/activate" method="POST" style="display:none;">
-              <input type="hidden" name="activate" id="student-portal-activation-value" value="0" />
-              <input type="hidden" name="integrationPassword" id="student-portal-activation-password" />
-            </form>
+          <%# Products and Integrations are two tabs of one page (public/js/productsIntegrations.js; ?tab=products|integrations). The cards, switches,
+              ids, routes and password pop-ups are the ones the page always had: only their grouping changed. %>
+          <link rel="stylesheet" href="<%= assetUrl('/css/productsIntegrations.css') %>" />
+          <script src="<%= assetUrl('/js/productsIntegrations.js') %>" defer></script>
+          <% const _piTab = ['products', 'integrations'].includes(String(typeof piTab !== 'undefined' ? piTab : '')) ? piTab : 'products'; %>
+          <div class="pi-tabs" role="tablist" aria-label="Products and integrations" data-pi-tabs>
+            <button type="button" class="pi-tab" role="tab" id="pi-tab-products" data-pi-tab="products" aria-controls="pi-pane-products" aria-selected="<%= _piTab === 'products' ? 'true' : 'false' %>" tabindex="<%= _piTab === 'products' ? '0' : '-1' %>">Products</button>
+            <button type="button" class="pi-tab" role="tab" id="pi-tab-integrations" data-pi-tab="integrations" aria-controls="pi-pane-integrations" aria-selected="<%= _piTab === 'integrations' ? 'true' : 'false' %>" tabindex="<%= _piTab === 'integrations' ? '0' : '-1' %>">Integrations</button>
           </div>
 
-          <% if (ppi.shown) { %>
-          <div class="card">
-            <h4>
-              <span class="student-portal-title">
-                <img class="student-portal-logo" src="/images/icons/managira-256.png" alt="Managira logo" />
-                <span>Parent Portal</span>
-              </span>
-              <span
-                class="pill"
-                id="parent-portal-status-pill"
-                data-activated="<%= ppiActivated ? '1' : '0' %>"
-                style="background:<%= ppiActivated ? '#dcfce7' : '#fef3c7' %>;color:<%= ppiActivated ? '#166534' : '#92400e' %>">
-                <%= ppiActivated ? 'Active' : 'Inactive' %>
-              </span>
-              <%- integrationCoverageBadge('parent-portal') %>
-            </h4>
-            <small class="google-integration-description">
-              Parents and guardians sign in to see their children's grades, attendance, bills and messages from the school.
-              <%- integrationActivityLine('Parent Portal') %>
-            </small>
-            <div class="google-integration-toolbar">
-              <div class="google-integration-actions">
-                <a href="#" class="integration-readmore-link" data-integration="parent-portal">Read more</a>
-                <details class="google-actions-menu" style="display:inline-flex !important;align-items:center !important;">
-                  <summary class="google-actions-toggle" aria-label="Parent Portal actions"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></summary>
-                  <div class="google-actions-menu-list">
-                    <a class="google-action-item" href="#" id="open-parent-portal-activate-modal" style="display:<%= ppiActivated ? 'none' : 'block' %>;">Activate</a>
-                    <a class="google-action-item" href="#" id="open-parent-portal-deactivate-modal" style="display:<%= ppiActivated ? 'block' : 'none' %>;">Deactivate</a>
-                  </div>
-                </details>
+          <div class="pi-pane" id="pi-pane-products" role="tabpanel" aria-labelledby="pi-tab-products" data-pi-pane="products"<%= _piTab === 'products' ? '' : ' hidden' %>>
+            <p class="pi-intro">Managira's own products. Each one is added to your school when you switch it on.</p>
+            <%
+              const piProducts = [
+                { key: 'student-portal', cardId: 'int-student-portal', name: 'Student portal', logo: '/images/icons/managira-256.png', on: spiActivated, show: true,
+                  desc: 'Gives students their own sign-in for tests, grades, timetables and announcements.',
+                  activity: 'Student Portal', pill: 'student-portal-status-pill', open: 'open-student-portal-activate-modal', close: 'open-student-portal-deactivate-modal',
+                  form: { id: 'student-portal-activation-form', action: '/account/student-portal/activate', value: 'student-portal-activation-value', password: 'student-portal-activation-password' } },
+                { key: 'parent-portal', cardId: 'int-parent-portal', name: 'Parent portal', logo: '/images/icons/managira-256.png', on: ppiActivated, show: !!ppi.shown,
+                  desc: "Gives parents and guardians their own sign-in to follow each child's grades, attendance, bills and messages.",
+                  activity: 'Parent Portal', pill: 'parent-portal-status-pill', open: 'open-parent-portal-activate-modal', close: 'open-parent-portal-deactivate-modal', form: null },
+                { key: 'mira', cardId: 'int-mira', name: 'Mira (AI assistant)', logo: '/images/icons/miralogo-256.png', on: miActivated, show: true,
+                  desc: "Your school's AI assistant. It looks up records, drafts messages and plans the week, always within each person's own permissions.",
+                  activity: 'Mira', pill: 'mira-status-pill', open: 'open-mira-activate-modal', close: 'open-mira-deactivate-modal',
+                  form: { id: 'mira-activation-form', action: '/account/mira/activate', value: 'mira-activation-value', password: 'mira-activation-password' } },
+                { key: 'transportation', cardId: 'int-transportation', name: 'Transportation', logo: '/images/icons/transportation-logo-256.png', on: tiActivated, show: true,
+                  desc: 'Buses, routes, stops and live tracking for staff, drivers and families.',
+                  offNote: "While it is off, parents can't see the bus page or Carpool.", onNote: 'Map provider: ' + (ti.mapProvider || 'openstreetmap'),
+                  activity: 'Transportation', pill: 'transportation-status-pill', open: 'open-transportation-activate-modal', close: 'open-transportation-deactivate-modal',
+                  form: { id: 'transportation-activation-form', action: '/account/transportation/activate', value: 'transportation-activation-value', password: 'transportation-activation-password' } },
+              ];
+            %>
+            <% piProducts.filter((p) => p.show).forEach((p) => { %>
+            <div class="card pi-product" id="<%= p.cardId %>" data-pi-key="<%= p.key %>" data-no-collapse>
+              <img class="pi-product__logo" src="<%= p.logo %>" alt="" width="44" height="44" loading="lazy" />
+              <div class="pi-product__body">
+                <div class="pi-product__title">
+                  <h3><%= p.name %></h3>
+                  <span class="pill" id="<%= p.pill %>" data-activated="<%= p.on ? '1' : '0' %>" style="background:<%= p.on ? '#dcfce7' : '#fef3c7' %>;color:<%= p.on ? '#166534' : '#92400e' %>"><%= p.on ? 'Active' : 'Inactive' %></span>
+                </div>
+                <p class="pi-product__desc"><%= p.desc %></p>
+                <% if (p.offNote) { %><p class="pi-product__note" data-pi-when="off"<%= p.on ? ' hidden' : '' %>><%= p.offNote %></p><% } %>
+                <% if (p.onNote) { %><p class="pi-product__meta" data-pi-when="on"<%= p.on ? '' : ' hidden' %>><%= p.onNote %></p><% } %>
+                <% const _piLast = integrationActivityLine(p.activity).replace(/^<br>/, ''); %>
+                <% if (_piLast) { %><p class="pi-product__meta"><%- _piLast.replace(/<span class="text-muted-sm">/, '<span>') %></p><% } %>
+                <a href="#" class="integration-readmore-link" data-integration="<%= p.key %>">Learn more</a>
+              </div>
+              <button type="button" class="pi-switch" role="switch" aria-checked="<%= p.on ? 'true' : 'false' %>" aria-label="<%= p.name %>" data-pi-switch>
+                <span class="pi-switch__state" aria-hidden="true"><%= p.on ? 'On' : 'Off' %></span><span class="pi-switch__track" aria-hidden="true"></span>
+              </button>
+              <%# The password steps (and what they send) are the ones the cards always had; the switch presses these. %>
+              <div class="pi-actions" hidden>
+                <a href="#" id="<%= p.open %>" data-pi-on>Activate</a>
+                <a href="#" id="<%= p.close %>" data-pi-off>Deactivate</a>
+                <% if (p.form) { %>
+                <form id="<%= p.form.id %>" action="<%= p.form.action %>" method="POST">
+                  <input type="hidden" name="activate" id="<%= p.form.value %>" value="0" />
+                  <input type="hidden" name="integrationPassword" id="<%= p.form.password %>" />
+                </form>
+                <% } %>
               </div>
             </div>
-          </div>
-          <% } %>
-
-          <div class="card">
-            <h4>
-              <span class="student-portal-title">
-                <img class="student-portal-logo" src="/images/icons/miralogo-256.png" alt="Mira logo" />
-                <span>Mira (AI Assistant)</span>
-              </span>
-              <span
-                class="pill"
-                id="mira-status-pill"
-                data-activated="<%= miActivated ? '1' : '0' %>"
-                style="background:<%= miActivated ? '#dcfce7' : '#fef3c7' %>;color:<%= miActivated ? '#166534' : '#92400e' %>">
-                <%= miActivated ? 'Active' : 'Inactive' %>
-              </span>
-              <%- integrationCoverageBadge('mira') %>
-            </h4>
-            <small class="google-integration-description">
-              Activate Mira to add an AI assistant to your workspace menu — it can look up records, draft messages, and (with your real permissions) make changes across the app through chat.
-              <%- integrationActivityLine('Mira') %>
-            </small>
-
-            <div class="google-integration-toolbar">
-              <div class="google-integration-actions">
-                <a href="#" class="integration-readmore-link" data-integration="mira">Read more</a>
-                <details class="google-actions-menu" style="display:inline-flex !important;align-items:center !important;">
-                  <summary class="google-actions-toggle" aria-label="Mira actions"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></summary>
-                  <div class="google-actions-menu-list">
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-mira-activate-modal"
-                      style="display:<%= miActivated ? 'none' : 'block' %>;">Activate</a>
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-mira-deactivate-modal"
-                      style="display:<%= miActivated ? 'block' : 'none' %>;">Deactivate</a>
-                  </div>
-                </details>
-              </div>
-            </div>
-
-            <form id="mira-activation-form" action="/account/mira/activate" method="POST" style="display:none;">
-              <input type="hidden" name="activate" id="mira-activation-value" value="0" />
-              <input type="hidden" name="integrationPassword" id="mira-activation-password" />
-            </form>
+            <% }) %>
           </div>
 
-          <div class="card">
-            <h4>
-              <span class="student-portal-title">
-                <img class="transportation-logo" src="/images/icons/transportation-logo-256.png" alt="Transportation logo" />
-                <span>Transportation</span>
-              </span>
-              <span
-                class="pill"
-                id="transportation-status-pill"
-                data-activated="<%= tiActivated ? '1' : '0' %>"
-                style="background:<%= tiActivated ? '#dcfce7' : '#fef3c7' %>;color:<%= tiActivated ? '#166534' : '#92400e' %>">
-                <%= tiActivated ? 'Active' : 'Inactive' %>
-              </span>
-              <%- integrationCoverageBadge('transportation') %>
-            </h4>
-            <small class="google-integration-description">
-              Activate Transportation to unlock bus, route, stop assignment, and live tracking dashboards for students, guardians, and staff.
-              <br>Map provider: <strong><%= ti.mapProvider || 'openstreetmap' %></strong>
-              <%- integrationActivityLine('Transportation') %>
-            </small>
+          <div class="pi-pane" id="pi-pane-integrations" role="tabpanel" aria-labelledby="pi-tab-integrations" data-pi-pane="integrations"<%= _piTab === 'integrations' ? '' : ' hidden' %>>
+            <p class="pi-intro">Services your school connects to Managira, such as text messages, WhatsApp and Google Classroom.</p>
 
-            <div class="google-integration-toolbar">
-              <div class="google-integration-actions">
-                <a href="#" class="integration-readmore-link" data-integration="transportation">Read more</a>
-                <details class="google-actions-menu" style="display:inline-flex !important;align-items:center !important;">
-                  <summary class="google-actions-toggle" aria-label="Transportation actions"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></summary>
-                  <div class="google-actions-menu-list">
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-transportation-activate-modal"
-                      style="display:<%= tiActivated ? 'none' : 'block' %>;"><%= tiActivated ? '' : 'Activate' %></a>
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-transportation-deactivate-modal"
-                      style="display:<%= tiActivated ? 'block' : 'none' %>;"><%= tiActivated ? 'Deactivate' : '' %></a>
-                  </div>
-                </details>
-              </div>
-            </div>
-
-            <form id="transportation-activation-form" action="/account/transportation/activate" method="POST" style="display:none;">
-              <input type="hidden" name="activate" id="transportation-activation-value" value="0" />
-              <input type="hidden" name="integrationPassword" id="transportation-activation-password" />
-            </form>
-          </div>
-
-          <% const gmActivated = !!ti.googleMapsNavActivated; %>
-          <div class="card">
-            <h4>
-              <span class="google-classroom-title">
-                <span class="sms-provider-logo-chip">
-                  <img src="/images/icons/google-maps-192.png" alt="Google Maps logo" />
-                </span>
-                <span>Google Maps</span>
-              </span>
-              <span
-                class="pill"
-                id="google-maps-nav-status-pill"
-                data-activated="<%= gmActivated ? '1' : '0' %>"
-                style="background:<%= gmActivated ? '#dcfce7' : '#fef3c7' %>;color:<%= gmActivated ? '#166534' : '#92400e' %>">
-                <%= gmActivated ? 'Active' : 'Inactive' %>
-              </span>
-              <%- integrationCoverageBadge('google-maps') %>
-            </h4>
-            <small class="google-integration-description">
-              Activate to let drivers open their route directly in the Google Maps app from the Driver Dashboard, with every stop pinned in order and the school as the final destination.
-              <%- integrationActivityLine('Google Maps') %>
-            </small>
-
-            <div class="google-integration-toolbar">
-              <div class="google-integration-actions">
-                <a href="#" class="integration-readmore-link" data-integration="google-maps">Read more</a>
-                <details class="google-actions-menu" style="display:inline-flex !important;align-items:center !important;">
-                  <summary class="google-actions-toggle" aria-label="Google Maps actions"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></summary>
-                  <div class="google-actions-menu-list">
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-google-maps-nav-activate-modal"
-                      style="display:<%= gmActivated ? 'none' : 'block' %>;"><%= gmActivated ? '' : 'Activate' %></a>
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-google-maps-nav-deactivate-modal"
-                      style="display:<%= gmActivated ? 'block' : 'none' %>;"><%= gmActivated ? 'Deactivate' : '' %></a>
-                  </div>
-                </details>
-              </div>
-            </div>
-
-            <form id="google-maps-nav-activation-form" action="/account/transportation/google-maps-nav/activate" method="POST" style="display:none;">
-              <input type="hidden" name="activate" id="google-maps-nav-activation-value" value="0" />
-              <input type="hidden" name="integrationPassword" id="google-maps-nav-activation-password" />
-            </form>
-          </div>
-
-          <% const amActivated = !!ti.appleMapsNavActivated; %>
-          <div class="card">
-            <h4>
-              <span class="google-classroom-title">
-                <span class="sms-provider-logo-chip">
-                  <img src="/images/icons/apple-maps-192.png" alt="Apple Maps logo" />
-                </span>
-                <span>Apple Maps</span>
-              </span>
-              <span
-                class="pill"
-                id="apple-maps-nav-status-pill"
-                data-activated="<%= amActivated ? '1' : '0' %>"
-                style="background:<%= amActivated ? '#dcfce7' : '#fef3c7' %>;color:<%= amActivated ? '#166534' : '#92400e' %>">
-                <%= amActivated ? 'Active' : 'Inactive' %>
-              </span>
-              <%- integrationCoverageBadge('apple-maps') %>
-            </h4>
-            <small class="google-integration-description">
-              Activate to let drivers open their route directly in the Apple Maps app from the Driver Dashboard, one stop at a time in order, ending at the school.
-              <%- integrationActivityLine('Maps') %>
-            </small>
-
-            <div class="google-integration-toolbar">
-              <div class="google-integration-actions">
-                <a href="#" class="integration-readmore-link" data-integration="apple-maps">Read more</a>
-                <details class="google-actions-menu" style="display:inline-flex !important;align-items:center !important;">
-                  <summary class="google-actions-toggle" aria-label="Apple Maps actions"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></summary>
-                  <div class="google-actions-menu-list">
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-apple-maps-nav-activate-modal"
-                      style="display:<%= amActivated ? 'none' : 'block' %>;"><%= amActivated ? '' : 'Activate' %></a>
-                    <a
-                      class="google-action-item"
-                      href="#"
-                      id="open-apple-maps-nav-deactivate-modal"
-                      style="display:<%= amActivated ? 'block' : 'none' %>;"><%= amActivated ? 'Deactivate' : '' %></a>
-                  </div>
-                </details>
-              </div>
-            </div>
-
-            <form id="apple-maps-nav-activation-form" action="/account/transportation/apple-maps-nav/activate" method="POST" style="display:none;">
-              <input type="hidden" name="activate" id="apple-maps-nav-activation-value" value="0" />
-              <input type="hidden" name="integrationPassword" id="apple-maps-nav-activation-password" />
-            </form>
-          </div>
-
-          <div class="card">
+          <div class="card" id="int-google-classroom">
             <h4>
               <span class="google-classroom-title">
                   <svg class="google-classroom-logo google-classroom-logo--compact" viewBox="0 0 64 48" aria-hidden="true" focusable="false">
@@ -4711,7 +4530,7 @@
             <% const psActivated = !!ps.activated; %>
             <% const psConfigured = !!ps.configured; %>
             <% const psIsActive = smsi.activeProvider === def.key; %>
-            <div class="card sms-provider-card" data-sms-provider="<%= def.key %>">
+            <div class="card sms-provider-card" id="int-sms-<%= def.key %>" data-sms-provider="<%= def.key %>">
               <h4>
                 <span class="student-portal-title">
                   <span class="sms-provider-logo-chip">
@@ -4930,7 +4749,7 @@
             </div>
             <% }); %>
 
-            <div class="card">
+            <div class="card" id="int-whatsapp">
               <h4>
                 <span class="google-classroom-title">
                   <svg class="google-classroom-logo" viewBox="8 8 48 48" aria-hidden="true" focusable="false">
@@ -5031,6 +4850,7 @@
               <small style="display:block;margin-top:10px;color:#b45309;">Meta app credentials are missing on this server. Set <strong>META_APP_ID</strong>, <strong>META_APP_SECRET</strong>, and <strong>WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID</strong> for Embedded Signup connect.</small>
               <% } %>
             </div>
+          </div>
         </section>
         <% } %>
         <% if (!_integrationsPage) { %>
@@ -5446,54 +5266,6 @@
         </div>
       </div>
     </div>
-    <div class="modal-overlay" id="google-maps-nav-activation-modal">
-      <div class="modal-card password-modal">
-        <button class="modal-close" type="button" aria-label="Close" id="google-maps-nav-activation-close">&times;</button>
-        <h2>Confirm Password</h2>
-        <p id="google-maps-nav-activation-copy">Please confirm your password to continue with Google Maps changes.</p>
-        <% if (locals.passwordWho && passwordWho.name) { %><p class="pw-who">Signed in as <strong><%= passwordWho.name %></strong><%= passwordWho.note ? ` · ${passwordWho.note}` : '' %></p><% } %>
-        <div class="content-row">
-          <div class="field-group">
-            <label class="form-label" for="google-maps-nav-activation-input">Your password</label>
-            <input
-              type="password"
-              autocomplete="current-password"
-              id="google-maps-nav-activation-input"
-              placeholder="Enter your password"
-              class="form-input"
-            />
-          </div>
-          <p class="error-text" id="google-maps-nav-activation-error"></p>
-          <div class="form-actions">
-            <button class="btn-primary btn-link" id="google-maps-nav-activation-submit" type="button">Continue</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="modal-overlay" id="apple-maps-nav-activation-modal">
-      <div class="modal-card password-modal">
-        <button class="modal-close" type="button" aria-label="Close" id="apple-maps-nav-activation-close">&times;</button>
-        <h2>Confirm Password</h2>
-        <p id="apple-maps-nav-activation-copy">Please confirm your password to continue with Maps changes.</p>
-        <% if (locals.passwordWho && passwordWho.name) { %><p class="pw-who">Signed in as <strong><%= passwordWho.name %></strong><%= passwordWho.note ? ` · ${passwordWho.note}` : '' %></p><% } %>
-        <div class="content-row">
-          <div class="field-group">
-            <label class="form-label" for="apple-maps-nav-activation-input">Your password</label>
-            <input
-              type="password"
-              autocomplete="current-password"
-              id="apple-maps-nav-activation-input"
-              placeholder="Enter your password"
-              class="form-input"
-            />
-          </div>
-          <p class="error-text" id="apple-maps-nav-activation-error"></p>
-          <div class="form-actions">
-            <button class="btn-primary btn-link" id="apple-maps-nav-activation-submit" type="button">Continue</button>
-          </div>
-        </div>
-      </div>
-    </div>
     <div class="modal-overlay" id="whatsapp-activation-modal">
       <div class="modal-card password-modal">
         <button class="modal-close" type="button" aria-label="Close" id="whatsapp-activation-close">&times;</button>
@@ -5518,6 +5290,8 @@
         </div>
       </div>
     </div>
+    <%# Cards, parent payment accounts and the plan list are the school's billing: only sent to someone who holds Manage Billing. %>
+    <% if (_canBillingSettings) { %>
     <div class="modal-overlay" id="payment-method-modal">
       <div class="modal-card wide">
         <button class="modal-close" type="button" id="payment-method-close">x</button>
@@ -5959,7 +5733,11 @@
         </form>
       </div>
     </div>
-    <% const resolvedStripePublishableKey = typeof stripePublishableKey !== 'undefined' ? stripePublishableKey : ''; %>
+    <% } else { %>
+    <div class="modal-overlay" id="payment-method-modal"></div>
+    <div class="modal-overlay" id="plan-modal"></div>
+    <% } %>
+    <% const resolvedStripePublishableKey = _canBillingSettings && typeof stripePublishableKey !== 'undefined' ? stripePublishableKey : ''; %>
     <script nonce="<%= locals.cspNonce || '' %>">
       // Stripe.js (~270KB) is only needed once a card form opens, so it loads
       // then instead of with every Settings visit.
@@ -7206,108 +6984,6 @@
           });
         }
 
-        // Simple password-gated activate/deactivate toggle used by any
-        // integration card that's just an on/off switch (no OAuth connect
-        // step) — Google Maps and Maps (Apple) both
-        // follow this exact shape, so one generic wiring function replaces
-        // what would otherwise be two more full copies of the block above.
-        function wireSimpleIntegrationToggle(opts) {
-          const modal = document.getElementById(opts.prefix + "-activation-modal");
-          const activateOpen = document.getElementById("open-" + opts.prefix + "-activate-modal");
-          const deactivateOpen = document.getElementById("open-" + opts.prefix + "-deactivate-modal");
-          const close = document.getElementById(opts.prefix + "-activation-close");
-          const submit = document.getElementById(opts.prefix + "-activation-submit");
-          const input = document.getElementById(opts.prefix + "-activation-input");
-          const error = document.getElementById(opts.prefix + "-activation-error");
-          const copy = document.getElementById(opts.prefix + "-activation-copy");
-          const value = document.getElementById(opts.prefix + "-activation-value");
-          const statusPill = document.getElementById(opts.prefix + "-status-pill");
-          if (!modal) return;
-
-          function openPasswordModal(mode) {
-            const isActivate = mode === "activate";
-            if (copy) {
-              copy.textContent = isActivate
-                ? "Please confirm your password to activate " + opts.label + "."
-                : "Please confirm your password to deactivate " + opts.label + ".";
-            }
-            if (value) value.value = isActivate ? "1" : "0";
-            if (input) input.value = "";
-            if (error) error.textContent = "";
-            openModal(modal);
-          }
-
-          function setUiState(isActive) {
-            if (statusPill) {
-              statusPill.textContent = isActive ? "Active" : "Inactive";
-              statusPill.style.background = isActive ? "#dcfce7" : "#fef3c7";
-              statusPill.style.color = isActive ? "#166534" : "#92400e";
-              statusPill.dataset.activated = isActive ? "1" : "0";
-            }
-            if (activateOpen) activateOpen.style.display = isActive ? "none" : "block";
-            if (deactivateOpen) deactivateOpen.style.display = isActive ? "block" : "none";
-          }
-
-          if (activateOpen) activateOpen.addEventListener("click", (event) => { event.preventDefault(); openPasswordModal("activate"); });
-          if (deactivateOpen) deactivateOpen.addEventListener("click", (event) => { event.preventDefault(); openPasswordModal("deactivate"); });
-          if (close) close.addEventListener("click", () => closeModal(modal));
-          modal.addEventListener("click", (event) => { if (event.target === modal) closeModal(modal); });
-          if (statusPill) setUiState(statusPill.dataset.activated === "1");
-
-          if (submit && input && value) {
-            submit.addEventListener("click", async () => {
-              const password = input.value.trim();
-              if (!password) {
-                if (error) error.textContent = "Password is required.";
-                return;
-              }
-
-              const activateValue = String(value.value || "0").trim();
-              if (error) error.textContent = "";
-              submit.disabled = true;
-              const previousLabel = submit.textContent;
-              submit.textContent = "Processing...";
-
-              try {
-                const response = await fetch(opts.endpoint, {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-                    "Accept": "application/json",
-                    "X-Requested-With": "XMLHttpRequest",
-                  },
-                  body: new URLSearchParams({ activate: activateValue, integrationPassword: password }),
-                });
-
-                const result = await response.json();
-                if (!response.ok || !result || !result.success) {
-                  if (error) error.textContent = (result && result.message) || ("Unable to update " + opts.label + ".");
-                  return;
-                }
-
-                setUiState(Boolean(result.activated));
-                closeModal(modal);
-              } catch (err) {
-                if (error) error.textContent = "Unable to update " + opts.label + " right now.";
-              } finally {
-                submit.disabled = false;
-                submit.textContent = previousLabel || "Continue";
-              }
-            });
-          }
-        }
-
-        wireSimpleIntegrationToggle({
-          prefix: "google-maps-nav",
-          label: "Google Maps",
-          endpoint: "/account/transportation/google-maps-nav/activate",
-        });
-        wireSimpleIntegrationToggle({
-          prefix: "apple-maps-nav",
-          label: "Apple Maps",
-          endpoint: "/account/transportation/apple-maps-nav/activate",
-        });
-
         function openWhatsappPasswordModal(mode) {
           if (!whatsappActivationModal) return;
           const isActivate = mode === "activate";
@@ -7693,7 +7369,7 @@
             const integration = result.integration || {};
             setWhatsappUiState(Boolean(integration.activated), Boolean(integration.connected));
             setWhatsappInlineError("");
-            const redirectUrl = "/account/integrations?whatsappConnected=1";
+            const redirectUrl = "/account/integrations?tab=integrations&whatsappConnected=1";
             window.location.assign(redirectUrl);
             return;
           } catch (error) {
@@ -9258,18 +8934,6 @@
             goodFor: "Schools that run their own bus fleet or contract transportation and want guardians to trust pickup/drop-off timing.",
             goodForWho: ["Schools with bus fleets or shuttle services", "Boarding schools coordinating pickup points", "Admin teams fielding \"where is the bus\" calls"],
           },
-          "google-maps": {
-            title: "Google Maps Navigation",
-            whatItDoes: "Lets drivers open their assigned route directly in the Google Maps app from the Driver Dashboard, with every stop pinned in order and the school as the final destination.",
-            goodFor: "Drivers who already use Google Maps daily and want turn-by-turn navigation without manually entering stops.",
-            goodForWho: ["Drivers using Android phones", "Schools whose routes cross well-mapped urban areas", "Transport coordinators who want minimal driver training"],
-          },
-          "apple-maps": {
-            title: "Apple Maps Navigation",
-            whatItDoes: "Lets drivers open their assigned route directly in the Apple Maps app from the Driver Dashboard, with every stop pinned in order and the school as the final destination.",
-            goodFor: "Drivers on iPhones who prefer Apple's native navigation over a third-party app.",
-            goodForWho: ["Drivers using iPhones", "Schools that issue Apple devices to transport staff"],
-          },
           "google-classroom": {
             title: "Google Classroom",
             whatItDoes: "Makes a Google Classroom course for each class (or each subject) of the current term, named for its term and school year, adds the teachers and students, posts assessments as assignments and keeps grades the same in both places. Online tests stay in Managira's Testing Room.",
@@ -9291,21 +8955,21 @@
           },
           arkesel: {
             title: "Arkesel SMS",
-            docsUrl: "https://managira.com/legal/user-documentation/sms-integrations#:~:text=optionally)%20Sender%20ID.-,Arkesel,-Site%3A%20https",
+            docsUrl: "/legal/user-documentation/sms-provider-api-key",
             whatItDoes: "Sends SMS to parents and staff using your school's own Arkesel account and wallet — Managira never touches your credit or message content storage.",
             goodFor: "Schools in Ghana and West Africa that already have (or can easily open) an Arkesel account with a registered sender ID.",
             goodForWho: ["Ghana-based schools", "Schools needing fast local SMS delivery", "Admins comfortable topping up via Mobile Money"],
           },
           africastalking: {
             title: "Africa's Talking SMS",
-            docsUrl: "https://managira.com/legal/user-documentation/sms-integrations#:~:text=Select%20Activate.-,Africa%27s%20Talking,-Site%3A%20https",
+            docsUrl: "/legal/user-documentation/sms-provider-api-key",
             whatItDoes: "Sends SMS using your school's own Africa's Talking account, with a free sandbox mode so you can test the full flow before spending real credit.",
             goodFor: "Schools operating across multiple African countries that want one SMS provider with broad continental coverage.",
             goodForWho: ["Schools outside Ghana needing pan-African SMS reach", "Multi-branch school groups", "Admins who want to test in sandbox before going live"],
           },
           twilio: {
             title: "Twilio SMS",
-            docsUrl: "https://managira.com/legal/user-documentation/sms-integrations#:~:text=Select%20Activate.-,Twilio,-Site%3A%20https",
+            docsUrl: "/legal/user-documentation/sms-twilio",
             whatItDoes: "Sends text messages from your school's own Twilio account and a Twilio phone number. Your Twilio account pays for each message.",
             goodFor: "International schools or diaspora-heavy parent bases where messages need to reach numbers outside Africa reliably.",
             goodForWho: ["International schools with parents abroad", "Schools already using Twilio for other communications", "Admins who need delivery status callbacks for compliance records"],

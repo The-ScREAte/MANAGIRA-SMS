@@ -13,13 +13,15 @@
       <button type="button" data-k="repeating" aria-pressed="false">Repeating</button>
       <button type="button" data-k="installments" aria-pressed="false">Installments</button>
       <% if (data.agreementsOn) { %><button type="button" data-k="agreements" aria-pressed="false">Agreements</button><% } %>
+      <% if (data.installments && (data.installments.asking || data.installments.requests.length)) { %><button type="button" data-k="requests" aria-pressed="false" id="fbRequestsBtn">Requests<span class="fb-count" id="fbRequestsCount" hidden></span></button><% } %>
     </span>
+    <% if (data.billOptions && data.kinds.length) { %><select id="fbKindFilter" aria-label="Kind of bill"><option value="">All kinds</option></select><% } %>
     <select id="fbPeriod" aria-label="Billing period"><option value="">All terms</option>
       <% data.terms.forEach(function (t) { %><option value="<%= t.id %>"><%= t.name %><%= t.current ? ' (current)' : '' %></option><% }); %>
     </select>
   </div>
   <div class="fs-tablebox"><table class="fs-table no-global-sort fb-table">
-    <thead><tr><th>Bill</th><th>Who</th><th>Due</th><th class="n">Amount</th><th>Collected</th></tr></thead>
+    <thead><tr><th id="fbTh0">Bill</th><th class="fb-hide-sm" id="fbTh1">Who</th><th id="fbTh2">Due</th><th class="n" id="fbTh3">Amount</th><th class="fb-hide-sm" id="fbTh4">Collected</th></tr></thead>
     <tbody id="fbRows"><tr><td colspan="5" class="fs-muted">Loading…</td></tr></tbody>
   </table></div>
   <div id="fbEmpty" class="fs-empty" hidden></div>
@@ -35,11 +37,29 @@
   </header>
   <div class="fs-body">
     <p class="fs-flash is-bad" id="fbErr" role="alert" hidden></p>
-    <div class="fs-field"><label for="fbTitle">What it's for</label><input id="fbTitle" autofocus maxlength="120" placeholder="Spring tuition" autocomplete="off"></div>
+    <div class="fs-row2 fb-titlerow">
+      <div class="fs-field"><label for="fbTitle">What it's for</label><input id="fbTitle" autofocus maxlength="120" placeholder="Spring tuition" autocomplete="off"></div>
+      <% if (data.billOptions) { %>
+      <div class="fs-field" data-hide-for="agreement"><label for="fbBillKind">Kind</label>
+        <select id="fbBillKind"><option value="">None</option></select>
+        <input id="fbKindNew" maxlength="40" placeholder="Name of the kind" aria-label="Name of the new kind" autocomplete="off" hidden>
+      </div>
+      <% } %>
+    </div>
     <div class="fs-row2" data-hide-for="agreement">
       <div class="fs-field"><label for="fbAmount" id="fbAmountLabel">Amount</label><input id="fbAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
       <div class="fs-field"><label for="fbDue" id="fbDueLabel">Due</label><input id="fbDue" type="date"></div>
     </div>
+    <% if (data.billOptions) { %>
+    <div class="fb-extra" id="fbItemsWrap" data-hide-for="agreement">
+      <button type="button" class="fs-link" id="fbItemsOn">Split into items</button>
+      <div class="fb-items" id="fbItems" hidden>
+        <div class="fb-itemlist" id="fbItemList"></div>
+        <div class="fb-itemfoot"><button type="button" class="fs-btn is-quiet" id="fbItemAdd">+ Add an item</button><span class="fb-itemtotal" id="fbItemTotal" aria-live="polite"></span></div>
+        <button type="button" class="fs-link" id="fbItemsOff">Use one amount instead</button>
+      </div>
+    </div>
+    <% } %>
     <div class="fs-field" data-hide-for="agreement-students">
       <label for="fbWho">Who</label>
       <select id="fbWho"><option value="school">Every class</option><option value="classes">Some classes</option><option value="students" data-not-agreement>Some students</option></select>
@@ -54,6 +74,18 @@
         <small><span id="fbStudentCount">0 chosen</span> · <button type="button" class="fs-link" id="fbStudentAll">Choose all shown</button> · <button type="button" class="fs-link" id="fbStudentNone">Clear</button></small>
       </div>
     </div>
+    <% if (data.billOptions) { %>
+    <div class="fb-extra" id="fbPerWrap" data-hide-for="agreement">
+      <button type="button" class="fs-link" id="fbPerOn">Different amount for some students</button>
+      <div class="fb-per" id="fbPer" hidden>
+        <input type="search" id="fbPerFind" placeholder="Find a student" aria-label="Find a student to give another amount" autocomplete="off">
+        <div class="fb-pick-list is-short" id="fbPerResults" hidden></div>
+        <div class="fb-perlist" id="fbPerList"></div>
+        <small id="fbPerNote"></small>
+        <button type="button" class="fs-link" id="fbPerOff">Same amount for everyone</button>
+      </div>
+    </div>
+    <% } %>
     <% if (data.discountsOn) { %>
     <div class="fb-disc" id="fbDisc" hidden aria-live="polite"></div>
     <% } %>
@@ -75,14 +107,21 @@
         <div class="fs-field"><label for="fbEnd">Until</label><input id="fbEnd" type="date"><small>Empty runs to the end of the term.</small></div>
       </div>
       <label class="fb-check"><input type="checkbox" id="fbSkip"> Skip weekends and holidays</label>
+      <p class="fs-muted" id="fbRepeatNote" aria-live="polite"></p>
     </div>
 
     <div class="fb-sub" id="fbInstallments" hidden>
       <div class="fs-row2">
-        <div class="fs-field"><label for="fbParts">Parts</label><select id="fbParts"><% for (var n = 2; n <= 12; n++) { %><option value="<%= n %>"<%= n === 4 ? ' selected' : '' %>><%= n %> payments</option><% } %></select></div>
-        <div class="fs-field"><label for="fbSpacing">Every</label><select id="fbSpacing"><option value="month">Month</option><option value="2weeks">2 weeks</option><option value="week">Week</option></select></div>
+        <div class="fs-field"><label for="fbParts">How many payments</label><select id="fbParts"><% for (var n = 2; n <= 12; n++) { %><option value="<%= n %>"<%= n === 4 ? ' selected' : '' %>><%= n %> payments</option><% } %></select></div>
+        <div class="fs-field"><label for="fbSpacing">How often</label><select id="fbSpacing"><option value="month">Every month</option><option value="2weeks">Every 2 weeks</option><option value="week">Every week</option></select></div>
       </div>
       <div class="fb-parts" id="fbPartList"></div>
+      <% if (data.billOptions) { %>
+      <div class="fs-field fb-planfee"><label for="fbPlanFeeKind">Plan fee <small>(optional)</small></label>
+        <div class="fb-inline"><select id="fbPlanFeeKind" aria-label="Plan fee"><option value="none">None</option><option value="flat">A flat amount</option><option value="percent">A percent of the total</option></select><input id="fbPlanFeeValue" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Plan fee amount or percent" hidden></div>
+        <small>For the extra work of a plan. Charged once to each student and shared across the payments.</small>
+      </div>
+      <% } %>
       <small id="fbPartsSum" class="fs-muted"></small>
     </div>
 
@@ -94,7 +133,7 @@
       <div class="fs-field"><span class="fs-label">Fees</span><div id="agFees" class="fb-fees"></div><button type="button" class="fs-btn is-quiet" id="agAddFee">+ Add a fee</button><small>Per child, or once for the family. Each family sees its own total.</small></div>
       <div class="fs-field">
         <label class="fb-check"><input type="checkbox" id="agSib"> Discount for brothers and sisters</label>
-        <div class="fb-inline" id="agSibBox" hidden>From the <select id="agSibFrom"><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option></select> child <input type="number" id="agSibValue" min="0" step="0.01" value="10" aria-label="Discount"> <select id="agSibKind"><option value="percent">% off</option><option value="amount">off each child</option></select></div>
+        <div class="fb-sibbox" id="agSibBox" hidden><span>From the</span><select id="agSibFrom" aria-label="Discount starts from this child"><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option></select><span>child</span><input type="number" id="agSibValue" min="0" step="0.01" value="10" aria-label="Discount"><select id="agSibKind" aria-label="Discount is a percent or an amount"><option value="percent">% off</option><option value="amount">$ off each child</option></select></div>
       </div>
       <div class="fs-field"><span class="fs-label">Ways families may pay</span>
         <div class="fb-checks"><label class="fb-check"><input type="checkbox" name="agPlan" value="full" checked> Pay in full</label><label class="fb-check"><input type="checkbox" name="agPlan" value="two" checked> 2 payments</label><label class="fb-check"><input type="checkbox" name="agPlan" value="four"> 4 payments</label><label class="fb-check"><input type="checkbox" name="agPlan" value="monthly" checked> Monthly</label></div></div>
@@ -110,10 +149,13 @@
       <summary>More options</summary>
       <div class="fb-more-body">
         <div class="fs-field" data-hide-for="agreement"><label for="fbDesc">Description <small>(shown on the invoice)</small></label><textarea id="fbDesc" rows="2"></textarea></div>
-        <div class="fs-row2" data-hide-for="agreement">
-          <div class="fs-field"><label for="fbLate">Late fee</label><input id="fbLate" type="number" min="0" step="0.01" placeholder="0.00"></div>
-          <div class="fs-field"><label for="fbLateDays">After (days late)</label><input id="fbLateDays" type="number" min="0" value="7"></div>
+        <div class="fs-row2" data-hide-for="agreement" id="fbLateRow">
+          <div class="fs-field"><label for="fbLate">Late fee <small>(optional)</small></label>
+            <% if (data.billOptions) { %><div class="fb-inline fb-late"><input id="fbLate" type="number" min="0" step="0.01" placeholder="0.00"><select id="fbLateKind" aria-label="Late fee is a flat amount or a percent of the bill"><option value="amount">Amount</option><option value="percent">Percent</option></select></div>
+            <% } else { %><input id="fbLate" type="number" min="0" step="0.01" placeholder="0.00"><% } %></div>
+          <div class="fs-field"><label for="fbLateDays">Add it after</label><div class="fb-inline fb-days"><input id="fbLateDays" type="number" min="0" value="7" aria-label="Days late before the late fee is added"><span>days late</span></div></div>
         </div>
+        <% if (data.billOptions) { %><p class="fs-muted fb-latenote" id="fbLateNote" aria-live="polite">Leave the late fee empty to charge none.</p><% } %>
         <div class="fs-field" data-hide-for="agreement"><span class="fs-label">Ways parents can pay</span>
           <div class="fb-checks">
             <% if (data.methods.card) { %><label class="fb-check"><input type="checkbox" id="fbCard" checked> <%= data.methods.cardLabel %></label><% } %>
@@ -125,7 +167,7 @@
         <div class="fs-field" data-hide-for="agreement"><span class="fs-label">Collected in class by</span>
           <div class="fb-pick-list is-short" id="fbCollectors"></div><small>Leave empty when the office collects.</small></div>
         <div class="fs-field" data-hide-for="agreement"><span class="fs-label">Tell families</span>
-          <div class="fb-checks"><label class="fb-check"><input type="checkbox" id="fbEmail" checked> Email each parent their invoice</label></div></div>
+          <div class="fb-checks"><label class="fb-check"><input type="checkbox" id="fbEmail" checked> Email each parent about this bill</label></div></div>
         <div class="fs-field" data-hide-for="agreement"><label for="fbTerm">Billing period</label>
           <select id="fbTerm"><option value="" data-year="">From the due date</option><% data.terms.forEach(function (t) { %><option value="<%= t.id %>" data-year="<%= t.year || '' %>"><%= t.name %><%= t.current ? ' (current)' : '' %></option><% }); %></select></div>
         <div class="fs-field" id="fbStatusWrap" hidden><label for="fbStatusSel">Status</label>
@@ -133,7 +175,7 @@
         <div class="fs-field" data-hide-for="agreement" id="fbTplWrap">
           <span class="fs-label">Saved bills</span>
           <div class="fb-inline"><select id="fbTplSel" aria-label="Start from a saved bill"><option value="">Start from a saved bill…</option></select><button type="button" class="fs-btn is-quiet" id="fbTplDel" hidden>Delete it</button></div>
-          <div class="fb-inline"><input id="fbTplName" placeholder="Name for a saved bill" aria-label="Name for a saved bill" maxlength="80"><button type="button" class="fs-btn" id="fbTplSave">Save as a saved bill</button></div>
+          <div class="fb-inline"><input id="fbTplName" placeholder="Name it" aria-label="Name for a saved bill" maxlength="80"><button type="button" class="fs-btn" id="fbTplSave">Save as a saved bill</button></div>
           <small>A saved bill keeps the what, amount, how often and late fee for next time.</small>
         </div>
       </div>
@@ -158,4 +200,5 @@
 </aside>
 <%- include('_foot') %>
 <script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="fbData"><%- JSON.stringify(data) %></script>
+<% if (data.installments) { %><link rel="stylesheet" href="<%= assetUrl('/css/financeInstallments.css') %>"><script src="<%= assetUrl('/js/financeInstallments.js') %>" defer></script><% } %>
 <script src="<%= assetUrl('/js/financeBills.js') %>" defer></script>

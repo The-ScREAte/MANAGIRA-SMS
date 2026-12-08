@@ -343,8 +343,8 @@ function resolveField(token, ctx, student, subject, subjectNo) {
       return list.map((x) => (x.gradeLabel || '-') + ' (' + (x.fromPercentage ?? x.from_percentage) + ' to ' + (x.toPercentage ?? x.to_percentage) + ') = ' + (x.remark || '-')).join('  ·  ');
     }
     case 'grades.remark': return scaleOf(ctx)[Number(arg) - 1] || '';
-    case 'grades.gpa': return student.gpa === undefined || student.gpa === null ? '' : Number(student.gpa).toFixed(2);
-    case 'grades.gpa_weighted': return student.gpaWeighted === undefined || student.gpaWeighted === null ? '' : Number(student.gpaWeighted).toFixed(2);
+    case 'grades.gpa': return sec.gpa !== true || student.gpa === undefined || student.gpa === null ? '' : Number(student.gpa).toFixed(2);
+    case 'grades.gpa_weighted': return sec.gpa !== true || student.gpaWeighted === undefined || student.gpaWeighted === null ? '' : Number(student.gpaWeighted).toFixed(2);
     case 'forms.all':
       return (student.customSections || []).map((x) => x.name + ' – ' + x.rows.map((row) => row.label + ': ' + row.value).join(', ')).join('  ·  ');
     case 'choices.all':

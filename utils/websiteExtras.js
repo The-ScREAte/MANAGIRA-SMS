@@ -266,7 +266,10 @@ function visibleSections(settings) {
 
 // Online registration is open when switched on and today is between the
 // start and end dates (the end date counts as a full day).
-function registrationState(org, now = new Date()) {
+function registrationState(org, now) {
+  // Open or closed by the school's own day (utils/schoolTime.js; the server's clock if its zone isn't known).
+  if (!now) { try { now = require("./websiteView").schoolWallClock(org && org.organization_id); } catch (_e) { now = null; } }
+  if (!now) now = new Date();
   const enabled = org?.public_registration_enabled === true;
   const start = org?.registration_start_date ? new Date(org.registration_start_date) : null;
   const end = org?.registration_end_date ? new Date(org.registration_end_date) : null;

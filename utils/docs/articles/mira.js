@@ -160,18 +160,18 @@ module.exports = [
     title: "Turn on Mira and choose who uses it",
     topic: "Mira AI assistant",
     order: 3,
-    summary: "Switch Mira on for your school in Integrations, choose who can open it in Management › Mira, and see what staff see when Mira is off or they lack access.",
+    summary: "Switch Mira on in Products & integrations, choose who can open it in Management › Mira, check it works, and see what staff see when Mira is off.",
     tags: ["mira", "turn on mira", "use mira", "access", "permissions", "mira settings", "trial", "who can use mira"],
-    who: "Managers, and staff given <strong>Integrations</strong> (to turn Mira on) and <strong>Mira Settings</strong> (to choose who uses it).",
+    who: "Managers, and staff a manager has given <strong>Integrations</strong> (to turn Mira on) and <strong>Mira Settings</strong> (to choose who uses it).",
     intro: "Mira has two switches: one for the school, and one for each person. Both must be on before someone can use it.",
     sections: [
       {
         title: "1. Turn Mira on for the school",
         steps: [
-          ["Go to <strong>Management › Integrations</strong> and open <strong>Mira (AI Assistant)</strong>."],
-          "Select <strong>⋮</strong>, choose <strong>Activate</strong> and confirm with your own password.",
+          ["Go to <strong>Management › Products & integrations</strong> and open the <strong>Products</strong> tab. Find <strong>Mira (AI Assistant)</strong>."],
+          "Open its <strong>⋮</strong> menu, choose <strong>Activate</strong> and confirm with your own password. The status changes to <strong>Active</strong>.",
         ],
-        text: "More about the cards on this page is in <a href=\"/legal/user-documentation/integrations\">Integrations</a>.",
+        text: "The first time Mira is switched on, a 30-day free trial starts. Turning Mira on gives nobody access by itself: each person needs the switch in step 2. More about every item on this page is in <a href=\"/legal/user-documentation/products-and-integrations\">Products & integrations</a>.",
       },
       {
         title: "2. Choose who can open Mira",
@@ -193,20 +193,42 @@ module.exports = [
       {
         title: "What staff see when Mira is off",
         steps: [
-          ["If the school has not turned Mira on, the Mira button still shows. It opens a note: <strong>Mira isn't turned on for</strong> your school. Someone who can turn it on sees <strong>Turn on Mira</strong>, which goes to Integrations.", "mira-off-zoom.webp", "Mira off, seen by a manager."],
+          ["If the school has not turned Mira on, the Mira button still shows. It opens a note: <strong>Mira isn't turned on for</strong> your school. Someone who can turn it on sees <strong>Turn on Mira</strong>, which goes to Products & integrations.", "mira-off-zoom.webp", "Mira off, seen by a manager."],
           ["Everyone else is told to ask their school's manager."],
           ["If Mira is on but a person has no <strong>Use Mira</strong> switch, they see <strong>You don't have access to Mira yet</strong>. Managers who hold Mira Settings also get <strong>Manage Mira access</strong>."],
         ],
         tip: "After you give someone access, they can open the Mira button again right away. No new sign-in is needed.",
       },
+      {
+        title: "Check it works",
+        steps: [
+          "On <strong>Products & integrations</strong>, Mira shows <strong>Active</strong>.",
+          "Sign in as a person who has <strong>Use Mira</strong> and select the Mira button in the header. Mira opens beside the page.",
+          "Ask something small, such as \"What is on my calendar today?\". Mira answers from your school's records.",
+        ],
+      },
+      {
+        title: "If something goes wrong",
+        table: [
+          ["What you see", "What to do"],
+          ["\"Mira isn't turned on for <em>your school</em>\"", "Switch Mira on in Products & integrations (step 1). Only someone with <strong>Integrations</strong> and <strong>Mira Settings</strong> sees the button to do it."],
+          ["\"You don't have access to Mira yet\"", "The person has no <strong>Use Mira</strong> switch. Turn it on for them in step 2."],
+          ["The Mira button is missing", "Parents and students never see it. For staff it always shows, so refresh the page and sign in again."],
+          ["Mira says you lack a permission", "Mira works only with each person's own permissions. The message names the one missing. A manager can add it on the staff form."],
+        ],
+      },
+      {
+        title: "Turn Mira off",
+        text: "Open the Mira item on the <strong>Products</strong> tab, then its <strong>⋮</strong> menu, choose <strong>Deactivate</strong> and confirm with your password. Staff see \"Mira isn't turned on\". Chats, skills and each person's access stay saved.",
+      },
     ],
     faq: [
-      ["Does Mira cost extra?", "Mira is a paid add-on on some plans and included on others. The Mira page shows a free trial while one is running, and <strong>Billing & plan</strong> in Settings shows what applies to your school."],
+      ["Does Mira cost extra?", "Mira is a monthly add-on, counted by each member of staff given <strong>Use Mira</strong> if it is priced by seat. It starts with a 30-day free trial. The Mira page shows the days left, and <strong>Billing & plan</strong> in Settings shows what applies to your school."],
       ["I switched Mira off. Is anything lost?", "No. Chats, skills and each person's access stay saved. Switch Mira back on and everyone has what they had."],
       ["Why can't I see the Mira page in Management?", "It needs the <strong>Mira Settings</strong> permission."],
       ["Can parents or students use Mira?", "No. Mira is for staff only."],
     ],
-    related: ["mira-ai-assistant", "integrations", "mira-skills", "roles-and-permissions"],
+    related: ["mira-ai-assistant", "products-and-integrations", "mira-skills", "roles-and-permissions"],
   },
   {
     slug: "mira-skills",

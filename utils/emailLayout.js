@@ -101,7 +101,7 @@ function buttonHtml(cta, showLink) {
   const text = String(cta?.text || "").trim();
   if (!url || !text) return "";
   const fallback = showLink
-    ? `<p class="t-muted" style="margin:0 0 16px;font-size:13px;line-height:1.5;color:${COLORS.muted};">This button opens the address below. You can also copy it into your browser:<br><a href="${url}" style="color:${COLORS.brand};word-break:break-all;">${escapeHtml(url)}</a></p>`
+    ? `<p class="t-muted" style="margin:0 0 16px;font-size:13px;line-height:1.5;color:${COLORS.muted};">Or copy this link into your browser:<br><a href="${url}" style="color:${COLORS.brand};word-break:break-all;">${escapeHtml(url)}</a></p>`
     : "";
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;">
       <tr><td align="center" bgcolor="${COLORS.brand}" style="border-radius:8px;background:${COLORS.brand};">
@@ -139,8 +139,9 @@ function footerHtml({ schoolName, schoolWebsiteUrl, schoolWebsiteHost, reason, y
     const label = String(schoolWebsiteHost || "").trim() || websiteUrl.replace(/^https?:\/\//i, "").replace(/\/$/, "");
     lines.push(`<a href="${websiteUrl}" target="_blank" rel="noopener" style="color:${COLORS.muted};text-decoration:underline;">${escapeHtml(label)}</a>`);
   }
-  lines.push(escapeHtml(reason || (name ? `You received this email because you have an account at ${name} on Managira.` : "You received this email because you have an account with Managira.")));
-  lines.push(`Questions? Write to <a href="mailto:${SUPPORT_EMAIL}" style="color:${COLORS.muted};text-decoration:underline;">${SUPPORT_EMAIL}</a>. Managira staff never ask for your password or card number by email.`);
+  // Only a specific reason is printed; "you have an account" says nothing the person doesn't know.
+  if (String(reason || "").trim()) lines.push(escapeHtml(reason));
+  lines.push(`Questions? Write to <a href="mailto:${SUPPORT_EMAIL}" style="color:${COLORS.muted};text-decoration:underline;">${SUPPORT_EMAIL}</a>.`);
   const text = lines
     .map((line) => `<p class="t-muted" style="margin:0 0 6px;font-size:12px;line-height:1.6;color:${COLORS.muted};">${line}</p>`)
     .join("");

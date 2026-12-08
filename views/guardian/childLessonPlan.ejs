@@ -1,0 +1,9 @@
+<%# One lesson plan shared with a child's parents, read only (controllers/familyLessonPlansController.js). %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<div class="ph">
+  <%- include('../partials/flash') %>
+  <%- include('../partials/portalHead', { title: note.title, icon: 'lessonNotes', sub: label ? 'For ' + label : '', back: { href: back, label: 'Lesson plans' } }) %>
+  <%- include('../partials/familyLessonNote', { note, fileBase, q }) %>
+</div>

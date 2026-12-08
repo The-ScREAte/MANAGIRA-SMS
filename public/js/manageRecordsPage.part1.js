@@ -413,7 +413,7 @@
             }
 
             // ——— Smart term selection warning based on current date ———
-            const today = new Date();
+            const today = window.ManagiraTime ? window.ManagiraTime.todayDate() : new Date();
             today.setHours(0, 0, 0, 0);
             const termFieldsets = termSection.querySelectorAll('fieldset');
             let suggestedTermName = null;

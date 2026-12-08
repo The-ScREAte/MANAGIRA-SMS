@@ -44,7 +44,7 @@
           <span class="ux-nolead__name"><%= cls.class_name %><span class="sl-nolead">No teacher yet</span></span>
           <% if (!cls.staff.length) { %>
             <span class="ux-nolead__hint">Nobody is assigned to this class yet.</span>
-            <% if (_access.canAdd) { %><a class="ux-link" href="/common/createEmployee?classId=<%= cls.class_id %><%= isEmbedded ? '&embed=workspace' : '' %>">Add a teacher</a><% } %>
+            <% if (_access.canAdd) { %><a class="ux-link" href="/common/createEmployee?classId=<%= cls.class_id %><%= isEmbedded ? '&embed=workspace' : '' %>" data-add-teacher="<%= cls.class_id %>">Add a teacher</a><% } %>
           <% } else if (_canLead) { %>
             <select aria-label="Main teacher for <%= cls.class_name %>">
               <option value="">Choose who is in charge</option>

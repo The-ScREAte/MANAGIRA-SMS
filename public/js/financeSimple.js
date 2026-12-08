@@ -69,7 +69,8 @@
     panel.hidden = false;
     scrim.hidden = false;
     document.documentElement.classList.add('fs-panel-open');
-    var first = panel.querySelector('[autofocus], .fs-body input:not([type="hidden"]):not([disabled]), .fs-body select, .fs-x');
+    // The first field a person types in (document order would pick the close button, which comes first).
+    var first = panel.querySelector('[autofocus]:not([hidden]):not([disabled])') || panel.querySelector('.fs-body input:not([type="hidden"]):not([disabled]):not([readonly]), .fs-body select, .fs-body textarea') || panel.querySelector('.fs-x');
     if (first) setTimeout(function () { try { first.focus({ preventScroll: true }); } catch (_) { first.focus(); } }, 60);
     panel.dispatchEvent(new CustomEvent('fs:opened', { bubbles: true }));
     return panel;
@@ -102,6 +103,18 @@
     if (e.target.closest && e.target.closest('[data-fs-close]')) close();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && opened) close(); });
+  // Tab stays inside an open panel (it is a dialog), instead of wandering into the page behind it.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab' || !opened || document.querySelector('.dlg-overlay:not([hidden])')) return;
+    var items = Array.prototype.filter.call(opened.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'), function (n) {
+      return !n.disabled && n.type !== 'hidden' && n.tabIndex >= 0 && n.getClientRects().length > 0;
+    });
+    if (!items.length) return;
+    var firstEl = items[0], lastEl = items[items.length - 1];
+    if (!opened.contains(document.activeElement)) { e.preventDefault(); firstEl.focus(); }
+    else if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
+    else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
+  });
 
   // Privacy: blur every amount marked data-fs-money, remembered on this device for this school.
   var privacyKey = 'fs-private:' + ((root && root.getAttribute('data-school')) || '');

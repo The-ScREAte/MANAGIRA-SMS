@@ -219,13 +219,19 @@ function requireGroupScope(db) {
       const groupId = idOf(source.groupId ?? source.group_id);
       const organizationId = Number(req.session.organizationId);
       let ok = Boolean(groupId);
+      let someOk = false;
       if (ok) {
         const { rows } = await db.query("SELECT DISTINCT class_id, subject_id FROM assessments WHERE group_id = $1 AND organization_id = $2", [groupId, organizationId]);
         for (const row of rows) {
-          if (!(await withinScope(db, organizationId, scope, { classId: Number(row.class_id) || null, subjectId: Number(row.subject_id) || null }))) { ok = false; break; }
+          if (await withinScope(db, organizationId, scope, { classId: Number(row.class_id) || null, subjectId: Number(row.subject_id) || null })) someOk = true;
+          else ok = false;
         }
       }
       if (ok) return next();
+      // A test shared with other teachers' classes (feature shared_test_warning): the teacher gets through
+      // when some of it is theirs, and the action itself (utils/sharedAssessments.js) changes only their part
+      // after they confirm. Nobody gets through to a group none of whose classes they teach.
+      if (someOk && require("./sharedAssessments").featureOn(organizationId)) return next();
       const message = "You can only change assessments of the classes and subjects you teach.";
       const wantsJson = req.xhr || /json/i.test(req.get("accept") || "") || /json/i.test(req.get("content-type") || "");
       if (wantsJson) return res.status(403).json({ success: false, error: message, message });
@@ -237,4 +243,4 @@ function requireGroupScope(db) {
   };
 }
 
-module.exports = { teacherScope, withinScope, listScope, requireClassScope, requireLeadsClass, requireGroupScope, assignedClasses, studentsInClasses, supervisorReach, dashboardClasses, requireClassDashboardAccess, CLASS_VIEW_KEYS };
+module.exports = { idOf, teacherScope, withinScope, listScope, requireClassScope, requireLeadsClass, requireGroupScope, assignedClasses, studentsInClasses, supervisorReach, dashboardClasses, requireClassDashboardAccess, CLASS_VIEW_KEYS };

@@ -286,7 +286,7 @@ async function getStudentFees(req, res) {
     );
     const totals = await db.query(
       `SELECT COALESCE(SUM(amount) FILTER (WHERE is_refund IS NOT TRUE), 0) AS total_paid,
-              COALESCE(SUM(amount) FILTER (WHERE is_refund IS TRUE), 0) AS total_refunded
+              COALESCE(-SUM(amount) FILTER (WHERE is_refund IS TRUE), 0) AS total_refunded
        FROM finance_payments WHERE student_id = $1 AND organization_id = $2`,
       [studentId, organizationId]
     );
@@ -324,17 +324,18 @@ async function getStudentAttendance(req, res) {
       return res.status(404).json({ error: "Attendance isn't taken for this student's class (Class settings › Take attendance is off)." });
     }
 
+    const schoolToday = await schoolTodayOf(organizationId);
     const records = await db.query(
       `SELECT date, status FROM attendance_records
-       WHERE student_id = $1 AND organization_id = $2 AND date >= (CURRENT_DATE - $3::int)
+       WHERE student_id = $1 AND organization_id = $2 AND date >= ($4::date - $3::int)
        ORDER BY date DESC`,
-      [studentId, organizationId, days]
+      [studentId, organizationId, days, schoolToday]
     );
     const summary = await db.query(
       `SELECT status, COUNT(*)::int AS count FROM attendance_records
-       WHERE student_id = $1 AND organization_id = $2 AND date >= (CURRENT_DATE - $3::int)
+       WHERE student_id = $1 AND organization_id = $2 AND date >= ($4::date - $3::int)
        GROUP BY status`,
-      [studentId, organizationId, days]
+      [studentId, organizationId, days, schoolToday]
     );
 
     return res.json({ student: student.rows[0], records: records.rows, summary: summary.rows });
@@ -473,7 +474,7 @@ async function getMiraActivationStatusApi(req, res) {
 // can't do, and why: not given to them, or not in the school's plan.
 // Parents and students hold no staff permission.
 // The features Mira needs to know about (its own, and the ones some of its read tools depend on).
-const MIRA_FEATURES = ["mira_skills", "mira_forms", "mira_read_more", "weekly_briefing", "class_settings", "mira_report_cards"];
+const MIRA_FEATURES = ["mira_skills", "mira_forms", "mira_read_more", "weekly_briefing", "class_settings", "mira_report_cards", "school_trends"];
 async function getMiraAccessApi(req, res) {
   try {
     const organizationId = parseInt(req.query.organizationId, 10);
@@ -510,8 +511,15 @@ async function getMiraAccessApi(req, res) {
     const roleName = String(req.query.userRole || req.query.accountType || "").trim().toLowerCase();
     const heldKeys = options.filter((_, index) => held[index]).map((option) => option.key);
     if (viewerType === "staff" && (roleName === "manager" || String(req.query.accountType || "").toLowerCase() === "organization") && !heldKeys.includes(PERMISSIONS.MIRA_SCHOOL_SKILLS)) heldKeys.push(PERMISSIONS.MIRA_SCHOOL_SKILLS);
+    // The school's own time zone (saved, else its country's), so Mira's "today" is the school's day.
+    let schoolTimeZone = null;
+    try {
+      const entry = await require("../utils/schoolTime").entryFor(organizationId);
+      schoolTimeZone = entry && entry.source !== "default" && entry.source !== "none" && entry.source !== "unread" ? entry.zone : null;
+    } catch (_e) { schoolTimeZone = null; }
     return res.json({
       viewerType,
+      schoolTimeZone,
       held: heldKeys,
       notInPlan: options.filter((_, index) => !inPlan[index]).map((option) => option.key),
       permissions: options.map((option) => ({ key: option.key, label: permissionFullLabel(option), description: option.description || "", parent: option.parent || null, group: option.group || null })),
@@ -4347,16 +4355,28 @@ async function resolveAnnouncementByText(organizationId, textFragment) {
   return rows.rows[0];
 }
 
-function daysUntil(dateStr) {
-  if (!dateStr) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(dateStr);
-  target.setHours(0, 0, 0, 0);
-  return Math.round((target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+// The school's own today (a "YYYY-MM-DD" key) for a school id: Mira's calls carry the school, not a browser.
+async function schoolTodayOf(organizationId) {
+  try {
+    const schoolTime = require("../utils/schoolTime");
+    return schoolTime.todayKey(await schoolTime.zoneOf(organizationId));
+  } catch (_e) { return new Date().toISOString().slice(0, 10); }
 }
-function eventTiming(dateStr) {
-  const d = daysUntil(dateStr);
+
+// Whole days from the school's today to a date (a date column arrives as the server's midnight).
+function daysUntil(dateStr, today = null) {
+  if (!dateStr) return null;
+  const d = dateStr instanceof Date ? dateStr : new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return null;
+  const pad = (n) => String(n).padStart(2, "0");
+  const targetKey = typeof dateStr === "string" && /^\d{4}-\d{2}-\d{2}/.test(dateStr)
+    ? dateStr.slice(0, 10)
+    : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayKey = today || new Date().toISOString().slice(0, 10);
+  return Math.round((Date.parse(`${targetKey}T00:00:00Z`) - Date.parse(`${todayKey}T00:00:00Z`)) / 86400000);
+}
+function eventTiming(dateStr, today = null) {
+  const d = daysUntil(dateStr, today);
   if (d === null) return null;
   if (d === 0) return "today";
   if (d === 1) return "tomorrow";
@@ -4382,15 +4402,18 @@ async function listEventsApi(req, res) {
     }
 
     let dateFilter = "";
-    if (when === "today") dateFilter = "AND event_date = CURRENT_DATE";
-    else if (when === "upcoming") dateFilter = "AND event_date >= CURRENT_DATE";
-    else if (when === "past") dateFilter = "AND event_date < CURRENT_DATE";
+    const schoolToday = await schoolTodayOf(organizationId);
+    if (when !== "all") params.push(schoolToday);
+    const todayParam = `$${params.length}::date`;
+    if (when === "today") dateFilter = `AND event_date = ${todayParam}`;
+    else if (when === "upcoming") dateFilter = `AND event_date >= ${todayParam}`;
+    else if (when === "past") dateFilter = `AND event_date < ${todayParam}`;
 
     const rows = await db.query(`SELECT * FROM school_events WHERE organization_id = $1 ${termFilter} ${dateFilter} ORDER BY event_date ASC NULLS LAST, id ASC`, params);
     const events = rows.rows.map((r) => ({
       name: r.name,
       eventDate: r.event_date,
-      timing: eventTiming(r.event_date),
+      timing: eventTiming(r.event_date, schoolToday),
       details: r.details,
       visibility: r.visibility,
     }));
@@ -4441,7 +4464,7 @@ async function myCalendarApi(req, res) {
     if (!organizationId || !userId) return res.status(403).json({ error: "This needs a staff account." });
     const known = await db.query("SELECT first_name, last_name, account_type FROM users WHERE user_id = $1 AND organization_id = $2", [userId, organizationId]);
     if (!known.rows[0]) return res.status(403).json({ error: "This needs a staff account of this school." });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await schoolTodayOf(organizationId);
     const validDay = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value || "")) && !Number.isNaN(Date.parse(value)) ? String(value) : null);
     const start = validDay(req.query.start) || today;
     const lastAsked = validDay(req.query.end) || new Date(Date.parse(start) + 14 * 864e5).toISOString().slice(0, 10);
@@ -4526,7 +4549,7 @@ async function myCalendarAddApi(req, res) {
 async function myFreeTimeApi(req, res) {
   try {
     const person = await calendarPerson(req);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await schoolTodayOf(person.organizationId);
     const start = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.start || "")) ? String(req.query.start) : today;
     const result = await require("./workspaceController").freeTime(db, {
       organizationId: person.organizationId, actor: person.actor, role: person.role, seesAllClasses: person.seesAllClasses,
@@ -5916,6 +5939,8 @@ async function modifyTest(req, res) {
         editWindowEnd: existing.edit_window_end,
       },
       session: { organizationId },
+      // Mira only changes things after the person pressed Confirm on the preview (mira/services/confirmGate.js).
+      sharedConfirmed: true,
     };
     let statusCode = 200;
     let payload = null;
@@ -5986,7 +6011,7 @@ async function deleteTest(req, res) {
     const termId = await resolveTermId(organizationId, req.body?.termName, req.body?.yearLabel);
     const { groupId } = await resolveAssessmentGroup(organizationId, termId, title);
 
-    const fakeReq = { body: { groupId }, session: { organizationId } };
+    const fakeReq = { body: { groupId }, session: { organizationId }, sharedConfirmed: true };
     let statusCode = 200;
     let payload = null;
     const fakeRes = {
@@ -6024,7 +6049,7 @@ async function setTestControl(req, res) {
     const termId = await resolveTermId(organizationId, req.body?.termName, req.body?.yearLabel);
     const { groupId } = await resolveAssessmentGroup(organizationId, termId, title);
 
-    const fakeReq = { body: { groupId, termId, action }, session: { organizationId } };
+    const fakeReq = { body: { groupId, termId, action }, session: { organizationId }, sharedConfirmed: true };
     let statusCode = 200;
     let payload = null;
     const fakeRes = {
@@ -7455,7 +7480,7 @@ async function getIntegrationsStatusApi(req, res) {
       getSmsIntegrationStatus(db, organizationId),
       getMiraIntegrationStatus(db, organizationId),
       getLatestIntegrationActivity(db, organizationId, [
-        "Student Portal", "Transportation", "Google Maps", "Maps", "Google Classroom",
+        "Student Portal", "Transportation", "Google Classroom",
         "WhatsApp", "Arkesel SMS", "Africa's Talking SMS", "Twilio SMS", "Mira",
       ]),
     ]);
@@ -7649,7 +7674,8 @@ async function getUpcomingBirthdaysApi(req, res) {
        ORDER BY COALESCE(c.dashboard_sort_order, 2147483647), c.class_name ASC, c.class_id ASC, s.last_name, s.first_name`,
       params
     );
-    const birthdayStudents = buildUpcomingBirthdayCards(studentsResult.rows, BIRTHDAY_WINDOW_DAYS, { includeWeekendCarryover: true });
+    const birthdayReference = new Date(`${require("../utils/schoolTime").todayKey(await require("../utils/schoolTime").zoneOf(organizationId))}T12:00:00Z`);
+    const birthdayStudents = buildUpcomingBirthdayCards(studentsResult.rows, BIRTHDAY_WINDOW_DAYS, { includeWeekendCarryover: true, referenceDate: birthdayReference });
 
     const staffResult = await db.query(
       `SELECT user_id, first_name, last_name, date_of_birth, account_type
@@ -7659,7 +7685,7 @@ async function getUpcomingBirthdaysApi(req, res) {
     );
     const birthdayStaff = staffResult.rows
       .map((staff) => {
-        const info = getUpcomingBirthdayInfo(staff.date_of_birth, new Date(), { includeWeekendCarryover: true });
+        const info = getUpcomingBirthdayInfo(staff.date_of_birth, birthdayReference, { includeWeekendCarryover: true });
         if (!info || info.daysUntil > BIRTHDAY_WINDOW_DAYS) return null;
         const name = [staff.first_name, staff.last_name].filter(Boolean).join(" ").trim();
         return {
@@ -9397,6 +9423,12 @@ async function sendReportCardsApi(req, res) {
       result.failed = {};
       result.notGenerated = rendered.filter((r) => !r.pdfUrl).map((r) => r.studentName);
 
+      // What did not go (or was skipped) is noted in the student's Messages log; what went is logged as before.
+      const messageLog = require("../utils/studentMessageLog");
+      const logMissed = (channel, student, contact, status, reason) => messageLog.record(db, {
+        organizationId, studentId: Number(student.student_id), channel, kind: "report", title: "Report card", recipient: contact,
+        status, reason, actorUserId: identity.userId, actorName, batchId,
+      });
       const logSent = async (channel, student, contact) => {
         await recordMessageSent(db, { organizationId, context: "report", contextKey: `${cls.class_id}:${term.term_id}:${student.student_id}`, channel, recipient: contact }).catch(() => {});
         await recordDeliveryAuditRow(db, {
@@ -9416,7 +9448,7 @@ async function sendReportCardsApi(req, res) {
             const emails = [...new Set((contactsByStudent.get(Number(student.student_id)) || []).map((g) => String(g.email || "").trim().toLowerCase()).filter(Boolean))];
             for (const email of emails) {
               const allowed = await isEmailEnabledForRecipient(db, email, "report_card_email").catch(() => true);
-              if (!allowed) { failures.push(`${email} (turned off report card emails)`); continue; }
+              if (!allowed) { failures.push(`${email} (turned off report card emails)`); logMissed("email", student, email, "skipped", "This parent turned off report card emails."); continue; }
               // The school sends it (its name on the email); parents can turn these off.
               const html = renderCleanEmail({
                 title: "Report card",
@@ -9437,6 +9469,7 @@ async function sendReportCardsApi(req, res) {
                 subject: `Report card for ${studentName(student)}`.replace(/\s+/g, " ").trim(),
                 html,
                 attachments: [{ filename: `${safeFileNameSegment(studentName(student), "report")}_Report.pdf`, content: pdf.buffer, contentType: "application/pdf" }],
+                onOutcome: (address, outcome) => (outcome.status === "sent" ? null : logMissed("email", student, address, outcome.status === "skipped" ? "skipped" : "failed", messageLog.EMAIL_REASON[outcome.code] || messageLog.EMAIL_REASON.smtp)),
               }, "Mira-ReportCardEmail");
               if (ok) { sent += 1; await logSent("email", student, email); } else failures.push(email);
             }
@@ -9460,7 +9493,10 @@ async function sendReportCardsApi(req, res) {
               .catch((error) => recipients.map((r) => ({ success: false, phone: r.phone, error: error.message })));
             for (const [index, outcome] of results.entries()) {
               if (outcome.success) { sent += 1; await logSent(channel, recipients[index].student, outcome.phone || recipients[index].phone); }
-              else failures.push(`${outcome.phone || recipients[index].phone}${outcome.error ? ` (${outcome.error})` : ""}`);
+              else {
+                failures.push(`${outcome.phone || recipients[index].phone}${outcome.error ? ` (${outcome.error})` : ""}`);
+                logMissed(channel, recipients[index].student, outcome.phone || recipients[index].phone, outcome.skipped ? "skipped" : "failed", outcome.error);
+              }
             }
           }
         }
@@ -10124,6 +10160,9 @@ async function setStudentIdSettingsApi(req, res) {
 }
 
 module.exports = {
+  daysUntil,
+  eventTiming,
+  schoolTodayOf,
   validateSession,
   searchStudents,
   searchGuardians,

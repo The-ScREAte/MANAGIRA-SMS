@@ -239,14 +239,21 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
         };
       });
 
-      const counted = termTotals.subjectTotals(subjectAssessments.map((assessment) => ({ score: assessment.score === "-" ? null : assessment.score, max: assessment.max })));
+      // The one formula (utils/subjectScore.js): graded assessments only, each by its weight, out of 100.
+      const counted = require("./subjectScore").compute({
+        assessments: subjectAssessments.map((assessment, index) => ({ assessment_id: index, max_score: assessment.max, weight: assessment.weight })),
+        scoreFor: (assessment) => {
+          const found = subjectAssessments[assessment.assessment_id];
+          return found && found.score !== "-" ? found.score : null;
+        },
+      });
 
       return {
         subjectName: subject.subject_name,
         assessments: subjectAssessments,
-        totalScore: counted.total,
-        maxScore: counted.max,
-        entered: counted.entered,
+        totalScore: counted.hasScores ? counted.score : 0,
+        maxScore: counted.hasScores ? counted.maxScore : 0,
+        entered: counted.gradedCount,
       };
     });
 

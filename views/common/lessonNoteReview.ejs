@@ -1,0 +1,104 @@
+<%# One posted lesson plan, read only, in the right-hand drawer of Management › Lesson plans (feature lesson_notes). The inspector reads it
+    and marks it Reviewed or Needs changes with a comment (public/js/lessonNoteReview.js). The note's formatted text was cleaned when it was
+    saved and is cleaned again when read (utils/lessonNotes.js cleanBody); everything else is printed as text. Locals: note (or null), problem, drawerId. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/lessonNotes.css') %>" />
+<script nonce="<%= locals.cspNonce || '' %>">document.documentElement.classList.add('ln-review-doc');</script>
+<div class="ln-review" role="main"<% if (note) { %> data-ln-review data-note-id="<%= note.id %>" data-version="<%= note.version %>" data-drawer="<%= drawerId %>" data-review-url="/common/lesson-notes/manage/<%= note.id %>/review"<% } %>>
+  <% if (!note) { %>
+    <h1>Not available</h1>
+    <p class="ln-note"><%= problem || 'That lesson plan isn’t available.' %></p>
+  <% } else { %>
+    <div class="ln-review__top"><h1><%= note.title %></h1>
+      <% if (note.canEdit) { %><button type="button" class="ln-mini" data-ln-edit data-note-id="<%= note.id %>">Edit</button><% } %></div>
+    <div class="ln-meta">
+      <% const _d = (key, o) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', o); %>
+      <% if (note.span === 'day') { %><span><%= _d(note.startDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) %></span>
+      <% } else { %><span><%= note.span === 'week' ? 'Week of ' + _d(note.startDate, { month: 'short', day: 'numeric' }) + ' · ' : '' %><%= _d(note.startDate, { weekday: 'short', month: 'short', day: 'numeric' }) %> to <%= _d(note.endDate, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) %></span><% } %>
+      <span><%= note.className %></span>
+      <span><%= note.subjectName || 'No specific subject' %></span>
+      <span>By <%= note.authorName || 'a teacher' %></span>
+    </div>
+    <div class="ln-pills">
+      <span class="ln-pill ln-pill--<%= { waiting: 'amber', reviewed: 'green', changes: 'red' }[note.reviewStatus] || 'slate' %>"><%= note.reviewLabel %></span>
+      <span class="ln-pill ln-pill--slate"><%= note.toStudents || note.toParents ? 'Visible to ' + [note.toStudents ? 'students' : '', note.toParents ? 'parents' : ''].filter(Boolean).join(' and ') : 'Not shared with families' %></span>
+      <% if ((note.toStudents || note.toParents) && note.visibleFrom) { %><span class="ln-pill ln-pill--slate">From <%= _d(note.visibleFrom, { month: 'short', day: 'numeric' }) %></span><% } %>
+      <% if (note.postedAt) { %><span class="ln-pill ln-pill--slate">Posted <%= (locals.schoolTime ? schoolTime.formatDate(note.postedAt, { month: 'short', day: 'numeric' }) : new Date(note.postedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) %></span><% } %>
+    </div>
+
+    <% if (note.objectives) { %>
+    <section class="ln-sec"><h4 class="ln-sec__title">Objectives</h4><p class="ln-text"><%= note.objectives %></p></section>
+    <% } %>
+    <% if (note.bodyHtml) { %>
+    <section class="ln-sec"><h4 class="ln-sec__title">What was taught</h4><div class="ln-rich"><%- note.bodyHtml %></div></section>
+    <% } %>
+    <% if (note.homework) { %>
+    <section class="ln-sec"><h4 class="ln-sec__title">Homework and resources</h4><p class="ln-text"><%= note.homework %></p></section>
+    <% } %>
+    <% if (!note.objectives && !note.bodyHtml && !note.homework) { %>
+    <p class="ln-note">The teacher didn’t write anything beyond the title.</p>
+    <% } %>
+    <% if (note.files.length) { %>
+    <section class="ln-sec">
+      <h4 class="ln-sec__title">Files</h4>
+      <div class="ln-files">
+        <% note.files.forEach((f) => { %>
+        <a class="ln-file" href="/common/lesson-notes/manage/<%= note.id %>/file/<%= f.id %>" target="_blank" rel="noopener">
+          <span class="ln-file__icon"><%- navIcon('docs', { size: 16 }) %></span>
+          <span class="ln-file__name"><%= f.name %></span>
+          <span class="ln-file__size"><%= f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB' %></span>
+        </a>
+        <% }) %>
+      </div>
+    </section>
+    <% } %>
+
+    <% if (note.reviews.length) { %>
+    <section class="ln-sec">
+      <h4 class="ln-sec__title">Review so far</h4>
+      <ul class="ln-trail">
+        <% note.reviews.forEach((r) => { %>
+        <li class="ln-trail__item">
+          <div class="ln-trail__top">
+            <span class="ln-pill ln-pill--<%= r.decision === 'reviewed' ? 'green' : 'red' %>"><%= r.label %></span>
+            <span class="ln-trail__who"><%= r.by %></span>
+            <span class="ln-trail__when"><%= (locals.schoolTime ? schoolTime.formatDateTime(r.at, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(r.at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })) %></span>
+          </div>
+          <p class="ln-trail__comment"><%= r.comment %></p>
+        </li>
+        <% }) %>
+      </ul>
+    </section>
+    <% } %>
+
+    <% if (note.canReview) { %>
+    <form class="ln-formbox" data-ln-form novalidate>
+      <h2><%= note.reviewStatus === 'waiting' ? 'Review this lesson plan' : 'Review again' %></h2>
+      <div class="ln-choices" role="radiogroup" aria-label="Your decision">
+        <label class="ln-choice"><input type="radio" name="decision" value="reviewed" checked /><span>Reviewed</span></label>
+        <label class="ln-choice"><input type="radio" name="decision" value="changes" /><span>Needs changes</span></label>
+      </div>
+      <div class="ln-field">
+        <label class="ln-label" for="lnrComment">Comment for the teacher</label>
+        <textarea class="ln-input" id="lnrComment" name="comment" rows="4" maxlength="1000" required placeholder="What worked, or what to change."></textarea>
+        <p class="ln-hint">The teacher gets an alert with this comment and keeps it with the lesson plan.</p>
+      </div>
+      <p class="ln-error" data-ln-error role="alert"></p>
+      <div class="ln-actions"><button type="submit" class="ln-primary" data-ln-save>Save review</button><span class="ln-ok" data-ln-done role="status"></span></div>
+    </form>
+    <% } else if (note.why) { %>
+    <p class="ln-note"><%= note.why %></p>
+    <% } %>
+  <% } %>
+</div>
+<% if (note && note.canReview) { %><script src="<%= assetUrl('/js/lessonNoteReview.js') %>" defer></script><% } %>
+<script nonce="<%= locals.cspNonce || '' %>">
+  // Edit (its author, or a manager): the Management page opens the form over its list.
+  (function () {
+    var b = document.querySelector('[data-ln-edit]');
+    if (b) b.addEventListener('click', function () { try { window.parent.postMessage({ lessonNoteEdit: Number(b.getAttribute('data-note-id')) }, window.location.origin); } catch (_e) { /* opened on its own */ } });
+  })();
+</script>
+<script nonce="<%= locals.cspNonce || '' %>">
+  // Escape closes the drawer even while the cursor is inside this frame.
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { try { window.parent.postMessage({ managiraDrawerEscape: true, drawerId: <%- JSON.stringify(drawerId || '') %> }, window.location.origin); } catch (_e) { /* not in a drawer */ } } });
+</script>

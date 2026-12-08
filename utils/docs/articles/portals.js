@@ -81,7 +81,7 @@ module.exports = [
       ["Why can I see something for one child but not the other?", "What you see follows each child's class. Two children in two classes can have different tiles."],
       ["I forgot my password.", "On the sign-in page choose <strong>Forgot password</strong>. See " + link("reset-a-password-or-recover-account-access", "Reset your password") + "."],
     ],
-    related: ["parent-sign-in", "parent-tiles-and-homework-help", "parent-grades-and-report-cards", "parent-messages", "create-manage-parent"],
+    related: ["parent-sign-in", "parent-tiles-and-homework-help", "parent-grades-and-report-cards", "parent-messages", "create-manage-parent", "parent-discussions"],
   },
   {
     slug: "parent-sign-in",
@@ -154,6 +154,7 @@ module.exports = [
           ["<strong>Schedule</strong>", "The week, class by class.", link("parent-schedule-lunch-and-teachers", "Schedule, lunch and teachers")],
           ["<strong>Teachers</strong>", "Who teaches your child, with a Message button.", link("parent-schedule-lunch-and-teachers", "Schedule, lunch and teachers")],
           ["<strong>Lunch</strong>", "Days with lunch, and a note for the kitchen.", link("parent-schedule-lunch-and-teachers", "Schedule, lunch and teachers")],
+          ["<strong>Agenda</strong>", "This week at school, one card for each day: what the teacher wrote for the class, tests, events, lessons and days off. Only where the class shares its agenda with parents; you read it, you don't tick things off.", link("parent-calendar-and-activities", "Your child's calendar and activities")],
           ["<strong>Finance (PayGira)</strong>", "This child's bills, payments and invoices, and paying them.", link("parent-pay-bills", "Pay your child's school bills")],
           ["<strong>Calendar</strong> and <strong>Activities</strong>", "Classes, events, clubs and trips.", link("parent-calendar-and-activities", "Calendar and activities")],
           ["<strong>Homework</strong>", "Homework the teacher shared, with notes and files.", "Below."],
@@ -301,6 +302,28 @@ module.exports = [
         ],
         note: "A number on the <strong>Activities</strong> tile is how many new ones there are. See " + link("activities", "Activities") + " for how the school sets them up.",
       },
+      {
+        title: "Agenda",
+        images: [["parent-agenda.webp", "A parent's Agenda: this week at school, one card for each day."]],
+        steps: [
+          "Where your child's class shares its agenda, tap <strong>Agenda</strong> on your child's page. It shows one week at a time, one card for each school day. With several children, the filter button lets you see all of them (each row has the child's name) or one, and choose a subject.",
+          "Each card lists what the teacher planned: <strong>lesson plans</strong> (when the teacher shares them with parents), the <strong>homework</strong> from a lesson plan, tests and work your child can open, what the teacher wrote for the class, events and days off.",
+          "A tick box is a to-do. Tap it to mark it done for your child, and tap it again to undo it (only the person who ticked it can undo it, so a tick your child made is theirs). A dot is a plain item. Tap a test to open it.",
+          "A small flag, <strong>Due 3:00 PM</strong>, marks a deadline: a test, homework, a to-do, a form to fill in, a discussion that closes, or a bill. It is amber when due today and red when overdue, and what is due comes first. <strong>3 due soon</strong> at the top shows only the deadlines. Tap a form, discussion or bill to open it.",
+          "Use the arrows and <strong>Today</strong> to change week, <strong>Show</strong> to choose what to see, and the download and print buttons to keep the week. With several children, switch between them at the top. Everything on the agenda is also on <strong>Calendar</strong>.",
+        ],
+        note: "It never shows staff-only events, birthdays or tasks. If you don't see <strong>Agenda</strong>, the class isn't sharing it with parents.",
+      },
+      {
+        title: "Lesson plans",
+        images: [["lesson-plans-parent.webp", "Lesson plans the teacher shared with parents."]],
+        steps: [
+          "Where your child's class shares lesson plans, tap <strong>Lesson plans</strong> on your child's page. With several children, open each child's page separately: the list always says whose it is.",
+          "The list shows the newest first, grouped by week, with the topic, the subject, when it applies and the homework line. Use the subject filter to narrow it. Twenty show at a time, with the page arrows under the list.",
+          "Tap a lesson plan to read it: what will be taught, the homework and any files the teacher attached. Files open only while you are signed in.",
+        ],
+        note: "You see a lesson plan only when the teacher chose <strong>Yes</strong> for parents, the school shares lesson plans with parents (<strong>Class settings › Share with › Lesson plans</strong>) and its <strong>Visible from</strong> day has come, and only for your child's own class and the subjects your child takes. Objectives and reviews are never shown. If you don't see <strong>Lesson plans</strong>, the class isn't sharing them with parents. Each lesson plan on the <strong>Agenda</strong> opens to this page.",
+      },
     ],
     faq: [["An activity I know about isn't here.", "Activities show for the grades and classes the school chose. Ask the school office."]],
     related: ["parent-portal", "activities", "calendar-sync-google-outlook-apple"],
@@ -336,7 +359,7 @@ module.exports = [
       {
         title: "Documents &amp; results",
         steps: [
-          ["Tap <strong>Documents &amp; results</strong> to see files from the school, such as an insurance card, and files teachers attached."],
+          ["Tap <strong>Documents &amp; results</strong> to see files from the school, such as an insurance card, and files teachers attached. A teacher may also share a <strong>lesson plan</strong> there, marked with a small book icon: tap it to read what was taught, the homework and any files, read only. It shows only where your school shares lesson plans with parents, and reads <em>No longer available</em> if the teacher takes it away."],
           "Tap a file to open it. A link lasts a few minutes, so open it again if it stops working.",
         ],
       },
@@ -408,6 +431,16 @@ module.exports = [
         note: "The <strong>Requests</strong> tab also holds your bus requests. A number on a tile or the tab means a form is waiting. You get a notice when a new form arrives, and a reminder before a required form is due.",
       },
       {
+        title: "When the school asks you to approve or acknowledge a form",
+        images: [["form-approvals-parent.webp", "Waiting for you on the child's Forms page."]],
+        text: "Sometimes the school sends you a form about your child to read, for example a report from the classroom. It shows in <strong>Requests</strong> and at the top of the child's <strong>Forms</strong> page as <em>Waiting for you</em>, and you get a notice and an email.",
+        steps: [
+          "Tap <strong>Read and acknowledge</strong> (or <strong>Review</strong>). A small window opens with the form, who sent it and the answers.",
+          "Tap <strong>I have read this</strong>. If you are asked to approve, tap <strong>Approve</strong>, or <strong>Decline</strong> with a short note.",
+        ],
+        note: "Either parent can answer for the family. Once one of you has, the other one's request closes. See <a href=\"/legal/user-documentation/custom-editor-approvals\">Form approvals</a>.",
+      },
+      {
         title: "Fill in a form",
         steps: [
           ["Open a form under <strong>To fill in</strong>. A due date shows if there is one. Fields with a red star are required.", "parent-form-open.webp", "A permission slip with a question and a signature."],
@@ -466,6 +499,13 @@ module.exports = [
         note: "If the bus has not sent its place for a little while, the map says <em>Estimated position</em> and the time is a guess. It never says the bus passed you. See " + link("live-bus-tracking", "Live bus tracking") + ".",
       },
       {
+        title: "Carpool",
+        steps: [
+          "Where your school has carpools on, a <strong>Carpool</strong> tile on your child's page shows how each child goes to school and home today, lets you start or join a carpool, and tells the families when you are on your way. Your school can switch it off for a class.",
+        ],
+        note: "A carpool is an arrangement between families: nobody sees where you live. See " + link("school-carpools", "School carpools") + ".",
+      },
+      {
         title: "Not coming today",
         steps: [
           ["Tap <strong>Bus</strong>, then <strong>Not coming today</strong>. The driver and the teacher see it."],
@@ -489,7 +529,7 @@ module.exports = [
       ["The tracker has no bus.", "The driver hasn't started the trip yet, or your child's class doesn't share the bus with parents."],
       ["Do I get a message when the bus is close?", "Yes, if you turn on the <strong>Bus is about to arrive</strong> alert. See " + link("parent-alerts", "Alerts") + "."],
     ],
-    related: ["live-bus-tracking", "parent-alerts", "transportation-bus-requests", "parent-portal"],
+    related: ["live-bus-tracking", "school-carpools", "parent-alerts", "transportation-bus-requests", "parent-portal"],
   },
   {
     slug: "parent-pay-bills",
@@ -503,9 +543,10 @@ module.exports = [
     sections: [
       {
         title: "Find your bills",
+        images: [["parent-paygira.webp", "Due now shows what is owed today; Pay next bill opens the first one."]],
         steps: [
           ["Tap the menu, then <strong>Finance (PayGira)</strong>."],
-          "At the top you see <strong>Total due</strong> and <strong>Pay next bill</strong>.",
+          "At the top you see <strong>Due now</strong> (what is due today or earlier) and <strong>Pay next bill</strong>. Money that is scheduled for later, such as the next installments or a repeating bill's later dates, is mentioned underneath, not added to Due now.",
           "Under it, each child's bills show with <strong>Pay</strong> and <strong>Invoice</strong>. On a bill shared with another parent it says <strong>Your part: 50%</strong> (or whatever your share is), and you pay only that part.",
           "<strong>Show paid bills</strong> lists the ones already paid.",
           "On a child's page, the <strong>Finance (PayGira)</strong> tile opens the same page for that child alone: their bills, payments and what they owe.",
@@ -513,16 +554,22 @@ module.exports = [
       },
       {
         title: "Pay a bill",
+        images: [["paygira-ach-pay.webp", "Choose how to pay. Bank account (ACH) takes a few business days to clear."]],
         steps: [
           ["Tap <strong>Pay</strong> on the bill, or <strong>Pay next bill</strong>."],
           "Choose how to pay and follow the steps.",
           "When the payment goes through, the bill and your total update.",
         ],
-        note: "Which ways to pay you see depends on your school: a card, a bank account, and others. <strong>Saved cards</strong> opens your saved cards in <strong>Settings</strong>.",
+        note: "Which ways to pay you see depends on your school: a card, a US bank account (its own choice, <strong>Bank account (ACH)</strong>, which takes a few business days to clear), and others. <strong>Saved cards</strong> opens your saved cards in <strong>Settings</strong>.",
       },
       {
         title: "Automatic payments",
         text: "Where your school offers it, the automatic payments card lets you pay each bill on its due date with a saved card. You get a receipt by email. If a card is declined it is tried again twice, 3 days apart, and you are emailed. If your school requires automatic payments, only the office can turn it off.",
+      },
+      {
+        title: "Ask to pay in installments",
+        images: [["parent-paygira-installment-request.webp", "Choose how many payments and how often, then send the request."]],
+        text: "Where your school allows it, a bill with nothing paid on it has <strong>Ask to pay in installments</strong>, and you can ask for everything you owe at once. Choose how many payments and how often, add a note if you like, and send it. The school answers on this page and by email. If the school adds a plan fee, you see the fee and the total first, and nothing changes until you choose <strong>Accept the plan</strong>. If it says no, you see its note and your bills stay as they were. A bill split between parents can't be asked for here: ask the school.",
       },
       {
         title: "Payment history, invoices and agreements",
@@ -694,6 +741,7 @@ module.exports = [
           ["<strong>Calendar</strong> and <strong>Activities</strong>", "What is coming up.", link("student-calendar-and-activities", "Calendar and activities")],
           ["<strong>Grades</strong>", "Your marks for each subject.", link("student-results", "Grades and results")],
           ["<strong>Teachers</strong>", "Who teaches you, and their email.", link("student-bus-and-teachers", "Bus and teachers")],
+          ["<strong>Agenda</strong>", "Your week at school. Tick a to-do off when it is done. Only where your class shares its agenda with students.", link("student-calendar-and-activities", "Your calendar and activities")],
           ["<strong>Bus</strong>", "Your bus and stop.", link("student-bus-and-teachers", "Bus and teachers")],
           ["<strong>Testing Room</strong>", "Tests to take.", link("student-testing-room", "Take a test")],
           ["<strong>Forms</strong>, <strong>Portfolio</strong>", "Forms to fill in. Your work, term by term.", link("student-forms-and-portfolio", "Forms and portfolio")],
@@ -720,7 +768,7 @@ module.exports = [
       ["Can I see other students' grades?", "No. You only ever see your own."],
       ["Why is my GPA hidden?", "It hides itself each time you open the page. Tap the eye to show it."],
     ],
-    related: ["student-testing-room", "student-results", "student-calendar-and-activities", "student-bus-and-teachers"],
+    related: ["student-testing-room", "student-results", "student-calendar-and-activities", "student-bus-and-teachers", "student-discussions"],
   },
   {
     slug: "student-testing-room",
@@ -855,6 +903,26 @@ module.exports = [
         ],
         note: "Learn how the school sets them up in " + link("activities", "Activities") + ".",
       },
+      {
+        title: "Agenda",
+        images: [["student-agenda.webp", "A student's Agenda: tick a to-do when it is done."]],
+        steps: [
+          "Where your class shares its agenda, tap <strong>Agenda</strong> on your home page. It shows one week at a time, one card for each school day.",
+          "Each card lists what your teachers planned: lesson plans they share with you, the <strong>homework</strong> from a lesson plan, your tests, what the teacher wrote for the class, events and days off.",
+          "Tick the box in front of a to-do when it is done. Your tick is yours: classmates don't see it, and your teacher sees how many of the class are done. A dot is a plain item. Tap a test to open it in the Testing Room.",
+          "Use the arrows and <strong>Today</strong> to change week, the filter button to choose what to show, and the download and print buttons to keep the week. It is on your <strong>Calendar</strong> too.",
+        ],
+        note: "If a parent ticked a to-do for you, it says so, and only that parent can undo it. If you don't see <strong>Agenda</strong>, your class isn't sharing it with students.",
+      },
+      {
+        title: "Lesson plans",
+        steps: [
+          "Where your class shares lesson plans, tap <strong>Lesson plans</strong> on your home page.",
+          "The list shows the newest first, grouped by week, with the topic, the subject, when it applies and the homework line. Use the subject filter to narrow it.",
+          "Tap a lesson plan to read what will be taught, the homework and any files your teacher attached.",
+        ],
+        note: "You see a lesson plan only when your teacher chose <strong>Yes</strong> for students, your school shares lesson plans with students and its <strong>Visible from</strong> day has come, and only for your class and the subjects you take. Objectives are never shown. If you don't see <strong>Lesson plans</strong>, your class isn't sharing them.",
+      },
     ],
     related: ["student-portal", "activities", "calendar-sync-google-outlook-apple"],
   },
@@ -883,8 +951,14 @@ module.exports = [
         ],
         note: "The Bus tile shows only if you ride the bus and your class shares it with students. See " + link("live-bus-tracking", "Live bus tracking") + ". Your parents tell the driver when you are not riding."
       },
+      {
+        title: "How I go today",
+        steps: [
+          "Where your school has carpools on, a card on your dashboard says how you go to school and home today (bus, carpool, a parent or walking) and, for a carpool, the driver's first name and the meeting point. You can only look; your parents set it up. See " + link("school-carpools", "School carpools") + ".",
+        ],
+      },
     ],
-    related: ["student-portal", "live-bus-tracking"],
+    related: ["student-portal", "live-bus-tracking", "school-carpools"],
   },
   {
     slug: "student-forms-and-portfolio",
@@ -903,7 +977,7 @@ module.exports = [
           "Open a form, answer the questions and tap <strong>Send</strong>. Required questions have a red star.",
           "Forms you have already sent move out of the waiting list.",
         ],
-        note: "Forms waiting also show in the <strong>Requests</strong> tab on your home page.",
+        note: "Forms waiting also show in the <strong>Requests</strong> tab on your home page. If your school asks you to read and acknowledge a form, it is listed at the top as <em>Waiting for you</em>.",
       },
       {
         title: "Portfolio",

@@ -32,12 +32,15 @@ async function page(req, res, db) {
       phone: school.organization_phone || "",
       address: school.organization_address || "",
       state: school.organization_province || "",
-      country: school.organization_country || "US",
+      country: require("../utils/countryTimeZones").normalizeCountry(school.organization_country) || "US",
       color: school.theme_color || "teal",
       logo: logoRaw ? res.locals.publicImageUrl(logoRaw, { public: true, width: 256 }) : "",
       layout: typeof order.layout === "string" ? order.layout : "wireframe1",
     },
     countries: countries(),
+    // The time zone follows the country chosen here (utils/schoolTime.js); the page shows and lets
+    // someone in a country with several zones pick one.
+    timeZone: require("../utils/schoolTime").describeCountry(require("../utils/countryTimeZones").normalizeCountry(school.organization_country) || "US"),
     usStates: US_STATES,
     year: firstSetup.defaultYear(),
     // Without a term the calendar has nothing to hang on: the page skips it if the year step is skipped.

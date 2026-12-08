@@ -135,6 +135,12 @@ test("the bucket policy makes only site pictures public, requires HTTPS and fits
   assert.equal(storagePolicy.PUBLIC_ACCESS_BLOCK.BlockPublicAcls, true);
   assert.deepEqual(storagePolicy.CORS_RULES[0].AllowedMethods, ["GET", "HEAD"]);
   assert.ok(!storagePolicy.CORS_RULES[0].AllowedOrigins.includes("*"));
+  // Sending a file straight to a signed address is the only write a browser may do, from Managira's own sites, and nothing else.
+  const put = storagePolicy.CORS_RULES.filter((rule) => rule.AllowedMethods.includes("PUT"));
+  assert.equal(put.length, 1);
+  assert.deepEqual(put[0].AllowedMethods, ["PUT"]);
+  assert.ok(!put[0].AllowedOrigins.includes("*"));
+  assert.ok(storagePolicy.CORS_RULES.every((rule) => !rule.AllowedMethods.some((m) => ["POST", "DELETE"].includes(m))));
 });
 
 test("sign-up documents in a public folder are refused to anonymous readers, by name", () => {

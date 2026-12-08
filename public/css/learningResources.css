@@ -42,3 +42,21 @@
 .pr-box--v2 .pr-btn, .qh .qh-upload { white-space: nowrap; }
 .pr-box--v2 .pr-switch { display: flex !important; gap: 9px; margin: 0 !important; }
 .pr-box--v2 .pr-switch input { flex: none; width: 17px; height: 17px; margin: 1px 0 0 !important; }
+
+/* The lesson plan picker in the Resources box (feature lesson_notes, public/js/setResources.js): the shared pop-up look, plain list. */
+.pr-pick { z-index: 13000; }
+.pr-pick .dlg-body { max-height: min(70vh, 560px); }
+.pr-pick .pr-pick__search { box-sizing: border-box; width: 100%; margin: 0 0 10px; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 9px; font: inherit; font-size: 14px; }
+.pr-pick .pr-pick__msg { margin: 8px 0; color: var(--muted, #64748b); font-size: 13.5px; }
+.pr-pick .pr-pick__msg:empty { display: none; }
+.pr-pick .pr-pick__list { margin: 0; padding: 0; list-style: none; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+.pr-pick .pr-pick__list:empty { display: none; }
+.pr-pick .pr-pick__list li { margin: 0; }
+.pr-pick .pr-pick__list li + li { border-top: 1px solid #e2e8f0; }
+.pr-pick .pr-pick__list button { position: relative; display: block; width: 100%; margin: 0; padding: 11px 14px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; box-shadow: none; }
+.pr-pick .pr-pick__list button:hover:not(:disabled) { background: #f6f8fa; }
+.pr-pick .pr-pick__list button:disabled { cursor: default; opacity: .65; }
+.pr-pick .pr-pick__list strong { display: block; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; padding-right: 60px; }
+.pr-pick .pr-pick__list small { display: block; margin-top: 2px; color: #64748b; font-size: 12.5px; }
+.pr-pick .pr-pick__added { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 650; color: #15803d; }
+@media (max-width: 640px) { .pr-pick .pr-pick__search { font-size: 16px; } }

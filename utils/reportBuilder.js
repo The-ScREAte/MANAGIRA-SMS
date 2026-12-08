@@ -1810,6 +1810,8 @@ const REPORTS = {
       class_name: { label: "Class", expression: "c.class_name" },
       bill: { label: "Bill", expression: "b.title" },
       bill_type: { label: "Bill type", expression: initcap("b.bill_type") },
+      // What the bill is for (2027-02-08_bill_options.sql); read through to_jsonb so the report runs before the migration.
+      bill_kind: { label: "Kind of bill", expression: "to_jsonb(b)->>'kind'" },
       term_name: { label: "Term", expression: "t.term_name" },
       billed_on: { label: "Billed on", expression: "fa.created_at", type: "datetime" },
       due_date: { label: "Due", expression: "b.due_date", type: "date" },
@@ -1861,7 +1863,7 @@ const REPORTS = {
       ...STUDENT_COLUMNS,
       class_name: { label: "Class", expression: "c.class_name" },
       bill: { label: "Bill", expression: "b.title" },
-      amount: { label: "Amount", expression: "CASE WHEN COALESCE(fp.is_refund, FALSE) THEN -fp.amount ELSE fp.amount END", type: "money" },
+      amount: { label: "Amount", expression: "fp.amount", type: "money" },
       kind: { label: "Type", expression: "CASE WHEN COALESCE(fp.is_refund, FALSE) THEN 'Refund' ELSE 'Payment' END" },
       method: { label: "Method", expression: initcap("fp.method") },
       reference: { label: "Reference", expression: "fp.reference" },
@@ -2639,6 +2641,7 @@ Object.assign(REPORTS, {
     columns: {
       bill: { label: "Bill", expression: "b.title" },
       bill_type: { label: "Bill type", expression: initcap("b.bill_type") },
+      bill_kind: { label: "Kind of bill", expression: "to_jsonb(b)->>'kind'" },
       term_name: { label: "Term", expression: "t.term_name" },
       repeats: { label: "Repeats", expression: initcap("COALESCE(NULLIF(b.recurrence, ''), 'once')") },
       status: { label: "Status", expression: initcap("b.status") },

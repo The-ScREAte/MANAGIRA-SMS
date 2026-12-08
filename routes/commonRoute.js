@@ -595,6 +595,9 @@ module.exports = (db) => {
   router.post("/assessment/questions/parent-portal", ...parentPortalGuards, express.json(), questionScope, (req, res) => parentResourcesController.save(req, res, db));
   router.post("/assessment/questions/parent-portal/files", ...parentPortalGuards, upload.array("files", 10), questionScope, (req, res) => parentResourcesController.addFiles(req, res, db));
   router.post("/assessment/questions/parent-portal/link", ...parentPortalGuards, express.json(), questionScope, (req, res) => parentResourcesController.addLink(req, res, db));
+  // A lesson plan as a resource (feature lesson_notes): the posted notes this person may pick for the set's class and subject, and adding one.
+  router.get("/assessment/questions/parent-portal/lesson-notes", ...parentPortalGuards, questionScope, (req, res) => parentResourcesController.lessonNoteCandidates(req, res, db));
+  router.post("/assessment/questions/parent-portal/lesson-note", ...parentPortalGuards, express.json(), questionScope, (req, res) => parentResourcesController.addLessonNote(req, res, db));
   router.post("/assessment/questions/parent-portal/files/:id(\\d+)/delete", ...parentPortalGuards, requireQuestionScope(db, { resourceParam: "id" }), (req, res) => parentResourcesController.removeFile(req, res, db));
 
   router.post("/assessment/questions/upsert", isAuthenticated, requirePermission(PERMISSIONS.MANAGE_ASSESSMENTS), requirePermission(PERMISSIONS.SET_ASSESSMENT_QUESTIONS), requireSetAssessmentQuestionsFeature, express.json(), questionScope, (req, res) =>
@@ -710,6 +713,16 @@ module.exports = (db) => {
   router.get("/classSchedule", isAuthenticated, require("../utils/classScope").requireClassScope(db), require("../utils/classScope").requireClassDashboardAccess(db), (req, res) =>
     commonController.getClassSchedule(req, res, db)
   );
+  // The classroom's agenda (feature class_agenda, utils/classAgenda.js): this class, a week at a time. Every route
+  // shares the classroom's class guards; the controller then checks the feature and who is asking.
+  {
+    const agendaGuards = [isAuthenticated, blockGuardians, require("../utils/classScope").requireClassScope(db), require("../utils/classScope").requireClassDashboardAccess(db)];
+    const classAgenda = require("../controllers/classAgendaController");
+    router.get("/class-agenda/feed", ...agendaGuards, classAgenda.feed);
+    router.post("/class-agenda/save", isAuthenticated, blockGuardians, express.json({ limit: "20kb" }), ...agendaGuards.slice(2), classAgenda.save);
+    router.post("/class-agenda/:id(\\d+)/delete", isAuthenticated, blockGuardians, express.json({ limit: "2kb" }), ...agendaGuards.slice(2), classAgenda.remove);
+    router.post("/class-agenda/:id(\\d+)/done", isAuthenticated, blockGuardians, express.json({ limit: "2kb" }), ...agendaGuards.slice(2), classAgenda.tick);
+  }
   router.post("/classSchedule/save", isAuthenticated, require("../utils/classScope").requireClassDashboardAccess(db), (req, res) =>
     commonController.saveClassSchedule(req, res, db)
   );
@@ -1051,6 +1064,9 @@ module.exports = (db) => {
   );
   router.get("/createTest", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MANAGE_ASSESSMENTS), (req, res) =>
     commonController.createTestGet(req, res, db)
+  );
+  router.get("/createTest/name-check", isAuthenticated, requirePermission(PERMISSIONS.MANAGE_ASSESSMENTS), (req, res) =>
+    commonController.createTestNameCheck(req, res, db)
   );
   router.post("/createTest", isAuthenticated, requirePermission(PERMISSIONS.MANAGE_ASSESSMENTS), (req, res) =>
     commonController.createTestPost(req, res, db)
@@ -1421,6 +1437,15 @@ module.exports = (db) => {
   const customForms = require("../controllers/customFormsController");
   const formBuilders = [isAuthenticated, blockGuardians, requirePermission(PERMISSIONS.CUSTOM_FORMS)];
   router.get("/custom-forms", ...formBuilders, (req, res) => customForms.editorPage(req, res, db));
+  // Form approvals (feature form_flows): what is waiting for me, my answer, and a builder moving a stuck step.
+  const formFlow = require("../controllers/formFlowController");
+  router.get("/form-approvals", isAuthenticated, blockGuardians, (req, res) => formFlow.page(req, res, db));
+  router.get("/forms/flow/waiting.json", isAuthenticated, blockGuardians, (req, res) => formFlow.staffWaiting(req, res, db));
+  router.get("/forms/flow/task/:taskId(\\d+).json", isAuthenticated, blockGuardians, (req, res) => formFlow.staffTask(req, res, db));
+  router.post("/forms/flow/task/:taskId(\\d+)/act", isAuthenticated, blockGuardians, express.json({ limit: "20kb" }), (req, res) => formFlow.staffAct(req, res, db));
+  router.post("/custom-forms/flow/:runId(\\d+)/reassign", ...formBuilders, express.json({ limit: "20kb" }), (req, res) => formFlow.reassign(req, res, db));
+  router.post("/custom-forms/flow/:runId(\\d+)/skip", ...formBuilders, express.json({ limit: "20kb" }), (req, res) => formFlow.skip(req, res, db));
+  router.post("/custom-forms/flow/:runId(\\d+)/start-over", ...formBuilders, express.json({ limit: "20kb" }), (req, res) => formFlow.startOver(req, res, db));
   // Data migration: the school's admins move their old system's data in,
   // confirming with an authenticator code every 30 minutes (codeGate).
   const migration = require("../controllers/dataMigrationController");

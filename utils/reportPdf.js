@@ -37,7 +37,7 @@ async function ensurePostedReportCardsTable(dbClient) {
 // scoped), generating and caching one if it doesn't exist yet. Returns ""
 // if generation isn't possible right now (e.g. no session cookie) —
 // callers should fall back to "check the portal" wording in that case.
-async function ensureReportPdfLink(dbClient, req, { studentId, classId, termId, studentName }) {
+async function ensureReportPdfLink(dbClient, req, { studentId, classId, termId, studentName }, reasons) {
   const organizationId = Number(req.session.organizationId || 0);
   if (!organizationId || !studentId || !classId || !termId) return "";
 
@@ -52,16 +52,28 @@ async function ensureReportPdfLink(dbClient, req, { studentId, classId, termId, 
   if (existingUrl) return existingUrl;
 
   const sessionCookie = sessionCookieFromHeader(req.headers.cookie);
-  if (!sessionCookie) return "";
+  if (!sessionCookie) {
+    if (reasons) reasons[studentId] = "Your sign-in couldn't be used to make the PDF. Reload the page and try again.";
+    return "";
+  }
 
   try {
-    const { buffer } = await renderReportCardsPdf({
-      baseUrl: `${String(req.protocol || "https").trim()}://${String(req.get("host") || "").trim()}`,
-      sessionCookie,
-      classId,
-      termId,
-      studentIds: [studentId],
-    });
+    const reportSnapshots = require("./reportSnapshots");
+    const freeze = reportSnapshots.featureOn(organizationId) ? reportSnapshots.begin({ organizationId, classId, termId, studentIds: [studentId] }) : null;
+    let buffer;
+    try {
+      ({ buffer } = await renderReportCardsPdf({
+        baseUrl: `${String(req.protocol || "https").trim()}://${String(req.get("host") || "").trim()}`,
+        sessionCookie,
+        classId,
+        termId,
+        studentIds: [studentId],
+        freeze,
+      }));
+    } catch (error) {
+      if (freeze) reportSnapshots.finish(freeze);
+      throw error;
+    }
 
     const safeStudentName = safeFileSegment(studentName, `student_${studentId}`);
     const pdfKey = `report-cards/org_${organizationId}/term_${termId}/class_${classId}/student_${studentId}_${Date.now()}_${safeStudentName}.pdf`;
@@ -75,10 +87,14 @@ async function ensureReportPdfLink(dbClient, req, { studentId, classId, termId, 
       [organizationId, classId, termId, studentId, pdfKey, pdfUrl]
     ).catch(() => {});
     await recordLayout(dbClient, { organizationId, classId, termId, studentIds: [studentId], layoutTitle: await layoutTitleFor(dbClient, organizationId, classId) });
+    if (freeze) {
+      await reportSnapshots.save(dbClient, { organizationId, classId, termId, postedBy: req.session && (req.session.userId || (req.session.user && req.session.user.user_id)), captured: reportSnapshots.finish(freeze), studentIds: [studentId] }).catch(() => {});
+    }
 
     return pdfUrl;
   } catch (error) {
     console.error("[ensureReportPdfLink] Could not generate report card PDF:", error.message);
+    if (reasons) reasons[studentId] = plainPdfReason(error);
     return "";
   }
 }
@@ -110,6 +126,21 @@ async function recordLayout(dbClient, { organizationId, classId, termId, student
 // Many students at once for a send: ONE page load for the class, one PDF after another (memory stays
 // small), each stored and recorded like a post. One student failing never stops the rest: returns
 // { urls: Map(studentId -> url), failed: Map(studentId -> plain reason) }.
+const BATCH_SIZE = Math.max(1, Number(process.env.REPORT_PDF_BATCH) || 8);
+
+// What a person reads when a report card couldn't be made (never a stack, address or setting name).
+function plainPdfReason(error) {
+  // Our own sentences (userMessage) are already plain; anything else is turned into one.
+  if (error && typeof error.userMessage === "string" && error.userMessage.trim()) return error.userMessage.trim();
+  const raw = String((error && (error.userMessage || error.message)) || "");
+  if (/session/i.test(raw)) return "Your sign-in couldn't be used to make the PDF. Reload the page and try again.";
+  if (/timeout|timed out|navigation/i.test(raw)) return "The report card took too long to prepare.";
+  if (/not found|no report cards/i.test(raw)) return "No report card was found for this student in this class and term.";
+  if (/launch|browser|chrome|chromium|target closed|protocol error|disconnected/i.test(raw)) return "The PDF maker isn't available right now.";
+  if (/s3|bucket|storage|access ?denied|credentials|putobject/i.test(raw)) return "The PDF couldn't be saved. Please try again.";
+  return "The report card couldn't be made.";
+}
+
 async function ensureReportPdfLinks(dbClient, req, { classId, termId, students }) {
   const organizationId = Number(req.session.organizationId || 0);
   const urls = new Map();
@@ -125,36 +156,67 @@ async function ensureReportPdfLinks(dbClient, req, { classId, termId, students }
   }
   const layoutTitle = await layoutTitleFor(dbClient, organizationId, classId);
   const stored = [];
-  try {
-    await renderReportCardsPerStudent(
-      {
-        baseUrl: `${String(req.protocol || "https").trim()}://${String(req.get("host") || "").trim()}`,
-        sessionCookie, classId, termId, studentIds: wanted.map((x) => Number(x.studentId)),
-      },
-      {
-        onReport: async (studentId, buffer) => {
-          try {
-            const safe = safeFileSegment(nameOf.get(studentId), `student_${studentId}`);
-            const pdfKey = `report-cards/org_${organizationId}/term_${termId}/class_${classId}/student_${studentId}_${Date.now()}_${safe}.pdf`;
-            const pdfUrl = await storePdf(pdfKey, buffer);
-            await dbClient.query(
-              `INSERT INTO posted_report_cards (organization_id, class_id, term_id, student_id, pdf_s3_key, pdf_url, posted_at)
-               VALUES ($1, $2, $3, $4, $5, $6, NOW())
-               ON CONFLICT (organization_id, class_id, term_id, student_id)
-               DO UPDATE SET pdf_s3_key = EXCLUDED.pdf_s3_key, pdf_url = EXCLUDED.pdf_url, posted_at = NOW()`,
-              [organizationId, classId, termId, studentId, pdfKey, pdfUrl]
-            );
-            urls.set(studentId, pdfUrl);
-            stored.push(studentId);
-          } catch (error) {
-            failed.set(studentId, error?.message || "The PDF couldn't be saved.");
-          }
-        },
-        onError: async (studentId, error) => { failed.set(Number(studentId), error?.userMessage || error?.message || "The report card couldn't be made."); },
+  const baseUrl = `${String(req.protocol || "https").trim()}://${String(req.get("host") || "").trim()}`;
+
+  // One page load draws every card it is asked for, so a whole class in one go is slow (and one slow
+  // page failed everyone). Small batches keep each page quick, and a batch that fails is tried once
+  // more on its own before its students are reported.
+  const renderBatch = async (ids) => {
+    const problems = new Map();
+    const reportSnapshots = require("./reportSnapshots");
+    const freeze = reportSnapshots.featureOn(organizationId) ? reportSnapshots.begin({ organizationId, classId, termId, studentIds: ids }) : null;
+    const madeIds = [];
+    try {
+      await renderReportCardsPerStudent(
+        { baseUrl, sessionCookie, classId, termId, studentIds: ids, freeze },
+        {
+          onReport: async (studentId, buffer) => {
+            try {
+              const safe = safeFileSegment(nameOf.get(studentId), `student_${studentId}`);
+              const pdfKey = `report-cards/org_${organizationId}/term_${termId}/class_${classId}/student_${studentId}_${Date.now()}_${safe}.pdf`;
+              const pdfUrl = await storePdf(pdfKey, buffer);
+              await dbClient.query(
+                `INSERT INTO posted_report_cards (organization_id, class_id, term_id, student_id, pdf_s3_key, pdf_url, posted_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, NOW())
+                 ON CONFLICT (organization_id, class_id, term_id, student_id)
+                 DO UPDATE SET pdf_s3_key = EXCLUDED.pdf_s3_key, pdf_url = EXCLUDED.pdf_url, posted_at = NOW()`,
+                [organizationId, classId, termId, studentId, pdfKey, pdfUrl]
+              );
+              urls.set(studentId, pdfUrl);
+              stored.push(studentId);
+              madeIds.push(studentId);
+            } catch (error) {
+              problems.set(studentId, error);
+            }
+          },
+          onError: async (studentId, error) => { problems.set(Number(studentId), error); },
+        }
+      );
+    } catch (error) {
+      ids.forEach((id) => { if (!urls.has(id) && !problems.has(id)) problems.set(id, error); });
+    }
+    if (freeze) {
+      await reportSnapshots.save(dbClient, { organizationId, classId, termId, postedBy: req.session && (req.session.userId || (req.session.user && req.session.user.user_id)), captured: reportSnapshots.finish(freeze), studentIds: madeIds }).catch(() => {});
+    }
+    return problems;
+  };
+
+  const ids = wanted.map((x) => Number(x.studentId));
+  for (let at = 0; at < ids.length; at += BATCH_SIZE) {
+    const slice = ids.slice(at, at + BATCH_SIZE);
+    let problems = await renderBatch(slice);
+    if (problems.size) {
+      const retry = [...problems.keys()].filter((id) => !(problems.get(id) && problems.get(id).userMessage && /not found|session/i.test(problems.get(id).userMessage)));
+      if (retry.length) {
+        const again = await renderBatch(retry);
+        retry.forEach((id) => { if (urls.has(id)) problems.delete(id); else if (again.has(id)) problems.set(id, again.get(id)); });
       }
-    );
-  } catch (error) {
-    wanted.forEach((x) => { if (!urls.has(Number(x.studentId)) && !failed.has(Number(x.studentId))) failed.set(Number(x.studentId), error?.userMessage || error?.message || "The report cards couldn't be made."); });
+    }
+    problems.forEach((error, id) => {
+      // The real cause stays in the server log; the person reads a plain sentence.
+      console.error(`[reportPdf] class ${classId} term ${termId} student ${id}:`, error && (error.stack || error.message || error));
+      failed.set(id, plainPdfReason(error));
+    });
   }
   await recordLayout(dbClient, { organizationId, classId, termId, studentIds: stored, layoutTitle });
   return { urls, failed };

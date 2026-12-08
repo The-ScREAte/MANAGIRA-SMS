@@ -140,3 +140,14 @@ tr.sl-expand.is-open td { border-bottom: 1px solid var(--ws-line-soft, #eef2f6) 
   .ux-nolead summary { padding: 10px 12px; gap: 10px; font-size: .86rem; line-height: 1.4; }
   .ux-nolead__why { display: none; }
 }
+
+/* A search bar whose Filters button shows at every width, with the choices folded under it until it is pressed (Carpools, Students on Transportation). */
+html body form.sl-bar--btn { flex-direction: row; align-items: flex-end; justify-content: flex-start; }
+.sl-bar--btn .sl-field--search { flex: 1 1 260px; max-width: 380px; }
+.sl-bar--btn .sl-field--search > span { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+body .sl-bar--btn .ws-btn:is(.cp-filters-btn, #tm-filters-toggle) { display: inline-flex; flex: 0 0 auto; gap: 6px; align-items: center; }
+@media (max-width: 900px) {
+  .sl-bar--btn .sl-field--search { flex: 1 1 140px; max-width: none; min-width: 0; }
+  html body .sl-bar--btn .sl-more { display: none; flex: 1 1 100%; padding: 12px; border: 1px solid var(--ws-line, #e2e8f0); border-radius: 12px; background: var(--ws-soft, #f8fafc); margin: 0; }
+  html body .sl-bar--btn .sl-more.is-open { display: flex; }
+}

@@ -72,7 +72,7 @@
           <label class="ag-label" for="agName">Type your full name to sign</label>
           <input class="ag-input" id="agName" name="signed_name" autocomplete="name" required minlength="3" maxlength="120">
           <label class="ag-agree"><input type="checkbox" name="agree" value="1" required> I agree to pay <%= schoolName || 'the school' %> <%= _m(family.total) %> for the year, on the dates of the way I chose.</label>
-          <button type="submit" class="pgf-btn is-primary ag-wide">Sign</button>
+          <button type="submit" class="pgf-btn is-primary ag-wide">Sign the agreement</button>
           <p class="ag-note"><%= family.sign_by ? 'Please sign by ' + _day(family.sign_by) + '. ' : '' %>Your bills appear on your Finance page as soon as you sign.<%= autopayOffered ? ' You can then pay them automatically.' : '' %></p>
         </form>
       <% } %>

@@ -61,7 +61,7 @@ const AREAS = {
   },
   statistics: {
     label: "Organization statistics, analytics, class comparison",
-    keywords: /\b(stat(s|istics)?|analytics?|insights?|performance|averages?|pass rate|compar\w*|trends?|overview|dashboard|best|worst|top|charts?|graphs?|how (is|are) .{1,40} doing|summary)\b/,
+    keywords: /\b(stat(s|istics)?|analytics?|insights?|performance|averages?|pass rate|compar\w*|trends?|overview|dashboard|best|worst|top|charts?|graphs?|how (is|are) .{1,40} doing|summary|over the years|year over year|years? (ago|on year)|last \d+ years|changed over|growing|declin\w*)\b/,
     tools: ["get_organization_statistics", "compare_classes"],
   },
   structure: {

@@ -20,6 +20,11 @@ function weekOf(dateKey) {
   return { start: keyOf(start), end: keyOf(new Date(start.getTime() + 6 * 86400000)) };
 }
 
+// With no day given, "this week" is the school's own (utils/schoolTime.js), not the server's UTC day.
+const schoolDay = async (organizationId) => {
+  try { return await require("./schoolTime").today(organizationId); } catch (_e) { return keyOf(new Date()); }
+};
+
 const when = (key) => new Date(`${key}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 async function run(db, organizationId, { studentIds = [], date = null } = {}) {
@@ -27,7 +32,7 @@ async function run(db, organizationId, { studentIds = [], date = null } = {}) {
     if (!features.isOn("attendance_notices", { organizationId: Number(organizationId) }) || !classSettings.isOn(organizationId)) return 0;
     if (!(await require("./schoolServices").attendanceOn(db, organizationId))) return 0;
     const ids = [...new Set((studentIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
-    const dateKey = /^\d{4}-\d{2}-\d{2}/.test(String(date || "")) ? String(date).slice(0, 10) : keyOf(new Date());
+    const dateKey = /^\d{4}-\d{2}-\d{2}/.test(String(date || "")) ? String(date).slice(0, 10) : await schoolDay(organizationId);
     if (!ids.length) return 0;
     const { alreadyThere } = require("./schemaHas");
     const lateReady = await alreadyThere(db, { columns: [["attendance_records", "late"]] });

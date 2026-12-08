@@ -1,0 +1,9 @@
+<%# The student's own Lesson plans page: every plan the teachers shared with students, grouped by week. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<div class="ph">
+  <%- include('../partials/flash') %>
+  <%- include('../partials/portalHead', { title: 'Lesson plans', icon: 'lessonNotes', sub: 'What your teachers have planned' }) %>
+  <%- include('../partials/familyLessonPlansList', { listUrl, planBase, query }) %>
+</div>

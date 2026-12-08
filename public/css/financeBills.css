@@ -89,3 +89,55 @@
 @media (max-width: 520px) { .fb .fs-seg { display: flex; width: 100%; } .fb .fs-seg button { flex: 1 1 auto; padding: 0 8px; } }
 .fb-table td .fs-bar { margin-bottom: 4px; }
 html body .fb-form .fs-field > span.fs-label { font-size: 14px; }
+
+/* Phones: Bill, Due and Amount; who it is for and how much is collected are in the bill's own panel. */
+@media (max-width: 720px) { .fb-table { min-width: 0; } .fb-table td:first-child { min-width: 0; } .fb-table .fb-hide-sm { display: none; } .fb-table td { white-space: normal; } .fb-table th, .fb-table td { padding-left: 8px; padding-right: 8px; } }
+
+/* More ways to make a bill (feature finance_bill_options): kind, items, another amount for some students, late fee as a percent, plan fee. */
+.fb-titlerow { grid-template-columns: minmax(0, 1fr) minmax(0, 150px); align-items: start; }
+.fb-titlerow #fbKindNew { margin-top: 6px; }
+.fb-form .fb-titlerow select, .fb-form .fb-titlerow input { width: 100%; }
+.fb-extra { margin: -4px 0 0; display: grid; gap: 8px; }
+.fb-extra[hidden], .fb-items[hidden], .fb-per[hidden] { display: none; }
+.fb-extra > .fs-link { justify-self: start; font-size: .84rem; }
+.fb-items, .fb-per { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--fs-line); border-radius: 12px; background: var(--fs-soft); }
+.fb-itemlist, .fb-perlist { display: grid; gap: 8px; }
+.fb-itemrow, .fb-perrow { display: grid; grid-template-columns: minmax(0, 1fr) 110px 32px; gap: 8px; align-items: center; font-size: .86rem; }
+.fb-items input, .fb-per input { height: 38px; border: 1px solid var(--fs-line); border-radius: 9px; padding: 0 10px; margin: 0; font: inherit; font-size: .88rem; background: #fff; color: var(--fs-fg); min-width: 0; width: 100%; }
+.fb-itemfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fb-itemtotal { font-weight: 700; font-variant-numeric: tabular-nums; }
+.fb-items > .fs-link, .fb-per > .fs-link { justify-self: start; font-size: .82rem; }
+.fb-perrow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-perrow span small { margin-left: 6px; }
+.fb-pick-list button.fb-pickrow { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; border-bottom: 1px solid var(--fs-line); background: transparent; padding: 8px 10px; font: inherit; font-size: .86rem; text-align: left; cursor: pointer; color: var(--fs-fg); height: auto; }
+.fb-pick-list button.fb-pickrow:hover { background: var(--fs-soft); }
+.fb-late select { flex: 0 0 110px; }
+.fb-late input { flex: 1 1 80px; }
+.fb-latenote { margin: -6px 0 0; font-size: .82rem; }
+.fb-planfee .fb-inline { margin-top: 0; }
+.fb-planfee .fb-inline select { flex: 1 1 170px; } .fb-planfee .fb-inline input { flex: 1 1 110px; }
+.fb-count { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--fs-brand); color: #fff; font-size: .68rem; line-height: 18px; text-align: center; }
+.fb-count[hidden] { display: none; }
+.fb-kind { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--fs-soft); color: var(--fs-muted); font-size: .66rem; font-weight: 700; border: 1px solid var(--fs-line); }
+.fb-bill-items { display: grid; gap: 4px; margin: 0; padding: 10px 12px; border: 1px solid var(--fs-line); border-radius: 10px; font-size: .86rem; }
+.fb-bill-items div { display: flex; justify-content: space-between; gap: 12px; }
+.fb-bill-items div span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fs-line .fb-plan-btn { margin-left: 8px; font-size: .74rem; }
+@media (max-width: 520px) { .fb-titlerow { grid-template-columns: minmax(0, 1fr); } .fb-itemrow, .fb-perrow { grid-template-columns: minmax(0, 1fr) 96px 32px; } }
+
+/* Review pass: plain checkboxes inside fields, the sibling discount row, the days-late box, a field that needs fixing,
+   the type filter on a phone, and the "Installments" button in a bill's panel. */
+html body .fs-drawer .fs-field input[type="checkbox"], html body .fb-form input[type="checkbox"] { width: 16px; height: 16px; min-width: 16px; padding: 0; flex: 0 0 16px; }
+.fb-sibbox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-size: .86rem; }
+.fb-sibbox input { width: 72px; flex: 0 0 72px; } .fb-sibbox select { flex: 0 0 auto; width: auto; min-width: 84px; } .fb-sibbox #agSibKind { min-width: 130px; }
+.fb-sibbox[hidden] { display: none; }
+.fb-days { margin-top: 0; flex-wrap: nowrap; } .fb-days input { flex: 1 1 70px; } .fb-days span { color: var(--fs-muted); font-size: .84rem; white-space: nowrap; }
+.fb-form [aria-invalid="true"] { border-color: var(--fs-bad) !important; outline: 2px solid color-mix(in srgb, var(--fs-bad) 35%, transparent); outline-offset: 0; }
+.fb-latenote { margin: -6px 0 0; font-size: .8rem; }
+@media (max-width: 520px) {
+  .fb #fbKind { flex-wrap: wrap; overflow: visible; border: 0; background: transparent; gap: 6px; }
+  .fb #fbKind button { flex: 0 0 auto; border: 1px solid var(--fs-line) !important; border-radius: 8px !important; }
+}
+.fs-drawer .fb-plan-btn { height: 30px; padding: 0 10px; margin-top: 6px; font-size: .8rem; color: var(--fs-brand); border: 1px solid var(--fs-line); background: #fff; }
+.fs-drawer .fb-plan-btn::before { content: none; }
+@media (max-width: 520px) { .fb-fee { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; } .fb-fee > :first-child { grid-column: 1 / -1; } .fb-fee select { grid-column: auto; } }

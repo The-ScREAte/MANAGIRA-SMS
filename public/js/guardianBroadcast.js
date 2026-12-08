@@ -212,7 +212,7 @@
     if (data.channels && data.channels.sms && data.channels.sms.ready) channels.push({ value: 'sms', label: 'Text message' });
     if (data.channels && data.channels.whatsapp && data.channels.whatsapp.ready) channels.push({ value: 'whatsapp', label: 'WhatsApp' });
     if (!channels.length) {
-      $('gbScope').textContent = 'Text messages and WhatsApp are not turned on for this school. A manager can turn them on in Management Tools > Integrations.';
+      $('gbScope').textContent = 'Text messages and WhatsApp are not turned on for this school. A manager can turn them on in Management Tools > Products & integrations.';
       $('gbScope').className = 'gb-note gb-block is-bad';
       return;
     }

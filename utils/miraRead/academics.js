@@ -252,12 +252,14 @@ function gradebookCtes(flow) {
   return `${GRADEBOOK_STUDENTS_CTE},
     a AS (
       SELECT assessment_id, class_id, subject_id, COALESCE(max_score, 0)::numeric AS max_score, obsolete_at, title, category,
-             COALESCE(entry_mode, 'score') AS entry_mode
+             COALESCE(entry_mode, 'score') AS entry_mode, GREATEST(COALESCE(weight, 0), 0)::numeric AS weight,
+             -- Whether the subject is weighted at all is the subject's own (utils/subjectScore.js).
+             BOOL_OR(COALESCE(weight, 0) > 0 AND COALESCE(max_score, 0) > 0) OVER (PARTITION BY class_id, subject_id) AS weighted
         FROM assessments
        WHERE organization_id = $1 AND term_id = $2 AND class_id = ANY($3::int[]) AND subject_id = ANY($4::int[])
     ),
     cells AS (
-      SELECT st.student_id, st.class_id, a.subject_id, a.assessment_id, a.max_score, a.obsolete_at, a.title, a.category, a.entry_mode,
+      SELECT st.student_id, st.class_id, a.subject_id, a.assessment_id, a.max_score, a.weight, a.weighted, a.obsolete_at, a.title, a.category, a.entry_mode,
              ar.score, ar.choice_label,
              ${flow ? "ar.pending_since, ar.pending_source" : "NULL::timestamptz AS pending_since, NULL::text AS pending_source"},
              (ar.score IS NOT NULL OR NULLIF(TRIM(COALESCE(ar.choice_label, '')), '') IS NOT NULL) AS entered
@@ -277,11 +279,16 @@ const SUBJECT_TOTALS_SQL = `
              COUNT(*) FILTER (WHERE NOT entered AND obsolete_at IS NULL)::int AS missing,
              COUNT(*) FILTER (WHERE entered AND pending_since IS NOT NULL)::int AS waiting,
              SUM(score) FILTER (WHERE score IS NOT NULL) AS total,
-             SUM(max_score) FILTER (WHERE score IS NOT NULL) AS max_total
+             SUM(max_score) FILTER (WHERE score IS NOT NULL) AS max_total,
+             -- The one formula (utils/subjectScore.js): graded assessments only, each by its weight (its
+             -- points when the subject has no weights), none above its full marks.
+             SUM(LEAST(1, GREATEST(0, score / NULLIF(max_score, 0))) * CASE WHEN weighted THEN weight ELSE max_score END)
+               FILTER (WHERE score IS NOT NULL AND max_score > 0) AS weighted_sum,
+             SUM(CASE WHEN weighted THEN weight ELSE max_score END) FILTER (WHERE score IS NOT NULL AND max_score > 0) AS weighted_den
         FROM cells GROUP BY student_id, class_id, subject_id
     ),
     graded AS (
-      SELECT t.*, CASE WHEN t.max_total > 0 THEN t.total * 100 / t.max_total END AS pct
+      SELECT t.*, CASE WHEN t.weighted_den > 0 THEN t.weighted_sum * 100 / t.weighted_den END AS pct
         FROM totals t
     ),
     banded AS (
@@ -495,7 +502,7 @@ module.exports = {
           student: nameOf(r),
           class: r.class_name,
           subject: r.subject_name,
-          total: r.max_total > 0 ? { score: round2(r.total), out_of: round2(r.max_total), percent: round2(r.pct), grade: r.grade } : null,
+          total: r.max_total > 0 && r.pct !== null ? { score: round2(r.total), out_of: round2(r.max_total), percent: round2(r.pct), grade: r.grade } : null,
           entered: r.entered,
           missing: r.missing,
           ...(flow ? { waiting_for_approval: r.waiting } : {}),

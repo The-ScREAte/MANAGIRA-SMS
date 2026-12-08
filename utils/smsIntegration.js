@@ -135,7 +135,7 @@ function buildSmsIntegrationStatus(row = {}) {
     senderId: safeString(row.sms_arkesel_sender_id),
     maskedApiKey: maskSecret(arkeselApiKey),
     lastStatus: safeString(row.sms_arkesel_last_status) || "idle",
-    lastError: safeString(row.sms_arkesel_last_error),
+    lastError: plainStoredError(row.sms_arkesel_last_error),
     lastTestedAt: row.sms_arkesel_last_tested_at || null,
     firstConnectedAt: row.sms_arkesel_first_connected_at || null,
   };
@@ -152,7 +152,7 @@ function buildSmsIntegrationStatus(row = {}) {
     sandbox: parseBoolean(row.sms_africastalking_sandbox, false),
     maskedApiKey: maskSecret(africasTalkingApiKey),
     lastStatus: safeString(row.sms_africastalking_last_status) || "idle",
-    lastError: safeString(row.sms_africastalking_last_error),
+    lastError: plainStoredError(row.sms_africastalking_last_error),
     lastTestedAt: row.sms_africastalking_last_tested_at || null,
     firstConnectedAt: row.sms_africastalking_first_connected_at || null,
   };
@@ -167,7 +167,7 @@ function buildSmsIntegrationStatus(row = {}) {
     fromNumber: safeString(row.sms_twilio_from_number),
     maskedAuthToken: maskSecret(twilioAuthToken),
     lastStatus: safeString(row.sms_twilio_last_status) || "idle",
-    lastError: safeString(row.sms_twilio_last_error),
+    lastError: plainStoredError(row.sms_twilio_last_error),
     lastTestedAt: row.sms_twilio_last_tested_at || null,
     firstConnectedAt: row.sms_twilio_first_connected_at || null,
   };
@@ -298,8 +298,11 @@ async function saveTwilioSettings(dbClient, organizationId, { accountSid, authTo
   );
 }
 
+const { PLAIN_MESSAGE, UNREADABLE_MESSAGE } = require("./secretsUnavailable");
 async function markSmsProviderTestResult(dbClient, organizationId, provider, { success, errorMessage }) {
   if (!isValidProvider(provider)) return;
+  // Our own storage trouble is not the provider's: never saved as "Needs attention" on the card.
+  if (!success && [PLAIN_MESSAGE, UNREADABLE_MESSAGE].includes(String(errorMessage || ""))) return;
   await ensureSmsIntegrationSchema(dbClient);
 
   const normalizedProvider = safeString(provider).toLowerCase();
@@ -331,7 +334,7 @@ async function getTenantSmsCredentials(dbClient, organizationId) {
 
   const provider = safeString(row.sms_active_provider).toLowerCase();
   if (!isValidProvider(provider)) {
-    throw new Error("No SMS provider is configured for this school yet. Set one up under Management Tools → Integrations.");
+    throw new Error("No SMS provider is configured for this school yet. Set one up under Management Tools → Products & integrations.");
   }
 
   if (provider === "twilio" && !isTwilioAvailableForCountry(row.organization_country)) {
@@ -385,6 +388,11 @@ function normalizeRecipients(recipients) {
 // the same batch would fail the same way (no balance, bad key, refused sender), so a batch stops
 // there instead of repeating the failure for each parent.
 const PROVIDER_NAMES = { arkesel: "Arkesel", africastalking: "Africa's Talking", twilio: "Twilio" };
+// A saved failure is shown in plain words, whatever it was saved as (older ones were saved with the server's own words).
+function plainStoredError(raw) {
+  const text = safeString(raw);
+  return text ? require("./sendErrors").plainSendError(text) : "";
+}
 function friendlySmsError(provider, raw) {
   const name = PROVIDER_NAMES[provider] || "The text provider";
   const text = safeString(raw);
@@ -395,10 +403,10 @@ function friendlySmsError(provider, raw) {
     return make(`The ${name} account is out of credit. Top it up with ${name}, then send again.`, "no_balance", true);
   }
   if (has("invalidsenderid", "sendernotallowed", "senderidnotfound", "senderidnotregistered", "invalidsender", "senderidrejected")) {
-    return make(`${name} doesn't accept this Sender ID. Check it in Management Tools > Integrations, or leave it blank.`, "bad_sender", true);
+    return make(`${name} doesn't accept this Sender ID. Check it in Management Tools > Products & integrations, or leave it blank.`, "bad_sender", true);
   }
   if (has("invalidapikey", "authenticationfailed", "unauthorized", "invalidcredentials", "invalidtoken", "authenticate", "forbidden")) {
-    return make(`${name} didn't accept the saved keys. Save them again in Management Tools > Integrations.`, "bad_credentials", true);
+    return make(`${name} didn't accept the saved keys. Save them again in Management Tools > Products & integrations.`, "bad_credentials", true);
   }
   if (has("invalidphonenumber", "invalidrecipient", "invalidnumber", "unsupportednumbertype", "notnetworksubscriber", "notavalidphone")) {
     return make("This phone number can't receive text messages. Check the number.", "bad_number");

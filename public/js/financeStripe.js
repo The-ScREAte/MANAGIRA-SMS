@@ -143,7 +143,7 @@
   if (intoEl && document.querySelector('[data-fstripe="manage"]')) {
     window.FS.get(BASE + 'summary.json').then(function (d) {
       if (!d || !d.success) return;
-      intoEl.textContent = d.bank && d.bank.last4 ? 'Pays out to ' + d.bank.name + ' ••' + d.bank.last4 : 'Choose where it pays out: Change';
+      intoEl.textContent = d.bank && d.bank.last4 ? 'Pays out to ' + d.bank.name + ' ••' + d.bank.last4 : 'No bank account yet. Use Change to add the one it pays out to.';
     });
   }
   var sumEl = document.querySelector('[data-stripe-summary]');

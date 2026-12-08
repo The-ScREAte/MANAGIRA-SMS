@@ -1,0 +1,11 @@
+<%# Find or start a carpool: opens in the right-side drawer (a data-drawer link on the Carpool page). Nearby carpools, each with one
+    Ask to join button, and Start a new carpool. Drawn by public/js/carpoolParent.js from the data below. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/carpool.css') %>" />
+<div class="cp cp-formpage" id="cpApp" data-view="find">
+  <div id="cpRoot"><p class="cp-empty">Loading…</p></div>
+</div>
+<script type="application/json" id="cpData" nonce="<%= locals.cspNonce || '' %>"><%- JSON.stringify(data) %></script>
+<script src="<%= assetUrl('/js/carpoolCore.js') %>"></script>
+<script src="<%= assetUrl('/js/carpoolParent.js') %>"></script>

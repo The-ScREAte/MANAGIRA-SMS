@@ -24,7 +24,7 @@ module.exports = [
         caption: "Management › Assessments. Every assessment of the term, with its class, subject, category, weight and status.",
         steps: [
           ["Go to <strong>Management</strong> and select <strong>Assessments</strong>."],
-          ["The list shows one term at a time. To look at another term, choose it in the box beside <strong>New test</strong>. The number is how many assessments that term has."],
+          ["The list shows one term at a time. To look at another term, choose it in the box beside <strong>New assessment</strong>. The number is how many assessments that term has."],
           "When one assessment goes to several classes or subjects, the row shows the first one and a small <strong>+</strong> count for the rest. Select a column heading to sort by it.",
         ],
         note: "Teachers don't have Management. They add and work on assessments from the gradebook inside their class. See below.",
@@ -40,12 +40,12 @@ module.exports = [
       {
         title: "Create an assessment in Management",
         steps: [
-          ["Select <strong>New test</strong>. A form opens on the right.", "assess-new.webp", "The New test form, over the list."],
+          ["Select <strong>New assessment</strong>. A form opens on the right.", "assess-new.webp", "The New assessment form, over the list."],
           ["Type the <strong>Name</strong>. As you type, earlier names are suggested, so one assessment keeps the same spelling in every class."],
           "Choose <strong>How is it marked?</strong>: <strong>A score</strong> (a number), <strong>A score, with an answer from it</strong> (you type the score and Managira gives the answer, such as Yes from 50% and No below) or <strong>A choice only</strong> (you pick Yes / No, Pass / Fail or your own words, with no number). The score with an answer appears when your school has it.",
-          "Fill in <strong>Weight</strong> (required), <strong>Out of</strong> (the highest score) and <strong>Category</strong>. Add a <strong>Due date</strong> and <strong>Late until</strong> if you want them.",
-          ["Open <strong>More options</strong> only when you need them. They are explained in the table below.", "assess-more-zoom.webp", "More options: time limit, attempts, book, scaling and more."],
-          ["Under <strong>Classes</strong>, search for a class, check it, then check its subjects. One assessment can go to many classes and subjects at once."],
+          "Fill in <strong>Out of</strong> (the highest score). Add a <strong>Due date</strong> if you want one: choose a day from the calendar, and add a time only if you need it. If the name is already used in the classes and subjects you chose this term, a red note under it says so and offers the next free name. The test is not made until you pick another.",
+          ["Open <strong>More options</strong> only when you need them: <strong>Weight</strong>, <strong>Category</strong>, <strong>Late until</strong> and the rest, each with a small <strong>i</strong> that says what it does. Weight starts at the usual number for the category (Class Assessment 15, Exams Assessment 40, Other 1) until you type your own. They are explained in the table below.", "assess-more-zoom.webp", "More options: weight, category, time limit, attempts, book and more."],
+          ["Under <strong>Classes</strong>, search and tap the classes you want. A teacher sees only the classes they teach. Then tap the subjects: a subject you tap is chosen in every class you picked that has it. One assessment can go to many classes and subjects at once."],
           "Select <strong>Create</strong>. To make another one without closing the form, select <strong>Add another</strong> first. To drop a form you don't need, use the <strong>⋮</strong> at its top right and choose <strong>Remove</strong>.",
         ],
         warning: "An assessment goes only to classes that are enrolled in the term. If a term has no enrolled classes yet, the form says so and links to " + link("enrolling-classes-and-student-in-aterm-semester", "Enrollment") + ".",
@@ -84,20 +84,19 @@ module.exports = [
           ["Field", "What it does"],
           ["<strong>Name</strong>", "Shown on the gradebook, report cards and to families."],
           ["<strong>How is it marked?</strong>", "<strong>A score</strong>: a number out of the total. <strong>A score, with an answer from it</strong>: the same, and the score also gives an answer from bands you set (Yes from 50% to 100%, No from 0% to 49.99%; add bands, change the percentages and the answers, or pick Yes / No, Pass / Fail or Met / Not met). The score counts in totals and positions as usual, and the answer shows beside it on the gradebook, on report cards and to families. Change the bands later and saved scores take their new answers. <strong>A choice only</strong>: your own words. Choices can carry points that count in the total, or none, and then they never change a total."],
-          ["<strong>Weight</strong>", "How much it counts toward the subject total on a report card that scales subjects. Weights are relative: weight 2 counts twice as much as weight 1."],
+          ["<strong>Weight</strong> (More options)", "How much it counts toward the subject total on a report card that scales subjects. Weights are relative: weight 2 counts twice as much as weight 1."],
           ["<strong>Out of</strong>", "The highest score a student can earn."],
-          ["<strong>Category</strong>", "Class Assessment, Exams Assessment or Other."],
+          ["<strong>Category</strong> (More options)", "Class Assessment, Exams Assessment or Other."],
           ["<strong>Due date</strong>", "The last moment scores can be entered, and the last moment students can take the online test. Leave it empty for no end date."],
-          ["<strong>Late until</strong>", "Optional. After the due date, a test handed in is still accepted and marked late until this time."],
+          ["<strong>Late until</strong> (More options)", "Optional. After the due date, a test handed in is still accepted and marked late until this time."],
           ["<strong>Time limit (min)</strong> (More options)", "For an online test. Empty means no time limit."],
           ["<strong>Attempts</strong> (More options)", "How many times a student may take the online test. The default is 1."],
           ["<strong>Book</strong> (More options)", "<strong>Closed book</strong> or <strong>Open book</strong>, for an online test."],
-          ["<strong>Scaled out of</strong> (More options)", "What scores are scaled to on reports. The default is 100."],
-          ["<strong>Entry from</strong> (More options)", "The first moment scores can be entered. Empty means any time."],
+          ["<strong>Scores open from</strong> (More options)", "The first day scores can be entered. Empty means any time."],
           ["<strong>Lock scores</strong> (More options)", "Stops changes to scores. See the last section."],
           ["<strong>Open now</strong> (More options)", "Checked at first. Uncheck it to create the assessment turned off."],
-          ["<strong>Email teachers</strong> (More options)", "Tells the teachers of the classes you picked."],
-          ["<strong>Show on dashboard</strong> (More options)", "Shows the online test on the student's dashboard. It appears only when your school uses the student portal or Google Classroom."],
+          ["<strong>Email the teachers</strong> (More options)", "Tells the teachers of the classes you picked."],
+          ["<strong>Online questions</strong> (More options)", "Lets you add questions students answer online. The test then shows its question set on the class page. Adding questions turns it on by itself. It appears only when your school uses the student portal or Google Classroom."],
         ],
         tip: "Time limit, attempts and book are also on the question set, so you can set them here or when you add questions.",
       },
@@ -108,11 +107,11 @@ module.exports = [
         caption: "An assessment's panel, with its three buttons.",
         steps: [
           ["Use the buttons at the bottom of the panel: <strong>Make obsolete</strong> (or <strong>Restore</strong>), <strong>Lock</strong> (or <strong>Unlock</strong>) and <strong>Edit</strong>."],
-          ["<strong>Edit</strong> opens the same form as New test: name, weight, out of, scaled to, category, results, <strong>Lock scores</strong>, <strong>Opens</strong>, <strong>Closes</strong>, <strong>Late until</strong>, <strong>Email teachers</strong> and the classes. Change what you need and select <strong>Save</strong>."],
+          ["<strong>Edit</strong> opens the same form as New assessment: name, weight, out of, scaled to, category, results, <strong>Lock scores</strong>, <strong>Opens</strong>, <strong>Closes</strong>, <strong>Late until</strong>, <strong>Email teachers</strong> and the classes. Change what you need and select <strong>Save</strong>."],
           ["The red bin beside <strong>Save</strong> deletes the assessment."],
         ],
         list: [
-          "<strong>One assessment, many classes.</strong> An assessment given to several classes is one group. Edit, Lock and Delete work on the whole group, so a change reaches every class at once.",
+          "<strong>One assessment, many classes.</strong> An assessment given to several classes is one group, and Edit, Lock and Delete would change every class at once. So before any of them, a box says <em>This test is shared by 14 classes and 21 subjects</em>, names the classes, and asks what to change: <strong>Change all</strong> or <strong>Only this class</strong> (choose the class). Only that class moves into a test of its own, with its scores and questions. A teacher can change only the classes they teach: the box says how much of the test is theirs, and offers <strong>Only my classes</strong>. Edit also shows <em>Shared by 14 classes</em> at the top.",
           "<strong>Lock</strong> stops anyone changing its scores, in every class. On the gradebook the column shows <strong>Closed · Locked</strong>. A teacher who can unlock it sees a small pencil there that opens the assessment in Management.",
           "<strong>Make obsolete</strong> keeps the saved scores on report cards but closes the assessment to new scores. It shows struck through in the list. <strong>Restore</strong> brings it back.",
           "<strong>Delete</strong> removes the assessment for good. It is refused once scores have been entered. Make it obsolete instead.",
@@ -122,7 +121,7 @@ module.exports = [
     faq: [
       ["Do I have to add questions?", "No. Questions are only for online tests. Without them you type scores on the gradebook."],
       ["Can I reuse an assessment next term?", "Create it again for the new term. The old term keeps its assessments and scores. Questions can be copied with <strong>Reuse</strong>, see " + link("assessment-questions-and-online-tests", "Set questions and online tests") + "."],
-      ["Why does it say an assessment already exists?", "An assessment with that name is already in that class, subject and term, so nothing new was added. Pick another name, or open the one that exists."],
+      ["Why does it say an assessment already exists?", "An assessment with that name is already in that class, subject and term. The form says so under the name, with the next free name to use. Pick another name, or open the one that exists."],
       ["Why can't I take a class out of a term's enrollment?", "A class with assessments in the term stays enrolled in it, so those assessments never disappear from the lists or the report cards. Keep the class enrolled, or delete its assessments first (an assessment with scores can't be deleted)."],
       ["Why can't I delete an assessment?", "Scores were already entered for it. Choose <strong>Make obsolete</strong>: it stops taking scores, and the saved ones stay on report cards."],
       ["What if the weights don't add up to 100?", "They don't have to. Weights are relative, and report cards use them as you set them."],
@@ -187,7 +186,7 @@ module.exports = [
         ],
         steps: [
           ["These choices sit together in the middle of Settings."],
-          ["<strong>Resources</strong> are notes, files (<strong>Upload</strong>) and links (<strong>Link</strong>) for the test. Under <strong>Visible to</strong>, check <strong>Students</strong> to show them with the test (open-book tests always show them) and <strong>Parents</strong> to show them on the parent portal so families can help at home. They stay saved either way, whoever can see them."],
+          ["<strong>Resources</strong> are notes, files (<strong>Upload</strong>) and links (<strong>Link</strong>) for the test and, where your school has lesson plans, <strong>Add a lesson plan</strong>: pick one of your posted lesson plans for the same class and subject (see <a href=\"/legal/user-documentation/write-a-lesson-note\">Write a lesson plan</a>). Under <strong>Shared with</strong>, check <strong>Students</strong> to show them with the test (open-book tests always show them) and <strong>Parents</strong> to show them on the parent portal so families can help at home. They stay saved either way, whoever can see them."],
         ],
         note: "A secure (closed-book) test blocks only Ctrl and Cmd shortcuts. Leaving the page locks it. Nothing saves once a test is locked or out of time, and answers sent more than 2 minutes after the time limit don't count. The ones already saved do.",
       },
@@ -227,6 +226,8 @@ module.exports = [
         steps: [
           "Select <strong>Save Questions</strong>. If the marks don't add up to what the assessment is marked out of, Managira says so before it saves, for example <em>Questions add up to 14, but the test is out of 20</em>. You can change the assessment's <strong>Out of</strong> to match (only while no scores are recorded) or, when the questions add up to less, save them as they are. Nothing changes behind your back.",
           "If your school reviews tests before students see them, a saved set waits as <strong>Pending</strong>. A manager or supervisor approves it from its <strong>⋮</strong> menu with <strong>Approve</strong> (or <strong>Reject</strong>). Students see only approved sets.",
+          "<strong>Approved</strong> means complete. A set can't be approved while a question has no answer or no points: Managira lists what is missing, for example <em>2 questions need an answer</em>. A set saved with something missing isn't approved on its own. A set approved earlier that is missing something shows as <strong>Needs attention</strong> until you fix it.",
+          "Each set is named with its subject, for example <strong>Mathematics - Quiz 1</strong>, in the list and where you pick a test.",
           ["<strong>Edit</strong> changes a set. Open <strong>Rubric</strong> in the same menu to go straight to the essay rubric. You can edit until a student starts. After that, fix a wrong answer with <strong>Fix an answer</strong>. See " + link("review-and-mark-online-tests", "Review and mark online tests") + "."],
           ["<strong>Reuse</strong> copies a set to another school year, term, class and subject. It makes a new assessment (the name is filled in, change it if you like), and you choose whether to keep the order and whether to shuffle the options.", "questions-reuse.webp", "Reuse: where the copy goes."],
           "<strong>Delete</strong> permanently removes every question in the set. Managira asks you to confirm first.",
@@ -329,7 +330,7 @@ module.exports = [
         title: "Open the gradebook",
         steps: [
           ["Open the class, choose <strong>Gradebook</strong> in the Class Tools menu, then the subject. The number beside Gradebook is how many subjects you can open."],
-          ["The newest assessments are on the right, and the table opens scrolled to them.", "gradebook-main.webp", "The Social Studies gradebook."],
+          ["The newest assessments are on the right, and the table opens scrolled to them.", "gradebook-main.webp", "The English gradebook for Grade 6, with a Discussion column on the right."],
         ],
         list: [
           "<strong>+ Assessment</strong> adds a column. See " + link("create-a-test-or-assessment", "Create an assessment") + ".",
@@ -337,7 +338,7 @@ module.exports = [
           "<strong>Teachers</strong> shows who teaches this subject, and who is the main teacher.",
           "<strong>Save</strong> saves the scores you typed. <strong>Filters</strong> chooses what you see.",
         ],
-        images: [],
+        images: [["gradebook-legend-zoom.webp", "The key above the table: Posted, Ready to post, New online result and Suggested. Select one to see only those cells."]],
       },
       {
         title: "Read a column",
@@ -364,9 +365,17 @@ module.exports = [
         text: "A score you type or change waits for you before families see it. The small dot in the corner of each score says where it is.",
         table: [
           ["Dot", "Means", "Parents and student see"],
-          ["Gray", "Posted.", "The score."],
+          ["Gray", "Posted. The score box is greyed out: tap it (or the small pencil) and answer <strong>Change</strong> to type a new score. The new score then waits to be posted again.", "The score."],
           ["Yellow", "Ready to post: you typed or changed it.", "The last posted score, or nothing if it is new."],
           ["Blue", "New online result: a student took the test.", "Nothing yet."],
+          ["Light italic number", "A graded class discussion: the score the student's posts and replies suggest, shown where nothing is saved yet. The top <strong>Save</strong> saves it as a real grade (ready to post), together with everything else you changed, and says how many it saved. A student with no posts stays empty, and a saved or posted grade is never replaced.", "Nothing until you save and post it."],
+        ],
+        subsections: [
+          { title: "The legend filters the sheet", list: [
+            "Under the toolbar, each dot in the legend is a button with a count (for example <strong>Ready to post 6</strong>). Select one to highlight those cells and dim the rest; select several, or <strong>Clear</strong>, to go back. Counts follow the columns and students you are showing. Every score you type, save from the marking screen or bring in from Google Classroom shows Ready to post until you post it with the ✓.",
+            "A column made from a graded discussion reads <em>Discussion · Weight 1</em> under its name, with one row of controls: the lock chip, a small discussion icon (green dot while the discussion is open, grey when closed; hover for the words) and <strong>Open grading</strong>, then the ✓ <strong>Post grades to families</strong> button at the column's right edge. Every column has the same rows, so they line up.",
+            "Select the small number beside a student's score (their posts plus replies; grey once a grade is saved, very light at 0), or the empty part of their cell, to see that student's participation in a pop-up: their counts, the suggested score, the saved score and whether it is posted, and every post and reply with the post it answers, the time and the names of any files. <strong>Use suggested score</strong> fills the cell only; it is saved when you press <strong>Save</strong>. <strong>Open full grading screen</strong> goes on to the marking screen on that student. Press Esc or select outside to close. If the assessment is locked, the pop-up says so and Use suggested score is off. Typing in the score box still edits the score as usual.",
+          ] },
         ],
         note: "While any grade in a subject waits, families don't see the subject's totals (total, percentage and grade) either, so a total never includes a grade they can't see.",
       },
@@ -390,7 +399,7 @@ module.exports = [
         title: "Online tests and Google Classroom",
         list: [
           "A finished online test arrives as a <strong>new</strong> grade (blue dot). Mark any written answers, then post it with the ✓. See " + link("review-and-mark-online-tests", "Review and mark online tests") + ".",
-          "If your school connected Google Classroom, grades travel both ways. A grade changed only in Google comes in waiting for your ✓. A change made in Managira goes to Google once families can see it. If both changed, Managira's is kept and sent. A locked assessment takes nothing from Google. See " + link("integrations", "Integrations") + ".",
+          "If your school connected Google Classroom, grades travel both ways. A grade changed only in Google comes in waiting for your ✓. A change made in Managira goes to Google once families can see it. If both changed, Managira's is kept and sent. A locked assessment takes nothing from Google. See " + link("google-classroom-integration", "Use Google Classroom with Managira") + ".",
         ],
       },
       {
@@ -402,6 +411,10 @@ module.exports = [
         title: "What families see",
         text: "Parents see posted grades on their child's page, and students see them in their own portal. See " + link("parent-grades-and-report-cards", "Grades and report cards") + " for parents, " + link("parent-tests-and-results", "Tests and results") + " for online tests and " + link("student-results", "Results") + " for students.",
       },
+      {
+        title: "Graded class discussions",
+        text: "A class discussion can be an assessment on the gradebook. Its column shows like any other, and its grades wait for the ✓ the same way. Open <strong>Review Assessment</strong> to grade the students from their posts and replies. See " + "<a href=\"/legal/user-documentation/class-discussions\">Class discussions</a>.",
+      },
     ],
     faq: [
       ["I can't edit a score.", "The column says <strong>Closed</strong> and why: locked, turned off, not open yet, or past its due date. A manager can unlock or reopen it in Management › Assessments."],
@@ -410,7 +423,7 @@ module.exports = [
       ["Why is a subject missing from my Gradebook list?", "A teacher sees only the subjects they teach. Ask a manager to add you to the subject on your staff form."],
       ["What does the number on ✓ mean?", "How many grades in that column are waiting to be posted."],
     ],
-    related: ["create-a-test-or-assessment", "assessment-questions-and-online-tests", "review-and-mark-online-tests", "configure-dynamic-grading-and-remarks", "report-card"],
+    related: ["create-a-test-or-assessment", "assessment-questions-and-online-tests", "review-and-mark-online-tests", "configure-dynamic-grading-and-remarks", "report-card", "class-discussions"],
   },
 
   // ------------------------------------------------------------------ Grading scales and remarks

@@ -35,9 +35,19 @@ const actorFrom = (q) => ({
 });
 
 // A request shaped like a signed-in page visit, for page helpers that read req.session.
+// The school's own time zone when it really has one (saved, or from its country); null otherwise, so a school
+// with no country yet keeps the person's own zone (utils/schoolTime.js).
+function schoolZoneOf(organizationId) {
+  try {
+    const entry = require("../schoolTime").peek(organizationId);
+    return entry && (entry.source === "saved" || entry.source === "country") ? entry.zone : null;
+  } catch (_e) { return null; }
+}
+
 function reqFor(actor, query = {}) {
   const user = { user_id: actor.userId, email: actor.userEmail, account_type: actor.userRole || actor.accountType };
   return {
+    schoolTimeZone: schoolZoneOf(actor.organizationId) || undefined,
     session: { userId: actor.userId, user, userRole: actor.userRole, accountType: actor.accountType, organizationId: actor.organizationId },
     query,
     body: {},
@@ -114,8 +124,11 @@ async function handle(req, res) {
   }
   try {
     const db = require("../../config/db");
-    // "Today" is the person's own (their browser's time zone, sent by Mira).
-    const zone = typeof req.query.timeZone === "string" ? req.query.timeZone.slice(0, 64) : null;
+    // "Today" is the SCHOOL's day (its time zone, utils/schoolTime.js), the same as on its pages; only a school with
+    // no country yet falls back to the person's own zone (their browser's, sent by Mira).
+    try { await require("../schoolTime").entryFor(actor.organizationId, db); } catch (_e) { /* the person's zone below */ }
+    const sent = typeof req.query.timeZone === "string" ? req.query.timeZone.slice(0, 64) : null;
+    const zone = schoolZoneOf(actor.organizationId) || sent;
     const result = await require("../localDate").inTimeZone(zone, () => tool.run(db, actor, req.query || {}));
     return res.json({ ok: true, as_of: new Date().toISOString(), ...result });
   } catch (error) {

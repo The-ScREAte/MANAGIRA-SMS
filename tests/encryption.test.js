@@ -14,7 +14,7 @@ test("settings encryption validates the server key and encrypts stored values", 
   try {
     delete process.env.SETTINGS_ENCRYPTION_KEY;
     assert.equal(isSettingsEncryptionKeyConfigured(), false);
-    assert.throws(() => encryptSecret("integration-secret"), /SETTINGS_ENCRYPTION_KEY is not set/);
+    assert.throws(() => encryptSecret("integration-secret"), (error) => error.code === "SECRETS_UNAVAILABLE" && !/SETTINGS_ENCRYPTION_KEY/.test(error.message));
 
     process.env.SETTINGS_ENCRYPTION_KEY = "a".repeat(64);
     assert.equal(isSettingsEncryptionKeyConfigured(), true);
@@ -34,7 +34,7 @@ test("settings encryption rejects keys that are not 32 bytes", () => {
   try {
     process.env.SETTINGS_ENCRYPTION_KEY = "too-short";
     assert.equal(isSettingsEncryptionKeyConfigured(), false);
-    assert.throws(() => encryptSecret("integration-secret"), /must decode to exactly 32 bytes/);
+    assert.throws(() => encryptSecret("integration-secret"), (error) => error.code === "SECRETS_UNAVAILABLE" && !/SETTINGS_ENCRYPTION_KEY/.test(error.message));
   } finally {
     if (originalKey === undefined) delete process.env.SETTINGS_ENCRYPTION_KEY;
     else process.env.SETTINGS_ENCRYPTION_KEY = originalKey;
@@ -53,11 +53,11 @@ test("settings encryption reports when a saved value cannot be read with the cur
       value: "",
       stored: true,
       readable: false,
-      error: "Saved credential cannot be decrypted with this server encryption key.",
+      error: "A saved key can't be read right now. Enter it again, or contact Managira support.",
     });
     assert.throws(
       () => decryptSecretOrThrow(encrypted),
-      /Restore the original SETTINGS_ENCRYPTION_KEY/
+      (error) => error.code === "SECRETS_UNAVAILABLE" && !/SETTINGS_ENCRYPTION_KEY/.test(error.message)
     );
   } finally {
     if (originalKey === undefined) delete process.env.SETTINGS_ENCRYPTION_KEY;

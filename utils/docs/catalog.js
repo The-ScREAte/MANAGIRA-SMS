@@ -25,7 +25,7 @@ const TOPICS = [
   { name: "Transportation", icon: "bus", blurb: "Buses, drivers, routes, riders and live bus tracking." },
   { name: "Driver app", icon: "bus", blurb: "For bus drivers: trips, stops, boarding, reports and settings." },
   { name: "PayGira & payments", icon: "wallet", blurb: "Bills, online payments, receipts and arrears." },
-  { name: "Integrations & API", icon: "plug", blurb: "Connect other tools, service accounts and the Managira API." },
+  { name: "Products & integrations", icon: "plug", blurb: "Switch on the portals, Mira and transportation, connect texts, WhatsApp and Google Classroom, and use the API." },
   { name: "Mira AI assistant", icon: "sparkle", blurb: "What Mira can do for staff, and how it keeps data safe." },
   { name: "Districts & hubs", icon: "network", blurb: "Run many schools together as a district or network." },
   { name: "Billing & subscriptions", icon: "card", blurb: "Your Managira plan and renewals." },
@@ -42,6 +42,7 @@ const ARTICLES = [
   ...require("./articles/portals"),
   ...require("./articles/staff"),
   ...require("./articles/classroom"),
+  ...require("./articles/discussions"),
   ...require("./articles/assessments"),
   ...require("./articles/reports"),
   ...require("./articles/calendar"),
@@ -50,6 +51,7 @@ const ARTICLES = [
   ...require("./articles/transportation"),
   ...require("./articles/drivers"),
   ...require("./articles/paygira"),
+  ...require("./articles/products"),
   ...require("./articles/integrations"),
   ...require("./articles/mira"),
   ...require("./articles/hubs"),
@@ -68,6 +70,7 @@ const REDIRECTS = {
   "paygira-overdue-balances": "paygira-student-ledger",
   "paygira-pay-staff-and-vendors": "paygira-payments-arrears-and-payouts",
   "collection-through-paygira": "set-up-paygira-bills-collections-and-guardian-payments",
+  "integrations": "products-and-integrations",
 };
 
 const topicIndex = (name) => {

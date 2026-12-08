@@ -5,7 +5,7 @@
     <% if (locals.subjectTakersPrompt) { %><link rel="stylesheet" href="<%= assetUrl('/css/dialogs.css') %>"><% } %>
     <meta charset="UTF-8" />
     <meta name="viewport" content="<%= locals.viewportContent || 'width=device-width, initial-scale=1.0' %>" />
-    <title>Add classes, subjects and graduation years</title>
+    <title>Add classes, subjects / courses and graduation years</title>
     <style>
       :root { --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", sans-serif; }
       body.add-class-page { --acs-brand: var(--org-primary-color, #01535b); --acs-line: #e2e8f0; --acs-muted: #64748b; --acs-soft: #f8fafc;
@@ -115,7 +115,7 @@
     <div class="acs">
       <div class="acs-tabs" role="tablist" aria-label="What to add">
         <button type="button" class="acs-tab" role="tab" id="tab-class" aria-controls="panel-class" aria-selected="true" data-tab="class">Class</button>
-        <button type="button" class="acs-tab" role="tab" id="tab-subject" aria-controls="panel-subject" aria-selected="false" data-tab="subject">Subject</button>
+        <button type="button" class="acs-tab" role="tab" id="tab-subject" aria-controls="panel-subject" aria-selected="false" data-tab="subject">Subject / course</button>
         <button type="button" class="acs-tab" role="tab" id="tab-grad" aria-controls="panel-grad" aria-selected="false" data-tab="grad">Graduation year</button>
       </div>
 
@@ -134,9 +134,9 @@
 
       <!-- Subjects -->
       <section class="acs-panel" id="panel-subject" role="tabpanel" aria-labelledby="tab-subject" hidden>
-        <div class="acs-switch" role="group" aria-label="Subject action">
-          <button type="button" data-mode="new" aria-pressed="true">New subject</button>
-          <% if ((assignableSubjects || []).length) { %><button type="button" data-mode="existing" aria-pressed="false">Existing subject</button><% } %>
+        <div class="acs-switch" role="group" aria-label="Subject or course action">
+          <button type="button" data-mode="new" aria-pressed="true">New subject / course</button>
+          <% if ((assignableSubjects || []).length) { %><button type="button" data-mode="existing" aria-pressed="false">Existing subject / course</button><% } %>
         </div>
 
         <div class="acs-mode" id="mode-new">
@@ -145,7 +145,7 @@
           <% } else { %>
           <form action="/common/addSubject" method="post" id="subjectForm" novalidate>
             <div id="subject-fields"></div>
-            <button type="button" class="acs-add" id="addSubjectRow"><span aria-hidden="true">＋</span> Add subject</button>
+            <button type="button" class="acs-add" id="addSubjectRow"><span aria-hidden="true">＋</span> Add subject / course</button>
             <div class="acs-error" hidden></div>
             <div class="acs-foot"><button type="submit" class="acs-save">Save</button></div>
           </form>
@@ -154,15 +154,15 @@
 
         <div class="acs-mode" id="mode-existing" hidden>
           <form action="/common/assignExistingSubject" method="post" id="assignExistingSubjectForm" novalidate>
-            <label class="acs-label" for="existingSubjectSelect">Subject</label>
+            <label class="acs-label" for="existingSubjectSelect">Subject / course</label>
             <select id="existingSubjectSelect" name="subjectKey" required>
-              <option value="">Choose a subject</option>
+              <option value="">Choose a subject or course</option>
               <% (assignableSubjects || []).forEach(function (item) { %>
                 <option value="<%= item.subject_key %>"><%= item.subject_name %></option>
               <% }); %>
             </select>
             <div style="height:14px"></div>
-            <div id="existingSubjectClassContainer"><div class="acs-none">Choose a subject.</div></div>
+            <div id="existingSubjectClassContainer"><div class="acs-none">Choose a subject or course.</div></div>
             <div class="acs-error" hidden></div>
             <div class="acs-foot"><button type="submit" class="acs-save">Add to classes</button></div>
           </form>
@@ -289,11 +289,11 @@
         var subjectBox = $('#subject-fields');
         function addSubject() {
           var card = el('div', 'acs-card'), head = el('div', 'acs-card__head'), input = el('input');
-          input.type = 'text'; input.name = 'subjectName[]'; input.required = true; input.maxLength = 120; input.placeholder = 'Subject name, e.g. Mathematics'; input.autocomplete = 'off'; input.setAttribute('list', 'subject-library'); input.setAttribute('aria-label', 'Subject name');
-          var x = el('button', 'acs-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove subject');
+          input.type = 'text'; input.name = 'subjectName[]'; input.required = true; input.maxLength = 120; input.placeholder = 'Name, e.g. Mathematics or AP Biology'; input.autocomplete = 'off'; input.setAttribute('list', 'subject-library'); input.setAttribute('aria-label', 'Subject name');
+          var x = el('button', 'acs-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove subject or course');
           x.addEventListener('click', function () { if ($$('.acs-card', subjectBox).length > 1) card.remove(); else { input.value = ''; $$('input[type=checkbox]', card).forEach(function (c) { c.checked = false; }); } });
           head.appendChild(input); head.appendChild(x);
-          card.appendChild(head); card.appendChild(el('label', 'acs-label', 'Classes that have this subject'));
+          card.appendChild(head); card.appendChild(el('label', 'acs-label', 'Classes that have this subject or course'));
           card.appendChild(picker(CLASSES, function () { return 'classId[0][]'; }));
           subjectBox.appendChild(card); return input;
         }

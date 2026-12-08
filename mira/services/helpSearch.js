@@ -232,7 +232,7 @@ const W = { title: 3, tags: 2.5, topic: 0.5, heading: 3.2, body: 1 };
 const FAMILY_TOPICS = new Set(["Parent portal", "Student portal", "Parents & families"]);
 const FAMILY_ONLY = new Set(["Parent portal", "Student portal"]);
 const DRIVER_TOPICS = new Set(["Driver app"]);
-const ADMIN_TOPICS = new Set(["Billing & subscriptions", "Integrations & API", "Staff & permissions", "Account & sign-in", "Districts & hubs", "School setup", "Moving to Managira"]);
+const ADMIN_TOPICS = new Set(["Billing & subscriptions", "Products & integrations", "Staff & permissions", "Account & sign-in", "Districts & hubs", "School setup", "Moving to Managira"]);
 
 function buildIndex(rows) {
   const guides = [];

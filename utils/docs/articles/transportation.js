@@ -17,14 +17,15 @@ module.exports = [
       {
         title: "Turn Transportation on",
         steps: [
-          "Go to <strong>Management › Integrations</strong> and turn on <strong>Transportation</strong>. See <a href=\"/legal/user-documentation/integrations\">Integrations</a>.",
-          "Until it is on, Transportation has no page, and drivers see a note on their dashboard that transportation is turned off. Everything you saved stays, and comes back when you switch it on again.",
+          "Go to <strong>Management › Products & integrations</strong>, open the <strong>Products</strong> tab and find <strong>Transportation</strong>. Open its <strong>⋮</strong> menu, choose <strong>Activate</strong> and confirm with your own password. Setting it up needs the <strong>Integrations</strong> permission. See <a href=\"/legal/user-documentation/products-and-integrations\">Products & integrations</a>.",
+          "There is nothing to connect. The card names the map Managira draws the live map with.",
+          "Until it is on, Transportation has no page, parents can't see the bus page or Carpool, and drivers see a note on their dashboard that transportation is turned off. Everything you saved stays, and comes back when you switch it on again.",
         ],
       },
       {
         title: "Find Transportation",
         steps: [
-          ["Go to <strong>Management › Transportation</strong>.", "transport-overview.webp", "Management, Transportation: the overview with the school's buses on the map."],
+          ["Go to <strong>Management › Transportation</strong>. It opens its own page, with a menu on the left: <strong>Overview</strong>, <strong>Buses &amp; routes</strong>, <strong>Drivers</strong>, <strong>Students</strong>, <strong>Requests</strong>, <strong>Carpools</strong> and <strong>Settings</strong>.", "transport-overview.webp", "Transportation: the overview with the school's buses on the map."],
           ["The row of tiles counts your <strong>Buses</strong>, <strong>Drivers</strong>, <strong>Routes</strong>, <strong>Stops</strong>, <strong>Students riding</strong>, <strong>New requests</strong>, <strong>New reports</strong> and <strong>Trips today</strong>. Select a tile to open its tab."],
           ["Select <strong>≡</strong> at the top right of the panel to switch tabs: <strong>Overview</strong>, <strong>Requests</strong>, <strong>Reports</strong>, <strong>Buses</strong>, <strong>Drivers</strong>, <strong>Schedule</strong>, <strong>Students</strong> and <strong>Settings</strong>. You only see the tabs your permissions allow."],
           ["The buttons <strong>Add driver</strong>, <strong>Add bus</strong>, <strong>Add route</strong> and <strong>Add stop</strong> are on every visit to the overview."],
@@ -41,7 +42,7 @@ module.exports = [
       {
         title: "Add a bus",
         steps: [
-          ["Open the <strong>Buses</strong> tab. <strong>Buses</strong> lists each bus with its status, driver, license plate and seats.", "transport-buses.webp", "The Buses tab with the school's three buses."],
+          ["Open <strong>Buses &amp; routes</strong>, then the <strong>Buses</strong> tab. It lists each bus with its driver, license plate, seats and status.", "transport-buses.webp", "Buses & routes, the Buses tab with the school's three buses."],
           ["Select <strong>+ Add Bus</strong>."],
           ["Type the <strong>Bus Number</strong> (required), and if you like a <strong>Bus Name</strong>, <strong>Vehicle Registration / License Plate</strong> and <strong>Capacity</strong>.", "transport-add-bus-zoom.webp", "The Add Bus window."],
           "Under <strong>Vehicle Details</strong> you can add the make, model, year, color, VIN, fuel type and odometer.",
@@ -57,12 +58,34 @@ module.exports = [
           "Select <strong>Save Changes</strong>. Change the status back to <strong>Active</strong> when the bus returns. While a trip is running the bus shows as <em>on trip</em>, and goes back to what it was when the trip ends.",
         ],
       },
+      {
+        title: "Check it works",
+        steps: [
+          "<strong>Management › Transportation</strong> opens, and you can add a bus.",
+          "A driver who signs in sees their trip screen instead of the note that transportation is turned off.",
+          "Once a trip is running, the bus shows on the Overview map. See <a href=\"/legal/user-documentation/live-bus-tracking\">Live bus tracking</a>.",
+        ],
+      },
+      {
+        title: "If something goes wrong",
+        table: [
+          ["What you see", "What to do"],
+          ["\"Transportation is turned off for this school. A manager can turn it on...\"", "Switch Transportation on in Products & integrations."],
+          ["Transportation isn't in the Management menu", "It is off for the school, or you don't hold a Transportation permission. A manager can tick it on your staff form."],
+          ["A driver's page says transportation is turned off", "The school switched it off. Trips come back when it is on again."],
+          ["Parents can't see the bus page", "Transportation is off, or the class's <strong>Share with › Bus & transport</strong> switch is off."],
+        ],
+      },
+      {
+        title: "Turn it off",
+        text: "Open the Transportation item, then its <strong>⋮</strong> menu, choose <strong>Deactivate</strong> and confirm with your password. Nothing is deleted. Buses, routes, riders and each person's permissions stay saved, and switching it back on brings them all back. If it is priced by seat, each student on a bus route counts as a seat, and <strong>Billing & plan</strong> in Settings shows the cost.",
+      },
     ],
     faq: [
-      ["Why can't I see Transportation in Management?", "Either the school hasn't turned on <strong>Transportation</strong> in Integrations, or you don't hold the <strong>Transportation</strong> permission. Ask a manager."],
+      ["Why can't I see Transportation in Management?", "Either the school hasn't turned on <strong>Transportation</strong> in Products & integrations, or you don't hold the <strong>Transportation</strong> permission. Ask a manager."],
       ["Can a driver start a trip on a bus that isn't theirs?", "No. Only the bus's assigned driver can start a trip on it."],
     ],
-    related: ["transportation-routes-and-stops", "transportation-drivers-and-schedules", "transportation-riders", "driver-app", "integrations"],
+    related: ["transportation-routes-and-stops", "transportation-drivers-and-schedules", "transportation-riders", "driver-app", "driver-navigation-apps", "products-and-integrations"],
   },
   {
     slug: "transportation-routes-and-stops",
@@ -77,7 +100,7 @@ module.exports = [
       {
         title: "Add a stop",
         steps: [
-          ["Open <strong>Management › Transportation</strong>, then the <strong>Buses</strong> tab. Select <strong>+ Add Stop</strong> (or <strong>Add stop</strong> on the overview).", "transport-buses.webp", "The Buses tab, where routes and stops live."],
+          ["Open <strong>Transportation › Buses &amp; routes</strong>, then the <strong>Stops</strong> tab. Select <strong>Add stop</strong> (or <strong>Add</strong> on the overview, then <strong>Stop</strong>).", "transport-buses.webp", "Buses & routes, where buses, routes and stops live."],
           ["Type the <strong>Stop Name</strong> and <strong>Stop Address</strong>. Choose a <strong>Route</strong> now, or leave <strong>No route yet — attach later</strong>.", "transport-add-stop-zoom.webp", "The Add Stop window."],
           "Set the stop's place on the map: type the <strong>Latitude</strong> and <strong>Longitude</strong>, or click the map to drop the pin.",
           "Add the <strong>Pickup Time</strong>, <strong>Dropoff Time</strong> and <strong>Stop Order</strong> (1 is the first stop), then select <strong>Save Stop</strong>.",
@@ -87,14 +110,14 @@ module.exports = [
       {
         title: "Import many stops at once",
         steps: [
-          ["Open the <strong>Stops</strong> card on the Buses tab and select <strong>+ Import City Stops</strong>."],
-          "Choose the <strong>Route</strong>, type the <strong>City</strong> and the <strong>Max Stops</strong>, then select <strong>Import Stops</strong>. Managira pulls bus stop candidates from map data. Check them and edit or delete the ones you don't need.",
+          ["Open <strong>Buses &amp; routes</strong>, then the <strong>Stops</strong> tab. Select the three dots beside <strong>Add stop</strong>, then <strong>Import stops by city</strong>."],
+          "Choose the <strong>Route</strong>, type the <strong>City</strong> and the <strong>Most stops</strong>, then select <strong>Import stops</strong>. Managira pulls bus stop candidates from map data. Check them and edit or delete the ones you don't need.",
         ],
       },
       {
         title: "Add a route",
         steps: [
-          "On the Buses tab, select <strong>+ Add Route</strong>.",
+          "Open <strong>Buses &amp; routes</strong>, then the <strong>Routes</strong> tab, and select <strong>Add route</strong>.",
           "Type the <strong>Route Name</strong> (for example <em>Route 1 - Sugar House</em>) and a short <strong>Route Code</strong>.",
           "Leave <strong>Use School Destination</strong> checked so the route ends at your school. Uncheck it to type a different <strong>Destination Address</strong>.",
           "Under <strong>Stops on this Route</strong>, check the stops that belong to it. Then select <strong>Save Route</strong>.",
@@ -104,7 +127,7 @@ module.exports = [
       {
         title: "Check a route",
         steps: [
-          ["Open the <strong>Routes</strong> card and select a route's name. It opens to its destination, its stops in order, and its bus, driver and weekly days.", "transport-routes.webp", "A route opened on the Buses tab."],
+          ["Open <strong>Buses &amp; routes</strong>, then the <strong>Routes</strong> tab. Each route lists its stops in order, its bus and driver, and the days it runs. Select <strong>Map</strong> to see it on the overview map, or the route to edit it.", "transport-routes.webp", "Buses & routes, the Routes tab."],
           ["Select <strong>Show on map</strong> to see the route's road through its stops."],
           ["Select <strong>Edit</strong> to change the name, code, stops or destination."],
         ],
@@ -137,7 +160,7 @@ module.exports = [
       {
         title: "Add a driver",
         steps: [
-          ["Open <strong>Management › Transportation</strong>, then the <strong>Drivers</strong> tab. Select <strong>Add driver</strong>.", "transport-drivers.webp", "The Drivers tab."],
+          ["Open <strong>Transportation › Drivers</strong>. Select <strong>Add driver</strong>.", "transport-drivers.webp", "Drivers."],
           ["Type the driver's <strong>First name</strong>, <strong>Last name</strong> and <strong>Email</strong>. Add a <strong>Phone</strong>, <strong>License number</strong> and photo if you have them."],
           ["Under <strong>Bus, route and weekly days</strong>, choose the <strong>Bus</strong> and <strong>Route</strong>, check the days they run it, and set the <strong>Start time</strong> and <strong>End time</strong>."],
           "Select <strong>Save driver</strong>. A new driver gets an email invitation to set a password. They can only sign in to the driver screen.",
@@ -158,7 +181,7 @@ module.exports = [
       {
         title: "Set or change a schedule",
         steps: [
-          ["Open the <strong>Schedule</strong> tab. Schedules are grouped by start time. Select a time to see each bus running then, its driver, route and days.", "transport-schedule.webp", "The Schedule tab, grouped by time."],
+          ["Open <strong>Buses &amp; routes</strong>, then the <strong>Schedule</strong> tab. Each line is a bus at a start time, with its driver, route and the days it runs. Select a day to change just that day.", "transport-schedule.webp", "Buses & routes, the Schedule tab."],
           ["Select a day (<strong>Mon</strong>, <strong>Tue</strong> and so on) to change only that day: its bus, driver, route, times, <strong>Status</strong> or notes."],
           "Select <strong>Save Changes</strong>. A day set to <em>inactive</em> shows <em>(off)</em> on the schedule. <strong>Delete All</strong> removes every day for that bus.",
         ],
@@ -193,7 +216,7 @@ module.exports = [
       {
         title: "Put one student on a bus",
         steps: [
-          ["Open <strong>Management › Transportation</strong>, then the <strong>Students</strong> tab. Use <strong>Filters</strong> (<strong>Name</strong>, <strong>Class</strong> and <strong>Bus access</strong>) to find the student.", "transport-students.webp", "The Students tab, filtered to 6th Grade riders."],
+          ["Open <strong>Transportation › Students</strong>. Search by name, or use <strong>Filters</strong> (<strong>Class</strong> and <strong>Bus access</strong>) to find the student.", "transport-students.webp", "Students, filtered to 6th Grade riders."],
           ["Select the student. A panel opens on the right. Turn on <strong>Bus access</strong>, then choose the <strong>Bus</strong>, <strong>Route</strong> and <strong>Stop</strong>.", "transport-student-panel-zoom.webp", "A student's bus details."],
           "Set the <strong>Pickup time</strong> and <strong>Drop-off time</strong> if they differ from the stop's.",
           "Type a <strong>Pickup address</strong> if you want it kept with the student. Check <strong>Address as stop</strong> to add the address as a stop on the route.",
@@ -246,7 +269,7 @@ module.exports = [
       {
         title: "See new requests",
         steps: [
-          ["Open <strong>Management › Transportation</strong>, then the <strong>Requests</strong> tab. The badge counts new requests.", "transport-requests.webp", "The Requests tab."],
+          ["Open <strong>Transportation › Requests</strong>. The badge on the menu counts new requests and new reports; the <strong>Bus requests</strong> tab lists the requests.", "transport-requests.webp", "Requests, the Bus requests tab."],
           ["<strong>New</strong> lists requests waiting for you. <strong>Old</strong> lists the answered ones, with their status: <em>Approved</em>, <em>Declined</em> or <em>Canceled</em> (the family took it back)."],
           "Use the search box to find a request by student, class or route.",
         ],
@@ -278,7 +301,7 @@ module.exports = [
     title: "Transportation settings: location, units, arrival checks",
     topic: "Transportation",
     order: 6,
-    summary: "Set the school's address for every route, choose miles or kilometers, and decide whether parents confirm their child arrived.",
+    summary: "One page of switches: whether parents confirm their child arrived, miles or kilometers, the school's address for every route, and the school's carpool rules.",
     tags: ["school location", "units", "miles", "kilometers", "parents confirm arrival", "map settings", "destination"],
     who: "<strong>Transportation Settings</strong> for the cards. <strong>Parents confirm arrival</strong> also needs <strong>Driver Reports</strong>.",
     intro: "These settings apply to every route and bus map.",
@@ -286,23 +309,23 @@ module.exports = [
       {
         title: "Parents confirm arrival",
         steps: [
-          ["Open <strong>Management › Transportation</strong>, then the <strong>Settings</strong> tab. Turn on <strong>Parents confirm arrival</strong>."],
+          ["Open <strong>Management › Transportation</strong>, then <strong>Settings</strong>. Under <strong>Parents</strong>, switch on <strong>Parents confirm arrival</strong>. Every switch on this page saves as you press it and says <strong>Saved</strong> beside it."],
           "After the driver's arrival check, parents confirm in their portal that their child arrived. A <em>not arrived</em> goes straight to <strong>Reports</strong>.",
         ],
       },
       {
         title: "Set the school's location",
         steps: [
-          ["Open the <strong>School location</strong> card, type the <strong>School Address</strong> and select <strong>Save School Destination</strong>."],
-          "Leave <strong>Apply to all routes now</strong> checked to move every route's destination. Uncheck it to change only routes that already use the school destination.",
+          ["Open <strong>School location</strong> at the bottom of the page, type the address and select <strong>Save location</strong>."],
+          "Leave <strong>Use it for every route now</strong> ticked to move every route's destination. Untick it to change only routes that already use the school destination.",
         ],
         note: "Managira finds the map location from the address, so you don't type coordinates.",
       },
       {
         title: "Choose units and the map view",
         steps: [
-          ["Open <strong>Units</strong> and choose <strong>Kilometers (km, km/h)</strong> or <strong>Miles (mi, mph)</strong>, then select <strong>Save Units</strong>. This changes distances and speeds on drivers' phones and the live maps.", "transport-settings.webp", "The Settings tab with School location and Units open."],
-          "Open <strong>Map</strong> to type a city and select <strong>Center City</strong>, or select <strong>Fit Bus Stops</strong> to frame all your stops.",
+          ["Under <strong>Buses and maps</strong>, choose <strong>Kilometers</strong> or <strong>Miles</strong> for <strong>Distances and speeds</strong>. This changes distances and speeds on drivers' phones and the live maps.", "transport-settings.webp", "The Transportation settings page."],
+          "Open <strong>Map view</strong> to type a city and select <strong>Centre on the city</strong>, or select <strong>Fit the bus stops</strong> to frame all your stops.",
         ],
       },
     ],
@@ -366,7 +389,7 @@ module.exports = [
       {
         title: "Read driver reports",
         steps: [
-          ["Open <strong>Management › Transportation</strong>, then the <strong>Reports</strong> tab. <strong>New</strong> lists reports nobody has reviewed yet, with their type, who it is about, the driver, date and priority (<em>Urgent</em> or <em>Normal</em>).", "transport-reports.webp", "The Reports tab."],
+          ["Open <strong>Transportation › Requests</strong>, then the <strong>Driver reports</strong> tab. <strong>New</strong> lists reports nobody has reviewed yet, with their type, who it is about, the driver, date and priority (<em>Urgent</em> or <em>Normal</em>).", "transport-reports.webp", "Requests, the Driver reports tab."],
           ["Select a report to read it: its type, issue, driver, student, bus, route and date, and what the driver wrote."],
           "Use the search box to find a report by student, driver or issue.",
         ],
@@ -403,5 +426,74 @@ module.exports = [
       ["Who sees a driver's report before it's reviewed?", "The driver who wrote it and the leads, nobody else."],
     ],
     related: ["transportation-bus-requests", "lead-driver", "report-builder", "set-up-transportation"],
+  },
+  {
+    slug: "school-carpools",
+    title: "School carpools: how families share rides, and what the school sees",
+    topic: "Transportation",
+    order: 9,
+    summary: "Parents start and join carpools for their children and tap On my way. The school chooses how they work, sees every carpool and can pause one.",
+    tags: ["carpool", "car pool", "ride share", "driving to school", "school pickup", "who drives", "meeting point", "approved driver", "carpool consent", "live location"],
+    featured: false,
+    who: "Managers and staff given <strong>Carpools</strong> under Transportation in the staff form. Parents use the Carpool tile on their child's page. Teachers see today's carpool rides on their class page.",
+    intro: "A carpool is an arrangement between families. Managira helps them plan it and tells everyone how it is going; it does not arrange rides, choose drivers, screen or insure anyone. The school switches carpools on, sees every one, and can pause or suspend a carpool or a member. A child goes to school one way for each ride: the bus, a carpool, a parent or on foot, never two at once.",
+    sections: [
+      {
+        title: "Turn carpools on for your school",
+        steps: [
+          "Go to <strong>Management › Transportation › Settings</strong> (every Transportation setting is on that one page) and find the <strong>Carpools</strong> group. Transportation must be turned on in Products & integrations first. You do not need any buses.",
+          "Switch on <strong>Let families organise carpools</strong>. Parents then see <strong>Carpool</strong> on their child's page. Until you switch it on, they do not.",
+          "Optional switches under it: <strong>School approves each carpool</strong> (a new carpool waits for you), <strong>Only parents I've approved may drive</strong> (other parents can still ride), <strong>Let drivers share live location</strong>, and <strong>Show carpools only to families in the same class</strong>. Each one saves as you switch it.",
+          "Open <strong>Agreement and approved drivers</strong> to read, change and save what parents agree to before they start or join, and to mark parents as approved drivers. A changed text asks every parent to agree again.",
+        ],
+        note: "Managira does not run background checks. <strong>Approved driver</strong> is your own mark on a parent, such as after you have checked a licence yourself. Have your own advisers read the text parents agree to.",
+      },
+      {
+        title: "See and manage carpools",
+        steps: [
+          "<strong>Management › Transportation › Carpools</strong> is one list. Until there is a carpool, and from <strong>How carpools work</strong> at the top, it shows the three steps: parents start or join from their child's page, the driver parent taps I'm driving, On my way, Arrived and Done, and you see every carpool and set the rules in Settings. A line under the title counts the carpools, the children and the rides with no driver today. Search by carpool or parent, or press <strong>Filters</strong> for class, status and <strong>Today only</strong>.",
+          "Where the school approves each carpool, a <strong>waiting for approval</strong> button at the top shows only those carpools.",
+          "The <strong>Today</strong> column shows each ride today: the driver, a warning when nobody is driving or a ride has not started on time.",
+          "Select a carpool to open it at the side: its rides today (<strong>Live</strong> opens the map while a driver is sharing their location), its families with the <strong>Approved driver</strong> mark, its plan, meeting point and log. Use <strong>Approve</strong>, <strong>Pause</strong>, <strong>Suspend</strong> or <strong>Restore</strong> on the carpool, or <strong>Pause</strong> or <strong>Remove</strong> on one family. Families are told neutrally and every action is in the log.",
+        ],
+      },
+      {
+        title: "How parents use it",
+        steps: [
+          "Open the child's page and select <strong>Carpool</strong>. <strong>Today</strong> comes first: how the child goes to school and home, with one button for what comes next (<strong>I'm driving</strong>, <strong>On my way</strong>, <strong>Arrived</strong>, <strong>Done</strong>). The <strong>…</strong> menu has <strong>Can't drive today</strong> (someone else is asked and must say yes) and <strong>Won't ride today</strong>.",
+          "<strong>Find or start a carpool</strong> opens a short list of carpools nearby, each with <strong>Ask to join</strong> and an optional note. The family that started it approves or declines. Names and phone numbers are shared only with accepted members, and a phone number only if its owner chooses.",
+          "<strong>Start a new carpool</strong> asks only where you meet (search, or tap the map), the days, to school and from school, and the seats. A public place such as a school corner is best, not a home; only the carpool's members see the exact spot and other families see only the neighbourhood. Everything else, such as the name, times and notes, is under <strong>More options</strong>. The first time, one tick agrees to the school's carpool text.",
+          "Open one of <strong>My carpools</strong> to see the map, who drives each day in a weekly strip (tap a day to drive, hand it on or cancel it), the families and requests to join.",
+          "Navigation buttons open Google Maps, Apple Maps or Waze at the meeting point.",
+        ],
+        list: [
+          "<strong>Bus and carpool</strong>: a child who rides a bus cannot join a carpool for the same ride until their parent chooses the carpool instead of the bus. The bus driver's list then leaves that child out on those days.",
+          "<strong>Live location</strong>: the driver chooses it for each ride and the school must allow it. Only that carpool's families (and your staff with Carpools) see it, only while the driver's page is open. It is kept in memory only and never saved, and it stops at <strong>Done</strong>, when the parent leaves, when you pause or suspend the carpool or turn locations off, or after 90 minutes.",
+          "<strong>Leaving</strong> a carpool removes the parent's children, phone choice and driving days from it.",
+        ],
+      },
+      {
+        title: "Where teachers and students see it",
+        list: [
+          "<strong>Class page</strong>: a small chip beside each student shows today's ride, and the class's <strong>Transportation</strong> tab lists <strong>Carpools today</strong> with the driver and status. Teachers see names and status only, never a meeting point or phone number.",
+          "<strong>Pickup list</strong>: a carpool driver is shown as an authorised pickup today, only on the days they drive and only for children riding with them.",
+          "<strong>Student portal</strong>: a read-only card says how the student goes to school and home today, with the driver's first name. A class can hide it with <a href=\"/legal/user-documentation/class-settings\">Class settings</a> › Share with › Bus &amp; transport, and then parents and students of that class do not see carpools either.",
+        ],
+      },
+      {
+        title: "Alerts",
+        steps: [
+          "Parents are told in Managira (the bell) when a driver is on the way or has arrived, when a ride is cancelled, when a ride has no driver (the evening before at 6 pm and at 7 am, in the school's own time), when a substitute is needed or found, and when a request to join is received or answered.",
+          "Each parent can choose email or text in <strong>Settings › Notifications</strong>. Nothing is emailed or texted until they ask.",
+        ],
+      },
+    ],
+    faq: [
+      ["Does Managira check or insure drivers?", "No. Families decide who drives their children. The school can mark parents as approved drivers and require it, and can pause or suspend a carpool."],
+      ["Can another family see where we live?", "No. A carpool has a meeting point that only its members see and a neighbourhood name other families see. There is no address field."],
+      ["Can a non-parent drive?", "Not yet. A carpool's drivers are parents who are linked to a child at the school."],
+      ["Why can't a parent add a child to a carpool?", "The child must be linked to them in Managira, the class must share bus and transport with parents, and the child can't already be in another carpool on the same days or ride a bus the parent has not given up."],
+    ],
+    related: ["set-up-transportation", "transportation-riders", "live-bus-tracking", "class-settings", "parent-alerts"],
   },
 ];

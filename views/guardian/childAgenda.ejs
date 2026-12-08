@@ -1,0 +1,15 @@
+<%# A child's class agenda, read only: a week at a time, shown only while the class shares its agenda with parents
+    (Class settings › Share with › Agenda). Drawn by public/js/agendaWeek.js; the data is /guardian/child/agenda/feed. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone2.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/parentHub.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/classAgenda.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/dueMark.css') %>" />
+<div class="ph">
+  <%- include('../partials/flash') %>
+  <%- include('../partials/portalHead', { title: 'Agenda', icon: 'homework', sub: (child.firstName ? child.firstName + '’s' : 'Your child’s') + ' week at school', back: { href: '/guardian/child?studentId=' + child.id, label: child.name } }) %>
+  <div data-ag-root data-mode="parent" data-feed="<%= feedUrl %>" data-initial-student="<%= child.id %>" data-key="parent" data-title="Agenda" data-file="agenda-<%= (child.firstName || 'child').toLowerCase().replace(/[^a-z0-9]+/g, '-') %>"></div>
+</div>
+<script src="<%= assetUrl('/js/dueMark.js') %>"></script>
+<script src="<%= assetUrl('/js/agendaWeek.js') %>"></script>
+<script src="<%= assetUrl('/js/familyAgenda.js') %>"></script>

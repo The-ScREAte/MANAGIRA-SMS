@@ -4109,3 +4109,122 @@ a.teacher-chip:hover { border-color: var(--primary, #0f766e); box-shadow: 0 1px 
 .workspace-sidebar .nav-link .nav-icon.nav-icon--pair { width: 36px; min-width: 36px; padding: 0; gap: 1px; }
 .workspace-sidebar .nav-link .nav-icon.nav-icon--pair svg { width: 15px; height: 15px; }
 .workspace-sidebar .nav-sublist .nav-link-label { font-size: 13px; }
+
+/* Class Tools menu: rows sit close together and the chosen row always keeps its icon visible.
+   A global `li { margin-bottom: 10px }` made every row 56px apart; a row is now 44px (a 36px tile, 4px above and below)
+   with a 2px gap. The chosen, hovered and pressed rows use a soft tint of the school colour with its own colour for the
+   label and icon, so no theme or global button style can paint the row solid and hide the icon (desktop; the phone
+   menu has its own rules in classToolsMenu.css). */
+@media (min-width: 961px) {
+  .workspace-sidebar .nav-list > li { margin: 0 !important; }
+  .workspace-sidebar .nav-list > li.nav-section-label { margin: 12px 0 4px !important; padding-left: 10px; }
+  .workspace-sidebar .nav-list { gap: 0; }
+  .workspace-sidebar .nav-link { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+  .workspace-sidebar .nav-link:hover:not(.active):not(.is-locked) { background: color-mix(in srgb, var(--text, #0f172a) 5%, transparent); color: var(--text, #0f172a); }
+  .workspace-sidebar .nav-link.active,
+  .workspace-sidebar .nav-link.active:hover,
+  .workspace-sidebar .nav-link.active:focus,
+  .workspace-sidebar .nav-link.active:active {
+    background: color-mix(in srgb, var(--primary) 10%, transparent) !important; color: var(--primary) !important; box-shadow: none;
+  }
+  .workspace-sidebar .nav-link.active .nav-link-label { color: var(--primary) !important; }
+  .workspace-sidebar .nav-link.active .nav-icon,
+  .workspace-sidebar .nav-link:active .nav-icon {
+    background: color-mix(in srgb, var(--primary) 16%, #ffffff) !important; color: var(--primary) !important;
+  }
+  .workspace-sidebar .nav-link.active .nav-icon svg { opacity: 1 !important; visibility: visible !important; stroke: currentColor; }
+}
+
+/* Gradebook list in Class Tools: Review Assessment and Set Questions (plain, like the subjects, each with its own icon),
+   then a labelled divider (a line before and after "Subjects / courses") above the class's subjects. */
+.nav-sublink.has-icon { display: flex; align-items: center; gap: 8px; }
+.nav-sublink .nav-sub-icon { display: inline-flex; flex: 0 0 auto; width: 16px; height: 16px; color: var(--muted, #64748b); }
+.nav-sublink .nav-sub-icon svg { width: 16px; height: 16px; }
+.nav-sublink .nav-sub-label { flex: 1 1 auto; min-width: 0; text-align: left; }
+.nav-sublink.is-locked { opacity: .55; cursor: not-allowed; }
+.nav-sublist > .nav-sub-heading { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 0 4px 0 2px; list-style: none; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #64748b); }
+.nav-sublist > .nav-sub-heading::before, .nav-sublist > .nav-sub-heading::after { content: ""; flex: 1 1 0; height: 1px; background: var(--border, #e5e7eb); }
+.nav-sublist > .nav-sub-heading span { flex: 0 0 auto; }
+/* Gradebook list: a little more room so the labels stay on one line and the divider lines show on both sides. */
+@media (min-width: 961px) {
+  .nav-sublist { padding-left: 12px; margin-left: 22px; }
+  .nav-sublink .nav-sub-label { white-space: nowrap; font-size: 12.5px; }
+  .nav-sublist > .nav-sub-heading { gap: 6px; font-size: 10.5px; letter-spacing: .06em; padding-left: 0; }
+}
+@media (min-width: 961px) {
+  .nav-sublist > .nav-sub-heading { font-size: 10px; letter-spacing: .05em; }
+  .nav-sublist > .nav-sub-heading::before, .nav-sublist > .nav-sub-heading::after { background: color-mix(in srgb, var(--muted, #64748b) 38%, transparent); min-width: 12px; }
+}
+
+/* "Subjects / courses" divider: small and quiet (plain text between two thin lines). Not tied to the screen width. */
+.workspace-sidebar .nav-sublist > .nav-sub-heading {
+  font-family: inherit; font-size: 9.5px; font-weight: 600; letter-spacing: .06em; line-height: 1.2; text-transform: uppercase;
+  color: var(--muted, #64748b); margin: 8px 0 2px; gap: 6px;
+}
+.workspace-sidebar .nav-sublist > .nav-sub-heading::before, .workspace-sidebar .nav-sublist > .nav-sub-heading::after { min-width: 10px; }
+.workspace-sidebar .nav-sublink .nav-count-pill { background: color-mix(in srgb, var(--text, #0f172a) 8%, transparent); color: var(--muted, #475569); }
+
+/* "Subjects / courses" divider text: the app's type scale forces every <li> to the body size (appearance.css), so the size
+   is set on the text itself: small, light and quiet, in the same sans-serif as the subject buttons below it. */
+.workspace-sidebar .nav-sublist > .nav-sub-heading > span {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 9.5px; font-weight: 600; letter-spacing: .06em; line-height: 1.2; text-transform: uppercase;
+  color: var(--muted, #64748b);
+}
+
+/* ── Class schedule (the timetable): one clean card, quiet type, no watermark on screen ─────────────────────────────
+   Written for the read-only view (Print / Edit sit top right, "Last updated" is one muted line, the table is a plain
+   bordered card with light rules, subjects in regular weight, the day column wide enough for "Wednesday"). Editing keeps its
+   own inputs. The school logo watermark stays only on paper. */
+@media screen {
+  #panel-schedule .schedule-shell.with-watermark::after { display: none; }
+}
+[data-cc-pane="schedule"] .workspace-panel-head { padding: 12px 16px 0; margin: 0; border: 0; }
+[data-cc-pane="schedule"] .schedule-panel-heading, [data-cc-pane="schedule"] .schedule-mobile-toggle { display: none; }
+[data-cc-pane="schedule"] .schedule-toolbar { justify-content: flex-start; gap: 8px; padding: 0; background: transparent; border: 0; width: auto; }
+[data-cc-pane="schedule"] .schedule-toolbar .nav-link,
+[data-cc-pane="schedule"] .schedule-toolbar .schedule-action-button {
+  width: auto; height: 34px; min-height: 0; padding: 0 14px; margin: 0; border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px; background: #fff; color: #334155; font-size: 13px; font-weight: 600; box-shadow: none;
+}
+[data-cc-pane="schedule"] .schedule-toolbar .nav-link::before, [data-cc-pane="schedule"] .schedule-toolbar .schedule-action-button::before { display: none; }
+[data-cc-pane="schedule"] .schedule-toolbar .nav-link.active, [data-cc-pane="schedule"] .schedule-toolbar .schedule-action-button.active {
+  background: color-mix(in srgb, var(--primary) 10%, #fff); border-color: color-mix(in srgb, var(--primary) 30%, #fff); color: var(--primary);
+}
+[data-cc-pane="schedule"] .schedule-panel-body { padding: 10px 16px 16px; }
+[data-cc-pane="schedule"] .schedule-shell { gap: 8px; }
+[data-cc-pane="schedule"] .schedule-updated-note { margin: 0 0 2px; font-size: 12px; color: var(--muted, #64748b); }
+[data-cc-pane="schedule"] .schedule-table-wrap {
+  --schedule-day-column-width: 112px; --schedule-slot-column-width: 110px; --schedule-cell-min-height: 54px;
+  border: 1px solid var(--border, #e5e7eb); border-radius: 12px; background: #fff; box-shadow: none;
+}
+[data-cc-pane="schedule"] .schedule-table th, [data-cc-pane="schedule"] .schedule-table td { border-color: #eceff3; }
+[data-cc-pane="schedule"] .schedule-table th { background: #f8fafc; color: #64748b; }
+[data-cc-pane="schedule"] .schedule-table .schedule-day-cell {
+  padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .03em; color: #334155;
+  white-space: nowrap; overflow: visible; text-overflow: clip; background: #fbfcfd;
+}
+[data-cc-pane="schedule"] .schedule-slot-header-inner { padding: 10px 8px; gap: 2px; }
+[data-cc-pane="schedule"] .schedule-slot-period { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; color: #64748b; }
+[data-cc-pane="schedule"] .schedule-slot-time-display { font-size: 11px; font-weight: 500; color: #64748b; line-height: 1.35; }
+[data-cc-pane="schedule"] .schedule-readonly-cell { padding: 8px 8px; font-size: 13px; font-weight: 500; color: #1e293b; line-height: 1.3; }
+[data-cc-pane="schedule"] .schedule-readonly-cell.is-custom-entry { color: #78716c; font-weight: 500; }
+[data-cc-pane="schedule"] .schedule-readonly-cell.is-assigned-teacher-subject {
+  background: color-mix(in srgb, var(--primary) 8%, #fff); box-shadow: none; color: var(--primary); font-weight: 600;
+}
+[data-cc-pane="schedule"] .schedule-inline-note { margin-top: 6px; font-size: 12px; color: var(--muted, #64748b); }
+
+/* Schedule view: "Last updated" at the left, Print and Edit at the far right of the same row (34px buttons). */
+[data-cc-pane="schedule"].has-meta-row .workspace-panel-head { display: none; }
+[data-cc-pane="schedule"] .schedule-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; min-height: 34px; margin: 0 0 4px; }
+[data-cc-pane="schedule"] .schedule-meta-row .schedule-updated-note { margin: 0; }
+[data-cc-pane="schedule"] .schedule-meta-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+[data-cc-pane="schedule"] .schedule-meta-actions .nav-link,
+[data-cc-pane="schedule"] .schedule-meta-actions .schedule-action-button {
+  width: auto; flex: 0 0 auto; height: 34px; min-height: 0; padding: 0 14px; margin: 0; border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px; background: #fff; color: #334155; font-size: 13px; font-weight: 600; box-shadow: none;
+}
+[data-cc-pane="schedule"] .schedule-meta-actions .nav-link::before, [data-cc-pane="schedule"] .schedule-meta-actions .schedule-action-button::before { display: none; }
+[data-cc-pane="schedule"] .schedule-meta-actions .nav-link.active, [data-cc-pane="schedule"] .schedule-meta-actions .schedule-action-button.active {
+  background: color-mix(in srgb, var(--primary) 10%, #fff); border-color: color-mix(in srgb, var(--primary) 30%, #fff); color: var(--primary);
+}

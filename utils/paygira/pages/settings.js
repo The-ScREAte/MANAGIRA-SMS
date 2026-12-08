@@ -98,10 +98,14 @@ async function load(ctx) {
     office, officeMomo: Boolean(office.momo_provider || office.momo_number || !usCountry),
     fee: { bearer: feeBearer, pct: Number(feePct) || 0 },
     autopay: autopay.isOn(organizationId) && autopayReady
-      ? { setting: autopay.settingOf(psp), ready: connected || autopay.fakeAllowed() }
+      ? await autopayFor(db, organizationId, psp, connected)
       : null,
+    // Refunds (feature paygira_refunds): whether families are emailed when a refund is made.
+    refunds: (await require("../refunds").active(db, organizationId).catch(() => false)) ? { notify: String(psp.refund_notify || "on") !== "off" } : null,
     shared: opt.sharedBills ? { on: true } : (require("../payerShares").isOn(organizationId) ? { on: false } : null),
     agreements: opt.agreements ? { on: true } : (require("../agreements").isOn(organizationId) ? { on: false } : null),
+    // Installments after a bill exists (feature paygira_installment_requests): off until the school chooses.
+    installments: require("../installmentPlans").isOn(organizationId) ? require("../installmentPlans").settingsOf(psp) : null,
     discounts: await discountsFor(db, organizationId),
     paystackAccounts: paystackAccounts.map((a) => {
       const momo = a.account_type === "mobile_money";
@@ -125,6 +129,26 @@ async function load(ctx) {
     stripeJobs: await require("../stripeBalance").jobsFor(organizationId).catch(() => ({ payouts: false, plan: false, backup: false })),
     invoiceNote: String((psp && psp.invoice_footer) || ""),
     savedBills: templates.length,
+  };
+}
+
+// Automatic payments: the school's choice, and who is required to use them and for which kinds of bill.
+async function autopayFor(db, organizationId, psp, connected) {
+  const autopay = require("../autopay");
+  const rules = autopay.rulesOf(psp);
+  const families = rules.families.length
+    ? (await db.query(
+      "SELECT guardian_id, first_name, last_name FROM guardian_profiles WHERE organization_id = $1 AND guardian_id = ANY($2::int[]) ORDER BY first_name, last_name LIMIT 500",
+      [organizationId, rules.families]
+    ).catch(() => ({ rows: [] }))).rows.map((g) => ({ id: g.guardian_id, name: [g.first_name, g.last_name].filter(Boolean).join(" ") }))
+    : [];
+  const agreementsOn = require("../agreements").isOn(organizationId);
+  return {
+    setting: autopay.settingOf(psp),
+    ready: connected || autopay.fakeAllowed(),
+    scope: rules.families.length ? "chosen" : "all",
+    families,
+    kinds: autopay.KINDS.filter((k) => k !== "agreement" || agreementsOn).map((key) => ({ key, label: autopay.KIND_LABELS[key], on: !rules.kinds.length || rules.kinds.includes(key) })),
   };
 }
 

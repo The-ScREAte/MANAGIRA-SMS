@@ -68,7 +68,14 @@ async function getBrowser() {
   }
 
   // puppeteer is an ES module: import() loads it on every Node version (require() needs Node 20.19+).
-  browserPromise = import("puppeteer").then((mod) => (mod.default || mod).launch({ headless: true, args: BROWSER_ARGS }));
+  // Chrome sometimes fails to start the first time (memory spike, a stale process still closing):
+  // wait a moment and try once more. The real reason is always logged.
+  const launchOnce = () => import("puppeteer").then((mod) => (mod.default || mod).launch({ headless: true, args: BROWSER_ARGS }));
+  browserPromise = launchOnce().catch(async (firstError) => {
+    console.error("[pdfService] Chrome did not start, retrying once:", firstError && firstError.message);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return launchOnce();
+  });
   try {
     const browser = await browserPromise;
     browser.on("disconnected", () => {
@@ -77,6 +84,7 @@ async function getBrowser() {
     return browser;
   } catch (error) {
     browserPromise = null;
+    console.error("[pdfService] Chrome could not be started:", error && error.message);
     throw error;
   }
 }
@@ -336,7 +344,7 @@ function pdfOptions(scale) {
   };
 }
 
-function buildReportPath({ classId, termId, studentIds }) {
+function buildReportPath({ classId, termId, studentIds, freeze }) {
   const params = new URLSearchParams({
     classId: String(classId),
     termId: String(termId),
@@ -345,6 +353,8 @@ function buildReportPath({ classId, termId, studentIds }) {
   if (Array.isArray(studentIds) && studentIds.length) {
     params.set("studentIds", studentIds.join(","));
   }
+  // The post route's one-time capture token (utils/reportSnapshots.js).
+  if (freeze) params.set("freeze", String(freeze));
   return `/print/printStudentReport?${params.toString()}`;
 }
 
@@ -369,9 +379,9 @@ async function loadReportCards(page, options) {
 }
 
 // One PDF containing every selected student's report card, one per page.
-async function renderReportCardsPdf({ baseUrl, sessionCookie, classId, termId, studentIds }) {
+async function renderReportCardsPdf({ baseUrl, sessionCookie, classId, termId, studentIds, freeze }) {
   return withPage(async (page) => {
-    const reports = await loadReportCards(page, { baseUrl, sessionCookie, classId, termId, studentIds });
+    const reports = await loadReportCards(page, { baseUrl, sessionCookie, classId, termId, studentIds, freeze });
     const scale = reportScaleFor(reports.map((report) => report.height));
     const pdf = await page.pdf(pdfOptions(scale));
     return { buffer: Buffer.from(pdf), reportCount: reports.length };
@@ -383,11 +393,11 @@ async function renderReportCardsPdf({ baseUrl, sessionCookie, classId, termId, s
 // onReport(studentId, buffer) is awaited for each student in turn; a failure
 // for one student is reported through onError and does not stop the rest.
 async function renderReportCardsPerStudent(
-  { baseUrl, sessionCookie, classId, termId, studentIds },
+  { baseUrl, sessionCookie, classId, termId, studentIds, freeze },
   { onReport, onError }
 ) {
   return withPage(async (page) => {
-    const reports = await loadReportCards(page, { baseUrl, sessionCookie, classId, termId, studentIds });
+    const reports = await loadReportCards(page, { baseUrl, sessionCookie, classId, termId, studentIds, freeze });
     const renderedIds = new Set();
 
     for (const report of reports) {

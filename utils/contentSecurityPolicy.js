@@ -19,8 +19,10 @@ function storageHosts(env = process.env) {
     if (region) hosts.add(`https://${bucket}.s3.${region}.amazonaws.com`);
     hosts.add(`https://${bucket}.s3.amazonaws.com`);
   }
-  if (String(env.AWS_ENDPOINT_URL || "").trim()) {
-    try { hosts.add(new URL(env.AWS_ENDPOINT_URL).origin); } catch (_) { /* not an address */ }
+  for (const name of ["AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3"]) {
+    if (String(env[name] || "").trim()) {
+      try { hosts.add(new URL(env[name]).origin); } catch (_) { /* not an address */ }
+    }
   }
   return [...hosts];
 }

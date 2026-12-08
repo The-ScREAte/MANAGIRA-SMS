@@ -153,6 +153,8 @@ async function editorPage(req, res, db) {
       publicForms: await require("../utils/publicForms").ready(db) && require("../utils/publicForms").featureOn(organizationId),
       // Payment fields and Take payment (feature form_payments).
       formPayments: await require("../utils/formPayments").offered(db, organizationId),
+      // Approval steps after it's sent (feature form_flows): the people and roles a step can be for.
+      flows: (await require("../utils/formFlows").offered(db, organizationId)) ? await require("../utils/formFlows").choices(db, organizationId).catch(() => null) : null,
       websiteTypes: [...cf.WEBSITE_TYPES],
       drawer,
       addField: drawer && String(req.query.addField || "") === "1",
@@ -174,6 +176,13 @@ async function saveSectionApi(req, res, db) {
     }
     if ((Array.isArray(body.fields) && body.fields.some((f) => f && f.type === "payment")) && !(await require("../utils/formPayments").offered(db, organizationId))) {
       return fail(res, 400, "Payments on forms aren't available for your school yet.");
+    }
+    // Approval steps (feature form_flows): where it isn't offered the saved steps stay exactly as they are.
+    const flows = require("../utils/formFlows");
+    if (!(await flows.offered(db, organizationId))) delete body.flow;
+    else if (body.flow !== undefined) {
+      const refusal = await flows.validate(db, organizationId, cf.normalizeSection(body));
+      if (refusal) return fail(res, 400, refusal);
     }
     const saved = await cf.saveSection(db, organizationId, body, resolveActor(req).id);
     if (!saved) return fail(res, 404, "That section no longer exists.");
@@ -235,6 +244,8 @@ async function dataApi(req, res, db) {
     success: true,
     builder: reach.builder,
     driver: Boolean(reach.driver),
+    // Approval steps (feature form_flows): the classroom shows what is waiting for this person.
+    flows: !reach.driver && (await require("../utils/formFlows").offered(db, orgOf(req))),
     sections: sections.map((section) => ({
       id: section.id, name: section.name, icon: section.icon, tile: cf.ownTile(section, reach.driver ? "driver" : "staff"), filledBy: section.filledBy, multiple: section.multiple, once: section.once, repeat: section.repeat,
       old: Boolean(section.origin), // a list the school brought from its old system: grouped apart
@@ -299,6 +310,9 @@ async function entriesApi(req, res, db) {
   const context = await staffContext(db, req, res, { studentId: toId(req.params.studentId) });
   if (context.error) return fail(res, ...context.error);
   const { entries, previous } = await cf.entriesFor(db, orgOf(req), context.section, context.student.id, await periodOf(db, req));
+  // Where it has got to, with its trail (feature form_flows).
+  const flows = await require("../utils/formFlows").statusFor(db, orgOf(req), entries.map((entry) => entry.id));
+  entries.forEach((entry) => { entry.flow = flows.get(entry.id) || null; });
   const paper = paperFor(context);
   return res.json({
     success: true,
@@ -312,7 +326,10 @@ async function entriesApi(req, res, db) {
     // enter a form handed in on paper. A locked section can't be changed once it's in.
     canEdit: canEditFor(context) || (paper && entries.every((entry) => entry.savedByType === "staff")),
     paper,
-    locked: Boolean(context.section.once && entries.length && !context.builder),
+    locked: Boolean(context.section.once && entries.length && !context.builder) || (!context.builder && !context.section.multiple && entries.some((entry) => entry.flow && entry.flow.locks)),
+    // Someone who builds forms sees how to move a stuck step.
+    flowOwner: Boolean(context.builder),
+    ...(context.builder && entries.some((entry) => entry.flow && entry.flow.status === "running") ? { flowPeople: (await require("../utils/formFlows").choices(db, orgOf(req)).catch(() => ({ staff: [] }))).staff } : {}),
   });
 }
 
@@ -327,7 +344,7 @@ async function saveEntryApi(req, res, db) {
     const saver = staffSaver(req);
     const result = await cf.saveEntry(db, {
       organizationId, section: context.section, studentId: context.student.id, entryId: toId(req.body.entryId), payload: req.body.values || {}, saver,
-      override: context.builder, paperOnly: paper, period: await periodOf(db, req),
+      override: context.builder, paperOnly: paper, period: await periodOf(db, req), siteUrl: siteUrl(req),
       // Answers tapped straight into the list, the seating chart or the attendance page.
       partial: req.body.quick === true && cf.quickFields(context.section).length > 0,
     });
@@ -337,7 +354,7 @@ async function saveEntryApi(req, res, db) {
       await cf.afterSave(db, { organizationId, section: context.section, student: context.student, saver })
         .catch((error) => console.error("[Custom forms] notice:", error.message));
     }
-    return res.json({ success: true, entry: result.entry });
+    return res.json({ success: true, entry: result.entry, ...(result.flow ? { flow: result.flow, notice: `Sent. ${result.flow.label}.` } : {}) });
   } catch (error) {
     console.error("[Custom forms] save entry:", error.message);
     return fail(res, 500, "It could not be saved. Try again.");
@@ -433,7 +450,7 @@ async function portalSave(req, res, db, student, audience) {
   const saver = portalSaver(req, audience);
   const result = await cf.saveEntry(db, {
     organizationId, section, studentId: student.id, entryId: toId(req.body.entryId), payload: req.body.values || {}, saver,
-    period: { ...(await cf.currentPeriod(db, organizationId)), day: todayKeyFor(req) },
+    period: { ...(await cf.currentPeriod(db, organizationId)), day: todayKeyFor(req) }, siteUrl: siteUrl(req),
   });
   if (result.errors) return fail(res, 400, result.errors[0].message, { errors: result.errors });
   if (result.error) return fail(res, result.status || 400, result.error);
@@ -446,6 +463,8 @@ async function portalSave(req, res, db, student, audience) {
     success: true, entry: result.entry,
     ...(bill && bill.failed ? { notice: "Your answers were saved, but the bill could not be made. Please send it again." } : {}),
     ...(bill && bill.billed ? { pay: { url: bill.url || null, amount: bill.amount }, notice: fp.noticeFor(bill) } : {}),
+    ...(result.flow ? { flow: { label: result.flow.label, tone: result.flow.tone, locks: result.flow.locks } } : {}),
+    ...(result.flow && !(bill && (bill.failed || bill.billed)) ? { notice: `Sent. ${result.flow.label}.` } : {}),
   });
 }
 

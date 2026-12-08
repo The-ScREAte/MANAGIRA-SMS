@@ -100,7 +100,9 @@ test("a text to a class: bad and missing numbers are skipped, a shared number on
     calls.length = 0;
     behaviour = () => ({});
     const recipients = Object.values(keys).map((k) => ({ keys: [k], phone: "000", email: "evil@evil.invalid" }));
-    recipients.push({ keys: ["profile:1"] }, { keys: ["profile:999999999"] });
+    // Another school's parent (a local copy may have none, then an unknown id stands in): never in this school's scope.
+    const foreign = (await db.query("SELECT guardian_id FROM guardian_profiles WHERE organization_id <> 63 LIMIT 1")).rows[0];
+    recipients.push({ keys: [`profile:${foreign ? foreign.guardian_id : 999999998}`] }, { keys: ["profile:999999999"] });
     const res = resFor();
     await controller.mailroomSend(reqFor({ channel: "sms", message: "MRTEXT-1 hello from {{schoolName}}", recipients }), res);
     assert.equal(res.body.success, true);

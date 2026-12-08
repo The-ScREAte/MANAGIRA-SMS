@@ -100,6 +100,9 @@ module.exports = {
     if (!classId) return fail(res, 400, "Choose a class.");
     try {
       const bySubject = await countsBySubject(db, req, classId, toId(req.query.termId));
+      // Graded discussions that still have students to grade count too (feature discussion_grading).
+      (await require("../utils/discussionGrading").pendingBySubject(db, req, classId, toId(req.query.termId)))
+        .forEach((n, subjectId) => bySubject.set(subjectId, (bySubject.get(subjectId) || 0) + n));
       return res.json({ success: true, bySubject: Object.fromEntries(bySubject), total: [...bySubject.values()].reduce((sum, n) => sum + n, 0) });
     } catch (error) {
       console.error("[To review] counts:", error.message);

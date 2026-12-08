@@ -333,7 +333,7 @@
   <script nonce="<%= locals.cspNonce || '' %>">
     (function () {
       const todayBirthdayCards = Array.from(document.querySelectorAll('.birthday-person-card.is-celebrating'));
-      const todayKey = new Date().toISOString().slice(0, 10);
+      const todayKey = window.ManagiraTime ? window.ManagiraTime.todayKey() : new Date().toISOString().slice(0, 10);
       const viewerCelebrationKey = <%- JSON.stringify(String(viewerCelebrationKey || 'guest')) %>;
       const storageKey = `managira:birthdays:celebration-seen:v6:${todayKey}:${viewerCelebrationKey}`;
 

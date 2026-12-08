@@ -231,8 +231,6 @@ const driverController = {
         integration: {
           activated: false,
           mapProvider: "openstreetmap",
-          googleMapsNavActivated: false,
-          appleMapsNavActivated: false,
           shouldShowFeatures: false,
         },
         messages: req.flash(),

@@ -3,8 +3,8 @@
 // (internalApiController.getMiraActivationStatusApi): the school has Mira on, and this person
 // holds their own "Use Mira" row; the owner too, since every seat is given one by one.
 // canManage: they may give it (Mira Settings: Management › Mira, /account/mira).
-// canTurnOn: they may turn it on where that's done: Mira Settings and Management › Integrations
-// (the Integrations permission opens that page); Turn on Mira shows only to them.
+// canTurnOn: they may turn it on where that's done: Mira Settings and Management › Products & integrations
+// (the Products & integrations permission, settings_integrations, opens that page); Turn on Mira shows only to them.
 // Mira still checks on every request; this only decides what the button does.
 const db = require("../config/db");
 const { getMiraIntegrationStatus } = require("./miraIntegration");

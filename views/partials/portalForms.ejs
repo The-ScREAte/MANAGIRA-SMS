@@ -1,8 +1,12 @@
 <%# Forms on the parent and student portals: public/js/portalForms.js draws them. %>
 <link rel="stylesheet" href="<%= assetUrl('/css/customForms.css') %>" />
+<%# Approvals the school asks of this person (feature form_flows): drawn only when something is waiting. %>
+<% const _flows = Boolean(locals.featureOn && featureOn('form_flows')); %>
+<% if (_flows) { %><div data-ff-list data-audience="<%= audience %>"<% if (audience === 'parent' && locals.child) { %> data-student-id="<%= child.id %>"<% } %>></div><% } %>
 <div class="cfp" id="cfp-app">
   <% if (!forms.length) { %><div class="cfp-empty"><%= locals.single ? 'Nothing to fill in here right now. If you already sent it, thank you.' : 'No forms right now. When the school asks you to fill something in, it shows here.' %></div><% } %>
 </div>
 <script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="cfp-boot"><%- JSON.stringify({ forms: forms, base: base, query: query, audience: audience, single: Boolean(locals.single) }) %></script>
 <script src="<%= assetUrl('/js/customFormRender.js') %>"></script>
 <script src="<%= assetUrl('/js/portalForms.js') %>"></script>
+<% if (_flows) { %><script src="<%= assetUrl('/js/formFlow.js') %>"></script><% } %>

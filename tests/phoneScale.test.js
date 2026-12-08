@@ -28,10 +28,9 @@ test("every workspace menu shares the Menu bar, panel, 44px rows and scroll-lock
   assert.doesNotMatch(settings, /settings-nav-overlay/, "no scrim over the Settings panel");
   assert.match(read("views/partials/head.ejs"), /menu-scroll-lock/);
   assert.match(read("public/css/appearance.css"), /html\.menu-scroll-lock/);
-  for (const f of ["views/common/managementTools.ejs", "views/common/reportsHub.ejs", "views/common/admissionsHub.ejs", "views/account/paygiraHub.ejs"]) assert.match(read(f), /nav-toggle/, f);
-  const tm = read("views/transportation/manage.ejs");
-  assert.match(tm, /tm-nav-head/);
-  assert.match(tm, /nav-link-icon/);
+  for (const f of ["views/common/managementTools.ejs", "views/common/reportsHub.ejs", "views/common/admissionsHub.ejs", "views/account/paygiraHub.ejs", "views/transportation/manage.ejs"]) assert.match(read(f), /nav-toggle/, f);
+  // Transportation is a workspace like Finance: the same menu card, with an icon on each item.
+  assert.match(read("views/transportation/manage.ejs"), /nav-link-icon/);
 });
 
 test("Organization stats is School stats everywhere people see it", () => {

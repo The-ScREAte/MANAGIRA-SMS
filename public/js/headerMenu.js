@@ -880,3 +880,27 @@ function initHeaderMenu() {
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
+
+/* A menu link that loads a whole new page (data-no-spa, like Finance) shows a spinner on its icon
+   until the page changes, so the tap never looks ignored. */
+(function () {
+  var busy = null;
+  function clear() {
+    if (!busy) return;
+    busy.classList.remove("is-loading"); busy.removeAttribute("aria-busy");
+    var s = busy.querySelector(".nav-link-spin"); if (s) s.remove();
+    busy = null;
+  }
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest("#header-nav-menu a[data-no-spa]");
+    if (!a || a.target === "_blank" || a.hasAttribute("download") || busy) return;
+    var icon = a.querySelector(".menu-icon");
+    if (!icon) return;
+    a.classList.add("is-loading"); a.setAttribute("aria-busy", "true");
+    var s = document.createElement("span"); s.className = "nav-link-spin"; s.setAttribute("aria-hidden", "true");
+    icon.appendChild(s); busy = a;
+    setTimeout(clear, 20000);
+  });
+  window.addEventListener("pageshow", clear);
+})();

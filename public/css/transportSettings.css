@@ -1,0 +1,28 @@
+/* Transportation › Settings: the Class settings page (classSettings.css) with a few extras for what needs more than a switch. */
+.ts-page { max-width: none; }
+.ts-page .cset-card { overflow: visible; }
+html body .ts-select { box-sizing: border-box; flex: none; width: 138px !important; height: 34px; margin: 0; padding: 0 28px 0 10px !important; border: 1px solid var(--cs-line); border-radius: 9px; background-color: var(--cs-surface); color: inherit; font: inherit; font-size: 13.5px; text-overflow: clip; }
+.ts-select:focus-visible { outline: 2px solid var(--cs-brand); outline-offset: 1px; }
+.ts-fold { display: grid; gap: 10px; padding: 4px 16px 16px; }
+.ts-label { margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+.ts-text { width: 100%; min-height: 150px; margin: 0; padding: 10px 12px; border: 1px solid var(--cs-line); border-radius: 10px; background: var(--cs-surface); color: inherit; font: inherit; font-size: 13.5px; line-height: 1.5; resize: vertical; }
+.ts-text:focus-visible, .ts-find:focus-visible { outline: 2px solid var(--cs-brand); outline-offset: 1px; }
+.ts-find { width: 100%; max-width: 360px; }
+.ts-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ts-check { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.ts-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--cs-accent); }
+.ts-drivers { margin: 0; }
+.ts-drivers .cset-row { padding: 8px 0; border-top: 1px solid var(--cs-line); }
+.ts-drivers .cset-row:first-child { border-top: 0; }
+.ts-page [data-cp-sub] { border-top: 1px solid var(--cs-line); }
+@media (max-width: 640px) { html body .ts-select { width: 134px !important; } .ts-fold { padding: 4px 14px 14px; } }
+.ts-page .cset-cell:has(.ts-select) { width: 150px; }
+html body .ts-page .ts-select { max-width: none; }
+@media (max-width: 640px) {
+  html body .ts-page .cset-cells { width: auto; }
+  html body .ts-page .cset-cell, html body .ts-page .cset-cell:has(.ts-select) { width: auto; }
+  .ts-page .cset-lockslot { display: none; }
+  .ts-page .cset-row { padding-right: 14px; }
+  .ts-page .cset-row__text { flex: 1 1 0; }
+}
+.ts-note { margin: 0; padding: 10px 16px; font-size: 13px; line-height: 1.45; color: #92400e; background: #fffbeb; border-top: 1px solid #fde68a; }

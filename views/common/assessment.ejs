@@ -1538,7 +1538,8 @@ input[type="number"].score-input-invalid {
   if (!window.__gbAnswerChip) document.addEventListener('input', function (e) {
     var input = e.target;
     if (!input || !input.getAttribute || !input.getAttribute('data-bands') || !window.AssessmentAnswers) return;
-    var chip = input.parentNode && input.parentNode.querySelector('[data-ans-chip]');
+    var cell = input.closest && input.closest('td');
+    var chip = cell && cell.querySelector('[data-ans-chip]');
     if (!chip) return;
     var bands = [];
     try { bands = JSON.parse(input.getAttribute('data-bands')); } catch (err) { bands = []; }
@@ -1657,13 +1658,16 @@ input[type="number"].score-input-invalid {
                   </button>
                 </th>
                 <% const _gbHideBefore = (gradebookPrefs.lastN && assessments.length > gradebookPrefs.lastN) ? assessments.length - gradebookPrefs.lastN : 0; %>
+                <% const _gbAnyKind = assessments.some(function (a) { return a.is_banded || a.is_choice; }); %>
                 <% assessments.forEach(function(assessment, _gbIndex) { %>
                 <% const _isObsolete = assessment.access_reason === 'Obsolete'; %>
-                <th class="<%= _isObsolete ? 'is-obsolete' : '' %> gb-col<%= _gbIndex < _gbHideBefore ? ' gb-off' : '' %>"<% if (_isObsolete) { %> title="Obsolete: kept on report cards, closed to new scores"<% } %> data-gb-col="<%= _gbIndex %>" data-assessment-id="<%= assessment.assessment_id %>">
-                  <span class="gb-th__name" title="<%= assessment.title %>"<%- _isObsolete ? ' style="text-decoration:line-through;opacity:.65"' : '' %>><%= assessment.title %><br />
-                  <span class="gb-th__meta"><%= assessment.category %><% if (!assessment.is_choice || assessment.choice_counts) { %> <small class="gb-weight" title="How much it counts toward the subject total on a report card that scales subjects (Report Settings). Weights are relative: weight 2 counts twice as much as weight 1.">· Weight <%= assessment.weight %></small><% } %></span></span><br />
-                  <% if (assessment.is_banded) { %><small class="choice-kind" title="The score also gives an answer: <%= assessment.bands.map(function (b) { return b.label + ' ' + b.from + '–' + b.to + '%'; }).join(', ') %>"><%= assessment.bands.slice().sort(function (a, b) { return b.from - a.from; }).map(function (b) { return b.label; }).join(' / ') %> from the score</small><br /><% } %>
-                  <% if (assessment.is_choice) { %><small class="choice-kind" title="<%= assessment.choice_counts ? 'Each choice has points that count in the total' : 'Recorded as a choice; doesn’t change the total' %>"><%= assessment.choice_labels.join(' / ') %><%= assessment.choice_counts ? '' : ' · not in total' %></small><br /><% } %>
+                <th class="<%= _isObsolete ? 'is-obsolete' : '' %> gb-col<%= (assessment.source === 'discussion' && assessment.discussion_id) ? ' gb-col--disc' : '' %><%= _gbIndex < _gbHideBefore ? ' gb-off' : '' %>"<% if (_isObsolete) { %> title="Obsolete: kept on report cards, closed to new scores"<% } %> data-gb-col="<%= _gbIndex %>" data-assessment-id="<%= assessment.assessment_id %>">
+                  <%# One structure for every column, so they line up: the title, "TYPE · Weight N", (the kind of answer, where any column has one), one row of controls, and "Score out of". %>
+                  <% const _gbIsDisc = assessment.source === 'discussion' && assessment.discussion_id; %>
+                  <span class="gb-th__name" title="<%= assessment.title %>"<%- _isObsolete ? ' style="text-decoration:line-through;opacity:.65"' : '' %>><%= assessment.title %></span>
+                  <span class="gb-th__meta"><%= _gbIsDisc ? 'Discussion' : assessment.category %><% if (!assessment.is_choice || assessment.choice_counts) { %> <small class="gb-weight" title="Weight <%= assessment.weight %>. This assessment counts <%= assessment.weight_percent !== null && assessment.weight_percent !== undefined ? assessment.weight_percent + '%' : '' %> of the subject score when everything is graded. Weights are relative: weight 2 counts twice as much as weight 1."><% if (assessment.weight_percent !== null && assessment.weight_percent !== undefined) { %>· <%= assessment.weight_percent %>%<% } else { %>· Weight <%= assessment.weight %><% } %></small><% } %></span>
+                  <% if (assessment.weight_percent !== null && assessment.weight_percent !== undefined && !(assessment.graded_count > 0)) { %><span class="gb-th__ungraded" title="Nobody has a score in this assessment yet. It is left out of every total (it is not counted as 0) until a score is entered.">Not graded · left out</span><% } %>
+                  <% if (_gbAnyKind) { %><span class="gb-th__kind"><% if (assessment.is_banded) { %><small class="choice-kind" title="The score also gives an answer: <%= assessment.bands.map(function (b) { return b.label + ' ' + b.from + '–' + b.to + '%'; }).join(', ') %>"><%= assessment.bands.slice().sort(function (a, b) { return b.from - a.from; }).map(function (b) { return b.label; }).join(' / ') %> from the score</small><% } %><% if (assessment.is_choice) { %><small class="choice-kind" title="<%= assessment.choice_counts ? 'Each choice has points that count in the total' : 'Recorded as a choice; doesn’t change the total' %>"><%= assessment.choice_labels.join(' / ') %><%= assessment.choice_counts ? '' : ' · not in total' %></small><% } %></span><% } %>
                   <%
                     // Plain-English status: "Open" or "Closed" with the reason.
                     const _fmtDay = (value) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -1679,6 +1683,7 @@ input[type="number"].score-input-invalid {
                       ? 'Open: scores can be entered and changed.'
                       : `Closed (${_closedReason}): scores can't be changed right now.`;
                   %>
+                  <span class="gb-th__controls">
                   <small class="assessment-status <%= assessment.can_edit_scores ? 'is-editable' : 'is-closed' %>" title="<%= _statusHelp %>" aria-label="<%= _statusHelp %>" role="img">
                     <% if (assessment.can_edit_scores) { %>
                     <%- navIcon('unlock', { size: 12 }) %>
@@ -1688,22 +1693,33 @@ input[type="number"].score-input-invalid {
                     <span class="gb-status__txt">Closed<% if (_closedReason !== 'Closed') { %><span class="status-reason">· <%= _closedReason %></span><% } %></span>
                     <% } %>
                   </small>
-                  <% if (Number(assessment.waiting_count || 0) > 0) { %>
+                  <% if (_gbIsDisc) { %>
+                  <% const _di = assessment.discussion_info || {}; const _dClosed = _di.status === 'closed'; %>
+                  <% const _dText = (_dClosed ? 'Discussion closed' : 'Discussion open') + (_dClosed && _di.reopenedFor ? ' · reopened for ' + _di.reopenedFor : ''); %>
+                  <% const _dTitle = _dClosed ? ('The discussion is closed' + (_di.closedAt ? ' (' + (locals.schoolTime ? schoolTime.formatDateTime(_di.closedAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(_di.closedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ')' : '') + (_di.reopenedFor ? ', reopened for ' + _di.reopenedFor : '') + '. Posts after it closed don’t count unless it is reopened for them. This is separate from the assessment’s lock.') : 'The discussion is open: every post counts. This is separate from the assessment’s lock.'; %>
+                  <span class="gb-th__icons">
+                    <button type="button" class="gb-iconbtn gb-open-grading" data-gb-open="<%= assessment.discussion_id %>" data-gb-title="<%= assessment.title %>" title="Open grading" aria-label="Open grading for <%= assessment.title %>"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></button>
+                  </span>
+                  <% } %>
+                  <%# The ✓ pill is always at the right edge of the column; its place is kept when nothing waits, so nothing moves. %>
+                  <span class="gb-th__post">
+                  <% if (!_gbIsDisc && Number(assessment.waiting_count || 0) > 0) { %>
                   <% const _waiting = Number(assessment.waiting_count || 0); %>
                   <button type="button" class="gb-approve has-waiting" data-gb-approve="<%= assessment.assessment_id %>" data-title="<%= assessment.title %>"
-                    title="<%= `Post ${_waiting} new grade${_waiting === 1 ? '' : 's'} to parents and students` %>"
-                    aria-label="<%= `Post ${_waiting} new grade${_waiting === 1 ? '' : 's'} for ${assessment.title}` %>">
+                    title="<%= `Post grades to families (${_waiting} waiting)` %>"
+                    aria-label="<%= `Post grades to families: ${_waiting} waiting for ${assessment.title}` %>">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="gb-approve__count"><%= _waiting %></span>
                   </button>
                   <% } %>
+                  </span>
+                  </span>
                   <% if (!assessment.can_edit_scores && _closedReason === 'Locked' && locals.canUnlockAssessments && assessment.group_id) { %>
                   <a class="assessment-unlock-link" href="<%= unlockAssessmentUrl(assessment.group_id) %>" target="_top"
                      title="Open &ldquo;<%= assessment.title %>&rdquo; in Assessments to unlock it" aria-label="Unlock <%= assessment.title %> in Assessments">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                   </a>
                   <% } %>
-                  <hr />
-                  <% if (assessment.is_choice && !assessment.choice_counts) { %><span class="gb-th__out">Choice only</span><% } else { %><span class="gb-th__out"><span class="gb-out-long">Score Out Of: </span><span class="gb-out-short">Out of </span><%= assessment.max_score %></span><% } %>
+                  <% if (assessment.is_choice && !assessment.choice_counts) { %><span class="gb-th__out">Choice only</span><% } else { %><span class="gb-th__out"><span class="gb-out-long">Out of </span><span class="gb-out-short">/</span><%= assessment.max_score %></span><% } %>
                 </th>
                 <% }); %>
                 <%# Totals the person hid; at least one always shows, since its header holds the ≡ (top right of the last one shown). %>
@@ -1713,8 +1729,8 @@ input[type="number"].score-input-invalid {
                 <% const _gbSumHost = _gbSumKeys.filter((key) => !_gbHidden.includes(key)).pop(); %>
                 <% const _gbSum = (key) => ` data-gb-sum="${key}"${_gbHidden.includes(key) ? ' class="gb-off"' : (key === _gbSumHost ? ' class="gb-sum-host"' : '')}`; %>
                 <% const _gbSumBtn = (key) => key === _gbSumHost ? '<button type="button" class="gb-sum-btn" id="gb-sum-btn" aria-haspopup="true" aria-expanded="false" title="Choose the totals you see" aria-label="Choose the totals you see"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>' : ''; %>
-                <th<%- _gbSum('raw') %>>Total Subject Score<br><small style="font-weight:normal;opacity:.75;">Raw Score</small><%- _gbSumBtn('raw') %></th>
-                <th<%- _gbSum('scaled') %>>Scaled Score<br><small style="font-weight:normal;opacity:.75;">/ <%= scaleBase %></small><%- _gbSumBtn('scaled') %></th>
+                <th<%- _gbSum('raw') %>>Points earned<small class="gb-sum-sub">graded only</small><%- _gbSumBtn('raw') %></th>
+                <th<%- _gbSum('scaled') %> title="Weighted score: each graded assessment counts by its weight. A blank assessment is not graded yet and is left out, not counted as 0.">Subject score<small class="gb-sum-sub">weighted, / <%= scaleBase %></small><%- _gbSumBtn('scaled') %></th>
                 <th<%- _gbSum('percent') %>>Total Percentage<%- _gbSumBtn('percent') %></th>
                 <th<%- _gbSum('grade') %>>Grade<%- _gbSumBtn('grade') %></th>
                 <th<%- _gbSum('position') %>>Position<%- _gbSumBtn('position') %></th>
@@ -1738,9 +1754,17 @@ input[type="number"].score-input-invalid {
                 <!-- Numbering each row -->
                 <td title="<%= assessmentStudentName %>"><%= assessmentStudentName %></td>
                 <% assessments.forEach(function(assessment, _gbIndex) { %>
-                <% const _gbState = student.states ? student.states[assessment.assessment_id] : null; %>
-                <td class="gb-cell<%= _gbIndex < _gbHideBefore ? ' gb-off' : '' %>" data-gb-col="<%= _gbIndex %>">
-                  <% if (_gbState) { %><span class="gb-dot gb-dot--<%= _gbState %>" title="<%= _gbState === 'posted' ? 'Posted: parents and the student see it' : (_gbState === 'new' ? 'New from the online test: waiting for your approval' : 'Waiting for your approval: parents don’t see it yet') %>"></span><% } %>
+                <% let _gbState = student.states ? student.states[assessment.assessment_id] : null; %>
+                <%# A graded discussion: what the posts suggest shows (light, italic) where nothing is saved yet. Display only; never saved from here. %>
+                <% const _gbDisc = assessment.source === 'discussion' && assessment.discussion_id ? Number(assessment.discussion_id) : 0; %>
+                <% const _gbSug = _gbDisc && student.suggested ? student.suggested[assessment.assessment_id] : null; %>
+                <% if (!_gbState && _gbSug) _gbState = 'suggested'; %>
+                <% const _gbTitle = _gbState === 'posted' ? 'Posted: parents and the student see it' : (_gbState === 'new' ? 'New from the online test: waiting for your approval' : (_gbState === 'suggested' ? 'Suggested, not in the total until saved' : 'Waiting for your approval: parents don’t see it yet')); %>
+                <td class="gb-cell<%= _gbIndex < _gbHideBefore ? ' gb-off' : '' %><%= _gbDisc ? ' gb-cell--disc' : '' %>" data-gb-col="<%= _gbIndex %>" data-gb-state="<%= _gbState || '' %>"<% if (_gbDisc) { %> data-gb-popup="<%= _gbDisc %>" data-gb-student="<%= student.student_id %>" data-gb-name="<%= assessmentStudentName %>" data-gb-assessment="<%= assessment.assessment_id %>"<%= assessment.can_edit_scores ? '' : ' data-gb-locked="1"' %><% } %>>
+                  <%# The box, with its state dot on its left and (for a discussion) its message icon on its right, all centred in the column. %>
+                  <div class="gb-row">
+                  <% if (_gbState && _gbState !== 'suggested') { %><span class="gb-dot gb-dot--<%= _gbState %>" title="<%= _gbTitle %>"></span><% } %>
+                  <% if (_gbDisc) { %><% const _gbN = _gbSug ? (Number(_gbSug.posts) || 0) + (Number(_gbSug.replies) || 0) : 0; %><%# The student's contribution as a plain number beside the box (posts + replies counted). Coloured only with posts and no saved grade; muted once a grade is saved; very light at 0. It opens the pop-up. %><% const _gbSaved = Boolean(_gbState && _gbState !== 'suggested'); %><button type="button" class="gb-msg <%= !_gbN ? 'gb-msg--none' : (_gbSaved ? 'gb-msg--saved' : 'gb-msg--has') %>" data-gb-popup="<%= _gbDisc %>" data-gb-student="<%= student.student_id %>" data-gb-name="<%= assessmentStudentName %>" title="<%= _gbN %> <%= _gbN === 1 ? 'post or reply' : 'posts and replies' %>. See this student’s discussion" aria-label="<%= _gbN %> <%= _gbN === 1 ? 'post or reply' : 'posts and replies' %> by <%= assessmentStudentName %>. See this student’s discussion"><svg class="gb-msg__ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span class="gb-msg__num"><%= _gbN > 99 ? '99+' : _gbN %></span></button><% } %>
                   <% if (assessment.is_choice) { %>
                   <% const _picked = student.choices ? student.choices[assessment.assessment_id] : ''; %>
                   <% const _tap = assessment.choice_labels.length <= 3; %>
@@ -1763,21 +1787,26 @@ input[type="number"].score-input-invalid {
                     max="<%= assessment.max_score + 10 %>"
                     step="0.1"
                     value="<%= student.scores ? student.scores[assessment.assessment_id] : '' %>"
+                    <% if (_gbState === 'suggested' && _gbSug) { %>placeholder="<%= Math.round(_gbSug.value * 100) / 100 %>" class="gb-suggested" title="Suggested from posts and replies. Not in the total until saved"<% } %>
                     <% if (assessment.is_banded) { %>data-bands="<%= JSON.stringify(assessment.bands) %>" data-max="<%= Number(assessment.max_score) %>"<% } %>
                     <%= assessment.can_edit_scores ? '' : 'disabled' %>
                   />
-                  <% if (assessment.is_banded) { %><span class="ans-chip" data-ans-chip><%= student.choices ? (student.choices[assessment.assessment_id] || '') : '' %></span><% } %>
                   <% } %>
+                  </div>
+                  <% if (!assessment.is_choice && assessment.is_banded) { %><span class="ans-chip" data-ans-chip><%= student.choices ? (student.choices[assessment.assessment_id] || '') : '' %></span><% } %>
                 </td>
                 <% }); %>
 
                 <% const _hasScores = Number.isFinite(parseFloat(student.total_percentage)); %>
                 <% const _position = parseInt(student.position, 10); %>
-                <td<%- _gbSum('raw') %>>
-                  <%= _hasScores && Number.isFinite(parseFloat(student.total_subject_score)) ? parseFloat(student.total_subject_score).toFixed(2) : '-' %>
+                <% const _how = student.how; %>
+                <% const _howText = _hasScores && _how ? `${parseFloat(student.total_percentage).toFixed(2)}% = each graded assessment counts by its weight. ${_how.gradedCount} of ${_how.eligibleCount} graded` + (_how.gradedShare !== null && _how.gradedShare < 100 ? `, ${Number(_how.gradedShare.toFixed(1))}% of the term's weight. The rest is left out, not counted as 0` : ', all of the term') + `. Points earned: ${_how.rawEarned} of ${_how.rawMax}.` : ''; %>
+                <td<%- _gbSum('raw') %> title="Points earned on the graded assessments, out of their total. The percentage uses weights, so it can differ from points / out of.">
+                  <%= _hasScores && _how ? `${Number(_how.rawEarned).toFixed(2)} / ${Number(_how.rawMax).toFixed(2)}` : '-' %>
                 </td>
-                <td<%- _gbSum('scaled') %>>
+                <td<%- _gbSum('scaled') %><% if (_howText) { %> title="<%= _howText %>"<% } %>>
                   <%= _hasScores ? `${(parseFloat(student.total_percentage) / 100 * scaleBase).toFixed(2)} / ${scaleBase}` : '-' %>
+                  <% if (_hasScores && _how && _how.gradedShare !== null && _how.gradedShare < 100) { %><small class="gb-basis">Based on <%= Number(_how.gradedShare.toFixed(1)) %>% of the term graded</small><% } %>
                 </td>
                 <td<%- _gbSum('percent') %>>
                   <%= _hasScores ? `${parseFloat(student.total_percentage).toFixed(2)} %` : '-' %>
@@ -1791,6 +1820,11 @@ input[type="number"].score-input-invalid {
             </tbody>
           </table>
         </div>
+        <% const _sugN = students.reduce(function (n, st) { return n + (st.suggested ? Object.keys(st.suggested).filter(function (k) { const v = st.scores ? st.scores[k] : null; return v === null || v === undefined || v === ''; }).length : 0); }, 0); %>
+        <% if (_sugN > 0) { %><p class="gb-how gb-how--suggested" role="status"><strong><%= _sugN %> suggested score<%= _sugN === 1 ? '' : 's' %></strong> (in italics) <%= _sugN === 1 ? 'is' : 'are' %> not in any total until you save <%= _sugN === 1 ? 'it' : 'them' %> as grades.</p><% } %>
+        <% if (assessments.length) { %>
+        <p class="gb-how" id="gb-how">How the subject score is worked out: each graded assessment counts by its weight (shown in its column as a share of the term). A blank assessment is <strong>not graded yet</strong> and is left out of the total, not counted as 0; a 0 you enter counts as 0. Suggested scores (in italics) are not in the total until you save them. It is the same score the report card prints.</p>
+        <% } %>
         <% if (!assessments.length) { %>
           <p style="margin: 10px 0; color: var(--muted, #64748b); font-weight: 600; text-align:center;">
             No assessments yet. Press <strong>+ Assessment</strong> to add one.
@@ -3333,6 +3367,17 @@ input[type="number"].score-input-invalid {
             return;
           }
 
+          // The light italic suggested scores a graded discussion showed: the page names those cells, the server works out the scores from the posts
+          // and saves them with everything else as grades that wait to be posted (never over a saved grade).
+          const suggestedCells = {};
+          scoreInputs.forEach((inputElement) => {
+            const cell = inputElement.closest("td.gb-cell");
+            if (!cell || cell.getAttribute("data-gb-state") !== "suggested" || inputElement.disabled || String(inputElement.value || "").trim() !== "") return;
+            const m = inputElement.name.match(/^scores\[(\d+)\]\[(\d+)\]$/);
+            if (!m) return;
+            (suggestedCells[m[1]] = suggestedCells[m[1]] || {})[m[2]] = true;
+          });
+
           const subjectId = "<%= subjectId %>";
           const classId = "<%= classId %>";
           const termId = "<%= currentTerm.term_id %>";
@@ -3352,7 +3397,7 @@ input[type="number"].score-input-invalid {
                   "Accept": "application/json",
                 },
                 credentials: "same-origin",
-                body: JSON.stringify({ scores: scoresData }),
+                body: JSON.stringify({ scores: scoresData, suggested: suggestedCells }),
               }
             );
 

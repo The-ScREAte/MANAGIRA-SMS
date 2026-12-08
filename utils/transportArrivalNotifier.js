@@ -68,6 +68,10 @@ async function sendArrivalNotification(database, { organizationId, organizationN
     contacts.filter((c) => c.guardian_id).map((c) => ({ id: Number(c.guardian_id), studentId: Number(student.student_id) })));
   // The student, if they chose to hear about the bus too (Settings › Notifications).
   require("./alertRules").onBus(database, organizationId, student.student_id, isApproaching ? "bus_near" : "bus_arrived", title, message);
+  // What each parent was told, and how it ended, goes in the student's Messages log (it only notes what happened).
+  const messageLog = require("./studentMessageLog");
+  const logBase = { organizationId, studentId: Number(student.student_id), kind: "bus", title };
+  const logFor = (contact) => ({ ...logBase, guardianId: contact.guardian_id || null });
   // A parent listed twice (two phone numbers, or on both parent lists) hears once on each channel.
   const emailed = new Set();
   const texted = new Set();
@@ -78,7 +82,8 @@ async function sendArrivalNotification(database, { organizationId, organizationN
       require("./notificationService").createNotifications(database, [{
         orgId: organizationId, recipientType: "guardian", recipientId: Number(contact.guardian_id), type: "alert", title, body: message,
         link: `/guardian/child?studentId=${student.student_id}`, refId: Number(student.student_id),
-      }]).catch(() => {});
+      }]).then(() => messageLog.record(database, { ...logFor(contact), channel: "portal", status: "sent" }))
+        .catch(() => messageLog.record(database, { ...logFor(contact), channel: "portal", status: "failed", reason: "The notice couldn't be added to Managira." }));
     }
     const wantsEmail = !choice || choice.channels.includes("email");
     const wantsText = !choice || choice.channels.includes("sms");
@@ -93,6 +98,7 @@ async function sendArrivalNotification(database, { organizationId, organizationN
         sender: "reminders",
         category: "bus_arrival",
         onBehalfOf: organizationId,
+        onOutcome: messageLog.emailOutcome(database, logFor(contact)),
       }, "TransportArrival").catch(() => {});
     }
 
@@ -104,14 +110,16 @@ async function sendArrivalNotification(database, { organizationId, organizationN
         sendWhatsappTextMessage(whatsappCreds.accessToken, whatsappCreds.phoneNumberId, {
           to: normalized,
           text: message,
-        }).catch((err) => {
-          console.error("[TransportArrival] WhatsApp send failed", {
-            organizationId,
-            studentId: student.student_id,
-            eventType,
-            error: err?.message || err,
+        }).then(() => messageLog.record(database, { ...logFor(contact), channel: "whatsapp", recipient: normalized, status: "sent" }))
+          .catch((err) => {
+            console.error("[TransportArrival] WhatsApp send failed", {
+              organizationId,
+              studentId: student.student_id,
+              eventType,
+              error: err?.message || err,
+            });
+            messageLog.record(database, { ...logFor(contact), channel: "whatsapp", recipient: normalized, status: "failed", reason: err?.message });
           });
-        });
       }
     }
 
@@ -121,8 +129,10 @@ async function sendArrivalNotification(database, { organizationId, organizationN
       try {
         const sms = require("./smsIntegration");
         await sms.sendSms(await sms.getTenantSmsCredentials(database, organizationId), require("./guardianMessaging").clipForSms(`${organizationName ? `${organizationName}: ` : ""}${message}`), [contact.phone]);
+        messageLog.record(database, { ...logFor(contact), channel: "sms", recipient: contact.phone, status: "sent" });
       } catch (error) {
         console.warn(`[TransportArrival] text not sent (school ${organizationId}):`, error.message);
+        messageLog.record(database, { ...logFor(contact), channel: "sms", recipient: contact.phone, status: "failed", reason: error.message });
       }
     }
   }

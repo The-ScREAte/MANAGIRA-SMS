@@ -328,10 +328,22 @@ async function getPolicy(database, organizationId) {
       [organizationId]
     );
 
-    return { ...DEFAULT_POLICY, organization_id: organizationId };
+    return withSchoolZone({ ...DEFAULT_POLICY, organization_id: organizationId }, organizationId);
   }
 
-  return { ...DEFAULT_POLICY, ...result.rows[0] };
+  return withSchoolZone({ ...DEFAULT_POLICY, ...result.rows[0] }, organizationId);
+}
+
+// The digest's weekday and hour are the school's own: a policy that never chose a zone (it holds the
+// column's default, UTC) follows the school's time zone (utils/schoolTime.js). A zone someone set
+// on purpose stays.
+async function withSchoolZone(policy, organizationId) {
+  if (policy.timezone && policy.timezone !== "UTC") return policy;
+  try {
+    return { ...policy, timezone: await require("./schoolTime").zoneOf(organizationId) };
+  } catch (_e) {
+    return policy;
+  }
 }
 
 async function getOrganizationSummary(database, organizationId) {
@@ -2601,6 +2613,7 @@ async function notifyGuardianOnStaffReply(database, { organizationId, reportId, 
 }
 
 module.exports = {
+  getPolicy,
   ensureNotificationSchema,
   runAbsenceAlertSweep,
   runWeeklyDigestSweep,

@@ -251,6 +251,7 @@ const TOOL_STEPS = {
   get_merit_sheet: "Compiling the merit sheet",
   get_organization_statistics: "Aggregating school-wide statistics",
   compare_classes: "Running a class-by-class comparison",
+  get_school_trends: "Comparing school years",
   draft_family_messages: "Drafting a personalized message for each family",
   send_message: "Preparing message delivery",
   list_sent_messages: "Auditing message delivery history",

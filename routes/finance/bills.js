@@ -6,6 +6,8 @@
 // turns what it did into JSON, so the rules stay in one place. Every route answers
 // { success, message, ... } and never a page.
 const db = require("../../config/db");
+const billOptions = require("../../utils/paygira/billOptions");
+const installmentPlans = require("../../utils/paygira/installmentPlans");
 
 module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
   const fin = () => require("../../controllers/financeController");
@@ -77,6 +79,9 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
       assignee_ids: list(b.assignee_ids), payment_destination: b.payment_destination || "",
       status: b.status || "active", ...extra,
     };
+    // More ways to make a bill (feature finance_bill_options): passed on only when the page sent them; the
+    // handlers check them again. An absent field leaves a saved bill as it is.
+    ["bill_kind", "items", "student_amounts", "late_fee_kind", "plan_fee"].forEach((key) => { if (b[key] !== undefined && !(key in body)) body[key] = b[key]; });
     return body;
   }
 
@@ -112,13 +117,21 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
         const title = String(b.title || "").trim();
         if (!title) return res.status(400).json({ success: false, message: "Bill title is required." });
         for (const p of parts) await termFor(req, b, p.due_date); // every date must fall in a term before anything is made
+        // A plan fee (feature finance_bill_options): a flat amount or a percent of the total, shared out over the parts
+        // in proportion to each, so the parts add up to the total plus the fee to the cent.
+        let feeParts = parts.map(() => 0);
+        if (await billOptions.active(db, orgOf(req)) && b.plan_fee_kind && b.plan_fee_kind !== "none") {
+          const fee = billOptions.cleanPlanFee({ kind: b.plan_fee_kind, value: b.plan_fee_value });
+          const feeTotal = billOptions.planFeeOn(fee, parts.reduce((t, p) => t + Math.round(p.amount * 100), 0) / 100);
+          if (feeTotal > 0) feeParts = billOptions.shareCents(feeTotal, parts.map((p) => p.amount));
+        }
         let last = { success: true, message: "" };
         // Families hear about the plan once, after every part exists (none of the parts tells them).
         const tellFamilies = Boolean(b.notify_email);
         for (let i = 0; i < parts.length; i += 1) {
           const name = `${title} · payment ${i + 1} of ${parts.length}`;
           const before = await maxBill(req);
-          const body = await billBody(req, { ...b, notify_email: false, notify_sms: false, term_id: b.term_id, title: name, amount: parts[i].amount, due_date: parts[i].due_date, bill_type: "installment", recurrence: "", recurrence_end_date: "" });
+          const body = await billBody(req, { ...b, notify_email: false, notify_sms: false, term_id: b.term_id, title: name, amount: parts[i].amount, due_date: parts[i].due_date, bill_type: "installment", recurrence: "", recurrence_end_date: "", items: undefined, student_amounts: undefined, plan_fee: feeParts[i] }, { no_bell: "1" });
           last = await run(req, fin().billCreatePost, { body });
           const id = last.success ? await newestBill(req, name, before) : null;
           if (!id) {
@@ -128,6 +141,11 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
           made.push(id);
         }
         if (tellFamilies) await run(req, fin().sendReminderPost, { params: { id: String(made[0]) }, body: {} }).catch(() => null);
+        // One bell notice per parent for the whole plan.
+        if (b.status !== "draft") {
+          const kids = await db.query("SELECT DISTINCT student_id FROM finance_bill_assignments WHERE organization_id = $1 AND bill_id = ANY($2::int[])", [orgOf(req), made]).catch(() => ({ rows: [] }));
+          await fin()._internal.announceNewBill(orgOf(req), kids.rows.map((r) => r.student_id), title, { parts: parts.length }).catch(() => null);
+        }
         return res.json({ success: true, message: `${parts.length} installments sent to families.`, ids: made });
       }
       const body = await billBody(req, b, b.how === "repeats" ? { bill_type: "recurring" } : { bill_type: "one_time", recurrence: "", recurrence_end_date: "" });
@@ -138,7 +156,7 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
       return send(res, out, { id });
     } catch (error) {
       if (made.length) await removeMade(req, made);
-      if (error.friendly) return res.status(400).json({ success: false, message: error.message });
+      if (error.friendly || error instanceof billOptions.BillOptionError) return res.status(400).json({ success: false, message: error.message });
       console.error("[Finance bills] create:", error.message);
       return res.status(500).json({ success: false, message: "That didn't save. Try again." });
     }
@@ -161,7 +179,12 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
       const targets = await f.loadBillAudienceTargets(db, org, null, audience, list(b.target_class_ids), list(b.target_student_ids));
       const ids = await f.loadEligibleBillStudents(db, org, term.school_year_id, term.term_id, audience, targets.targetClassIds, targets.targetStudentIds);
       const type = b.how === "repeats" ? "recurring" : b.how === "installments" ? "installment" : "one_time";
-      const plan = await discounts.plan(db, org, ids, amount, type);
+      // Another amount for some students (feature finance_bill_options): each group is priced on its own amount.
+      const overrides = (type !== "installment" && await billOptions.active(db, org)) ? billOptions.cleanStudentAmounts(b.student_amounts, { allowed: new Set(ids.map(Number)) }) : {};
+      const groups = new Map();
+      ids.forEach((id) => { const a = overrides[id] != null ? overrides[id] : amount; if (!groups.has(a)) groups.set(a, []); groups.get(a).push(id); });
+      const plan = new Map();
+      for (const [groupAmount, members] of groups) (await discounts.plan(db, org, members, groupAmount, type)).forEach((value, key) => plan.set(key, value));
       if (!plan.size) return res.set("Cache-Control", "no-store").json({ ...none, students: ids.length });
       const names = await db.query("SELECT student_id, first_name, last_name FROM students WHERE organization_id = $1 AND student_id = ANY($2::int[]) ORDER BY last_name, first_name", [org, [...plan.keys()]]);
       const items = names.rows.slice(0, 200).map((r) => { const p = plan.get(Number(r.student_id)); return { name: [r.first_name, r.last_name].filter(Boolean).join(" "), was: p.original, now: p.amount, label: p.label }; });
@@ -226,12 +249,14 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
       const people = await Promise.all(rows.map((r) => f.enrichScheduledAssignment(r, ctx)));
       let autopay = new Set();
       try { autopay = await require("../../utils/paygira/autopay").studentsOn(db, org); } catch (_) { /* optional */ }
+      const planOn = bill.bill_type === "one_time" && bill.status === "active" && await installmentPlans.active(db, org).catch(() => false);
       const items = people.map((r) => {
-        const billed = Number(r.scheduled_billed_total || r.amount || 0);
+        const billed = Number(r.scheduled_billed_total || r.amount || 0) + (r.status === "cancelled" ? 0 : Number(r.late_fee_applied || 0)); // a late fee the daily job added is billed too
         const paid = Number(r.amount_paid || 0);
         const owed = r.status === "cancelled" ? 0 : Number(r.scheduled_outstanding_total || 0);
-        return { s: r.student_id, name: [r.first_name, r.last_name].filter(Boolean).join(" "), cls: r.class_name || "", billed, paid, owed, st: r.status, auto: autopay.has(Number(r.student_id)) };
+        return { s: r.student_id, a: r.assignment_id, name: [r.first_name, r.last_name].filter(Boolean).join(" "), cls: r.class_name || "", billed, paid, owed, st: r.status, auto: autopay.has(Number(r.student_id)), plan: Boolean(planOn && paid <= 0 && owed > 0 && r.status !== "cancelled" && r.status !== "paid") };
       });
+      const billItems = (await billOptions.itemsFor(db, org, [id])).get(id) || [];
       const sum = (k) => Math.round(items.reduce((t, x) => t + x[k], 0) * 100) / 100;
       return res.set("Cache-Control", "no-store").json({
         success: true,
@@ -243,6 +268,9 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
           accepts_card: !!bill.accepts_card, accepts_cash: !!bill.accepts_cash, accepts_transfer: !!bill.accepts_transfer, notify_email: !!bill.notify_email, notify_sms: !!bill.notify_sms,
           payment_destination: bill.payment_destination || "", status: bill.status, assignee_ids: collectors.length ? collectors : (bill.assignee_id ? [bill.assignee_id] : []),
           school_year_id: bill.school_year_id, term_id: bill.term_id,
+          kind: bill.kind || "", late_fee_kind: bill.late_fee_kind || "", plan_fee: Number(bill.plan_fee || 0), items: billItems,
+          student_amounts: bill.student_amounts && typeof bill.student_amounts === "object" ? bill.student_amounts : {},
+          late_fee_text: billOptions.lateFeeText(bill), made_by_plan: Boolean(bill.plan_request_id),
         },
         totals: { billed: sum("billed"), paid: sum("paid"), owed: sum("owed") },
         owing: items.filter((x) => x.owed > 0).sort((a, b) => b.owed - a.owed),
@@ -254,6 +282,87 @@ module.exports = ({ router, isAuthenticated, paygiraPage, PERMISSIONS }) => {
       return res.status(500).json({ success: false, message: "That bill couldn't load." });
     }
   });
+
+  // Installments after a bill exists (feature paygira_installment_requests, utils/paygira/installmentPlans.js).
+  const planFail = (res, error, label) => {
+    if (error && error.name === "PlanError") return res.status(error.status || 400).json({ success: false, message: error.message });
+    console.error(`[Finance bills] installments ${label}:`, error && error.message);
+    return res.status(500).json({ success: false, message: "That didn’t work. Try again." });
+  };
+  const planActor = (req) => ({ userId: Number(req.session.userId || (req.session.user && req.session.user.user_id)) || null });
+  const planOn = async (req, res) => {
+    if (await installmentPlans.active(db, orgOf(req))) return true;
+    res.status(404).json({ success: false, message: "Installments aren’t available." });
+    return false;
+  };
+  const termsOf = (b, req) => installmentPlans.cleanTerms({ parts: b.parts, spacing: b.spacing, firstDue: b.first_due, feeKind: b.fee_kind, feeValue: b.fee_value }, { organizationId: orgOf(req) });
+  // The requests waiting for the school (and offers waiting for a family), newest first.
+  router.get("/finance/bills-api/installments.json", isAuthenticated, paygiraPage(BILLS), async (req, res) => {
+    try {
+      if (!(await planOn(req, res))) return;
+      const [requests, settings] = await Promise.all([installmentPlans.listForSchool(db, orgOf(req)), installmentPlans.settingsFor(orgOf(req))]);
+      return res.set("Cache-Control", "no-store").json({ success: true, requests, settings });
+    } catch (error) { return planFail(res, error, "list"); }
+  });
+  // What a plan would be, from what is owed now (nothing is saved).
+  router.post("/finance/bills-api/installments/preview", isAuthenticated, paygiraPage(BILLS), async (req, res) => {
+    try {
+      if (!(await planOn(req, res))) return;
+      const b = req.body || {};
+      let ids = list(b.assignment_ids);
+      let ignore = 0;
+      if (b.request_id) {
+        const row = (await db.query("SELECT assignment_ids FROM finance_installment_requests WHERE organization_id = $1 AND request_id = $2", [orgOf(req), Number(b.request_id)])).rows[0];
+        if (!row) return res.status(404).json({ success: false, message: "That request wasn’t found." });
+        ids = row.assignment_ids; ignore = Number(b.request_id);
+      }
+      const q = await installmentPlans.quote(db, orgOf(req), { assignmentIds: ids, terms: termsOf(b, req), ignoreRequestId: ignore });
+      const names = new Map(q.usable.map((c) => [Number(c.student_id), [c.first_name, c.last_name].filter(Boolean).join(" ")]));
+      return res.set("Cache-Control", "no-store").json({
+        success: true,
+        plan: { ...q.plan, students: q.plan.students.map((s) => ({ ...s, name: names.get(s.studentId) || "" })) },
+        skipped: q.skipped.map((c) => ({ title: c.title, student: [c.first_name, c.last_name].filter(Boolean).join(" "), reason: c.reason })),
+        offer: q.plan.fee > 0,
+      });
+    } catch (error) { return planFail(res, error, "preview"); }
+  });
+  router.post("/finance/bills-api/installments/start", isAuthenticated, paygiraPage(BILLS), async (req, res) => {
+    try {
+      if (!(await planOn(req, res))) return;
+      const b = req.body || {};
+      const made = await installmentPlans.start(db, orgOf(req), planActor(req), { firstDue: String(b.first_due || ""), parts: b.parts, spacing: b.spacing, feeKind: b.fee_kind, feeValue: b.fee_value, assignmentIds: list(b.assignment_ids), note: b.note });
+      await logPlan(req, made, "Started");
+      return res.json({ success: true, status: made.status, message: made.status === "offered" ? "Plan sent. The family sees the plan fee and accepts it before anything changes." : "Installment plan made. The family was told." });
+    } catch (error) { return planFail(res, error, "start"); }
+  });
+  router.post("/finance/bills-api/installments/:id/approve", isAuthenticated, paygiraPage(BILLS), async (req, res) => {
+    try {
+      if (!(await planOn(req, res))) return;
+      const b = req.body || {};
+      const made = await installmentPlans.approve(db, orgOf(req), Number(req.params.id), planActor(req), { parts: b.parts, spacing: b.spacing, firstDue: b.first_due, feeKind: b.fee_kind, feeValue: b.fee_value, note: b.note });
+      await logPlan(req, made, "Approved");
+      const skipped = (made.skipped || []).length ? ` ${made.skipped.length} bill${made.skipped.length === 1 ? " was" : "s were"} left out because ${made.skipped.length === 1 ? "it" : "they"} can’t move any more.` : "";
+      return res.json({ success: true, status: made.status, message: (made.status === "offered" ? "Plan sent. The family sees the plan fee and accepts it before anything changes." : "Installment plan made. The family was told.") + skipped });
+    } catch (error) { return planFail(res, error, "approve"); }
+  });
+  router.post("/finance/bills-api/installments/:id/decline", isAuthenticated, paygiraPage(BILLS), async (req, res) => {
+    try {
+      if (!(await planOn(req, res))) return;
+      const row = await installmentPlans.decline(db, orgOf(req), Number(req.params.id), planActor(req), (req.body || {}).note);
+      await logPlan(req, { request: row }, "Declined");
+      return res.json({ success: true, message: "Declined. The family was told." });
+    } catch (error) { return planFail(res, error, "decline"); }
+  });
+  async function logPlan(req, made, action) {
+    try {
+      const request = made.request || {};
+      await fin()._internal.logPaygira(req, {
+        actionType: action, recordType: "Installment plan", recordId: request.request_id, recordLabel: `Installment request #${request.request_id}`,
+        description: `${action} an installment plan request: ${request.parts} payments, ${request.student_ids ? request.student_ids.length : 0} student(s), $${Number(request.owed_total || 0).toFixed(2)} owed${Number(request.fee_total) > 0 ? `, plan fee $${Number(request.fee_total).toFixed(2)}` : ""}.`,
+        changedFields: [{ field: "Status", value: request.status || "" }],
+      });
+    } catch (_) { /* the log is not the answer */ }
+  }
 
   // Saved bills (the old Template Library): save one, delete one.
   router.post("/finance/bills-api/templates", isAuthenticated, paygiraPage(BILLS), async (req, res) => {

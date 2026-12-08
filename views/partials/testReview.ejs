@@ -12,7 +12,7 @@
   <div>
     <p class="tr-kicker"><%= result.subject %></p>
     <h1 class="tr-title"><%= result.title %></h1>
-    <% if (result.submittedAt) { %><p class="tr-sub">Finished <%= new Date(result.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %></p><% } %>
+    <% if (result.submittedAt) { %><p class="tr-sub">Finished <%= (locals.schoolTime ? schoolTime.formatDate(result.submittedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : new Date(result.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) %></p><% } %>
   </div>
   <div class="tr-grade" aria-label="Grade"><small>Grade</small><strong><%= _score %></strong></div>
 </section>

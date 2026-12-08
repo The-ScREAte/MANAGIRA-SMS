@@ -19,6 +19,8 @@ the end of the school's agreement or its written request ([DATA_DELETION.md](DAT
 | Authenticator app keys and recovery codes | While the person uses the app | Turning it off, or a manager's reset |
 | Links to a Gov/state report sent outside the school | 7 days (5 downloads, locked after 5 wrong codes) | Expire; only hashes are kept |
 | Gov/state report files (made from Report Builder) | Content 1 year, encrypted; the record of who made, downloaded and sent it stays | Report schedule job removes the content (`state_report_files.expires_at`) |
+| Class discussion posts a person deleted (author, no replies, within 2 hours) | Kept for staff safety review, greyed, as long as the discussion lasts; nobody else sees them | Deleted with the discussion, or with the school at the end of the agreement |
+| Class discussion files sent but never used in a post (and their upload addresses, 15 minutes) | 1 day | Hourly `discussion-uploads-cleanup` (bounded batch) |
 | Links to student files | 5 minutes (an hour on the email history page) | Expire |
 | Text-message links to report cards | 90 days | Stop working after 90 days |
 | Data-migration uploads, staging records and snapshots | 30 days after go-live | Nightly `migration-purge` |

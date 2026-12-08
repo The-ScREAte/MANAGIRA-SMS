@@ -43,6 +43,17 @@ const paygiraMenuFor = (pages) => PAYGIRA_MENU
 // The place a page sits in ("subscriptions" is in "bills").
 const paygiraPlaceOf = (pageId) => (PAYGIRA_MENU.find((place) => place.pages.some((page) => page.id === pageId)) || {}).id || null;
 
+// Management Tools in two groups with a small heading each: what staff do every day, and what a
+// school sets up once and rarely touches. Items are the menu's `data-section` ids, in the order they
+// show (most used first). The Management menu (views/common/managementTools.ejs) and the page
+// finder (utils/pageFinder.js) both read this list, so they always agree. A group with nothing for
+// the person is left out, and the headings only show when both groups have something.
+const MANAGEMENT_GROUPS = [
+  { id: "daily", label: "Daily", items: ["announcements-events", "guardians", "employees", "lesson-notes", "assessment-scores", "assessment-questions", "documents", "custom-forms", "transportation", "birthdays"] },
+  { id: "setup", label: "School setup", items: ["school-year", "graduation", "enrollment", "promotion", "class-settings", "public-website", "integrations", "service-accounts", "mira", "migration", "email-issues"] },
+];
+const managementGroupOf = (section) => (MANAGEMENT_GROUPS.find((group) => group.items.includes(section)) || {}).id || null;
+
 const FULL_MENU_ROLES = new Set(["organization", "admin", "mini admin", "manager", "supervisor", "superviser"]);
 const MANAGER_ROLES = new Set(["organization", "admin", "mini admin", "manager"]);
 
@@ -86,6 +97,8 @@ function workspaceAccess({ permissions, features, role, featureOn } = {}) {
     // Class settings for every class (controllers/classSettingsController.js managementPage):
     // the class_settings feature and Class Settings › Every Class.
     classSettings: can("class_settings_all") && released("class_settings"),
+    // Lesson plans (utils/lessonNotes.js manageAccess): every posted note, reviewed by those who hold Inspect Lesson Plans.
+    lessonNotes: can("inspect_lesson_notes") && released("lesson_notes"),
   };
   const reports = {
     stats: can("manage_records") && hasFeature("Organization Analytics & Insights"),
@@ -120,6 +133,7 @@ function workspaceAccess({ permissions, features, role, featureOn } = {}) {
   const anyOf = (items) => Object.values(items).some(Boolean);
   return {
     management: { ...management, any: anyOf(management) },
+    managementGroups: MANAGEMENT_GROUPS,
     reports: { ...reports, any: anyOf(reports) },
     // Not a menu: opening and printing report cards themselves (/print/printStudentReport) needs
     // Terminal Reports, so links to them show only where it's held.
@@ -136,6 +150,8 @@ function workspaceAccess({ permissions, features, role, featureOn } = {}) {
       reports: can("transport_reports"),
       classReports: can("transport_class_reports", "transport_reports"),
       settings: can("transport_settings"),
+      // The Carpools tab: the permission, with the feature released to the school.
+      carpools: can("transport_carpools") && released("transport_carpools"),
     },
     driver: { website: can("driver_school_website") && hasFeature("School Website", "SchoolWebsite") },
     events: { announcements: can("events_announcements"), events: can("events_events") },
@@ -179,4 +195,4 @@ const WORKSPACE_PERMISSIONS = {
   admissions: ["manage_students", "approve_admissions", "manage_school_year_terms", "settings_admissions", "edit_contact_template"],
 };
 
-module.exports = { workspaceAccess, WORKSPACE_PERMISSIONS, PAYGIRA_MENU, paygiraPlaceOf };
+module.exports = { workspaceAccess, WORKSPACE_PERMISSIONS, PAYGIRA_MENU, paygiraPlaceOf, MANAGEMENT_GROUPS, managementGroupOf };

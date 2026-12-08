@@ -3,7 +3,7 @@
  * for it; on phones it covers the page.
  *
  * Every member of staff sees the button. Where the school hasn't turned Mira on, the panel says
- * so, with Turn on Mira (Management Tools › Integrations) for those who can. Someone with their own
+ * so, with Turn on Mira (Management Tools › Products & integrations) for those who can. Someone with their own
  * "Use Mira" gets Mira itself (MIRA_PUBLIC_URL/?embed=panel), whose
  * bar has history, new chat, open in a new tab (the full page, same conversation) and close.
  * Anyone else gets the same panel saying they need access, with Manage Mira access for those
@@ -151,16 +151,16 @@
 
     if (off) {
       // The school hasn't turned Mira on. Turn on Mira only for someone who can do it there: Mira
-      // Settings and Management › Integrations (utils/miraAccess.js canTurnOn); others ask.
+      // Settings and Management › Products & integrations (utils/miraAccess.js canTurnOn); others ask.
       // Named, so nobody mistakes one school's Mira for another's.
       var schoolName = (button() && button().getAttribute('data-mira-school')) || 'your school';
       title.textContent = 'Mira isn’t turned on for ' + schoolName;
       if (details.canTurnOn) {
-        text.textContent = 'Mira is your school’s AI assistant. It finds records, drafts messages and plans the week, using each person’s own permissions. Turn it on in Integrations, then choose who can use it.';
+        text.textContent = 'Mira is your school’s AI assistant. It finds records, drafts messages and plans the week, using each person’s own permissions. Turn it on in Products & integrations, then choose who can use it.';
         var turnOn = document.createElement('a');
         turnOn.className = 'mira-panel-btn';
-        // Integrations inside Management (a hub panel link: the page-switcher stays out).
-        turnOn.href = '/common/management?panel=integrations&page=' + encodeURIComponent('/account/integrations') + '&label=Integrations';
+        // Products & integrations inside Management (a hub panel link: the page-switcher stays out).
+        turnOn.href = '/common/management?panel=integrations&page=' + encodeURIComponent('/account/integrations?tab=products') + '&label=' + encodeURIComponent('Products & integrations');
         turnOn.setAttribute('data-no-spa', '');
         turnOn.setAttribute('data-manage', '');
         turnOn.textContent = 'Turn on Mira';

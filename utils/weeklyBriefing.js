@@ -45,6 +45,17 @@ const TIME_ZONES = [
   ["America/Anchorage", "Alaska"],
   ["Pacific/Honolulu", "Hawaii"],
 ];
+// The zones a school picks the briefing's time in: its own country's zones first (Accra for a school
+// in Ghana), then the US ones. A zone the school already saved is added by the page.
+function zoneOptions(schoolZone) {
+  try {
+    const tz = require("./countryTimeZones");
+    const known = new Set(TIME_ZONES.map(([id]) => id));
+    const own = [];
+    if (schoolZone && tz.validZone(schoolZone) && !known.has(schoolZone)) own.push([schoolZone, schoolZone.split("/").pop().replace(/_/g, " ")]);
+    return [...own, ...TIME_ZONES];
+  } catch (_e) { return TIME_ZONES; }
+}
 const DEFAULT_SCHEDULE = { day: 5, hour: 16, timeZone: "America/New_York" };
 const MAX_LINES = 5;
 
@@ -71,14 +82,16 @@ function normalizeAudience(raw, audience) {
   return { on: source.on !== false, sections };
 }
 
-function normalizeSchedule(raw) {
+// `fallbackZone`: the school's own time zone (utils/schoolTime.js). A school that never chose a zone for
+// its briefing sends in its own time, not in Eastern; one that chose keeps its choice.
+function normalizeSchedule(raw, fallbackZone) {
   const source = raw && typeof raw === "object" ? raw : {};
   const day = Number.parseInt(source.day, 10);
   const hour = Number.parseInt(source.hour, 10);
   return {
     day: day >= 0 && day <= 6 ? day : DEFAULT_SCHEDULE.day,
     hour: hour >= 0 && hour <= 23 ? hour : DEFAULT_SCHEDULE.hour,
-    timeZone: validZone(source.timeZone) ? source.timeZone : DEFAULT_SCHEDULE.timeZone,
+    timeZone: validZone(source.timeZone) ? source.timeZone : (validZone(fallbackZone) ? fallbackZone : DEFAULT_SCHEDULE.timeZone),
   };
 }
 
@@ -121,10 +134,12 @@ async function settingsFor(db, organizationId, { fresh = false } = {}) {
     if (error.code !== TABLE_MISSING) throw error;
   }
   const schoolRow = rows.find((row) => Number(row.class_id) === 0);
+  let schoolZone = null;
+  try { schoolZone = await require("./schoolTime").zoneOf(key); } catch (_e) { schoolZone = null; }
   const value = {
     ready: true,
     school: normalizeSettings(schoolRow?.settings),
-    schedule: normalizeSchedule(schoolRow?.settings?.schedule),
+    schedule: normalizeSchedule(schoolRow?.settings?.schedule, schoolZone),
     savedBy: schoolRow ? { name: schoolRow.updated_by_name || "", at: schoolRow.updated_at } : null,
     classes: new Map(rows
       .filter((row) => Number(row.class_id) > 0)
@@ -142,7 +157,9 @@ function settingsForClass(all, classId) {
 }
 
 async function saveSchoolSettings(db, organizationId, body, actor = {}) {
-  const settings = { ...settingsFromForm(body), schedule: normalizeSchedule({ day: body.day, hour: body.hour, timeZone: body.timeZone }) };
+  let schoolZone = null;
+  try { schoolZone = await require("./schoolTime").zoneOf(organizationId); } catch (_e) { schoolZone = null; }
+  const settings = { ...settingsFromForm(body), schedule: normalizeSchedule({ day: body.day, hour: body.hour, timeZone: body.timeZone }, schoolZone) };
   await db.query(
     `INSERT INTO weekly_briefing_settings (organization_id, class_id, settings, updated_by, updated_by_name, updated_at)
      VALUES ($1, 0, $2::jsonb, $3, $4, NOW())
@@ -946,7 +963,7 @@ async function preview(db, organizationId, { studentId, audience = "parents", no
 }
 
 module.exports = {
-  SECTIONS, SECTION_KEYS, AUDIENCES, DAYS, TIME_ZONES, DEFAULT_SCHEDULE,
+  SECTIONS, SECTION_KEYS, AUDIENCES, DAYS, TIME_ZONES, zoneOptions, DEFAULT_SCHEDULE,
   normalizeSettings, normalizeSchedule, settingsFromForm, settingsFor, settingsForClass, forget,
   saveSchoolSettings, saveClassSettings, windowsFor, rangeLabel, hourLabel, zoned, validZone,
   currentStudents, sendForOrganization, preview,

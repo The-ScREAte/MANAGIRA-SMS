@@ -57,8 +57,8 @@ test("the hamburger has Finance (PayGira) where Birthdays was, and Birthdays is 
   assert.ok(!header.includes('href="/common/birthdays"'));
   assert.match(header, /menuAccess\.paygira\.inMenu[\s\S]{0,200}href="\/account\/settings\/finance"[\s\S]{0,200}Finance \(PayGira\)/);
   const hub = read("views/common/managementTools.ejs");
-  assert.match(hub, /data-section="birthdays" data-embed-url="\/common\/birthdays"/);
-  assert.match(hub, /<section class="management-section" id="birthdays">/);
+  assert.match(hub, /'birthdays': \{ show: true, href: '\/common\/birthdays'/);
+  assert.match(hub, /<section class="management-section<%= _mgmtFirst === 'birthdays' \? ' active' : '' %>" id="birthdays">/);
   assert.ok(!hub.includes("Finance (PayGira)"));
 });
 

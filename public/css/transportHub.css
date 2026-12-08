@@ -1,0 +1,284 @@
+/* Transportation hub: the pieces of the page itself. The shell (menu card, panel) is transportShell.css, the same
+   as Finance (PayGira) and the other hubs; the look of heads, tabs, tools, tables, pills and buttons is
+   financeSimple.css (.fs-*). Only what Transportation alone needs is here (.tx-*, the map, the forms in drawers). */
+
+/* ---------- The panel ---------- */
+.hub-layout .hub-main { background: #fff; }
+.tx-pane { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.tx-pane > .fs { min-height: 100%; align-content: start; }
+.hub-section[hidden] { display: none !important; }
+.tx-hub .nav-link { position: relative; }
+.tx-hub .hub-nav .nav-link .tx-count {
+  margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center;
+  background: var(--primary, #01535b); color: #fff; font-size: 12px; font-weight: 700; line-height: 1;
+}
+.tx-hub .hub-nav .nav-link .tx-count[hidden] { display: none; }
+.tx-hub .hub-nav.is-collapsed .nav-link .tx-count { display: none; }
+.tx-hub .hub-nav .nav-link > span.tx-count { max-width: none; overflow: visible; opacity: 1; flex: 0 0 auto; }
+
+/* One quiet line under the title (counts), then the tools row. The app centres headings; these start at the left like Finance's. */
+html body .tx-pane .fs-head h1, html body .tx-pane .fs-head p, html body .tx-pane .fs-head > div { text-align: left; }
+.tx-pane .fs-tools input[type="search"] { max-width: 440px; }
+.tx-pane .fs-head p { font-size: .9rem; }
+.tx-pane .fs-tools { gap: 10px; }
+.tx-pane .fs-tools input[type="search"] { height: 40px; font-size: .94rem; border-radius: 10px; }
+.tx-pane .fs-tools select { height: 40px; font-size: .92rem; border-radius: 10px; }
+html body .tx-pane .fs-seg button { height: 38px; padding: 0 16px; font-size: .9rem; }
+html body .tx-pane .fs-btn { height: 40px; padding: 0 16px; font-size: .9rem; border-radius: 10px; }
+html body .tx-pane .fs-btn.is-sm { height: 34px; padding: 0 12px; font-size: .84rem; }
+.tx-pane .fs-table th { font-size: .74rem; padding: 12px 14px; }
+.tx-pane .fs-table td { font-size: .94rem; padding: 12px 14px; height: 52px; }
+.tx-pane .fs-table td small { font-size: .82rem; }
+.tx-pane .fs-table td strong { font-weight: 600; }
+.tx-pane .fs-table { min-width: 560px; }
+.tx-pane .fs-table td.tx-act { text-align: right; white-space: nowrap; width: 1%; }
+.tx-pane .fs-pill { font-size: .8rem; padding: 3px 10px; }
+.tx-pane .fs-empty { font-size: .95rem; padding: 36px 16px; }
+.tx-pane .fs-empty b { display: block; color: var(--fs-fg); font-size: 1rem; margin-bottom: 2px; }
+.tx-count-chip { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: var(--fs-soft); color: var(--fs-muted); font-size: .78rem; font-weight: 700; line-height: 1.6; }
+.fs-seg button[aria-pressed="true"] .tx-count-chip { background: rgba(255, 255, 255, .22); color: #fff; }
+.tx-subseg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tx-subseg button { margin: 0; height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--fs-muted); font: 600 .86rem/1 inherit; cursor: pointer; box-shadow: none; width: auto; }
+.tx-subseg button[aria-pressed="true"] { background: var(--fs-soft); color: var(--fs-fg); border-color: var(--fs-line); }
+.tx-subseg .tx-count { margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 999px; background: var(--fs-brand); color: #fff; font-size: .72rem; font-weight: 700; }
+.tx-subseg .tx-count[hidden] { display: none; }
+.tx-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tx-who img, .tx-who .tx-ph { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: 0 0 36px; background: var(--fs-soft); }
+.tx-who strong { display: block; }
+.tx-who small { display: block; }
+.tx-days-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tx-chip { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; margin: 0; border: 1px solid var(--fs-line); border-radius: 999px; background: #fff; color: var(--fs-fg); font: 600 .82rem/1 inherit; cursor: pointer; box-shadow: none; width: auto; }
+.tx-chip:hover { border-color: var(--fs-brand); color: var(--fs-brand); }
+.tx-chip.is-off { color: var(--fs-muted); border-style: dashed; }
+.tx-pager { padding-top: 4px; }
+.tx-pager .mgr-pager { padding: 8px 2px 0; }
+.tx-note { margin: 0; color: var(--fs-muted); font-size: .9rem; }
+.tx-note a, .tx-note button.fs-link { font-size: inherit; }
+.tx-row-hidden { display: none !important; }
+
+/* A small menu: "+ Add" on the Overview and the three dots beside Stops. */
+.tx-menu { position: relative; display: inline-block; }
+.tx-menu > [aria-haspopup] { gap: 8px; }
+.tx-menu-list { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; min-width: 210px; padding: 6px; margin: 0; list-style: none; border: 1px solid var(--fs-line); border-radius: 12px; background: #fff; box-shadow: 0 14px 34px rgba(15, 23, 42, .16); }
+.tx-menu-list[hidden] { display: none; }
+.tx-menu-list li { margin: 0; }
+html body .tx-menu-list button { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; margin: 0; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--fs-fg); font: 600 .92rem/1 inherit; text-align: left; cursor: pointer; box-shadow: none; }
+html body .tx-menu-list button:hover, html body .tx-menu-list button:focus-visible { background: var(--fs-soft); outline: none; }
+.tx-ico { display: inline-grid; place-items: center; width: 34px; padding: 0 !important; }
+html body .tx-pane .fs-btn.tx-ico { width: 40px; height: 40px; }
+.tx-ico svg { width: 18px; height: 18px; }
+
+/* ---------- Overview ---------- */
+.tx-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .tx-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tx-tile { display: grid; gap: 2px; width: 100%; margin: 0; padding: 14px 16px; text-align: left; border: 1px solid var(--fs-line); border-radius: 12px; background: #fff; color: var(--fs-fg); cursor: pointer; box-shadow: none; font: inherit; transition: border-color .15s ease; }
+.tx-tile:hover { border-color: var(--fs-brand); }
+.tx-tile span { color: var(--fs-muted); font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.tx-tile b { font-size: 1.7rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tx-tile small { color: var(--fs-muted); font-size: .86rem; font-weight: 500; }
+.tx-mapcard { border: 1px solid var(--fs-line); border-radius: 12px; overflow: hidden; background: #fff; isolation: isolate; contain: paint; }
+.tx-mapbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--fs-line); }
+.tx-mapbar select { width: auto; min-width: 200px; height: 40px; margin: 0; border: 1px solid var(--fs-line); border-radius: 10px; padding: 0 10px; font: inherit; font-size: .92rem; background: #fff; color: var(--fs-fg); }
+.tx-live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, #16a34a 12%, transparent); color: #15803d; font-size: .82rem; font-weight: 700; }
+.tx-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+.tx-live[hidden] { display: none; }
+.tx-warn { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, #f59e0b 14%, transparent); color: #b45309; font-size: .82rem; font-weight: 600; }
+.tm-map-frame { position: relative; }
+#tm-route-map { width: 100%; height: clamp(320px, calc(var(--app-vh, 100vh) - 420px), 700px); background: #eef5fb; isolation: isolate; }
+.tm-map-maximize { position: absolute; top: 10px; right: 10px; z-index: 500; width: 36px; height: 36px; margin: 0; padding: 0; border-radius: 9px; border: 1px solid var(--fs-line, #e3e9ea); background: #fff; color: #0f1b1d; font-size: 16px; line-height: 1; cursor: pointer; box-shadow: 0 4px 10px rgba(15, 23, 42, .12); }
+.tm-map-frame.is-fullscreen { position: fixed; top: var(--header-height, 64px); left: 0; right: 0; bottom: 0; z-index: 900; background: #fff; padding: 10px; box-sizing: border-box; }
+.tm-map-frame.is-fullscreen #tm-route-map { height: 100% !important; }
+.tm-locate-btn { display: flex !important; align-items: center; justify-content: center; width: 34px; height: 34px; font-size: 17px; line-height: 1; background: #fff; text-decoration: none; }
+.tm-locate-btn.is-locating { color: var(--primary, #2563eb); animation: tm-locate-pulse 1s ease-in-out infinite; }
+@keyframes tm-locate-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.tm-my-location-dot { width: 14px; height: 14px; border-radius: 999px; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(37, 99, 235, .4), 0 2px 6px rgba(15, 23, 42, .3); }
+.tm-bus-pin { width: 24px; height: 24px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: #fff; border: 2px solid #0f172a; box-shadow: 0 4px 10px rgba(15, 23, 42, .2); font-size: 13px; line-height: 1; }
+.tm-stop-pin { border-radius: 999px; display: flex; align-items: center; justify-content: center; background: #fff; border: 2px solid #0f172a; box-shadow: 0 3px 8px rgba(15, 23, 42, .2); line-height: 1; }
+.tm-school-pin { width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: #fff7ed; border: 2px solid #b45309; box-shadow: 0 4px 10px rgba(120, 53, 15, .22); font-size: 15px; line-height: 1; }
+.tm-stop-picker-map { width: 100%; height: 220px; border-radius: 10px; border: 1px solid var(--fs-line, #e3e9ea); background: #eef5fb; }
+
+/* ---------- Forms and details in a side panel (under the app header) ---------- */
+.tm-modal, #tm-panel, #tm-panel-backdrop {
+  --fs-brand: var(--primary, #01535b); --fs-brand-hover: var(--primary-hover, #014a51); --fs-brand-soft: color-mix(in srgb, var(--fs-brand) 9%, #fff);
+  --fs-fg: #0f1b1d; --fs-muted: #5f6f72; --fs-line: #e3e9ea; --fs-soft: #f4f7f7; --fs-good: #15803d; --fs-good-bg: #dcfce7; --fs-warn: #b45309; --fs-warn-bg: #fef3c7; --fs-bad: #b91c1c; --fs-bad-bg: #fee2e2;
+  font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fs-fg);
+}
+html body .tm-modal {
+  position: fixed; top: var(--tx-head, var(--header-height, 64px)); left: 0; right: 0; bottom: 0; z-index: 13000; display: none;
+  align-items: stretch; justify-content: flex-end; padding: 0; background: rgba(8, 18, 20, .38);
+}
+html body .tm-modal.is-open { display: flex; }
+html body .tm-modal-card {
+  display: flex; flex-direction: column; width: min(580px, 100%); max-width: none; max-height: none; height: 100%; padding: 0; margin: 0;
+  border: 0; border-radius: 0; background: #fff; box-shadow: -20px 0 40px rgba(15, 23, 42, .16); overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) { html body .tm-modal.is-open .tm-modal-card { animation: tx-in .18s ease; } @keyframes tx-in { from { transform: translateX(24px); opacity: .6; } } }
+html body .tm-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 16px 20px 14px; border-bottom: 1px solid var(--fs-line); flex: none; }
+html body .tm-modal-title { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
+html body .tm-modal-card > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 0; }
+.tm-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 20px; display: grid; gap: 16px; align-content: start; }
+html body .tm-modal-sect { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; display: grid; gap: 12px; }
+html body .tm-modal-sect + .tm-modal-sect { padding-top: 16px; border-top: 1px solid var(--fs-line); }
+html body .tm-modal-sect h4 { margin: 0; font-size: .74rem; letter-spacing: .07em; text-transform: uppercase; color: var(--fs-muted); font-weight: 700; }
+html body .tm-modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: none; margin: 0; padding: 12px 20px; border-top: 1px solid var(--fs-line); background: #fff; }
+html body .tm-modal-foot .tm-map-note { flex: 1; margin: 0; text-align: left; }
+html body .tm-modal-foot [data-modal-delete] { margin-right: auto; order: -1; }
+html body .tm-modal-foot > .tm-map-note:empty { display: none; }
+html body .tm-modal-foot .fs-btn { height: 38px; }
+.tm-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 520px) { .tm-form-grid { grid-template-columns: 1fr; } }
+.tm-row { display: grid; gap: 5px; min-width: 0; margin: 0; align-content: start; }
+.tm-row > label { margin: 0; font-size: .74rem; font-weight: 700; color: var(--fs-muted); letter-spacing: .05em; text-transform: uppercase; }
+.tm-row > label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; font-size: .92rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--fs-fg); min-height: 40px; }
+.tm-row input:not([type="checkbox"]):not([type="file"]), .tm-row select { width: 100%; height: 40px; margin: 0; padding: 0 11px; border: 1px solid var(--fs-line); border-radius: 9px; background: #fff; color: var(--fs-fg); font: inherit; font-size: .94rem; box-sizing: border-box; }
+.tm-row input[type="file"] { font-size: .9rem; }
+.tm-row input[type="checkbox"] { width: 17px; height: 17px; margin: 0; accent-color: var(--fs-brand); }
+.tm-row input:focus, .tm-row select:focus, .tm-field input:focus, .tm-field select:focus { outline: 2px solid color-mix(in srgb, var(--fs-brand) 55%, transparent); outline-offset: 0; border-color: var(--fs-brand); }
+.tm-map-note { margin: 0; color: var(--fs-muted); font-size: .86rem; }
+.tm-checkbox-list { max-height: 200px; overflow-y: auto; border: 1px solid var(--fs-line); border-radius: 10px; padding: 4px 12px; display: grid; background: #fff; }
+.tm-checkbox-list-item { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0; font-size: .94rem; font-weight: 500; color: var(--fs-fg); cursor: pointer; }
+.tm-checkbox-list-item input { width: 17px; height: 17px; margin: 0; accent-color: var(--fs-brand); }
+.tm-days { display: flex; flex-wrap: wrap; gap: 8px; }
+.tm-days label { position: relative; cursor: pointer; margin: 0; }
+.tm-days input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tm-days span { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 40px; padding: 0 12px; border: 1px solid var(--fs-line); border-radius: 999px; font-size: .9rem; font-weight: 600; background: #fff; }
+.tm-days input:checked + span { background: var(--fs-brand); border-color: var(--fs-brand); color: #fff; }
+.tm-days input:focus-visible + span { outline: 2px solid var(--fs-brand); outline-offset: 2px; }
+.tm-modal .phone-combo { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+.tm-modal .phone-combo select, .tm-modal .phone-combo input { height: 40px; margin: 0; }
+.tm-x, html body .tm-modal-head .dlg-close, html body #tm-panel .tm-x { width: 32px; height: 32px; flex: 0 0 32px; margin: 0; padding: 0; display: inline-grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--fs-muted); cursor: pointer; box-shadow: none; }
+.tm-x:hover { background: var(--fs-soft); color: var(--fs-fg); }
+
+/* The side panel for a student, a request and a report (styles from peoplePanel.css, brought in line here). */
+html body #tm-panel { top: var(--tx-head, var(--header-height, 64px)); z-index: 13000; width: min(580px, 100vw); border-radius: 0; box-shadow: -20px 0 40px rgba(15, 23, 42, .16); }
+html body #tm-panel-backdrop { top: var(--tx-head, var(--header-height, 64px)); z-index: 12990; background: rgba(8, 18, 20, .38); }
+html body #tm-panel .ux-panel__bar { padding: 16px 20px 14px; border-bottom: 1px solid var(--fs-line); }
+html body #tm-panel .ux-panel__bar strong { font-size: 17px; font-weight: 700; }
+html body #tm-panel .ux-panel__body { padding: 16px 20px; }
+html body #tm-panel .ux-sec { padding: 16px 0; }
+html body #tm-panel .ux-sec:first-child, html body #tm-panel .ux-sec.tm-sec--first { border-top: 0; padding-top: 0; }
+html body #tm-panel .ux-sec h3 { font-size: .74rem; font-weight: 700; letter-spacing: .07em; color: var(--fs-muted); }
+html body #tm-panel .ux-kv { font-size: .94rem; padding: 7px 0; }
+html body #tm-panel .ux-muted { font-size: .9rem; }
+.tm-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.tm-fields[hidden] { display: none; }
+.tm-field { display: grid; gap: 5px; margin: 0; min-width: 0; align-content: start; font-size: .74rem; font-weight: 700; color: var(--fs-muted); letter-spacing: .05em; text-transform: uppercase; }
+.tm-field--wide { grid-column: 1 / -1; }
+.tm-field input, .tm-field select { width: 100%; height: 40px; margin: 0; padding: 0 11px; border: 1px solid var(--fs-line); border-radius: 9px; background: #fff; color: var(--fs-fg); font: inherit; font-size: .94rem; font-weight: 400; text-transform: none; letter-spacing: 0; box-sizing: border-box; }
+.tm-check { display: flex; align-items: center; gap: 10px; margin: 0; min-height: 36px; font-size: .94rem; color: var(--fs-fg); cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.tm-check input { width: 17px; height: 17px; margin: 0; accent-color: var(--fs-brand); }
+.tm-switch { display: flex; align-items: center; justify-content: space-between; margin: 0; font-size: .96rem; font-weight: 600; color: var(--fs-fg); cursor: pointer; }
+.tm-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tm-switch i { position: relative; width: 36px; height: 20px; border-radius: 999px; background: #7890b2; transition: background .15s ease; }
+.tm-switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .25); transition: transform .15s ease; }
+.tm-switch input:checked + i { background: var(--fs-brand); }
+.tm-switch input:checked + i::after { transform: translateX(16px); }
+.tm-switch input:focus-visible + i { outline: 2px solid var(--fs-brand); outline-offset: 2px; }
+.tm-form__note { margin: 12px 0 0; color: var(--fs-muted); font-size: .9rem; }
+.tm-form__note.is-error { color: var(--fs-bad); }
+.tm-form__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--fs-line); }
+.tm-form__actions .fs-btn { height: 38px; }
+.tm-sec--first { padding-top: 0; border-top: 0; }
+.tm-student-chk { width: 17px; height: 17px; accent-color: var(--fs-brand); }
+.tm-check-cell { display: none; width: 40px; }
+.is-bulk .tm-check-cell { display: table-cell; }
+.is-bulk tr.ux-row { cursor: default; }
+.tm-class-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--fs-brand-soft); }
+.tm-class-tools[hidden], .tm-class-tools [hidden] { display: none !important; }
+.tm-class-tools p { margin: 0; color: var(--fs-muted); font-size: .88rem; }
+
+/* Students' filters stay out of sight until Filters is pressed. */
+.tx-filters { display: none; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 12px; border: 1px solid var(--fs-line); border-radius: 12px; background: var(--fs-soft); }
+.tx-filters.is-open { display: flex; }
+.tx-filters label { display: grid; gap: 4px; margin: 0; font-size: .74rem; font-weight: 700; color: var(--fs-muted); letter-spacing: .05em; text-transform: uppercase; }
+.tx-filters select { min-width: 190px; }
+.tx-filter-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--fs-brand); color: #fff; font-size: .74rem; font-weight: 700; }
+.tx-filter-n[hidden] { display: none; }
+
+/* Settings and Carpools inside the panel */
+.tx-pane .ts-page { padding: 0; }
+.tx-pane .ts-page .cset-card { box-shadow: none; }
+.tx-pane .ts-page .cset-row__label { font-size: 15px; }
+.tx-pane .ts-page .cset-row__help { font-size: 13px; line-height: 1.45; }
+.tx-pane .ts-page .cset-group__title { font-size: 12.5px; }
+.tx-pane .ts-page .cset-fold__title { font-size: 15px; }
+.tx-pane .ts-page .cset-fold__hint { font-size: 13px; }
+.tx-pane .ts-page .cset-msg { font-size: 13px; }
+.tx-status { margin: 0; min-height: 1.2em; font-size: .88rem; font-weight: 600; color: var(--fs-muted); }
+
+/* Phones: the menu is the bar above (workspace-shell.css), the panel fills the width. */
+@media (max-width: 900px) {
+  .tx-pane > .fs { padding: 14px; }
+  #tm-route-map { height: clamp(260px, 52vh, 460px); }
+  .tx-pane .fs-table th, .tx-pane .fs-table td { padding: 10px 10px; }
+}
+@media (max-width: 640px) {
+  html body .tm-modal-card, html body #tm-panel { width: 100vw; }
+  .tx-pane .fs-head { align-items: flex-start; }
+  .tx-pane .fs-head-tools { width: 100%; }
+}
+
+/* Buttons inside the side panels (outside .fs, so financeSimple.css's own selectors don't reach them). */
+.tm-modal .fs-btn, #tm-panel .fs-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; margin: 0; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--fs-line); background: #fff; color: var(--fs-fg); font-family: inherit; font-size: .9rem; font-weight: 600; line-height: 1; width: auto; min-width: 0; box-shadow: none; white-space: nowrap; text-transform: none; letter-spacing: 0;
+}
+.tm-modal .fs-btn:hover, #tm-panel .fs-btn:hover { background: var(--fs-soft); }
+.tm-modal .fs-btn.is-primary, #tm-panel .fs-btn.is-primary { background: var(--fs-brand); border-color: var(--fs-brand); color: #fff; }
+.tm-modal .fs-btn.is-primary:hover, #tm-panel .fs-btn.is-primary:hover { background: var(--fs-brand-hover); }
+.tm-modal .fs-btn.is-danger, #tm-panel .fs-btn.is-danger { color: var(--fs-bad); border-color: #fca5a5; background: #fff; }
+.tm-modal .fs-btn[disabled], #tm-panel .fs-btn[disabled] { opacity: .55; cursor: default; }
+.tm-modal .fs-btn[hidden], #tm-panel .fs-btn[hidden], .tx-pane .fs-btn[hidden], .tx-menu[hidden] { display: none !important; }
+.tm-modal .fs-btn:focus-visible, #tm-panel .fs-btn:focus-visible, .tm-x:focus-visible { outline: 2px solid var(--fs-brand); outline-offset: 2px; }
+.fs-flash { margin: 0; padding: 10px 14px; border-radius: 10px; font-size: .9rem; font-weight: 600; }
+.fs-flash.is-bad { background: #fee2e2; color: #b91c1c; }
+#tm-panel .fs-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+#tm-panel .fs-pill.is-paid { background: #dcfce7; color: #15803d; }
+#tm-panel .fs-pill.is-part { background: #fef3c7; color: #b45309; }
+#tm-panel .fs-pill.is-late { background: #fee2e2; color: #b91c1c; }
+#tm-panel .fs-pill.is-quiet { background: transparent; color: #5f6f72; border: 1px solid #e3e9ea; }
+#tm-panel a { color: var(--fs-brand); font-weight: 600; }
+.tx-pane [data-tx-list], .tx-pane [data-tx-view] { display: grid; gap: 14px; align-content: start; }
+.tx-pane [data-tx-list][hidden], .tx-pane [data-tx-view][hidden] { display: none; }
+.tx-pane .fs-tablebox[hidden], .tx-pane .fs-empty[hidden] { display: none; }
+
+/* Carpools' list: the Users / Employees pieces (search, Filters, table) with Transportation's spacing and sizes. */
+.tx-pane .cp-admin { display: grid; gap: 16px; align-content: start; }
+.tx-pane .cp-admin .ws-table td, .tx-pane .cp-admin .ws-table th { font-size: .94rem; padding: 12px 14px; }
+.tx-pane .cp-admin .ws-table th { font-size: .74rem; }
+.tx-pane .cp-admin .sl-bar { margin: 0; }
+.tx-pane .cp-admin .sl-field input { height: 40px; font-size: .94rem; border-radius: 10px; }
+.tx-pane .cp-admin .ws-btn { height: 40px; padding: 0 16px; font-size: .9rem; border-radius: 10px; }
+.tx-pane .cp-admin .ws-table-wrap { border: 1px solid var(--fs-line); border-radius: 12px; overflow: hidden; background: #fff; }
+.tx-pane .cp-admin .ws-empty { padding: 36px 16px; text-align: center; color: var(--fs-muted); font-size: .95rem; }
+.tx-pane .cp-admin .ws-empty .ws-btn { margin-top: 12px; }
+
+/* The side panel: its buttons sit at the bottom like the forms' footers; small headings stay small. */
+html body #tm-panel .ux-panel__body { display: flex; flex-direction: column; padding-bottom: 0; }
+html body #tm-panel .tm-form { display: flex; flex-direction: column; flex: 1 1 auto; }
+html body #tm-panel .tm-form__actions { position: sticky; bottom: 0; margin: auto -20px 0; padding: 12px 20px; background: #fff; }
+html body #tm-panel .ux-sec h3 { font-size: .76rem !important; letter-spacing: .07em; }
+html body #tm-panel .ux-kv span { color: var(--fs-muted); }
+.tm-row input[type="file"]::file-selector-button, .tm-field input[type="file"]::file-selector-button { height: 32px; margin-right: 10px; padding: 0 12px; border: 1px solid var(--fs-line); border-radius: 8px; background: #fff; color: var(--fs-fg); font: inherit; font-weight: 600; cursor: pointer; }
+.tx-settings { display: grid; gap: 16px; align-content: start; }
+.tx-settings .fs-head p { margin-top: 2px; }
+.tx-settings .cset-status { margin: 0; align-self: center; color: var(--fs-muted); font-size: .9rem; font-weight: 600; }
+.tx-tabs { max-width: 100%; overflow-x: auto; }
+.tx-tabs .fs-seg { max-width: none; }
+@media (max-width: 640px) { .tx-pane .fs-table { min-width: 520px; } }
+.tx-pane .cp-admin [data-cp-body] { display: grid; gap: 16px; align-content: start; }
+.tx-pane .cp-admin .ws-table-wrap { overflow: visible; }
+.tx-pane .cp-admin .ws-table thead th:first-child { border-top-left-radius: 11px; }
+.tx-pane .cp-admin .ws-table thead th:last-child { border-top-right-radius: 11px; }
+.tx-filters select { height: 40px; margin: 0; padding: 0 30px 0 11px; border: 1px solid var(--fs-line); border-radius: 10px; background-color: #fff; color: var(--fs-fg); font-family: inherit; font-size: .92rem; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.tx-students { display: grid; gap: 14px; align-content: start; }
+
+/* "How carpools work": three plain steps (the Carpools page, its panel and the empty states). */
+.tx-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.tx-steps li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: start; margin: 0; }
+.tx-steps li > span { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--fs-brand-soft, #e8f1f2); color: var(--fs-brand, #01535b); font-weight: 700; font-size: .95rem; }
+.tx-steps li > p { margin: 5px 0 0; font-size: .96rem; line-height: 1.5; color: #0f1b1d; }
+.cp-intro { display: grid; gap: 14px; justify-items: start; padding: 22px; border: 1px solid var(--fs-line, #e3e9ea); border-radius: 12px; background: #fff; }
+.cp-intro h2 { margin: 0; font-size: 1.1rem; text-align: left; }
+.cp-intro > p { margin: 0; color: var(--fs-muted, #5f6f72); font-size: .94rem; }
+.cp-intro .ws-btn { margin-top: 2px; }

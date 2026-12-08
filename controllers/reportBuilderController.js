@@ -1002,6 +1002,15 @@ function reportBuilderController(db, options = {}) {
 
 // ---- Scheduled emails -----------------------------------------------------------
 
+// The zone a scheduled send counts the school's day in: the school's own (its saved zone, else its
+// country's), and only a school with neither falls back to its WhatsApp zone, then UTC. The
+// query selects organization_country and the saved zone (read as JSON, so it runs before the
+// time_zone column exists).
+function scheduleZoneOf(row) {
+  const school = require("../utils/schoolTime").resolve({ country: row.organization_country, saved: row.school_time_zone });
+  return school.source === "default" ? (row.whatsapp_timezone || school.zone) : school.zone;
+}
+
 function localParts(date, timeZone) {
   let zone = timeZone || "UTC";
   try {
@@ -1046,7 +1055,7 @@ async function runDueReportSchedules(db, { now = new Date(), send, hasPermission
     `SELECT sch.*, r.report_name, r.report_type, r.columns_json, r.criteria_json, r.branding_json, r.created_by,
             u.email AS owner_email, u.first_name AS owner_first_name, u.account_type::text AS owner_role,
             COALESCE(u.on_hold, FALSE) AS owner_on_hold,
-            o.organization_name, o.whatsapp_timezone
+            o.organization_name, o.whatsapp_timezone, o.organization_country, to_jsonb(o) ->> 'time_zone' AS school_time_zone
        FROM custom_report_schedules sch
        JOIN custom_report_definitions r ON r.report_id = sch.report_id
        JOIN users u ON u.user_id = r.created_by AND u.organization_id = r.organization_id AND u.removed_at IS NULL
@@ -1055,8 +1064,9 @@ async function runDueReportSchedules(db, { now = new Date(), send, hasPermission
   );
   const summary = { checked: schedules.rows.length, sent: 0, failed: 0 };
   for (const row of schedules.rows) {
-    if (!isScheduleDue(row, now, row.whatsapp_timezone)) continue;
-    const today = localParts(now, row.whatsapp_timezone).isoDate;
+    const zone = scheduleZoneOf(row);
+    if (!isScheduleDue(row, now, zone)) continue;
+    const today = localParts(now, zone).isoDate;
     try {
       // The owner must still hold the report; each person it is shared with gets
       // only what their own permissions and classes allow, or no copy at all.
@@ -1147,7 +1157,7 @@ async function runDueReportSchedules(db, { now = new Date(), send, hasPermission
 module.exports = reportBuilderController;
 module.exports.runDueReportSchedules = runDueReportSchedules;
 // Shared with State reporting (controllers/stateReportingController.js), which runs the same reports.
-module.exports.shared = { ensureReportSchema, createReportService, identityFromRequest, localParts, isElevated };
+module.exports.shared = { ensureReportSchema, createReportService, identityFromRequest, localParts, isElevated, scheduleZoneOf };
 module.exports._test = {
   ensureReportSchema,
   createReportService,

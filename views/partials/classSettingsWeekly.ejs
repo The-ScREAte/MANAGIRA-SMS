@@ -1,0 +1,12 @@
+<%# The weekly summary email at the top of the classroom's Class settings: when it goes out, as the school saved it
+    (summary from controllers/classSettingsController.js weeklySummary; null where the school hasn't got it).
+    A manager gets Change (it opens Management › Class & notif. settings at the schedule); everyone else reads the line. %>
+<% if (locals.summary) { const _w = summary; %>
+<div class="cset-card cset-weekly" data-cs-weekly>
+  <div class="cset-weekly__line">
+    <span class="cset-weekly__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+    <p class="cset-weekly__text"><strong>Weekly summary email</strong><span><%= _w.off ? 'Off' : _w.when + ' · ' + _w.zone %></span></p>
+    <% if (_w.canChange) { %><a class="cset-link" href="<%= _w.changeUrl %>" data-no-spa target="_top"><%= _w.off ? 'Turn on' : 'Change' %></a><% } %>
+  </div>
+</div>
+<% } %>

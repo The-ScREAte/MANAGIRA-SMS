@@ -1,0 +1,74 @@
+/* Form approvals (public/js/formFlow.js): the pop-up a person answers in, the "Waiting for you" list, and a
+   form's status and trail. The pop-up itself is the shared look (dialogs.css: .dlg-overlay > .dlg); only its
+   contents are styled here. */
+.ff-sub { margin: 0 0 12px; color: var(--dlg-muted, #64748b); font-size: 13.5px; line-height: 1.5; }
+.ff-sub strong { color: var(--dlg-ink, #0f172a); font-weight: 650; }
+.ff-message { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: rgba(100, 116, 139, .08); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ff-answers { margin: 0 0 14px; padding: 0; }
+.ff-answers > div { display: grid; grid-template-columns: minmax(96px, 34%) 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--dlg-line, #e6eaf0); font-size: 14px; }
+.ff-answers > div:first-child { border-top: 0; }
+.ff-answers dt { margin: 0; color: var(--dlg-muted, #64748b); font-size: 13px; }
+.ff-answers dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ff-empty { margin: 0 0 14px; color: var(--dlg-muted, #64748b); font-size: 13.5px; }
+.ff-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--dlg-ink, #0f172a); }
+.ff-field { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--dlg-line, #e6eaf0); border-radius: 8px; font: inherit; font-size: 14px; background: transparent; color: inherit; }
+textarea.ff-field { min-height: 76px; resize: vertical; }
+.ff-error { margin: 8px 0 0; color: var(--dlg-danger, #b91c1c); font-size: 13px; }
+.ff-done { margin: 0 0 6px; font-size: 14px; }
+.ff-trail { margin: 14px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--dlg-line, #e6eaf0); }
+.ff-trail li { display: flex; gap: 10px; justify-content: space-between; padding: 6px 0; font-size: 13px; color: var(--dlg-muted, #64748b); }
+.ff-trail li span:last-child { flex: none; white-space: nowrap; }
+.ff-trail li.is-now { color: var(--dlg-ink, #0f172a); font-weight: 600; }
+html body .ff-dlg .dlg-foot > button { background: var(--ap-surface, #fff); color: var(--dlg-ink, #334155); border: 1px solid var(--dlg-line, #d5dbe3); box-shadow: none; }
+html body .ff-dlg .dlg-foot > button:hover { background: var(--dlg-hover, #f1f5f9); }
+html body .ff-dlg .dlg-foot > button.dlg-danger { background: transparent; color: var(--dlg-danger, #b91c1c); border-color: #fca5a5; }
+html body .ff-dlg .dlg-foot > button.ff-primary { background: var(--primary, #01535b); border-color: var(--primary, #01535b); color: #fff; }
+html body .ff-dlg .dlg-foot > button.ff-primary:hover { filter: brightness(1.08); background: var(--primary, #01535b); }
+html body .ff-dlg .dlg-foot > button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* A form's status and trail beside an answer */
+html body .ff-status-wrap { padding: 10px 14px 2px; }
+.ff-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13.5px; }
+.ff-pill { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 10px; border-radius: 999px; background: rgba(100, 116, 139, .12); color: var(--dlg-ink, #334155); font-size: 12.5px; font-weight: 650; }
+.ff-pill--wait { background: #fef3c7; color: #92400e; }
+.ff-pill--ok { background: #dcfce7; color: #166534; }
+.ff-pill--bad { background: #fee2e2; color: #991b1b; }
+.ff-more { margin: 0 0 12px; font-size: 13px; }
+.ff-more summary { cursor: pointer; color: var(--dlg-muted, #64748b); }
+html body .ff-owner { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+html body .ff-btn { display: inline-flex; flex: 0 0 auto; width: auto; margin: 0; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--dlg-line, #d5dbe3); border-radius: 8px; background: var(--ap-surface, #fff); color: var(--dlg-ink, #334155); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+html body .ff-btn:hover { background: var(--dlg-hover, #f1f5f9); }
+.ff-btn:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 2px; }
+
+/* Waiting for you */
+.ff-list { margin: 0 0 16px; padding: 0; list-style: none; border: 1px solid var(--dlg-line, #e6eaf0); border-radius: 12px; background: var(--ap-surface, #fff); overflow: hidden; }
+.ff-list__title { margin: 0; padding: 12px 16px 8px; font-size: 14px; font-weight: 700; color: var(--dlg-ink, #0f172a); }
+html body .ff-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--dlg-line, #e6eaf0); }
+.ff-row__main { min-width: 0; flex: 1 1 auto; }
+.ff-row__main strong { display: block; font-size: 14.5px; overflow-wrap: anywhere; }
+.ff-row__main span { display: block; color: var(--dlg-muted, #64748b); font-size: 13px; }
+html body .ff-row .ff-btn { flex: none; width: auto; margin: 0; background: var(--primary, #01535b); border-color: var(--primary, #01535b); color: #fff; }
+html body .ff-row .ff-btn:hover { filter: brightness(1.08); background: var(--primary, #01535b); }
+.ff-page.ws-root { max-width: none; }
+.ff-table .ff-td-form { color: var(--ws-ink, #0f172a); font-weight: 600; }
+.ff-table .ff-nowrap { white-space: nowrap; }
+.ff-table td.ff-act { text-align: right; width: 1%; }
+.ff-table tbody tr { cursor: pointer; }
+.ff-table tbody tr:hover td { background: var(--ws-soft, #f8fafc); }
+html body .ff-table td.ff-act .ff-btn { min-height: 32px; }
+@media (max-width: 640px) {
+  .ff-table thead { display: none; }
+  .ff-table, .ff-table tbody { display: block; }
+  .ff-table tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 12px 14px; border-bottom: 1px solid var(--ws-line-soft, #eef2f6); }
+  body .ws-table.ff-table td { display: block; padding: 0; border: 0; }
+  .ff-table td.ff-td-form { grid-column: 1; }
+  .ff-table td.ff-act { grid-column: 2; grid-row: 1 / span 3; align-self: center; width: auto; }
+  .ff-table td:not(.ff-td-form):not(.ff-act) { grid-column: 1; font-size: 13px; color: var(--ws-muted, #64748b); }
+}
+.ff-none { padding: 22px 16px; border: 1px dashed #d5dbe3; border-radius: 12px; color: #667085; font-size: 14px; text-align: center; }
+
+@media (max-width: 520px) {
+  .ff-answers > div { grid-template-columns: 1fr; gap: 2px; }
+  html body .ff-row { align-items: flex-start; flex-wrap: wrap; }
+  html body .ff-row .ff-btn { width: 100%; justify-content: center; }
+}

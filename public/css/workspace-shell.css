@@ -1132,3 +1132,14 @@ main { padding: 0 !important; max-width: none !important; }
     transition-delay: 0s !important;
   }
 }
+
+/* Management menu: rows closer together than before, but a little more open than the classroom's Class Tools
+   (a 36px tile, 4px between rows; Class Tools rows sit about 2px closer). Desktop only; the phone
+   menu has its own rules. The chosen row keeps its icon visible whatever the theme. */
+@media (min-width: 961px) {
+  .management-nav .nav-list { gap: 4px; }
+  .management-nav .nav-list li { margin: 0 !important; }
+  .management-nav .nav-link { padding-top: 1px !important; padding-bottom: 1px !important; min-height: 40px; }
+  .management-nav .nav-link.active .nav-link-icon { color: var(--primary, #01535b) !important; background: color-mix(in srgb, var(--primary, #01535b) 16%, #ffffff) !important; }
+  .management-nav .nav-link.active .nav-link-icon svg { opacity: 1 !important; visibility: visible !important; stroke: currentColor; }
+}

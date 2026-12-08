@@ -16,7 +16,7 @@ const prefixesFor = (organizationId) => {
     `images/reportsignature/${id}/`, `images/transcriptsignature/${id}/`, `images/questions/${id}/`,
     `signatures/${id}/`, `report-cards/org_${id}/`, `merit-sheets/org_${id}/`, `transcripts/org_${id}/`,
     `mira-reports/org_${id}/`, `migrations/org_${id}/`, `staff-about/${id}/`, `student-documents/${id}/`,
-    `question-help/${id}/`, `parent-resources/${id}/`, `custom-forms/${id}/`, `school-signup/${id}/`,
+    `question-help/${id}/`, `parent-resources/${id}/`, `custom-forms/${id}/`, `school-signup/${id}/`, `discussions/${id}/`, `lesson-notes/${id}/`,
   ];
 };
 

@@ -8,10 +8,13 @@
 <link rel="stylesheet" href="<%= assetUrl('/css/workspace.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/calendar.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/calendarPhone.css') %>" />
+<% const _dueOn = Boolean(locals.featureOn && featureOn('due_markers')); %>
+<% if (_dueOn) { %><link rel="stylesheet" href="<%= assetUrl('/css/dueMark.css') %>" /><% } %>
 <div class="cal-flash"><%- include('../partials/flash') %></div>
 
 <div class="cal-page cal-page--family" id="familyCalendar"
   data-base="<%= locals.calendarBase || '/guardian/calendar' %>"
+  data-viewer="<%= (typeof session !== 'undefined' && session) ? [session.organizationId || '', session.guardianId || session.studentId || ''].join('-') : '' %>"
   data-children="<%= JSON.stringify(_kids) %>"
   data-initial-date="<%= locals.initialDate || '' %>"
   data-child="<%= locals.initialChild || '' %>">
@@ -35,12 +38,14 @@
     </div>
     <% } %>
 
-    <div class="cal-card" data-cal-filters>
+    <div class="cal-card" <%- _dueOn ? 'data-cal-show-card' : '' %> data-cal-filters>
       <h2 class="cal-card__title">My calendars</h2>
       <label class="cal-layer" style="--dot:#0f766e"><input type="checkbox" data-cal-layer="event" checked><span class="cal-layer__box"></span>School events<small data-cal-count="event"></small></label>
       <label class="cal-layer" style="--dot:#12883f"><input type="checkbox" data-cal-layer="activity" checked><span class="cal-layer__box"></span>Activities<small data-cal-count="activity"></small></label>
-      <label class="cal-layer" style="--dot:#b45309"><input type="checkbox" data-cal-layer="class" checked><span class="cal-layer__box"></span>Classes<small data-cal-count="class"></small></label>
-      <label class="cal-layer" style="--dot:#d92d20"><input type="checkbox" data-cal-layer="work" checked><span class="cal-layer__box"></span>Due<small data-cal-count="work"></small></label>
+      <label class="cal-layer" style="--dot:#b45309"><input type="checkbox" data-cal-layer="class" checked><span class="cal-layer__box"></span>Class lessons<small data-cal-count="class"></small></label>
+      <% if (_dueOn) { %><label class="cal-layer" style="--dot:#d92d20"><input type="checkbox" data-cal-layer="due" checked><span class="cal-layer__box"></span>Tests and deadlines<small data-cal-count="due"></small></label>
+      <% } else { %><label class="cal-layer" style="--dot:#d92d20"><input type="checkbox" data-cal-layer="work" checked><span class="cal-layer__box"></span>Due<small data-cal-count="work"></small></label><% } %>
+      <% if (locals.featureOn && featureOn('class_agenda')) { %><label class="cal-layer" style="--dot:#2563eb"><input type="checkbox" data-cal-layer="agenda" checked><span class="cal-layer__box"></span>Agenda<small data-cal-count="agenda"></small></label><% } %>
     </div>
 
     <div class="cal-card">
@@ -72,4 +77,6 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<% if (_dueOn) { %><script src="<%= assetUrl('/js/dueMark.js') %>"></script><% } %>
 <script src="<%= assetUrl('/js/familyCalendar.js') %>"></script>
+<% if (_dueOn) { %><script src="<%= assetUrl('/js/calendarShow.js') %>"></script><% } %>

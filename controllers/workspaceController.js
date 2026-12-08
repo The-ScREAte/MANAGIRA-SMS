@@ -27,7 +27,7 @@ const calConnect = require("../utils/calendarConnect");
 const { lessonItems, tripItems } = require("../utils/lessonCalendar");
 const MANAGER_ROLES = new Set(["organization", "manager", "mini admin", "admin", "supervisor", "superviser"]);
 const isManagerRole = (role) => MANAGER_ROLES.has(String(role || "").trim().toLowerCase());
-const { listActivities } = require("../utils/classActivities");
+const { listActivities, groupBatches } = require("../utils/classActivities");
 
 const PLATFORM_ROLES = ["admin", "internal worker", "mini admin"];
 
@@ -209,7 +209,7 @@ function readEventBody(body) {
   };
 }
 
-function eventItem(row, { kind, tags, editable, layer, owner }) {
+function eventItem(row, { kind, tags, editable, layer, owner, extra }) {
   const day = dateKey(row.event_date);
   const endDay = dateKey(row.end_date) || day;
   const timed = !row.all_day && row.start_time;
@@ -228,6 +228,7 @@ function eventItem(row, { kind, tags, editable, layer, owner }) {
       color: row.color || "teal", date: day, endDate: endDay,
       startTime: hhmm(row.start_time), endTime: hhmm(row.end_time),
       tags: tags || [],
+      ...(extra || {}),
     },
   };
 }
@@ -320,10 +321,19 @@ async function collectItems(db, { organizationId, actor, start, end, canPublish,
 
   const items = [];
   events.rows.forEach((e) => items.push(eventItem(e, { kind: "event", layer: "event", tags: eventTags.get(e.id), editable: canPublish })));
-  activities.forEach((a) => items.push(eventItem({
-    id: a.id, title: a.className ? `${a.title} (${a.className})` : a.title, event_date: a.date, end_date: a.endDate,
+  // Activities made together for several classes are one item that names its classes.
+  groupBatches(activities).forEach((a) => items.push(eventItem({
+    id: a.id,
+    title: a.classes.length > 1 ? `${a.title} (${a.classes.length} classes)` : (a.className ? `${a.title} (${a.className})` : a.title),
+    event_date: a.date, end_date: a.endDate,
     start_time: a.startTime, end_time: a.endTime, all_day: !a.startTime, location: a.location, details: a.details, color: "green",
-  }, { kind: "activity", layer: "event", tags: [], editable: false })));
+  }, {
+    kind: "activity", layer: "activity", tags: [], editable: false,
+    extra: {
+      activityTitle: a.title, classes: a.classes, classIds: a.classIds, ids: a.ids, studentId: a.studentId, studentName: a.studentName,
+      remind: a.remind, createdBy: a.createdBy, wholeSchool: !a.studentId && !a.classes.length,
+    },
+  })));
   personal.rows.forEach((e) => {
     const shared = !e.mine && !e.tagged && ownerName.has(e.owner_id);
     items.push(eventItem(e, {
@@ -610,9 +620,12 @@ module.exports = {
         messages: req.flash(),
         // School events on the calendar need the Events follow-up (the server checks it on save too).
         canPublish: can(res, "events_events") && await isOrgMember(db, req),
+        // The Create pop-up's other tabs: announcements follow their own permission, activities the Activities rule.
+        canAnnounce: can(res, "events_announcements") && await isOrgMember(db, req),
+        canActivity: await isOrgMember(db, req) && await require("./activitiesController").canAddAny(db, req, res).catch(() => false),
         hasWebsite: features.includes("School Website") || features.includes("SchoolWebsite"),
         initialDate: parseDate(req.query.date) || "",
-        initialCompose: ["event", "announcement", "task"].includes(req.query.new) ? req.query.new : "",
+        initialCompose: ["event", "announcement", "activity", "task"].includes(req.query.new) ? req.query.new : "",
         openSync: req.query.sync === "1",
         isMember: await isOrgMember(db, req),
         actor: resolveActor(req),
@@ -638,6 +651,16 @@ module.exports = {
         seesAllClasses: can(res, "publish_events_announcements") || isManagerRole(req.session.userRole || req.session.accountType),
         role: req.session.accountType === "Organization" ? "Organization" : (req.session.userRole || req.session.accountType),
       });
+      // Deadlines (feature due_markers): tests closing, forms due and graded discussions closing in the person's classes. They are added
+      // only here, to the page's own feed: Mira, the private links and the Google / Outlook sync read collectItems and are untouched.
+      const deadlines = require("../utils/deadlines");
+      const orgId = Number(req.session.organizationId);
+      if (deadlines.featureOn(orgId)) {
+        try {
+          const reach = await deadlines.reachFor(db, req, can(res, "publish_events_announcements") || isManagerRole(req.session.userRole || req.session.accountType));
+          items.push(...await deadlines.staffCalendarItems(db, { organizationId: orgId, reach, from: start, to: end }));
+        } catch (error) { console.error("[Calendar] deadlines failed:", error.message); }
+      }
       res.json(items);
     } catch (err) {
       console.error("[Calendar] feed failed:", err.message);
@@ -655,7 +678,8 @@ module.exports = {
         organizationId: Number(req.session.organizationId),
         actor: resolveActor(req),
         start, end,
-        timeZone: String(req.query.tz || "").slice(0, 64) || "UTC",
+        // Outside events are drawn in the school's own zone (the page asks with the same zone; ?tz= only for a visitor with no school).
+        timeZone: req.schoolTimeZone || String(req.query.tz || "").slice(0, 64) || "UTC",
       });
       res.json({ success: true, items, errors });
     } catch (err) {

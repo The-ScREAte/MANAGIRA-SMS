@@ -51,6 +51,23 @@ async function getSentRecipientSet(dbClient, { organizationId, context, contextK
   return new Set((result.rows || []).map((r) => `${r.context_key}|${normalizeRecipient(r.recipient)}`));
 }
 
+// Like getSentRecipientSet, but remembers WHEN each contact was last sent to: Map("contextKey|recipient" -> Date).
+// It lets a repeated send say "already sent to ••••8361 on Dec 5" instead of silently skipping.
+async function getSentRecipientMap(dbClient, { organizationId, context, contextKeys, channel }) {
+  await ensureMessageDeliveryLogSchema(dbClient);
+  const keys = Array.isArray(contextKeys) ? contextKeys.map(String) : [];
+  const out = new Map();
+  if (!keys.length) return out;
+  const result = await dbClient.query(
+    `SELECT context_key, recipient, MAX(sent_at) AS sent_at FROM guardian_message_log
+     WHERE organization_id = $1 AND context = $2 AND channel = $3 AND context_key = ANY($4::text[])
+     GROUP BY context_key, recipient`,
+    [organizationId, context, channel, keys]
+  );
+  (result.rows || []).forEach((r) => out.set(`${r.context_key}|${normalizeRecipient(r.recipient)}`, r.sent_at));
+  return out;
+}
+
 let auditSchemaReady = false;
 
 // Mirrors printController.js's ensureDeliveryAuditTable — same table, so a
@@ -146,6 +163,7 @@ module.exports = {
   ensureMessageDeliveryLogSchema,
   recordMessageSent,
   getSentRecipientSet,
+  getSentRecipientMap,
   normalizeRecipient,
   recordDeliveryAuditRow,
   updateDeliveryAuditRowStatus,

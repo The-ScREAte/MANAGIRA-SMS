@@ -7,6 +7,10 @@
   const _meta = row.metadata || {};
   const _count = (st) => people.filter((p) => String(p.status).toLowerCase() === st).length;
   const _failed = _count('failed');
+  const _plain = typeof plainError === 'function' ? plainError : (x) => String(x || '');
+  // When every message failed for the same reason, say it once at the top instead of under each person.
+  const _reasons = Array.from(new Set(people.filter((p) => String(p.status).toLowerCase() === 'failed').map((p) => _plain((p.metadata || {}).error))));
+  const _oneReason = _reasons.length === 1 ? _reasons[0] : '';
   const _when = (v) => { try { return new Date(v).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; } };
 %>
 <style>
@@ -29,6 +33,7 @@
   .mm__who strong { display: block; font-size: 13.5px; font-weight: 600; word-break: break-word; }
   .mm__who span { display: block; color: #64748b; font-size: 12.5px; word-break: break-word; }
   .mm__bad { color: #a11434 !important; }
+  .mm__reason { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fff1f3; color: #a11434; font-size: 13px; line-height: 1.45; }
   .mm__btn { height: 36px; padding: 0 16px; border: 1px solid var(--mm-accent); border-radius: 10px; background: var(--mm-accent); color: #fff; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
   .mm__bar .mm__btn { width: auto; margin: 0; }
   .mm__btn.is-quiet { background: #fff; color: #334155; border-color: #d5dbe3; }
@@ -52,13 +57,15 @@
     <span class="mm__label" style="margin:0">Who got it (<%= people.length %>)</span>
     <span class="mm__meta" style="margin:0"><%= _count('sent') %> sent<% if (_failed) { %>, <%= _failed %> failed<% } %><% if (_count('pending')) { %>, <%= _count('pending') %> sending<% } %></span>
   </div>
+  <% if (_oneReason) { %><p class="mm__reason"><%= _failed === people.length ? 'None were sent. ' : '' %><%= _oneReason %></p><% } %>
   <ul class="mm__list">
     <% people.forEach((p) => { const m = p.metadata || {}; const st = String(p.status).toLowerCase(); %>
       <li>
         <span class="mm__who">
-          <strong><%= (m.guardianName && m.guardianName !== 'Guardian') ? m.guardianName : ((p.recipient_emails || [])[0] || '') %></strong>
-          <span><%= (p.recipient_emails || [])[0] || '' %></span>
-          <% if (st === 'failed' && m.error) { %><span class="mm__bad"><%= m.error %></span><% } %>
+          <% const _contact = (p.recipient_emails || [])[0] || ''; const _named = (m.guardianName && m.guardianName !== 'Guardian') ? m.guardianName : ''; %>
+          <strong><%= _named || _contact %></strong>
+          <% if (_named && _contact) { %><span><%= _contact %></span><% } %>
+          <% if (st === 'failed' && m.error && !_oneReason) { %><span class="mm__bad"><%= _plain(m.error) %></span><% } %>
           <% if (st !== 'failed' && m.note) { %><span><%= m.note %></span><% } %>
         </span>
         <span class="mm__pill <%= _cls[st] || '' %>"><%= _label[st] || p.status %></span>

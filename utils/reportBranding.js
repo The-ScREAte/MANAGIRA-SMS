@@ -65,6 +65,17 @@ async function loadLogo(logo) {
   }
 }
 
+// The date printed on an export: today in the school's own time zone (utils/schoolTime.js).
+async function printedDate(organizationId) {
+  try {
+    const st = require("./schoolTime");
+    await st.entryFor(organizationId);
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: st.zoneNow(organizationId) }).format(new Date());
+  } catch (_e) {
+    return new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  }
+}
+
 // The header content for one export, or null when nothing is ticked.
 async function loadReportHeader(db, organizationId, rawBranding) {
   const branding = normalizeBranding(rawBranding);
@@ -80,7 +91,7 @@ async function loadReportHeader(db, organizationId, rawBranding) {
     address: branding.address ? String(org.organization_address || "").trim() : "",
     phone: branding.phone ? String(org.organization_phone || "").trim() : "",
     date: branding.date
-      ? new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+      ? await printedDate(organizationId)
       : "",
     logo: branding.logo ? await loadLogo(org.logo) : null,
     align: branding.align,

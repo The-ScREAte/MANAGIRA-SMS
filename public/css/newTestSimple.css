@@ -1,0 +1,91 @@
+/* Add new test, simple (public/js/newTestSimple.js, feature simple_new_test): a calendar button for dates and chips
+   for classes and subjects. Everything is under html.nt-simple, so nothing else on the page changes. */
+html.nt-simple .nt-gone { display: none !important; }
+
+/* Name, Out of and the due date: three plain fields in one row (two on a phone). */
+html.nt-simple .test-form > .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+html.nt-simple .test-form > .form-grid > .form-group,
+html.nt-simple .test-form > .form-grid > .form-group:nth-child(n+4) { grid-column: auto; }
+html.nt-simple .test-form .ct-more > .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) {
+  html.nt-simple .test-form > .form-grid,
+  html.nt-simple .test-form .ct-more > .form-grid { grid-template-columns: minmax(0, 1fr); }
+  html.nt-simple .test-form > .form-grid > .form-group,
+  html.nt-simple .test-form > .form-grid > .form-group:nth-child(n+3) { grid-column: auto; }
+}
+
+/* A day, and a time only if wanted */
+html.nt-simple .nt-date { width: 100%; display: flex; flex-direction: column; gap: 6px; order: 2; }
+html.nt-simple .nt-date__row { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; }
+html.nt-simple .nt-date__btn {
+  flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 9px; height: 40px; margin: 0; padding: 0 12px;
+  border: 1px solid #dde3e6; border-radius: 10px; background: #fbfcfc; color: #64748b; font: inherit; font-size: .92rem; text-align: left; cursor: pointer;
+  box-shadow: none;
+}
+html.nt-simple .nt-date__btn:hover { border-color: #b8c4c8; background: #fff; }
+html.nt-simple .nt-date__btn:focus-visible { outline: 2px solid var(--org-primary-color, #01535b); outline-offset: 1px; }
+html.nt-simple .nt-date__btn.is-set { color: #1c2528; font-weight: 600; }
+html.nt-simple .nt-date__icon { display: inline-flex; flex: none; color: var(--org-primary-color, #01535b); }
+html.nt-simple .nt-date__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.nt-simple .nt-date__native {
+  position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; order: 0;
+}
+html.nt-simple .nt-date__native.is-open { opacity: 1; pointer-events: auto; background: #fff; }
+html.nt-simple .nt-date__clear {
+  flex: none; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #64748b; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: none;
+}
+html.nt-simple .nt-date__clear:hover { background: #f1f5f9; color: #0f172a; }
+html.nt-simple .nt-date__timeRow { display: flex; align-items: center; gap: 12px; }
+html.nt-simple .nt-date__time { width: 130px !important; height: 36px !important; }
+html.nt-simple .nt-date__link, html.nt-simple .nt-link {
+  margin: 0; padding: 0; border: 0; background: none; color: var(--org-primary-color, #01535b); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; box-shadow: none; width: auto;
+}
+html.nt-simple .nt-date__link:hover, html.nt-simple .nt-link:hover { text-decoration: underline; }
+
+/* Classes and subjects as chips */
+html.nt-simple .nt-picker { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+html.nt-simple .nt-picker__tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+html.nt-simple .nt-picker__tools input[type="search"] {
+  flex: 1 1 200px; min-width: 0; height: 38px; margin: 0; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: .9rem; background: #fff; box-shadow: none;
+}
+html.nt-simple .nt-picker__tools input[type="search"]:focus { outline: 0; border-color: var(--org-primary-color, #01535b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--org-primary-color, #01535b) 18%, transparent); }
+html.nt-simple .nt-picker__count { color: #64748b; font-size: .82rem; white-space: nowrap; }
+html.nt-simple .nt-chips { display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; overflow-y: auto; padding: 2px; }
+html.nt-simple .nt-chip {
+  width: auto; min-width: 0; height: 36px; margin: 0; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155;
+  font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; box-shadow: none; transition: background .12s, border-color .12s, color .12s;
+}
+html.nt-simple .nt-chip[hidden] { display: none; }
+html.nt-simple .nt-chip:hover { border-color: var(--org-primary-color, #01535b); }
+html.nt-simple .nt-chip:focus-visible { outline: 2px solid var(--org-primary-color, #01535b); outline-offset: 2px; }
+html.nt-simple .nt-chip.is-on { background: var(--org-primary-color, #01535b); border-color: var(--org-primary-color, #01535b); color: #fff; }
+html.nt-simple .nt-chip.is-some { border-color: var(--org-primary-color, #01535b); background: color-mix(in srgb, var(--org-primary-color, #01535b) 12%, #fff); color: var(--org-primary-color, #01535b); }
+html.nt-simple .nt-subjects { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #eef1f2; }
+html.nt-simple .nt-label { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .02em; color: #48565a; text-align: left; }
+html.nt-simple .nt-empty { margin: 0; color: #64748b; font-size: .88rem; text-align: left; }
+html.nt-simple .nt-empty[hidden], html.nt-simple .nt-subjects[hidden] { display: none; }
+@media (max-width: 640px) {
+  html.nt-simple .nt-chip { height: 40px; }
+}
+html[data-appearance="dark"].nt-simple .nt-chip { background: transparent; color: inherit; }
+html[data-appearance="dark"].nt-simple .nt-date__btn { background: transparent; }
+html.nt-simple :is(.nt-date__timeRow, .nt-date__time, .nt-date__link, .nt-date__clear)[hidden] { display: none !important; }
+
+/* Name already used */
+html.nt-simple .nt-name-note { order: 3; margin: 6px 0 0; font-size: .84rem; line-height: 1.4; color: #b91c1c; text-align: left; }
+html.nt-simple .nt-name-note[hidden] { display: none; }
+html.nt-simple input.nt-bad { border-color: #dc2626 !important; background: #fef2f2 !important; }
+
+/* (i) beside a label */
+html.nt-simple .test-form .form-group label.nt-has-info { display: inline-flex; align-items: center; gap: 6px; }
+html.nt-simple .nt-info {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; border: 1.5px solid #94a3b8; border-radius: 50%;
+  color: #64748b; font-size: 10px; font-weight: 700; font-style: normal; line-height: 1; cursor: help; text-transform: none; letter-spacing: 0;
+}
+html.nt-simple .nt-info:hover, html.nt-simple .nt-info:focus { border-color: var(--org-primary-color, #01535b); color: var(--org-primary-color, #01535b); outline: 0; }
+html.nt-simple .nt-info::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 60; width: 240px; max-width: 70vw; padding: 8px 10px; border-radius: 8px;
+  background: #0f172a; color: #fff; font-size: 12px; font-weight: 500; line-height: 1.4; text-align: left; white-space: normal;
+  opacity: 0; visibility: hidden; transform: translateX(-30%); pointer-events: none; transition: opacity .12s;
+}
+html.nt-simple .nt-info:hover::after, html.nt-simple .nt-info:focus::after { opacity: 1; visibility: visible; }

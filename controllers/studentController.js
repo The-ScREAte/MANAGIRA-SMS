@@ -1117,10 +1117,17 @@ module.exports = {
             position: positionBySubject[row.subject_id] || "-",
             has_entered_score: false,
             assessment_scores: {},
+            _assessments: new Map(),
+            _scores: new Map(),
           });
         }
 
         const summary = subjectGradeMap.get(row.subject_id);
+        // The subject's assessments and the scores this student may see: the one formula works on them below.
+        if (row.assessment_id) {
+          summary._assessments.set(Number(row.assessment_id), { assessment_id: Number(row.assessment_id), max_score: row.max_score, weight: row.weight });
+          if (row.score !== null && row.score !== undefined && Number.isFinite(Number(row.score))) summary._scores.set(Number(row.assessment_id), Number(row.score));
+        }
         if (Number.isFinite(Number(row.scale_base))) {
           summary.scale_base = Number(row.scale_base);
         }
@@ -1159,15 +1166,31 @@ module.exports = {
       });
 
       const subjectSummaries = Array.from(subjectGradeMap.values());
-      const needsGrades = subjectSummaries.some((summary) => summary.has_entered_score && summary.total_max_score > 0);
+      // One formula for a subject's score (utils/subjectScore.js), on the scores this student may see.
+      const subjectScoreFormula = require("../utils/subjectScore");
+      subjectSummaries.forEach((summary) => {
+        const counted = subjectScoreFormula.compute({
+          assessments: Array.from(summary._assessments.values()),
+          scoreFor: (assessment) => (summary._scores.has(assessment.assessment_id) ? summary._scores.get(assessment.assessment_id) : null),
+        });
+        summary._counted = counted;
+        summary.total_subject_score = counted.hasScores ? counted.rawEarned : null;
+        summary.total_max_score = counted.rawMax;
+        summary.has_entered_score = counted.hasScores;
+        delete summary._assessments;
+        delete summary._scores;
+      });
+      const needsGrades = subjectSummaries.some((summary) => summary.has_entered_score);
       const gradeFor = needsGrades ? await loadGradeBands(db, organizationId, effectiveClassId, selectedTerm.term_id) : null;
       const assessmentGrades = await Promise.all(
         subjectSummaries.map(async (summary) => {
-          if (!summary.has_entered_score || summary.total_max_score <= 0) {
+          const counted = summary._counted;
+          delete summary._counted;
+          if (!counted || !counted.hasScores) {
             return summary;
           }
 
-          const percentage = (Number(summary.total_subject_score) / Number(summary.total_max_score)) * 100;
+          const percentage = counted.percent;
           const scaledScore = (percentage / 100) * Number(summary.scale_base || 100);
           const grade = gradeFor(percentage);
 
@@ -1191,7 +1214,13 @@ module.exports = {
       // Forms the school asks this student to fill in: a badge on the
       // Forms tile, and a tile for each form the school gave one of its own.
       const studentForms = await require("../utils/customForms").studentDashboard(db, organizationId, Number(studentId), { day: require("../utils/localDate").todayKeyFor(req) }).catch(() => ({ toDo: 0, tiles: [] }));
+      // Discussions the student is invited to (feature class_discussions): a tile with the number of new posts, only when there is one.
+      const classDiscussions = require("../utils/classDiscussions");
+      const discussionsTile = classDiscussions.featureOn(organizationId)
+        ? await classDiscussions.studentRow(db, organizationId, Number(studentId)).then((me) => (me ? classDiscussions.tileFor(db, me) : { show: false })).catch(() => ({ show: false }))
+        : { show: false };
       res.render("student/dashboard", {
+        discussionsTile,
         gpaInfo,
         // The class may keep the portfolio from its students (Class settings).
         portfolioShared: sees.portfolio !== false,
@@ -1576,8 +1605,8 @@ module.exports = {
       const setExtras = await require("../utils/parentResources").studentExtras(db, organizationId, Number(questionSet.question_set_id));
       const showResources = examFlow && (assessment.open_book || setExtras.students);
       const resources = showResources
-        ? (await require("../utils/parentResources").filesForSets(db, organizationId, [Number(questionSet.question_set_id)]).catch(() => []))
-          .map((file) => ({ ...file, kind: file.link ? "link" : resourceKind(file.name) }))
+        ? (await require("../utils/parentResources").filesForSets(db, organizationId, [Number(questionSet.question_set_id)], { audience: "students", classId: Number(assessment.class_id) }).catch(() => []))
+          .map((file) => ({ ...file, name: file.lessonNote && !file.lessonNote.available ? `${file.name} (${file.lessonNote.soon ? "not available yet" : "no longer available"})` : file.name, kind: file.lessonNote ? "lessonnote" : (file.link ? "link" : resourceKind(file.name)) }))
         : [];
       res.render(examFlow ? "student/takeAssessmentNext" : "student/takeAssessment", {
         title: examFlow ? `${assessment.title} · ${assessment.subject_name}` : "Take Assessment",
@@ -1649,6 +1678,49 @@ module.exports = {
     } catch (error) {
       console.error("[Testing room] resource:", error.message);
       return back();
+    }
+  },
+
+  // A lesson plan the teacher added as a resource of this test (feature lesson_notes), read only, and the files inside it. The test must be
+  // one of this student's open tests showing its resources, and the class must share lesson plans with students.
+  testingRoomLessonNoteGet: async (req, res, db) => {
+    const organizationId = Number(req.session.organizationId);
+    const studentId = Number(req.session.studentId);
+    const assessmentId = Number.parseInt(req.params.assessmentId, 10);
+    const resourceId = Number.parseInt(req.params.resourceId, 10);
+    const back = `/student/testing-room/${Number.isInteger(assessmentId) ? assessmentId : ""}`;
+    try {
+      const found = await studentLessonNote(db, organizationId, studentId, assessmentId, resourceId);
+      if (!found) {
+        req.flash("error", "That lesson plan isn't available.");
+        return res.redirect(back);
+      }
+      res.set("Cache-Control", "private, no-store");
+      return res.render("student/lessonNote", {
+        title: found.note.gone ? "Lesson plan" : found.note.title, note: found.note, back,
+        fileBase: `/student/testing-room/${assessmentId}/lesson-note/${resourceId}/file`,
+      });
+    } catch (error) {
+      console.error("[Testing room] lesson plan:", error.message);
+      return res.redirect(back);
+    }
+  },
+
+  testingRoomLessonNoteFileGet: async (req, res, db) => {
+    const organizationId = Number(req.session.organizationId);
+    const studentId = Number(req.session.studentId);
+    const assessmentId = Number.parseInt(req.params.assessmentId, 10);
+    const resourceId = Number.parseInt(req.params.resourceId, 10);
+    try {
+      const found = await studentLessonNote(db, organizationId, studentId, assessmentId, resourceId);
+      const file = found && !found.note.gone
+        ? await require("../utils/lessonNoteResources").familyNoteFile(db, { organizationId, resourceId, audience: "students", classId: found.classId, fileId: req.params.fileId })
+        : null;
+      if (!file) return res.status(404).send("That file isn't available.");
+      return require("../utils/lessonNoteFiles").open(res, file);
+    } catch (error) {
+      console.error("[Testing room] lesson plan file:", error.message);
+      return res.status(404).send("That file isn't available.");
     }
   },
 
@@ -2391,5 +2463,20 @@ module.exports.evaluateResponse = evaluateResponse;
 module.exports.getOpenAssessments = getOpenAssessments;
 module.exports.canUseStudentTestingRoom = canUseStudentTestingRoom;
 module.exports.studentSees = studentSees;
+// The lesson plan behind a resource of one of this student's open tests: the test shows its resources (open book, or the teacher's
+// choice to show them to students), the resource is on that test's question set, and the class shares lesson plans with students.
+async function studentLessonNote(db, organizationId, studentId, assessmentId, resourceId) {
+  if (!assessmentApproval.flowOn(organizationId) || !Number.isInteger(assessmentId) || !Number.isInteger(resourceId)) return null;
+  const { selectedTerm, enrolledClassId } = await resolveCurrentStudentTermContext(db, organizationId, studentId);
+  const open = await getOpenAssessments(db, organizationId, studentId, enrolledClassId, selectedTerm && selectedTerm.term_id);
+  const test = open.find((row) => Number(row.assessment_id) === assessmentId);
+  if (!test) return null;
+  const extras = await require("../utils/parentResources").studentExtras(db, organizationId, Number(test.question_set_id));
+  if (!(test.open_book || extras.students)) return null;
+  const note = await require("../utils/lessonNoteResources").familyNote(db, { organizationId, resourceId, audience: "students", classId: Number(test.class_id || enrolledClassId) });
+  if (!note || Number(note.setId) !== Number(test.question_set_id)) return null;
+  return { note, classId: Number(test.class_id || enrolledClassId) };
+}
+
 module.exports.resolveCurrentStudentTermContext = resolveCurrentStudentTermContext;
 

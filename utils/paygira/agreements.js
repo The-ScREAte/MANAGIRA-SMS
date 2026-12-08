@@ -326,7 +326,7 @@ async function billFor(client, organizationId, family, planKey, part, count, due
     `INSERT INTO finance_bills (organization_id, title, description, amount, bill_type, applies_to, school_year_id, due_date,
                                 accepts_card, accepts_cash, accepts_transfer, notify_email, notify_sms, status, created_by, target_student_ids)
      VALUES ($1, $2, $3, $4, $5, 'students', $6, $7, TRUE, TRUE, TRUE, FALSE, FALSE, 'active', $8, '{}'::int[]) RETURNING bill_id`,
-    [organizationId, title.slice(0, 200), "From the yearly agreement families signed. Each family's amount is its own.", amount, count === 1 ? "one_time" : "installment", family.school_year_id || null, dueOn, family.created_by || null]
+    [organizationId, title.slice(0, 200), "Part of your yearly agreement.", amount, count === 1 ? "one_time" : "installment", family.school_year_id || null, dueOn, family.created_by || null]
   );
   await client.query(
     `INSERT INTO finance_agreement_bills (agreement_id, organization_id, plan_key, part, bill_id) VALUES ($1, $2, $3, $4, $5)
@@ -353,7 +353,9 @@ async function sign(db, organizationId, guardianId, familyId, { planKey, name, a
     if (!f) throw new AgreementError("That agreement wasn't found.", 404);
     if (f.status === "signed") throw new AgreementError("Your family already signed this agreement.");
     if (f.agreement_status !== "sent") throw new AgreementError("This agreement is closed. Contact the school office.");
-    if (f.sign_by && dayOf(f.sign_by) < new Date().toISOString().slice(0, 10)) throw new AgreementError("The date to sign has passed. Contact the school office.");
+    // "Past the sign-by day" is the school's day (utils/schoolTime.js), not UTC's.
+    const schoolToday = await require("../schoolTime").today(organizationId).catch(() => new Date().toISOString().slice(0, 10));
+    if (f.sign_by && dayOf(f.sign_by) < schoolToday) throw new AgreementError("The date to sign has passed. Contact the school office.");
     const stillParent = (await client.query(
       "SELECT 1 FROM guardian_students WHERE guardian_id = $1 AND student_id = ANY($2::int[]) LIMIT 1",
       [guardianId, f.student_ids || []]

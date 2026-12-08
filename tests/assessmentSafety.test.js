@@ -15,6 +15,14 @@ const res = () => {
 const session = (role, userId = 7) => ({ organizationId: 63, userId, userRole: role });
 
 test("only a manager or supervisor reviews a question set, and never their own", async () => {
+  // Approving a complete set is tests/questionSetHealth.test.js; here the rule about who may review.
+  const features = require("../utils/shards/features");
+  const realIsOn = features.isOn;
+  features.isOn = (key, o) => (key === "question_set_complete" ? false : realIsOn(key, o));
+  try { await reviewRules(); } finally { features.isOn = realIsOn; }
+});
+
+async function reviewRules() {
   const calls = [];
   const db = {
     query: async (sql, params) => {
@@ -33,7 +41,7 @@ test("only a manager or supervisor reviews a question set, and never their own",
   const other = await review("Supervisor", 9);
   assert.strictEqual(other.code, 200);
   assert.strictEqual(other.body.success, true);
-});
+}
 
 test("a teacher approves grades only for subjects they teach", async () => {
   const db = { query: async (sql, params) => {

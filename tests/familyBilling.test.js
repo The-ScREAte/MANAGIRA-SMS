@@ -95,7 +95,9 @@ async function bill(studentId, amount, dueDate, title = "Tuition") {
   )).rows[0].assignment_id;
   return { billId, assignmentId };
 }
-const today = new Date().toISOString().slice(0, 10);
+// The school's own day (these tests use school 63, a United States school), not the UTC day: after 7 pm in New York they differ.
+const schoolDay = (offset = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() + offset * 86400000));
+const today = schoolDay();
 const plusDays = (n) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 // A parent with a saved card (the stand-in Stripe's) and automatic payments on.

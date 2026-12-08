@@ -1,0 +1,20 @@
+<%# Waiting for you (controllers/formFlowController.js, public/js/formFlow.js): the forms a member of staff is asked to approve or acknowledge. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/manage.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/formFlow.css') %>" />
+<div class="ws-root ff-page">
+  <%- include('../partials/flash') %>
+  <header class="ws-head">
+    <div class="ws-head__text">
+      <h1 class="ws-head__title">Waiting for you</h1>
+      <p class="ws-head__sub">Forms that need your approval, or that you are asked to acknowledge.</p>
+    </div>
+  </header>
+  <% if (!on) { %>
+    <div class="ws-card"><p class="ws-empty">Form approvals aren't available for your school.</p></div>
+  <% } else if (!person) { %>
+    <div class="ws-card"><p class="ws-empty">Forms ask members of staff to approve or acknowledge them. Nothing can be asked of this account.</p></div>
+  <% } else { %>
+    <div data-ff-list data-audience="staff" data-page data-open="<%= open %>"></div>
+  <% } %>
+</div>
+<script src="<%= assetUrl('/js/formFlow.js') %>"></script>

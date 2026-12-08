@@ -43,6 +43,20 @@
 </div>
 
 <script nonce="<%= locals.cspNonce || '' %>">
+// A page drawn inside a drawer or a workspace panel that comes back with a success message has just
+// saved something: say so to the page around it (public/js/drawerLinks.js,
+// adminDrawer.js). A page of its own, or a message that isn't a success, sends nothing.
+(function () {
+  try {
+    if (window.parent && window.parent !== window && document.querySelector('.flash-message.success')) {
+      var id = new URLSearchParams(window.location.search).get('drawerId');
+      window.parent.postMessage(id ? { managiraDrawerSaved: true, drawerId: id } : { managiraDrawerSaved: true }, window.location.origin);
+    }
+  } catch (err) { /* ignore */ }
+})();
+</script>
+
+<script nonce="<%= locals.cspNonce || '' %>">
 (function () {
   if (window.__managiraFlashInitialized) return;
   window.__managiraFlashInitialized = true;

@@ -7,6 +7,8 @@ const { getOpenAssessments, resolveCurrentStudentTermContext } = require("./stud
 const { childrenOf, openWorkFor } = require("./parentHubController");
 
 const { BoundedMap } = require("../utils/boundedMap");
+const classAgenda = require("../utils/classAgenda");
+const deadlines = require("../utils/deadlines");
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -23,6 +25,10 @@ function recent(key, load) {
   promise.catch(() => { if (recentFeeds.get(key) && recentFeeds.get(key).promise === promise) recentFeeds.delete(key); });
   return promise;
 }
+// A tick on the agenda shows on the calendar at once: this school's kept feeds are dropped.
+function forgetFeeds(organizationId) {
+  for (const key of [...recentFeeds.keys()]) if (/^[gs]:(\d+):/.exec(key) && Number(/^[gs]:(\d+):/.exec(key)[1]) === Number(organizationId)) recentFeeds.delete(key);
+}
 const toId = (value) => {
   const id = Number.parseInt(value, 10);
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -32,6 +38,8 @@ const addDays = (key, n) => {
   day.setUTCDate(day.getUTCDate() + n);
   return day.toISOString().slice(0, 10);
 };
+// The school day a moment (a test closing, a deadline) falls on: the school's own zone, not UTC.
+const schoolDayOf = (organizationId, moment) => require("../utils/schoolTime").todayKey(organizationId, moment);
 const allowsQuestions = (list) => (list || []).some((name) => /set assessment questions|assessment questions/i.test(String(name)));
 const allowsTestingRoom = (list) => (list || []).some((name) => /testing room|set assessment questions|assessment questions/i.test(String(name)));
 
@@ -58,9 +66,10 @@ async function workForChildren(db, organizationId, children, from, to) {
   // The first alone: right after a restart it sets up what the others then use at once.
   const perChild = children.length ? [await workOf(children[0]), ...await Promise.all(children.slice(1).map(workOf))] : [];
   perChild.forEach(({ child, work }) => work.filter((row) => row.due).forEach((row) => {
-    const date = new Date(row.due).toISOString().slice(0, 10);
+    const date = schoolDayOf(organizationId, row.due);
     if (date < from || date >= to) return;
-    out.push({ id: `work-${row.setId}-${child.id}`, kind: "work", title: row.title, date, details: row.subject, link: `/guardian/child/work/${row.setId}?studentId=${child.id}`, studentIds: [child.id] });
+    // A test closes at a moment (feature due_markers): `due` carries it, and the calendar shows the same flag as every other deadline.
+    out.push({ id: `work-${row.setId}-${child.id}`, kind: "work", title: row.title, date, details: row.subject, link: `/guardian/child/work/${row.setId}?studentId=${child.id}`, studentIds: [child.id], ...(deadlines.featureOn(organizationId) ? { due: deadlines.atInstant(row.due) } : {}) });
   }));
   return out;
 }
@@ -73,11 +82,21 @@ async function workForStudent(db, organizationId, studentId, classId, termId, fr
     id: `work-${row.assessment_id}`,
     kind: "work",
     title: row.title,
-    date: new Date(row.edit_window_end).toISOString().slice(0, 10),
+    date: schoolDayOf(organizationId, row.edit_window_end),
     details: row.subject_name || "",
     link: `/student/testing-room/${row.assessment_id}`,
     studentIds: [studentId],
+    ...(deadlines.featureOn(organizationId) ? { due: deadlines.atInstant(row.edit_window_end) } : {}),
   })).filter((row) => row.date >= from && row.date < to);
+}
+
+// A parent's children with the term each is in (the lesson plans a child takes depend on it): one term lookup per child, as the work above does.
+async function withTerms(db, organizationId, children) {
+  if (!classAgenda.featureOn(organizationId)) return [];
+  return Promise.all(children.map(async (child) => {
+    const context = await resolveCurrentStudentTermContext(db, organizationId, child.id);
+    return { id: child.id, name: child.name, classId: context.enrolledClassId || child.classId, termId: context.selectedTerm ? context.selectedTerm.term_id : null };
+  }));
 }
 
 async function studentPerson(db, organizationId, studentId) {
@@ -128,6 +147,7 @@ const guardianSync = syncHandlers("guardian", (req) => req.session.guardianId, s
 const studentSync = syncHandlers("student", (req) => req.session.studentId, schoolName);
 
 module.exports = {
+  forgetFeeds,
   guardianPage: async (req, res, db) => {
     const organizationId = req.session.organizationId;
     try {
@@ -156,11 +176,12 @@ module.exports = {
       const items = await recent(`g:${organizationId}:${req.session.guardianId}:${dates.from}:${dates.to}:${withWork}`, async () => {
         const children = await childrenOf(db, organizationId, req.session.guardianId);
         // What's on the calendar and the work closing don't depend on each other.
-        const [list, work] = await Promise.all([
+        const [list, work, agenda] = await Promise.all([
           familyCalendar.itemsFor(db, organizationId, children, dates),
           withWork ? workForChildren(db, organizationId, children, dates.from, dates.to) : [],
+          classAgenda.familyCalendarItems(db, { organizationId, people: await withTerms(db, organizationId, children), audience: "parents", from: dates.from, to: dates.to, viewer: { kind: "guardian", id: Number(req.session.guardianId) } }),
         ]);
-        return [...list, ...work];
+        return [...list, ...work, ...agenda];
       });
       return res.json({ success: true, items });
     } catch (error) {
@@ -189,11 +210,12 @@ module.exports = {
       const items = await recent(`s:${organizationId}:${req.session.studentId}:${dates.from}:${dates.to}:${withWork}`, async () => {
         const person = await studentPerson(db, organizationId, req.session.studentId);
         if (!person) return [];
-        const [list, work] = await Promise.all([
+        const [list, work, agenda] = await Promise.all([
           familyCalendar.itemsFor(db, organizationId, [person], dates),
           withWork ? workForStudent(db, organizationId, person.id, person.classId, person.termId, dates.from, dates.to) : [],
+          classAgenda.familyCalendarItems(db, { organizationId, people: [person], audience: "students", from: dates.from, to: dates.to, viewer: { kind: "student", id: person.id } }),
         ]);
-        return [...list, ...work];
+        return [...list, ...work, ...agenda];
       });
       return res.json({ success: true, items });
     } catch (error) {
@@ -212,8 +234,9 @@ module.exports = {
       const feed = await familyCalendar.findFeed(db, token);
       if (!feed) return res.status(404).send("Not found");
       const organizationId = feed.organization_id;
-      const from = addDays(new Date().toISOString().slice(0, 10), -60);
-      const to = addDays(new Date().toISOString().slice(0, 10), 365);
+      const schoolToday = require("../utils/schoolTime").todayKey(await require("../utils/schoolTime").zoneOf(organizationId));
+      const from = addDays(schoolToday, -60);
+      const to = addDays(schoolToday, 365);
       const text = await familyCalendar.icsFor(feed, token, async () => {
         const people = feed.owner_kind === "guardian"
           ? await childrenOf(db, organizationId, feed.owner_id)

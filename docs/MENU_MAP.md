@@ -134,7 +134,7 @@ What is inside each Management panel (observed unless marked)
 - School website: Website setup, Page Sections & Order, About & contact details, Website design, Light or dark, Photos & videos, Website Sections, Contact Form & Messages, News.
 - Custom editor: New section opens the library: Report card (Skills & effort, Student reflection, Report remarks), Health (Medical & allergies, Medication authorization, Immunization record, Health office visit), Permissions (Field trip permission, Photo & media consent, Handbook acknowledgement, Device agreement), Requests from parents (Absence note, Early dismissal request, Meeting request), Every day in class (Lunch count, Seating chart, Student groups, Lunch order), Classroom records (Behavior log, Reading log, Support plan), Sign-ups & surveys (Club & sports sign-up, Volunteer sign-up, Family survey). Each section is filled by Classroom, Parent portal, Student portal or Driver portal. Field types: Text single line, Text multiple lines, Number, Date, Time, Yes / No, Dropdown list, Checklist, Rating, Email, Phone, Link, File upload, Signature, Seat, Instructions. ("Lunch count" is hidden from the library when the school's Lunch switch takes lunch.)
 - Data migration: a request form (current system, what to bring, when, who to contact).
-- Integrations (11 cards, each with a three-dot menu): Student Portal, Parent Portal, Mira (AI Assistant), Transportation, Google Maps, Maps, Google Classroom, Twilio SMS, Arkesel SMS, Africa's Talking SMS, WhatsApp Business. Text and WhatsApp screens in Mailroom and elsewhere only appear when a text or WhatsApp card is activated.
+- Integrations (each card with a three-dot menu): Student Portal, Parent Portal, Mira (AI Assistant), Transportation, Google Classroom, Twilio SMS, Arkesel SMS, Africa's Talking SMS, WhatsApp Business. Text and WhatsApp screens in Mailroom and elsewhere only appear when a text or WhatsApp card is activated.
 - Service accounts: list of API accounts.
 - Email issues: failed addresses, or "All emails are working".
 
@@ -474,7 +474,7 @@ Observed: Today's trip page with the two Students tabs only, as transport is off
 | Whole route | inline | Show the full route. | During a trip. |
 | Zoom in, Zoom out | zoomIn (zoom-in) / zoomOut (zoom-out) | Zoom. | During a trip. |
 | Re-center | inline arrow | Return to the bus. | After panning. |
-| Navigate menu: Google Maps, Apple Maps, Waze | none | Hand the route to a maps app. | Waze when the school turns Waze or Google Maps navigation on. |
+| Navigate menu: Google Maps, Apple Maps, Waze | none | Hand the route to a maps app: Google Maps takes all the stops left, Apple Maps and Waze the next stop. | All three are always there; no setting. |
 | End | none | Ends the trip (asks first). | During a trip. |
 | Stops sheet: search, Add stop, Report | none | Find a stop or student, add a stop, send a report. | During a trip. |
 | Arrival prompts: Yes, No, No students, Keep driving, Back | none | Confirm arrival at a stop. | At stops. |
@@ -485,10 +485,10 @@ Observed: Today's trip page with the two Students tabs only, as transport is off
 | Item | Icon | What it does | Shown when |
 |---|---|---|---|
 | Settings: Appearance, Your details (photo, email, phone), Notifications | none | Personal settings. | Always. |
-| Transportation workspace (managers and leads, `/transportation/manage`): Overview, Requests, Reports (New, Old, Arrivals), Buses, Drivers, Schedule, Students, Settings (Map, School location, Units) | none (text buttons only) | Runs buses, routes, drivers, riders. | Transport on and `transport_*` permissions per tab. From code. |
+| Transportation workspace (managers and leads, `/transportation/manage`; its own hub like Finance): Overview, Buses & routes (Buses, Routes, Stops, Schedule), Drivers, Students, Requests (Bus requests, Driver reports: New, Old, Arrivals), Carpools, Settings (Parents, Buses and maps, Carpools, School location, Map view) | overview, transportation, staff, students, requests, carpool, settings | Runs buses, routes, drivers, riders. | Transport on and `transport_*` permissions per tab. From code. |
 
 ## Counts for section 5
-- Main menu: 4 observed (up to 7). Dashboard: 7 controls. Trip screen: 12 controls. Transportation workspace: 8 tabs.
+- Main menu: 4 observed (up to 7). Dashboard: 7 controls. Trip screen: 12 controls. Transportation workspace: 7 menu items.
 
 ---
 

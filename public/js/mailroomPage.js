@@ -431,7 +431,7 @@
   }
 
   // Text/WhatsApp filter chips (and their compose checkboxes) only ever
-  // appear once that channel is activated under Settings -> Integrations.
+  // appear once that channel is activated under Management Tools > Products & integrations.
   function updateHistoryFilterVisibility() {
     $('mrFilterChipSms').style.display = state.orgChannels.sms ? '' : 'none';
     $('mrFilterChipWhatsapp').style.display = state.orgChannels.whatsapp ? '' : 'none';
@@ -441,15 +441,27 @@
   }
 
   // Text and WhatsApp both depend on the school activating a provider —
-  // Email always works. Point straight at Integrations.
+  // Email always works. Point straight at Products & integrations.
   function updateSetupBanner() {
     const banner = $('mrSetupBanner');
     const textEl = $('mrSetupBannerText');
     const smsOn = state.orgChannels.sms;
     const waOn = state.orgChannels.whatsapp;
-    if (smsOn && waOn) {
+    // The notice is optional: the X hides it on this device for this situation (a different one shows again).
+    const hideKey = `mr-setup-hidden:${smsOn ? 1 : 0}${waOn ? 1 : 0}`;
+    let hidden = false;
+    try { hidden = window.localStorage.getItem(hideKey) === '1'; } catch (_) { /* storage blocked: it just shows */ }
+    if ((smsOn && waOn) || hidden) {
       banner.style.display = 'none';
       return;
+    }
+    const closeBtn = $('mrSetupX');
+    if (closeBtn && !closeBtn.dataset.bound) {
+      closeBtn.dataset.bound = '1';
+      closeBtn.addEventListener('click', () => {
+        try { window.localStorage.setItem(hideKey, '1'); } catch (_) { /* storage blocked: hidden for now */ }
+        banner.style.display = 'none';
+      });
     }
     banner.style.display = 'flex';
     const who = state.canSetUp ? '' : " Ask your school's manager to set them up.";
@@ -460,7 +472,7 @@
     } else {
       textEl.textContent = `WhatsApp isn't set up for this school yet. Text messages and Email are available.${who}`;
     }
-    // The link is only for someone who can open Integrations.
+    // The link is only for someone who can open Products & integrations.
     $('mrSetupLink').hidden = !state.canSetUp;
   }
 

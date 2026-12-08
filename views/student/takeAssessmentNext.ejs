@@ -56,7 +56,7 @@
       </p>
       <% if (_split && !assessment.open_book) { %><p class="ex-closes">Your teacher’s resources open beside the questions.</p><% } %>
       <% if (_notes) { %><div class="ex-notes"><strong>From your teacher</strong><p><%= _notes %></p></div><% } %>
-      <% if (assessment.edit_window_end) { %><p class="ex-closes">Closes <%= new Date(assessment.edit_window_end).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) %></p><% } %>
+      <% if (assessment.edit_window_end) { %><p class="ex-closes">Closes <%= (locals.schoolTime ? schoolTime.formatDateTime(assessment.edit_window_end, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : new Date(assessment.edit_window_end).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) %></p><% } %>
       <div class="ex-card__actions">
         <a class="ex-btn ex-btn--ghost" href="<%= _back %>">Cancel</a>
         <button type="button" class="ex-btn ex-btn--primary" id="ex-start">Start test</button>
@@ -193,6 +193,6 @@
   startedAt: attemptStartedAt ? new Date(attemptStartedAt).toISOString() : '',
   finalAttempt: Number(maxAttempts || 1) - Number(submittedAttemptCount || 0) <= 1,
   backUrl: _back,
-  resources: _resources.map((file) => ({ name: file.name, kind: file.kind, url: '/student/testing-room/' + assessment.assessment_id + '/resource/' + file.id })),
+  resources: _resources.map((file) => ({ name: file.name, kind: file.kind, url: '/student/testing-room/' + assessment.assessment_id + (file.lessonNote ? '/lesson-note/' : '/resource/') + file.id })),
 }).replace(/</g, '\\u003c') %></script>
 <script src="<%= assetUrl('/js/examRoom.js') %>" defer></script>

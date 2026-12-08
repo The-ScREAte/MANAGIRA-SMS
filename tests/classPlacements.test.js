@@ -20,7 +20,7 @@ let fx; // { yearId, termId, nextTermId, classA, classB, students: [..] }
 
 async function build(db) {
   const o = (await db.query(
-    `INSERT INTO organizations (organization_name, organization_address, proof_of_existence_1, email) VALUES ('ZE placements test', 'x', 'x', $1) RETURNING organization_id`,
+    `INSERT INTO organizations (organization_name, organization_address, proof_of_existence_1, email, password) VALUES ('ZE placements test', 'x', 'x', $1, 'x') RETURNING organization_id`,
     [`ze-placements-${Date.now()}@example.invalid`])).rows[0].organization_id;
   const yearId = (await db.query(`INSERT INTO school_years (year_label, current, organization_id) VALUES ('ZE year', TRUE, $1) RETURNING id`, [o])).rows[0].id;
   const term = async (name, from, to, current) => (await db.query(
@@ -117,7 +117,8 @@ maybe("leaving the school closes the open placement as Left school with the reas
   const done = await placements.leave(pool, { organizationId: org, studentIds: [sid], note: "Moved abroad" });
   assert.equal(done.closed.length, 1);
   const { rows } = await pool.query(`SELECT to_char(end_date,'YYYY-MM-DD') AS e, end_reason, end_reason_code, end_note FROM class_placements WHERE student_id = $1`, [sid]);
-  assert.deepEqual([rows[0].e, rows[0].end_reason, rows[0].end_reason_code, rows[0].end_note], [day(0), "Left school", "WITHDRAWN", "Moved abroad"]);
+  // leaving takes the school's own today (utils/schoolTime.js)
+  assert.deepEqual([rows[0].e, rows[0].end_reason, rows[0].end_reason_code, rows[0].end_note], [placements.todayIso(org), "Left school", "WITHDRAWN", "Moved abroad"]);
   // Marked as having left, a later whole-term pass doesn't open a placement for them again.
   await pool.query(`UPDATE students SET graduated = TRUE WHERE student_id = $1`, [sid]);
   const again = await placements.reconcile(pool, { organizationId: org, termId: fx.termId });

@@ -26,6 +26,15 @@ module.exports = (db) => {
   router.get("/child/schedule", isGuardianAuthenticated, (req, res) => parentHub.schedule(req, res, db));
   router.get("/child/activities", isGuardianAuthenticated, (req, res) => parentHub.activities(req, res, db));
   router.get("/child/teachers", isGuardianAuthenticated, (req, res) => parentHub.teachers(req, res, db));
+  // The class agenda a child's class shares with parents (feature class_agenda): read only.
+  // The lesson plans a child's teachers shared with the family (feature lesson_notes): a page, its list, one plan and its files, read only.
+  router.get("/child/lesson-plans", isGuardianAuthenticated, (req, res) => require("../controllers/familyLessonPlansController").parents.page(req, res));
+  router.get("/child/lesson-plans/list.json", isGuardianAuthenticated, (req, res) => require("../controllers/familyLessonPlansController").parents.list(req, res));
+  router.get("/child/lesson-plan/:noteId(\\d+)", isGuardianAuthenticated, (req, res) => require("../controllers/familyLessonPlansController").parents.plan(req, res));
+  router.get("/child/lesson-plan/:noteId(\\d+)/file/:fileId(\\d+)", isGuardianAuthenticated, (req, res) => require("../controllers/familyLessonPlansController").parents.file(req, res));
+  router.get("/child/agenda", isGuardianAuthenticated, (req, res) => require("../controllers/classAgendaController").parentPage(req, res));
+  router.get("/child/agenda/feed", isGuardianAuthenticated, (req, res) => require("../controllers/classAgendaController").parentFeed(req, res));
+  router.post("/child/agenda/tick", isGuardianAuthenticated, express.json({ limit: "2kb" }), (req, res) => require("../controllers/classAgendaController").parentTick(req, res));
   router.get("/child/lunch", isGuardianAuthenticated, (req, res) => parentHub.lunch(req, res, db));
   router.post("/child/lunch/note", isGuardianAuthenticated, express.json({ limit: "4kb" }), (req, res) => parentHub.lunchNote(req, res, db));
   router.get("/child/alerts", isGuardianAuthenticated, (req, res) => parentHub.alerts(req, res, db));
@@ -43,10 +52,18 @@ module.exports = (db) => {
   router.get("/child/documents", isGuardianAuthenticated, (req, res) => parentHub.documents(req, res, db));
   router.get("/child/work/:setId", isGuardianAuthenticated, (req, res) => parentHub.work(req, res, db));
   router.get("/child/file/:fileId", isGuardianAuthenticated, (req, res) => parentHub.file(req, res, db));
+  // A lesson plan a teacher added as a resource (feature lesson_notes), read only, and the files inside it.
+  router.get("/child/lesson-note/:resourceId(\\d+)", isGuardianAuthenticated, (req, res) => parentHub.lessonNote(req, res, db));
+  router.get("/child/lesson-note/:resourceId(\\d+)/file/:fileId(\\d+)", isGuardianAuthenticated, (req, res) => parentHub.lessonNoteFile(req, res, db));
   router.get("/child/student-file/:documentId(\\d+)", isGuardianAuthenticated, (req, res) => parentHub.studentFile(req, res, db));
   // Forms the school asks the family to fill in, and ones it shares.
   const customForms = require("../controllers/customFormsController");
   router.get("/child/forms", isGuardianAuthenticated, (req, res) => customForms.guardianPage(req, res, db));
+  // Approvals the school asks a parent for (feature form_flows).
+  const formFlow = require("../controllers/formFlowController");
+  router.get("/forms/flow/waiting.json", isGuardianAuthenticated, (req, res) => formFlow.parentWaiting(req, res, db));
+  router.get("/forms/flow/task/:taskId(\\d+).json", isGuardianAuthenticated, (req, res) => formFlow.parentTask(req, res, db));
+  router.post("/forms/flow/task/:taskId(\\d+)/act", isGuardianAuthenticated, express.json({ limit: "20kb" }), (req, res) => formFlow.parentAct(req, res, db));
   router.post("/child/forms/:sectionId(\\d+)", isGuardianAuthenticated, express.json({ limit: "512kb" }), (req, res) => customForms.guardianSave(req, res, db));
   router.post("/child/forms/:sectionId(\\d+)/upload", isGuardianAuthenticated, upload.single("file"), (req, res) => customForms.guardianUpload(req, res, db));
   // The child's portfolio, a folder per term.
@@ -194,6 +211,9 @@ module.exports = (db) => {
   router.post("/autopay/setup", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.autopaySetupPost);
   router.post("/autopay/on", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.autopayOnPost);
   router.post("/autopay/off", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.autopayOffPost);
+  router.post("/autopay/kinds", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.autopayKindsPost);
+  router.post("/installments/ask", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.installmentAskPost);
+  router.post("/installments/:id/:action", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.installmentRespondPost);
   router.get("/agreements/:id", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.agreementPageGet);
   router.post("/agreements/:id/sign", isGuardianAuthenticated, requireGuardianPaygira, familyBilling.agreementSignPost);
 

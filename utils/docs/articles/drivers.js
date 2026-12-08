@@ -56,7 +56,7 @@ module.exports = [
       },
     ],
     faq: [
-      ["Why does my dashboard say transportation is turned off?", "Your school turned off Transportation in Integrations. Trips come back when they turn it on again."],
+      ["Why does my dashboard say transportation is turned off?", "Your school turned off Transportation in Products & integrations. Trips come back when they turn it on again."],
       ["Why can't I see my riders' addresses?", "Home addresses and parent phones show only to drivers whose school gave them <strong>Student Details</strong>. You only ever see your own riders."],
       ["Does anyone see where I am?", "Families and school staff see the bus on the map while a trip is running. Ending the trip stops it."],
     ],
@@ -67,8 +67,8 @@ module.exports = [
     title: "Start and run a trip",
     topic: "Driver app",
     order: 2,
-    summary: "Press Go, follow the route on the map, open the stops list, switch to Google or Apple Maps, and keep the trip running.",
-    tags: ["start trip", "go", "navigation", "turn by turn", "stops list", "skip a stop", "add a stop", "google maps", "apple maps", "location"],
+    summary: "Press Go, follow the route on the map, open the stops list, switch to Google Maps, Apple Maps or Waze, and keep the trip running.",
+    tags: ["start trip", "go", "navigation", "turn by turn", "stops list", "skip a stop", "add a stop", "google maps", "apple maps", "waze", "location"],
     who: "Drivers with a bus and a route assigned.",
     intro: "Starting a trip shares your bus's position with families and staff, and opens a map that guides you stop to stop.",
     sections: [
@@ -90,9 +90,9 @@ module.exports = [
         ],
       },
       {
-        title: "Open Google Maps or Apple Maps",
+        title: "Open Google Maps, Apple Maps or Waze",
         steps: [
-          ["Select <strong>Navigate</strong> and choose <strong>Google Maps</strong> or <strong>Apple Maps</strong>. <strong>Waze</strong> is listed when your school turned it on."],
+          ["Select <strong>Navigate</strong> and choose <strong>Google Maps</strong>, <strong>Apple Maps</strong> or <strong>Waze</strong>. All three are always there, with nothing to set up. Google Maps opens all the stops still to do; Apple Maps and Waze open the next stop. See <a href=\"/legal/user-documentation/driver-navigation-apps\">Drivers' navigation apps</a>."],
           "Your maps app takes over the screen. Families see an estimate of where the bus is until you return to Managira, because a web page can't send your position while another app is open.",
         ],
         tip: "Prefer to stay in Managira. Its own map gives turn-by-turn directions and keeps your position live for families.",
@@ -200,7 +200,7 @@ module.exports = [
       {
         title: "What happens next",
         steps: [
-          "Your lead drivers read the report in Management › Transportation › Reports. See <a href=\"/legal/user-documentation/transportation-reports\">Driver reports and transportation reports</a>.",
+          "Your lead drivers read the report in Management › Transportation › Requests › Driver reports. See <a href=\"/legal/user-documentation/transportation-reports\">Driver reports and transportation reports</a>.",
           "Until a lead shares it, only you and the leads see it. A lead can share a report about a student with that student's parents or teachers.",
         ],
       },

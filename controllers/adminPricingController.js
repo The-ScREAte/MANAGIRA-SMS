@@ -282,7 +282,7 @@ async function planPost(req, res) {
   const client = await db.connect();
   try {
     // Chosen plan features (by catalog key), plus what every plan includes, plus the old rows
-    // the form no longer offers (the parent portal, Lesson Notes), which stay as they were.
+    // the form no longer offers (the parent portal, Lesson Plans), which stay as they were.
     const chosen = new Set([].concat(req.body.features || []).map(String));
     await client.query("BEGIN");
     const plan = (await client.query("SELECT id, plan_name FROM plans WHERE id = $1 FOR UPDATE", [planId])).rows[0];
@@ -667,7 +667,13 @@ async function schoolDetailsGet(req, res) {
   const org = await schoolForPanel(toId(req.params.organizationId));
   if (!org) return panelMissing(res, "This school no longer exists.");
   const license = await require("../utils/licenses").orgLicense(db, org.organization_id);
-  res.render("admin/forms/schoolDetails", { org, license, isAdmin: req.session.accountType === "Admin" });
+  // The school's time zone and where it comes from (saved by the school, its country's, or UTC for no country).
+  let timeZone = null;
+  try {
+    const entry = await require("../utils/schoolTime").entryFor(org.organization_id, db);
+    timeZone = { label: require("../utils/countryTimeZones").label(entry.zone), zone: entry.zone, source: entry.source };
+  } catch (_e) { timeZone = null; }
+  res.render("admin/forms/schoolDetails", { org, license, timeZone, isAdmin: req.session.accountType === "Admin" });
 }
 
 // What the school pays now and with its own prices: the side panel previews as you type.

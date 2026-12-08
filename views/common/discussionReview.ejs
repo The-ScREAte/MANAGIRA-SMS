@@ -1,0 +1,10 @@
+<%# Gradebook › Review Assessment for a school with no written-answer reviews: just the graded class discussions still to grade
+    (feature discussion_grading). Opened in the Review drawer; "Grade" goes on to the marking screen in the same drawer. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/discussionGrading.css') %>" />
+<main class="dg-review-page">
+  <% if (gradedDiscussions.length) { %>
+    <%- include('../partials/gradedDiscussionList', { gradedDiscussions: gradedDiscussions }) %>
+  <% } else { %>
+    <p class="dg-empty-review">Nothing to grade right now. Graded discussions show here until every student has a grade.</p>
+  <% } %>
+</main>

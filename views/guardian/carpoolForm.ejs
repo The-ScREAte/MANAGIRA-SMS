@@ -1,0 +1,9 @@
+<%# Start a carpool / Edit carpool: opens in the right-side drawer (data-drawer links); a save tells the page around it. %>
+<link rel="stylesheet" href="<%= assetUrl('/css/portalsPhone.css') %>" />
+<link rel="stylesheet" href="<%= assetUrl('/css/carpool.css') %>" />
+<div class="cp cp-formpage" id="cpApp" data-view="form">
+  <form class="cp-form" id="cpForm" novalidate><p class="cp-empty">Loading…</p></form>
+</div>
+<script type="application/json" id="cpData" nonce="<%= locals.cspNonce || '' %>"><%- JSON.stringify({ data: data, detail: detail, today: today, center: center, schoolName: schoolName }) %></script>
+<script src="<%= assetUrl('/js/carpoolCore.js') %>"></script>
+<script src="<%= assetUrl('/js/carpoolParent.js') %>"></script>

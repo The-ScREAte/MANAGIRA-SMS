@@ -190,7 +190,7 @@
     <div class="wb-actions">
       <button type="submit" class="ws-btn ws-btn--primary">Save</button>
       <% if (savedBy && savedBy.at) { %>
-        <span class="wb-saved">Last saved<%= savedBy.name ? ` by ${savedBy.name}` : '' %> on <%= new Date(savedBy.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) %></span>
+        <span class="wb-saved">Last saved<%= savedBy.name ? ` by ${savedBy.name}` : '' %> on <%= (locals.schoolTime ? schoolTime.formatDate(savedBy.at, { month: 'long', day: 'numeric', year: 'numeric' }) : new Date(savedBy.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) %></span>
       <% } %>
     </div>
   </form>

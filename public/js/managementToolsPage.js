@@ -491,7 +491,8 @@
       const params = new URLSearchParams(window.location.search);
       const panel = params.get('panel');
       const page = params.get('page');
-      if (panel && page && document.getElementById(panel)) {
+      if (panel && page && document.getElementById(panel)
+        && document.querySelector('[data-section="' + CSS.escape(panel) + '"], [data-group="' + CSS.escape(panel) + '"]')) {
         activateSectionOnly(panel);
         loadEmbed(panel, page, params.get('label'), false);
       } else {

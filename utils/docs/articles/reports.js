@@ -185,7 +185,7 @@ module.exports = [
         title: "Pick a class",
         steps: [
           ["Open <strong>Grading &amp; promotion by class</strong>. Every class is listed on the left. <strong>Set</strong> means the class has promotion settings; <strong>Not set</strong> means it has none yet. With more than eight classes, a <strong>Find a class</strong> box appears above the list: type in it to narrow the list.", "reports-settings-class.webp", "Classes on the left, the chosen class on the right."],
-          ["Select a class. Everything on the right is for that class. It has four closed parts: <strong>Promotion</strong>, <strong>Grade scale</strong>, <strong>What prints on report cards</strong> and <strong>GPA weights &amp; credits</strong>. Select a part's header to open it."],
+          ["Select a class. Everything on the right is for that class. It has closed parts: <strong>Promotion</strong>, <strong>Grade scale</strong> and <strong>What prints on report cards</strong>, and <strong>GPA weights &amp; credits</strong> once GPA is on. Select a part's header to open it."],
         ],
         tip: "Set up one class completely and check its report card. Then copy the choices to the others with the <strong>Apply to all classes</strong> and <strong>Select classes</strong> options that appear beside the promotion and subject scaling choices.",
       },
@@ -194,7 +194,7 @@ module.exports = [
         steps: [
           ["Open <strong>What prints on report cards</strong>.", "reports-settings-prints.webp", "The part opens with its choices in groups."],
           ["Check the columns in <strong>Scores</strong>: <strong>Class score</strong>, <strong>Exam score</strong>, <strong>Other score</strong>, <strong>Total score</strong>, <strong>Scaled score</strong>, <strong>Subject %</strong>, <strong>Grade</strong>, <strong>Position</strong> and <strong>Subject remark</strong>. The arrows beside Class score and Exam score choose which assessments count there."],
-          ["Check what you want in <strong>Promotion</strong>, <strong>Attendance &amp; lunch</strong>, <strong>Remarks</strong> and <strong>Also on the report card</strong>."],
+          ["Check what you want in <strong>On the report card</strong>: promotion, attendance, overall lunch, remarks, the grade key, GPA and the school's forms are all in that one list."],
           ["Select <strong>Save</strong> at the bottom of the part. Check one student's card before you roll it out."],
         ],
         note: "<strong>Assessment weights</strong> sits under <strong>Scores</strong>, and <strong>Fees</strong> under <strong>Advanced</strong>, a closed line above <strong>Save</strong>. The same <strong>Save</strong> saves them.",
@@ -279,7 +279,7 @@ module.exports = [
         text: "If your school takes lunch on the attendance page, the card can show each student's lunch for the term.",
         steps: [
           ["Choose the class and open <strong>What prints on report cards</strong>."],
-          ["Check <strong>Overall lunch</strong> under <strong>Attendance &amp; lunch</strong>."],
+          ["Check <strong>Overall lunch</strong> under <strong>On the report card</strong>."],
           ["Select <strong>Save</strong>."],
         ],
       },
@@ -287,7 +287,7 @@ module.exports = [
     faq: [
       ["A change doesn't show on the report cards.", "Settings are saved per class. Check you chose the right class, selected Save, and then reopened the report cards."],
       ["Why can't a teacher open Report settings?", "A new teacher's default permissions leave out Report Settings. A manager can give it on the staff form."],
-      ["Where do I turn on GPA?", "Under Also on the report card, in What prints on report cards: " + link("gpa-on-report-cards-and-transcripts", "GPA") + "."],
+      ["Where do I turn on GPA?", "Under On the report card, in What prints on report cards: " + link("gpa-on-report-cards-and-transcripts", "GPA") + "."],
       ["Where are Assessment weights and Fees?", "In What prints on report cards: Assessment weights under Scores, Fees under Advanced, above Save."],
       ["A new term's report cards look different.", "A new term starts from the term before it only for a class with nothing saved in the new term yet. If the class already had choices saved there, open the class in the new term and change them. Assessment weights and signatures carry over by themselves."],
       ["How do I make every subject out of 100?", "Scaled score already shows each subject out of 100. To count assessments by their weights instead of their points, check Use assessment weights under Scores and keep 100."],
@@ -1154,7 +1154,7 @@ module.exports = [
     topic: T,
     order: 7,
     summary: "See enrollment, scores, pass rate, attendance, score entry and staffing for a term, compare classes, and download a PDF.",
-    tags: ["analytics", "statistics", "organization stats", "view statistics", "dashboard", "school performance", "enrollment trends", "pass rate", "compare classes", "download pdf", "data"],
+    tags: ["analytics", "statistics", "organization stats", "view statistics", "dashboard", "school performance", "enrollment trends", "pass rate", "compare classes", "download pdf", "data", "over the years", "year over year", "compare school years", "attendance by month", "students per staff member", "billed and collected"],
     who: "Managers, and staff given <strong>Manage School Records</strong>, on plans that include organization analytics.",
     intro: "One page of numbers and charts for a term. Use it to spot a class that needs help or scores that are still missing, then build a list in " + link("report-builder", "Report builder") + ".",
     sections: [
@@ -1200,6 +1200,25 @@ module.exports = [
         ],
       },
       {
+        title: "Compare school years",
+        images: [["stats-years.webp", "Over the years: pick the school years to compare. Each year keeps its own color."]],
+        steps: [
+          ["Where your school has it, select <strong>Over the years</strong> under the page title. <strong>This term</strong> takes you back."],
+          ["Under <strong>School years</strong>, tick the years to compare. The latest four with saved data are ticked to start. Each year keeps its own colour in every chart, and the newest year uses your school colour."],
+          ["Under <strong>Break down by</strong>, choose <strong>Grade level</strong> or <strong>Class</strong>. Classes named for a grade, such as Grade 3 or 3B, are added together; any other class is listed under Other classes."],
+        ],
+        list: [
+          "<strong>Students</strong>: students enrolled each year, and by grade level or class. A student who changed class during a year is counted once in the year and in each class they were in.",
+          "<strong>Attendance</strong>: the attendance rate for each month, with a line for each year so the same month lines up, and the rate by grade level or class.",
+          "<strong>Academic results</strong>: average score and pass rate for each year, and by grade level or class.",
+          "<strong>Staffing</strong>: students for each staff member. Past years use the staff Managira recorded each night, or the teachers on class assignments that year, so older years may show no figure.",
+          "<strong>Money</strong>, only for people who also have <strong>PayGira Overview</strong>: billed and collected each month, the yearly totals, and overdue balances by how many days late. The totals are the same as in Finance. Overdue balances are as of today.",
+          "Each chart has <strong>Download CSV</strong> for a spreadsheet of its numbers and <strong>View as table</strong> for the same numbers on the page.",
+          "If attendance or scores were not saved for a year, the chart says so, for example <em>No attendance has been taken in 2024-2025 yet</em>. A year without them is left out, never shown as zero.",
+          "Teachers see only the figures for their own classes, and no staffing or money.",
+        ],
+      },
+      {
         title: "Download or print",
         steps: [
           ["Select <strong>Download PDF</strong> for the page as a PDF. <strong>Print</strong> prints it where your school allows it."],
@@ -1209,6 +1228,8 @@ module.exports = [
     faq: [
       ["The page says statistics appear once students are enrolled.", "Enroll students in the term, or save scores and attendance. The page shows what exists for the term."],
       ["I can't see Organization stats.", "It needs Manage School Records and a plan with organization analytics."],
+      ["Why does a past year show no staff?", "Staff counts are recorded each night from now on, so older years fill in over time. Until then Managira uses the teachers on class assignments that year, and shows nothing when there are none."],
+      ["Why can't I see the Money charts?", "They need the PayGira Overview permission on top of Manage School Records."],
       ["How do I see the list behind a number?", "Build it in " + link("report-builder", "Report builder") + "."],
     ],
     related: ["report-builder", "report-card"],
@@ -1239,7 +1260,7 @@ module.exports = [
         title: "Show GPA on report cards",
         steps: [
           ["Open <strong>Reports</strong>, <strong>Term reports</strong>, <strong>Report settings</strong>, then <strong>Grading &amp; promotion by class</strong>. Choose the class."],
-          ["Open <strong>What prints on report cards</strong>, and check <strong>GPA</strong> under <strong>Also on the report card</strong>.", "reports-settings-gpa-switch-zoom.webp", "GPA is off until you check it."],
+          ["Open <strong>What prints on report cards</strong>, and check <strong>GPA</strong> under <strong>On the report card</strong>. The Honors and AP / IB weights and each subject's credits appear in <strong>GPA weights &amp; credits</strong> once GPA is on.", "reports-settings-gpa-switch-zoom.webp", "GPA is off until you check it."],
           ["Select <strong>Save</strong>. The class's report cards now show the term GPA. A custom layout prints it with <code>{{grades.gpa}}</code> and <code>{{grades.gpa_weighted}}</code>."],
         ],
       },

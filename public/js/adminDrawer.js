@@ -106,14 +106,14 @@
       overlay.classList.add("is-open");
       overlay.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
-      try { closeBtn.focus(); } catch (err) { /* hidden */ }
+      try { closeBtn.focus({ preventScroll: true }); } catch (err) { /* hidden */ }
     }
 
     function close() {
       overlay.classList.remove("is-open");
       overlay.setAttribute("aria-hidden", "true");
       document.body.style.overflow = "";
-      if (returnFocus && returnFocus.focus) { try { returnFocus.focus(); } catch (err) { /* gone */ } }
+      if (returnFocus && returnFocus.focus) { try { returnFocus.focus({ preventScroll: true }); } catch (err) { /* gone */ } }
       returnFocus = null;
       if (dirty) {
         dirty = false;

@@ -122,7 +122,7 @@ The full text of every article is in https://managira.com/llms-full.txt
 
 ### Integrations
 
-- [Integrations](https://managira.com/legal/user-documentation/integrations): Connect Managira to WhatsApp, text messages (SMS), Google Classroom and more. How to turn integrations on, what they cost and where to find each setup guide.
+- [Products & integrations](https://managira.com/legal/user-documentation/products-and-integrations): Switch on the student portal, parent portal, Mira and Transportation, and connect text messages, WhatsApp and Google Classroom. What each one does, who can set it up, what it costs and where to find each setup guide.
 
 ### Parents & Guardians
 

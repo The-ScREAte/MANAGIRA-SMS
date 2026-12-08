@@ -7,6 +7,9 @@
   const statsPdf = typeof statsPdfPath !== 'undefined' && statsPdfPath ? statsPdfPath : '/stats/organization/pdf';
   const allowPrint = typeof statsAllowPrint !== 'undefined' && !!statsAllowPrint;
   const heading = typeof statsHeading !== 'undefined' && statsHeading ? statsHeading : 'School stats';
+  // "Over the years" (feature school_trends): the school's own page only, never the hub's copy or the PDF.
+  const trendsOn = typeof trendsEnabled !== 'undefined' && !!trendsEnabled && !isPdf && !(typeof statsBasePath !== 'undefined' && statsBasePath);
+  const trendsOpen = trendsOn && typeof trendsStart !== 'undefined' && !!trendsStart;
   const canCompareClasses = features.includes("Class Base Analytics & Insights") && !isPdf && (typeof statsAllowCompare === 'undefined' || !!statsAllowCompare);
   const fmtPct = (value) => (value === null || value === undefined ? '—' : `${value}%`);
   const fmtNum = (value) => (value === null || value === undefined ? '—' : Number(value).toLocaleString());
@@ -34,6 +37,7 @@
   const icon = (name) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 %>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<% if (trendsOn) { %><link rel="stylesheet" href="<%= assetUrl('/css/schoolTrends.css') %>" /><% } %>
 <style>
   .os-page {
     --os-ink: #0f172a;
@@ -61,7 +65,28 @@
 
   /* Header: the shared page header (public/css/pageHead.css). */
   .os-actions { position: relative; }
+  /* The term picker and the buttons are one row of 40px controls on one centre line, the title block centred beside them. */
+  .os-page .page-head { align-items: center; margin-bottom: 12px; }
+  .os-page .page-head .os-actions { align-items: center; gap: 8px; }
+  .os-page .page-head .os-actions > * { margin: 0; }
+  .os-page .page-head .os-actions :is(select.page-head__select, .btn-icon) {
+    box-sizing: border-box; height: 40px; min-height: 40px; margin: 0; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 13.5px; font-weight: 600; line-height: 1;
+  }
+  html body .os-page .page-head .os-actions select.page-head__select { padding: 0 32px 0 12px; font-size: 13.5px !important; font-weight: 600 !important; }
+  .os-page .page-head .os-actions .btn-icon { padding: 0 14px; }
+  .os-page .page-head .os-actions :is(select.page-head__select, .btn-icon):hover { border-color: #cbd5e1; }
+  .os-page .page-head .os-actions :is(select.page-head__select, .btn-icon):focus-visible { outline: 2px solid var(--os-accent); outline-offset: 2px; }
   @media (min-width: 641px) { .os-actions select { min-width: 220px; } }
+  /* Phones: the controls wrap under the title, the picker the full width, the buttons side by side with their words. */
+  @media (max-width: 640px) {
+    html body .os-page .page-head { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 8px; }
+    html body .os-page .page-head .page-head__text { flex: 0 0 auto; }
+    html body .os-page .page-head .os-actions { display: flex; flex-wrap: wrap; width: 100%; max-width: none; gap: 8px; justify-content: stretch; }
+    html body .os-page .page-head .os-actions select.page-head__select { flex: 1 1 100%; width: 100%; max-width: none; min-width: 0; font-size: 16px !important; padding: 0 32px 0 12px; }
+    html body .os-page .page-head .os-actions .btn-icon { flex: 1 1 0; width: auto; min-width: 0; padding: 0 10px; gap: 7px; }
+    html body .os-page .page-head .os-actions .btn-icon .page-head__label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
+    html body .os-page .page-head .os-actions .os-action-message { flex: 1 1 100%; }
+  }
   .os-action-message { width: 100%; margin: 0; font-size: 13px; color: var(--os-ink-2, #64748b); }
 
   /* Headline tiles */
@@ -122,7 +147,10 @@
   }
   .os-card h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 700; color: var(--os-ink); }
   .os-card h3::before { content: ""; flex: none; width: 4px; height: 16px; border-radius: 2px; background: var(--series, var(--os-accent)); }
-  .os-card-note { margin: 4px 0 14px; font-size: 12.5px; color: var(--os-muted); }
+  /* Every card reads: title, the figures, then one plain line saying what they show. */
+  .os-card-note { order: 2; margin: 12px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--os-muted); }
+  .os-card .os-card-foot { order: 3; }
+  .os-card > .os-progress-list, .os-card > .os-table { margin-top: 14px; }
   .os-chart { position: relative; width: 100%; }
 
   /* Cards still waiting for data sit after the others, compact. */
@@ -281,7 +309,7 @@
       <h1 class="page-head__title"><%= isPdf && organizationName ? `${organizationName} · ` : '' %><%= heading %></h1>
       <p class="page-head__sub">
         <% if (currentTerm) { %><%= currentTerm.term_name %> · <%= currentTerm.year_label %><%= currentTerm.current ? ' · Current term' : '' %><% } else { %>No term has saved data yet<% } %>
-        <% if (isPdf) { %> · Generated <%= new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) %><% } %>
+        <% if (isPdf) { %> · Generated <%= (locals.schoolTime ? schoolTime.formatDate(new Date(), { year: 'numeric', month: 'long', day: 'numeric' }) : new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })) %><% } %>
       </p>
     </div>
     <% if (!isPdf && schoolYears.length) { %>
@@ -318,6 +346,13 @@
        const academicTag = a && a.isFallback ? a.term.label : null;
   %>
 
+  <% if (trendsOn) { %>
+  <div class="os-tabs" role="tablist" aria-label="School stats views">
+    <button type="button" class="os-tab" role="tab" id="osTabTerm" aria-selected="<%= trendsOpen ? 'false' : 'true' %>" aria-controls="osTermView" tabindex="<%= trendsOpen ? '-1' : '0' %>">This term</button>
+    <button type="button" class="os-tab" role="tab" id="osTabYears" aria-selected="<%= trendsOpen ? 'true' : 'false' %>" aria-controls="osYears" tabindex="<%= trendsOpen ? '0' : '-1' %>">Over the years</button>
+  </div>
+  <% } %>
+  <div id="osTermView"<% if (trendsOn) { %> role="tabpanel" aria-labelledby="osTabTerm"<% } %>>
   <% if (canCompareClasses) { %>
   <section class="os-compare os-card" id="osCompare" aria-labelledby="osCompareTitle">
     <h3 id="osCompareTitle">Compare classes · <%= currentTerm.term_name %></h3>
@@ -513,6 +548,28 @@
       </div>
     </section>
   </div>
+  </div>
+  <% if (trendsOn) { %>
+  <section class="os-years" id="osYears" role="tabpanel" aria-labelledby="osTabYears" hidden
+           data-url="/stats/trends.json" data-export="/stats/trends/export" data-start="<%= trendsOpen ? 'years' : 'term' %>"
+           data-attendance="<%= (locals.schoolServices ? schoolServices.attendance : true) ? '1' : '0' %>">
+    <div class="ot-controls">
+      <fieldset class="ot-field">
+        <legend>School years</legend>
+        <div class="ot-chips" id="otYearChips"><span class="os-card-note">Loading years…</span></div>
+      </fieldset>
+      <fieldset class="ot-field ot-field--by">
+        <legend>Break down by</legend>
+        <div class="ot-seg" role="radiogroup" aria-label="Break down by">
+          <label class="ot-seg-opt"><input type="radio" name="otBy" value="grade" checked /><span>Grade level</span></label>
+          <label class="ot-seg-opt"><input type="radio" name="otBy" value="class" /><span>Class</span></label>
+        </div>
+      </fieldset>
+    </div>
+    <p class="ot-status" id="otStatus" role="status" aria-live="polite"></p>
+    <div id="otBody" aria-live="off"></div>
+  </section>
+  <% } %>
   <% } %>
 </div>
 
@@ -929,3 +986,4 @@
   })();
 </script>
 <script src="<%= locals.assetUrl ? assetUrl('/js/mgActions.js') : '/js/mgActions.js' %>"></script>
+<% if (trendsOn) { %><script src="<%= assetUrl('/js/schoolTrends.js') %>" nonce="<%= locals.cspNonce || '' %>"></script><% } %>

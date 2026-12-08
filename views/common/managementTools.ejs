@@ -24,6 +24,24 @@
 %>
 
 <style>
+  /* Management menu rows: close together, a little more open than Class Tools. In the page itself (with !important) so a
+     cached stylesheet or a global `li { margin-bottom: 10px }` can't bring the old gaps back. Desktop only. */
+  @media (min-width: 961px) {
+    .management-nav .nav-list { gap: 4px !important; }
+    .management-nav .nav-list > li, .management-nav .nav-list li { margin: 0 !important; }
+    .management-nav .nav-link { min-height: 40px !important; padding-top: 1px !important; padding-bottom: 1px !important; }
+    .management-nav .nav-link.active .nav-link-icon { color: var(--primary, #01535b) !important; background: color-mix(in srgb, var(--primary, #01535b) 16%, #ffffff) !important; }
+    .management-nav .nav-link.active .nav-link-icon svg { opacity: 1 !important; visibility: visible !important; stroke: currentColor; }
+  }
+  /* The two groups' headings (Daily, School setup): small and quiet like Class Tools' Communication / Tools; no extra rows or spacing between items. */
+  .management-nav .nav-list > li.nav-section-label {
+    margin: 10px 0 0 !important; padding: 0 14px; color: var(--muted); line-height: 14px;
+    text-align: left; list-style: none; min-height: 0;
+  }
+  /* The size sits on the span: the appearance settings force the size of every li, but not of what is inside it. */
+  .management-nav .nav-list > li.nav-section-label > span { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+  .management-nav .nav-list > li.nav-section-label:first-child { margin-top: 2px !important; }
+  .management-nav .nav-list > li.nav-section-label[hidden] { display: none !important; }
   :root {
     --border: #e5e7eb;
     --muted: #6b7280;
@@ -468,11 +486,6 @@
     }
   }
 
-  /* Features not turned on yet: shown so schools know they exist. */
-  .nav-link.nav-link--off { opacity: .78; }
-  .nav-link.nav-link--off:hover { opacity: 1; }
-  .nav-link--off .nav-link-icon img { filter: grayscale(1); }
-  .nav-turn-on { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid currentColor; border-radius: 999px; font-size: 10.5px; font-weight: 700; line-height: 1.5; vertical-align: middle; }
 </style>
 <link rel="stylesheet" href="<%= assetUrl('/css/menuArrange.css') %>" />
 <script nonce="<%= locals.cspNonce || '' %>">
@@ -506,177 +519,59 @@
         <button class="management-nav-close" id="management-nav-close">&times;</button>
       </div>
       <ul class="nav-list" data-arrange-menu="management" data-arrange-owner="<%= (session && session.organizationId || '') + '-' + (session && (session.userId || (session.user && session.user.user_id)) || '') %>">
-        <% if (menuAccess.schoolYears) { %>
-        <li>
-          <a class="nav-link<%= menuAccess.schoolYears ? ' active' : '' %>" href="/common/manageRecords" data-no-spa data-section="school-year" data-embed-url="/common/manageRecords" data-embed-label="School years &amp; terms">
-            <span class="nav-link-icon"><%- navIcon('schoolYears') %></span>
-            <span>School years &amp; terms</span>
-          </a>
-        </li>
+        <%
+          // Two groups, each with a small heading (utils/workspaceAccess.js MANAGEMENT_GROUPS, the same list the page finder uses):
+          // Daily (what staff do every day) and School setup (done once, rarely touched). Every item keeps its own permission
+          // check; a group with nothing for this person is left out, and the headings show only when both groups have something.
+          const _mgmtGroups = (typeof workspaceAccess === 'function' && workspaceAccess().managementGroups) || [];
+          const _mgmtItems = {
+            'announcements-events': { show: menuAccess.events, href: '/common/manageEventsAnnouncements', icon: 'announcements', label: 'Events, announcements & activities', wrap: true },
+            'guardians': { show: menuAccess.guardians, href: '/common/guardians', icon: 'guardians', label: 'Parents & guardians' },
+            'employees': { show: canManageEmployees, href: '/common/manageEmployees', icon: 'staff', label: 'Users / Employees' },
+            // Every posted lesson plan, reviewed by people holding Inspect Lesson Plans (feature lesson_notes).
+            'lesson-notes': { show: menuAccess.lessonNotes && locals.featureOn && featureOn('lesson_notes'), href: '/common/lesson-notes/manage', icon: 'lessonNotes', label: 'Lesson plans' },
+            'assessment-scores': { show: menuAccess.assessments, href: assessmentUrl, icon: 'grading', label: 'Assessments' },
+            'assessment-questions': { show: canAccessAssessmentQuestions, href: assessmentQuestionsUrl, icon: 'questions', label: 'Assessment questions', embed: assessmentQuestionsLabel },
+            'documents': { show: hasFilesFeature && menuAccess.docs, href: '/documents', icon: 'docs', label: 'Docs & sheets' },
+            // Transportation is a workspace of its own, as Finance is: its menu is on the page it opens (views/transportation/manage.ejs).
+            'transportation': { show: hasTransportationIntegration && menuAccess.transportation, href: '/transportation/manage', icon: 'transportation', label: 'Transportation', leave: true },
+            // Every class's switches and the school attendance calendar (feature class_settings, Every Class).
+            'class-settings': { show: menuAccess.classSettings && locals.featureOn && featureOn('class_settings'), href: '/common/class-settings', icon: 'classSettings', label: 'Class & notif. settings' },
+            // Birthdays: everyone signed in to the school sees it (the page keeps what each person may see). Finance is in the main menu.
+            'birthdays': { show: true, href: '/common/birthdays', icon: 'birthdays', label: 'Birthdays' },
+            'school-year': { show: menuAccess.schoolYears, href: '/common/manageRecords', icon: 'schoolYears', label: 'School years & terms' },
+            'graduation': { show: menuAccess.classes, href: '/common/manageClassSubjectAndGradYr', icon: 'classesSubjects', label: 'Classes & subjects / courses', embed: 'Classes & subjects' },
+            'enrollment': { show: menuAccess.enrollment, href: '/enrollment/manageEnrollment', icon: 'enrollment', label: 'Enrollment' },
+            'promotion': { show: menuAccess.promotion, href: '/promotion/apply', icon: 'promotion', label: 'Promotion' },
+            'public-website': { show: hasPublicWebsiteFeature && menuAccess.website, href: '/account/managePublicContent', icon: 'website', label: 'School website' },
+            'custom-forms': { show: menuAccess.customForms, href: '/common/custom-forms', icon: 'customEditor', label: 'Custom editor' },
+            // Managers' own items: Products & integrations, Service accounts and Mira show only to someone holding that permission (a manager, or whoever a manager gave it to).
+            'integrations': { show: menuAccess.integrations, href: '/account/integrations', icon: 'integrations', label: 'Products & integrations', wrap: true },
+            'service-accounts': { show: typeof canManageApiAccess !== 'undefined' && canManageApiAccess, href: '/api-access/service-accounts', icon: 'serviceAccounts', label: 'Service accounts' },
+            'mira': { show: hasMiraIntegration && menuAccess.mira, href: '/account/mira', icon: 'mira', label: 'Mira (AI Assistant)', embed: 'Mira' },
+            'migration': { show: (locals.migrationState && migrationState.isAdmin && migrationState.on) || locals.migrationOffered, href: '/common/migration', icon: 'migration', label: 'Data migration' },
+            'email-issues': { show: canSeeEmailIssues, href: '/common/failedEmails', icon: 'emailIssues', label: 'Email issues' },
+          };
+          const _mgmtVisible = _mgmtGroups
+            .map((group) => ({ id: group.id, label: group.label, items: group.items.filter((key) => _mgmtItems[key] && _mgmtItems[key].show) }))
+            .filter((group) => group.items.length);
+          const _mgmtHeadings = _mgmtVisible.length > 1;
+          // The first item that opens in this page's own panel (Transportation leaves for its own workspace).
+          const _mgmtFirst = (function () { for (const g of _mgmtVisible) { for (const k of g.items) { if (!_mgmtItems[k].leave) return k; } } return ''; })();
+        %>
+        <% _mgmtVisible.forEach(function (group) { %>
+        <% if (_mgmtHeadings) { %>
+        <li class="nav-section-label" role="presentation" data-group="<%= group.id %>"><span><%= group.label %></span></li>
         <% } %>
-        <% if (menuAccess.classes) { %>
+        <% group.items.forEach(function (key) { const it = _mgmtItems[key]; %>
         <li>
-          <a class="nav-link" href="/common/manageClassSubjectAndGradYr" data-no-spa data-section="graduation" data-embed-url="/common/manageClassSubjectAndGradYr" data-embed-label="Classes &amp; subjects">
-            <span class="nav-link-icon"><%- navIcon('classesSubjects') %></span>
-            <span>Classes &amp; subjects</span>
-          </a>
-        </li>
-        <% } %>
-        <%# Every class's switches and the school attendance calendar (feature class_settings, Every Class). %>
-        <% if (menuAccess.classSettings && locals.featureOn && featureOn('class_settings')) { %>
-        <li>
-          <a class="nav-link" href="/common/class-settings" data-no-spa data-section="class-settings" data-embed-url="/common/class-settings" data-embed-label="Class &amp; notif. settings">
-            <span class="nav-link-icon"><%- navIcon('classSettings') %></span>
-            <span>Class &amp; notif. settings</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (menuAccess.assessments) { %>
-        <li>
-          <a class="nav-link" href="<%= assessmentUrl %>" data-no-spa data-section="assessment-scores" data-embed-url="<%= assessmentUrl %>" data-embed-label="Assessments">
-            <span class="nav-link-icon"><%- navIcon('grading') %></span>
-            <span>Assessments</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (canAccessAssessmentQuestions) { %>
-        <li>
-          <a class="nav-link" href="<%= assessmentQuestionsUrl %>" data-no-spa data-section="assessment-questions" data-embed-url="<%= assessmentQuestionsUrl %>" data-embed-label="<%= assessmentQuestionsLabel %>">
-            <span class="nav-link-icon"><%- navIcon('questions') %></span>
-            <span>Assessment questions</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (menuAccess.enrollment) { %>
-        <li>
-          <a class="nav-link" href="/enrollment/manageEnrollment" data-no-spa data-section="enrollment" data-embed-url="/enrollment/manageEnrollment" data-embed-label="Enrollment">
-            <span class="nav-link-icon"><%- navIcon('enrollment') %></span>
-            <span>Enrollment</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (menuAccess.promotion) { %>
-        <li>
-          <a class="nav-link" href="/promotion/apply" data-no-spa data-section="promotion" data-embed-url="/promotion/apply" data-embed-label="Promotion">
-            <span class="nav-link-icon"><%- navIcon('promotion') %></span>
-            <span>Promotion</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (canManageEmployees) { %>
-        <li>
-          <a class="nav-link" href="/common/manageEmployees" data-no-spa data-section="employees" data-embed-url="/common/manageEmployees" data-embed-label="Users / Employees">
-            <span class="nav-link-icon"><%- navIcon('staff') %></span>
-            <span>Users / Employees</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (menuAccess.guardians) { %>
-        <li>
-          <a class="nav-link" href="/common/guardians" data-no-spa data-section="guardians" data-embed-url="/common/guardians" data-embed-label="Parents &amp; guardians">
-            <span class="nav-link-icon"><%- navIcon('guardians') %></span>
-            <span>Parents &amp; guardians</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (hasTransportationIntegration && menuAccess.transportation) { %>
-        <li>
-          <a class="nav-link" href="/transportation/manage" data-no-spa data-section="transportation" data-embed-url="/transportation/manage" data-embed-label="Transportation">
-            <span class="nav-link-icon"><%- navIcon('transportation') %></span>
-            <span>Transportation</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (menuAccess.integrations && (!hasTransportationIntegration || !hasMiraIntegration)) { %>
-        <% [!hasTransportationIntegration && { name: 'Transportation', icon: 'transportation' }, !hasMiraIntegration && { name: 'Mira (AI Assistant)', icon: 'mira' }].filter(Boolean).forEach(function (off) { %>
-        <li>
-          <a class="nav-link nav-link--off" href="/account/integrations" data-no-spa data-section="integrations" data-embed-url="/account/integrations" data-embed-label="Integrations" title="<%= off.name %> isn't turned on. Turn it on in Integrations.">
-            <span class="nav-link-icon"><%- navIcon(off.icon) %></span>
-            <span><%= off.name %> <span class="nav-turn-on">Turn on</span></span>
+          <a class="nav-link<%= key === _mgmtFirst ? ' active' : '' %>" href="<%= it.href %>" data-no-spa data-section="<%= key %>"<% if (it.leave) { %> target="_blank" rel="noopener" title="Opens in a new tab"<% } %><% if (!it.leave) { %> data-embed-url="<%= it.href %>" data-embed-label="<%= it.embed || it.label %>"<% } %>>
+            <span class="nav-link-icon"><%- navIcon(it.icon) %></span>
+            <span<%- it.wrap ? ' class="nav-link-wrap"' : '' %>><%= it.label %><% if (key === 'email-issues' && failedEmailCount > 0) { %> <span data-email-issues-count style="display:inline-block;background:#dc2626;color:#fff;font-size:0.7rem;font-weight:700;border-radius:20px;padding:0 6px;vertical-align:middle;line-height:1.6"><%= failedEmailCount %></span><% } %></span>
           </a>
         </li>
         <% }) %>
-        <% } %>
-        <% if (hasMiraIntegration && menuAccess.mira) { %>
-        <li>
-          <a class="nav-link" href="/account/mira" data-no-spa data-section="mira" data-embed-url="/account/mira" data-embed-label="Mira">
-            <span class="nav-link-icon"><%- navIcon('mira') %></span>
-            <span>Mira (AI Assistant)</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (menuAccess.events) { %>
-        <li>
-          <a class="nav-link" href="/common/manageEventsAnnouncements" data-no-spa data-section="announcements-events" data-embed-url="/common/manageEventsAnnouncements" data-embed-label="Events, announcements &amp; activities">
-            <span class="nav-link-icon"><%- navIcon('announcements') %></span>
-            <span class="nav-link-wrap">Events, announcements &amp; activities</span>
-          </a>
-        </li>
-        <% } %>
-        <%# Activities are a tab of Events, announcements & activities (one place for what's coming up). %>
-        <% if (hasPublicWebsiteFeature && menuAccess.website) { %>
-        <li>
-          <a class="nav-link" href="/account/managePublicContent" data-no-spa data-section="public-website" data-embed-url="/account/managePublicContent" data-embed-label="School website">
-            <span class="nav-link-icon"><%- navIcon('website') %></span>
-            <span>School website</span>
-          </a>
-        </li>
-        <% } %>
-        <% if ((locals.migrationState && migrationState.isAdmin && migrationState.on) || locals.migrationOffered) { %>
-        <li>
-          <a class="nav-link" href="/common/migration" data-no-spa data-section="migration" data-embed-url="/common/migration" data-embed-label="Data migration">
-            <span class="nav-link-icon"><%- navIcon('migration') %></span>
-            <span>Data migration</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (menuAccess.customForms) { %>
-        <li>
-          <a class="nav-link" href="/common/custom-forms" data-no-spa data-section="custom-forms" data-embed-url="/common/custom-forms" data-embed-label="Custom editor">
-            <span class="nav-link-icon"><%- navIcon('customEditor') %></span>
-            <span>Custom editor</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (hasFilesFeature && menuAccess.docs) { %>
-        <li>
-          <a class="nav-link" href="/documents" data-no-spa data-section="documents" data-embed-url="/documents" data-embed-label="Docs &amp; sheets">
-            <span class="nav-link-icon"><%- navIcon('docs') %></span>
-            <span>Docs &amp; sheets</span>
-          </a>
-        </li>
-        <% } %>
-        <%# Birthdays: everyone signed in to the school sees it (the page keeps what each person may see). Finance is in the main menu. %>
-        <li>
-          <a class="nav-link" href="/common/birthdays" data-no-spa data-section="birthdays" data-embed-url="/common/birthdays" data-embed-label="Birthdays">
-            <span class="nav-link-icon"><%- navIcon('birthdays') %></span>
-            <span>Birthdays</span>
-          </a>
-        </li>
-        <% if (menuAccess.integrations) { %>
-        <li>
-          <a class="nav-link" href="/account/integrations" data-no-spa data-section="integrations" data-embed-url="/account/integrations" data-embed-label="Integrations">
-            <span class="nav-link-icon"><%- navIcon('integrations') %></span>
-            <span>Integrations</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (typeof canManageApiAccess !== 'undefined' && canManageApiAccess) { %>
-        <li>
-          <a class="nav-link" href="/api-access/service-accounts" data-no-spa data-section="service-accounts" data-embed-url="/api-access/service-accounts" data-embed-label="Service accounts">
-            <span class="nav-link-icon"><%- navIcon('serviceAccounts') %></span>
-            <span>Service accounts</span>
-          </a>
-        </li>
-        <% } %>
-        <% if (canSeeEmailIssues) { %>
-        <li>
-          <a class="nav-link" href="/common/failedEmails" data-no-spa data-section="email-issues" data-embed-url="/common/failedEmails" data-embed-label="Email issues">
-            <span class="nav-link-icon"><%- navIcon('emailIssues') %></span>
-            <span>Email issues<% if (failedEmailCount > 0) { %> <span data-email-issues-count style="display:inline-block;background:#dc2626;color:#fff;font-size:0.7rem;font-weight:700;border-radius:20px;padding:0 6px;vertical-align:middle;line-height:1.6"><%=failedEmailCount%></span><% } %></span>
-          </a>
-        </li>
-        <% } %>
+        <% }) %>
       </ul>
       <script nonce="<%= locals.cspNonce || '' %>">window.ManagiraMenuArrange && ManagiraMenuArrange.init(document.querySelector('[data-arrange-menu="management"]'));</script>
       </nav>
@@ -684,7 +579,7 @@
 
     <!-- Main Content -->
     <main class="management-main">
-      <section class="management-section active" id="school-year">
+      <section class="management-section<%= _mgmtFirst === 'school-year' ? ' active' : '' %>" id="school-year">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
@@ -693,17 +588,17 @@
         </div>
       </section>
 
-      <section class="management-section" id="graduation">
+      <section class="management-section<%= _mgmtFirst === 'graduation' ? ' active' : '' %>" id="graduation">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M22 10L12 4 2 10l10 6 10-6z"/><path d="M6 12v5c0 1 3 3 6 3s6-2 6-3v-5"/></svg>
-            <p>Loading Classes &amp; subjects…</p>
+            <p>Loading Classes &amp; subjects / courses…</p>
           </div>
         </div>
       </section>
 
       <% if (menuAccess.classSettings && locals.featureOn && featureOn('class_settings')) { %>
-      <section class="management-section" id="class-settings">
+      <section class="management-section<%= _mgmtFirst === 'class-settings' ? ' active' : '' %>" id="class-settings">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
@@ -713,7 +608,18 @@
       </section>
       <% } %>
 
-      <section class="management-section" id="assessment-scores">
+      <% if (menuAccess.lessonNotes && locals.featureOn && featureOn('lesson_notes')) { %>
+      <section class="management-section<%= _mgmtFirst === 'lesson-notes' ? ' active' : '' %>" id="lesson-notes">
+        <div class="embed-panel-body">
+          <div class="embed-placeholder">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="M8 13h8M8 17h5"/></svg>
+            <p>Loading Lesson plans…</p>
+          </div>
+        </div>
+      </section>
+      <% } %>
+
+      <section class="management-section<%= _mgmtFirst === 'assessment-scores' ? ' active' : '' %>" id="assessment-scores">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h6M8 12h8M8 17h5"/></svg>
@@ -723,7 +629,7 @@
       </section>
 
       <% if (canAccessAssessmentQuestions) { %>
-      <section class="management-section" id="assessment-questions">
+      <section class="management-section<%= _mgmtFirst === 'assessment-questions' ? ' active' : '' %>" id="assessment-questions">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M4 19.5V5a2 2 0 012-2h13v17H6.5A2.5 2.5 0 004 22.5"/><path d="M4 19.5A2.5 2.5 0 016.5 17H19"/><path d="M9 8h6M9 12h6"/></svg>
@@ -733,7 +639,7 @@
       </section>
       <% } %>
 
-      <section class="management-section" id="enrollment">
+      <section class="management-section<%= _mgmtFirst === 'enrollment' ? ' active' : '' %>" id="enrollment">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-3.866 3.134-7 7-7s7 3.134 7 7"/><path d="M19 8v6M16 11h6"/></svg>
@@ -742,7 +648,7 @@
         </div>
       </section>
 
-      <section class="management-section" id="promotion">
+      <section class="management-section<%= _mgmtFirst === 'promotion' ? ' active' : '' %>" id="promotion">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l4-4 4 4M12 16V8"/></svg>
@@ -752,7 +658,7 @@
       </section>
 
       <% if (canManageEmployees) { %>
-      <section class="management-section" id="employees">
+      <section class="management-section<%= _mgmtFirst === 'employees' ? ' active' : '' %>" id="employees">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="9" cy="7" r="4"/><path d="M2 21c0-3.866 3.134-7 7-7s7 3.134 7 7"/><circle cx="17" cy="7" r="3"/><path d="M22 19c0-2.5-1.8-4.5-5-5"/></svg>
@@ -762,7 +668,7 @@
       </section>
       <% } %>
 
-      <section class="management-section" id="guardians">
+      <section class="management-section<%= _mgmtFirst === 'guardians' ? ' active' : '' %>" id="guardians">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.418 3.582-8 8-8s8 3.582 8 8"/></svg>
@@ -771,19 +677,8 @@
         </div>
       </section>
 
-      <% if (hasTransportationIntegration) { %>
-      <section class="management-section" id="transportation">
-        <div class="embed-panel-body">
-          <div class="embed-placeholder">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-5"/></svg>
-            <p>Loading Transportation…</p>
-          </div>
-        </div>
-      </section>
-      <% } %>
-
       <% if (hasMiraIntegration) { %>
-      <section class="management-section" id="mira">
+      <section class="management-section<%= _mgmtFirst === 'mira' ? ' active' : '' %>" id="mira">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <img src="/images/icons/miralogo-256.png" alt="" style="width:40px;height:40px;border-radius:50%;" />
@@ -793,7 +688,7 @@
       </section>
       <% } %>
 
-      <section class="management-section" id="class-activities">
+      <section class="management-section<%= _mgmtFirst === 'class-activities' ? ' active' : '' %>" id="class-activities">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>
@@ -801,7 +696,7 @@
           </div>
         </div>
       </section>
-      <section class="management-section" id="announcements-events">
+      <section class="management-section<%= _mgmtFirst === 'announcements-events' ? ' active' : '' %>" id="announcements-events">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M3 11v2a2 2 0 002 2h2l5 4V5L7 9H5a2 2 0 00-2 2z"/><path d="M16 8a5 5 0 010 8"/></svg>
@@ -811,7 +706,7 @@
       </section>
 
       <% if (hasPublicWebsiteFeature) { %>
-      <section class="management-section" id="public-website">
+      <section class="management-section<%= _mgmtFirst === 'public-website' ? ' active' : '' %>" id="public-website">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>
@@ -822,7 +717,7 @@
       <% } %>
 
       <% if (hasFilesFeature) { %>
-      <section class="management-section" id="documents">
+      <section class="management-section<%= _mgmtFirst === 'documents' ? ' active' : '' %>" id="documents">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
@@ -833,11 +728,11 @@
       <% } %>
 
       <% if ((locals.migrationState && migrationState.isAdmin && migrationState.on) || locals.migrationOffered) { %>
-      <section class="management-section" id="migration">
+      <section class="management-section<%= _mgmtFirst === 'migration' ? ' active' : '' %>" id="migration">
         <div class="embed-panel-body"><div class="embed-placeholder"><p>Loading Data migration…</p></div></div>
       </section>
       <% } %>
-      <section class="management-section" id="birthdays">
+      <section class="management-section<%= _mgmtFirst === 'birthdays' ? ' active' : '' %>" id="birthdays">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/></svg>
@@ -846,7 +741,7 @@
         </div>
       </section>
       <% if (menuAccess.customForms) { %>
-      <section class="management-section" id="custom-forms">
+      <section class="management-section<%= _mgmtFirst === 'custom-forms' ? ' active' : '' %>" id="custom-forms">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="m9 13 2 2 4-4"/></svg>
@@ -856,17 +751,17 @@
       </section>
       <% } %>
 
-      <section class="management-section" id="integrations">
+      <section class="management-section<%= _mgmtFirst === 'integrations' ? ' active' : '' %>" id="integrations">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M8 12h8"/><path d="M12 8v8"/><circle cx="12" cy="12" r="9"/></svg>
-            <p>Loading Integrations…</p>
+            <p>Loading Products &amp; integrations…</p>
           </div>
         </div>
       </section>
 
       <% if (typeof canManageApiAccess !== 'undefined' && canManageApiAccess) { %>
-      <section class="management-section" id="service-accounts">
+      <section class="management-section<%= _mgmtFirst === 'service-accounts' ? ' active' : '' %>" id="service-accounts">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/></svg>
@@ -878,7 +773,7 @@
 
 
       <% if (canSeeEmailIssues) { %>
-      <section class="management-section" id="email-issues">
+      <section class="management-section<%= _mgmtFirst === 'email-issues' ? ' active' : '' %>" id="email-issues">
         <div class="embed-panel-body">
           <div class="embed-placeholder">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>

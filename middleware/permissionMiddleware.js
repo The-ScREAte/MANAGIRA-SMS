@@ -46,6 +46,7 @@ const PERMISSIONS = {
   TRANSPORT_STUDENT_ROUTES: "transport_student_routes",
   TRANSPORT_REPORTS: "transport_reports",
   TRANSPORT_CLASS_REPORTS: "transport_class_reports",
+  TRANSPORT_CARPOOLS: "transport_carpools",
   DRIVER_LEAD: "driver_lead",
   DRIVER_REPORT_BUILDER: "driver_report_builder",
   DRIVER_SCHOOL_WEBSITE: "driver_school_website",
@@ -88,6 +89,7 @@ const PERMISSIONS = {
   MIRA_SCHOOL_SKILLS: "mira_school_skills",
   CLASS_SETTINGS: "class_settings",
   CLASS_SETTINGS_ALL: "class_settings_all",
+  INSPECT_LESSON_NOTES: "inspect_lesson_notes",
 };
 
 // Not a PERMISSION_OPTIONS entry (so it never renders as its own checkbox) —
@@ -130,6 +132,9 @@ const PERMISSION_OPTIONS = [
   // classroom. "Every class" adds Management › Class settings (the calendar stays in Settings › Profile).
   { key: PERMISSIONS.CLASS_SETTINGS, label: "Class Settings", group: "Academics", sandboxFeature: "class_settings", description: "Turn class features on and off and choose what parents and students see, for the classes they lead" },
   { key: PERMISSIONS.CLASS_SETTINGS_ALL, label: "Every Class", parent: PERMISSIONS.CLASS_SETTINGS, highRisk: true, sandboxFeature: "class_settings", description: "Manage Class Settings for every class from Management" },
+  // Lesson plans (feature lesson_notes, utils/lessonNotes.js): Management › Lesson plans lists every posted note and lets the holder
+  // review the notes of classes that have "Inspect lesson plans" on. Managers get it by default only when never saved.
+  { key: PERMISSIONS.INSPECT_LESSON_NOTES, label: "Inspect Lesson Plans", group: "Academics", highRisk: true, sandboxFeature: "lesson_notes", description: "Read every class's posted lesson plans and mark them Reviewed or Needs changes, for the classes the school inspects" },
   { key: PERMISSIONS.MANAGE_RECORDS, label: "Manage School Records", group: "Academics", description: "See school years, statistics and the activity log" },
   { key: PERMISSIONS.MANAGE_SCHOOL_YEAR_TERMS, label: "Manage School Years & Terms", group: "Academics", highRisk: true, description: "Open and close terms, graduate and withdraw students" },
 
@@ -162,6 +167,7 @@ const PERMISSION_OPTIONS = [
   { key: PERMISSIONS.TRANSPORT_STUDENTS, label: "Rider List", parent: PERMISSIONS.MANAGE_TRANSPORTATION, description: "Add students to the transport list, or take them off it" },
   { key: PERMISSIONS.TRANSPORT_STUDENT_ROUTES, label: "Student Stops & Routes", parent: PERMISSIONS.MANAGE_TRANSPORTATION, description: "Change a rider's bus, route, stop and pickup details" },
   { key: PERMISSIONS.TRANSPORT_REPORTS, label: "Driver Reports", parent: PERMISSIONS.MANAGE_TRANSPORTATION, description: "Read driver reports and arrival checks, and choose who else sees them" },
+  { key: PERMISSIONS.TRANSPORT_CARPOOLS, label: "Carpools", parent: PERMISSIONS.MANAGE_TRANSPORTATION, sandboxFeature: "transport_carpools", description: "See every family carpool, approve or suspend one, and choose the school's carpool rules" },
   { key: PERMISSIONS.TRANSPORT_SETTINGS, label: "Transportation Settings", parent: PERMISSIONS.MANAGE_TRANSPORTATION, highRisk: true, description: "Map provider, units and the school's location" },
 
   { key: PERMISSIONS.TRANSPORT_CLASS_REPORTS, label: "Class Bus Reports", group: "Transportation", description: "See bus reports a lead shares with teachers, on the class's Transportation tab" },
@@ -184,7 +190,7 @@ const PERMISSION_OPTIONS = [
   { key: PERMISSIONS.PAYGIRA_SUBSCRIPTIONS, label: "Repeating Bills", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "See the bills that repeat (a tab of Bills)" },
   { key: PERMISSIONS.PAYGIRA_PAYMENTS, label: "Payments", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "Every payment received, with receipts and sign-offs" },
   { key: PERMISSIONS.PAYGIRA_RECORD_PAYMENTS, label: "Record Payments", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "Enter cash, check and bank payments" },
-  { key: PERMISSIONS.PAYGIRA_DELETE_PAYMENTS, label: "Correct Payments & Reopen Sign-Offs", parent: PERMISSIONS.PAYGIRA_WORKSPACE, highRisk: true, description: "Undo recorded payments and reopen signed-off collections" },
+  { key: PERMISSIONS.PAYGIRA_DELETE_PAYMENTS, label: "Correct Payments & Reopen Sign-Offs", parent: PERMISSIONS.PAYGIRA_WORKSPACE, highRisk: true, description: "Refund payments, undo ones recorded by mistake and reopen signed-off collections" },
   { key: PERMISSIONS.PAYGIRA_RECOVERY, label: "Overdue Balances", parent: PERMISSIONS.PAYGIRA_WORKSPACE, description: "Who is overdue, with notes, reports and reminder emails (a tab of the Student Ledger)" },
   { key: PERMISSIONS.PAYGIRA_PAYOUTS, label: "Pay Staff & Vendors", parent: PERMISSIONS.PAYGIRA_WORKSPACE, highRisk: true, description: "Send school money to staff and vendors" },
   { key: PERMISSIONS.PAYGIRA_SETTINGS, label: "PayGira Settings", parent: PERMISSIONS.PAYGIRA_WORKSPACE, highRisk: true, description: "Payment providers and where school money is paid" },
@@ -195,7 +201,7 @@ const PERMISSION_OPTIONS = [
   { key: PERMISSIONS.SETTINGS_PROFILE, label: "School Profile & Branding", parent: PERMISSIONS.MANAGE_SETTINGS, description: "School name, logo, theme, display options and calendar" },
   { key: PERMISSIONS.SETTINGS_WEBSITE, label: "School Website", parent: PERMISSIONS.MANAGE_SETTINGS, features: ["School Website", "SchoolWebsite"], description: "Website pages, images, messages and online registration" },
   { key: PERMISSIONS.SETTINGS_ADMISSIONS, label: "Admission Settings", parent: PERMISSIONS.MANAGE_SETTINGS, features: ["Student and Guardian Profile", "Student and Guadian Profile"], description: "Online admission and the fields on student forms" },
-  { key: PERMISSIONS.SETTINGS_INTEGRATIONS, label: "Integrations", parent: PERMISSIONS.MANAGE_SETTINGS, highRisk: true, description: "Turn on and connect Google, WhatsApp, SMS and other services" },
+  { key: PERMISSIONS.SETTINGS_INTEGRATIONS, label: "Products & integrations", parent: PERMISSIONS.MANAGE_SETTINGS, highRisk: true, description: "Switch on the student and parent portals, Mira and Transportation, and connect Google, WhatsApp, SMS and other services" },
   { key: PERMISSIONS.SETTINGS_MIRA, label: "Mira Settings", parent: PERMISSIONS.MANAGE_SETTINGS, description: "Turn Mira on and choose who can use her" },
   { key: PERMISSIONS.SETTINGS_SERVICE_ACCOUNTS, label: "Service Accounts", parent: PERMISSIONS.MANAGE_SETTINGS, highRisk: true, description: "API keys that reach school data" },
   // Decides who can get into the whole school: it only ever works for a Manager (ssoController.managersOnly).
@@ -446,6 +452,19 @@ function effectivePermissionsForRole(role, savedPermissions = []) {
   return expandUnsavedPermissions(normalizedRole, held);
 }
 
+// The school's most sensitive areas: its plan and billing, integrations, API service accounts, Mira's
+// settings and single sign-on. A Teacher, Supervisor or Driver holds one only when a manager ticked it on
+// their staff form: never from a role default, a preset or the follow-ups an old saved list used to
+// imply (Tenant configuration is a manager's besides, see tenantController.managersOnly).
+const MANAGER_ONLY_PERMISSIONS = Object.freeze([
+  PERMISSIONS.MANAGE_BILLING,
+  PERMISSIONS.SETTINGS_INTEGRATIONS,
+  PERMISSIONS.SETTINGS_SERVICE_ACCOUNTS,
+  PERMISSIONS.SETTINGS_MIRA,
+  PERMISSIONS.MANAGE_SSO,
+]);
+const MANAGER_ONLY_SET = new Set(MANAGER_ONLY_PERMISSIONS);
+
 // Anyone not saved since follow-ups existed keeps exactly what they could already
 // do, so nobody loses access until a manager chooses. Transportation came with
 // Manage Students, its settings with Manage Settings, Payouts with Manage Billing;
@@ -460,8 +479,14 @@ function expandUnsavedPermissions(normalizedRole, held) {
     if (option.key === PERMISSIONS.PAYGIRA_PAYOUTS && !held.includes(PERMISSIONS.MANAGE_BILLING)) return;
     if (option.key === PERMISSIONS.TRANSPORT_SETTINGS && !held.includes(PERMISSIONS.MANAGE_SETTINGS)) return;
     if (option.key === PERMISSIONS.PAYGIRA_SHOW_IN_MANAGEMENT && normalizedRole === "Teacher") return;
+    // Integrations, service accounts, Mira settings and single sign-on were implied by an old
+    // "Manage Settings" row: for anyone but a manager they now need their own tick.
+    if (MANAGER_ONLY_SET.has(option.key) && !isManagerRole(normalizedRole)) return;
     // It was its own permission before it was a follow-up: only those who held it keep it.
     if (option.key === PERMISSIONS.SET_ASSESSMENT_QUESTIONS || option.key === PERMISSIONS.MIRA_SCHOOL_SKILLS) return;
+    // Carpools shows every family's carpool by name: a manager's (and what the saved-before migration gave staff
+    // who held Transportation). A Teacher or Supervisor who was never saved needs it ticked on their staff form.
+    if (option.key === PERMISSIONS.TRANSPORT_CARPOOLS && !isManagerRole(normalizedRole)) return;
     // Every class is a manager's: someone unsaved with Class Settings keeps their own classes only.
     if (option.key === PERMISSIONS.CLASS_SETTINGS_ALL && !isManagerRole(normalizedRole)) return;
     expanded.add(option.key);
@@ -813,7 +838,7 @@ async function userHasPermission(database, { userId, userRole, organizationId, a
 // Pass one key, or a list when any one of them opens the page.
 function requirePermission(permissionKey) {
   const permissionKeys = Array.isArray(permissionKey) ? permissionKey : [permissionKey];
-  return async (req, res, next) => {
+  const guard = async (req, res, next) => {
     try {
       const database = req.app.get("db") || db;
       const who = sessionActor(req);
@@ -838,7 +863,12 @@ function requirePermission(permissionKey) {
         // Switched off is not the same as "not allowed": say which it is.
         const integration = permissionKeys.map(integrationOf).find(Boolean);
         const switchedOff = integration && !(await integrationSwitches.isOn(database, who.organizationId, integration));
-        req.flash("error", switchedOff ? integrationSwitches.offMessage(integration) : "You do not have permission to access this page.");
+        const message = switchedOff ? integrationSwitches.offMessage(integration) : "You do not have permission to access this page.";
+        // A page's script (fetch with JSON) gets the refusal as JSON, never a redirect to a page it can't read.
+        if (req.xhr || /application\/json/i.test(String((req.headers && req.headers.accept) || ""))) {
+          return res.status(403).json({ success: false, message });
+        }
+        req.flash("error", message);
         return res.redirect("/common/orgDashboard");
       }
 
@@ -858,6 +888,9 @@ function requirePermission(permissionKey) {
       return res.redirect("/common/orgDashboard");
     }
   };
+  // The keys it checks, so a test can list every guarded address and what it asks for.
+  guard.permissionKeys = permissionKeys;
+  return guard;
 }
 
 module.exports = {
@@ -875,6 +908,7 @@ module.exports = {
   resolvePermissionSelection,
   permissionFullLabel,
   HIGH_RISK_PERMISSIONS,
+  MANAGER_ONLY_PERMISSIONS,
   isOrganizationOwnerEmail,
   isPortalRole,
   isManagerRole,

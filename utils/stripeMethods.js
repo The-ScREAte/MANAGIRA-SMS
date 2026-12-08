@@ -37,7 +37,7 @@ async function platformMethods(secretKey) {
   let ids;
   let at = Date.now();
   try {
-    const { data } = await new Stripe(key).paymentMethodConfigurations.list({ limit: 20 });
+    const { data } = await (require("./paygira/fakeStripe").clientFor(key) || new Stripe(key)).paymentMethodConfigurations.list({ limit: 20 });
     const config = data.find((c) => !c.parent && c.is_default && c.active) || data.find((c) => !c.parent && c.active);
     ids = new Set(["card"]);
     if (config) {

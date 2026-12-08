@@ -1,8 +1,11 @@
 "use strict";
 
-// "Today" in the user's own time zone. The browser stores its IANA time zone
-// in the mgr_tz cookie (views/layout.ejs); without it we fall back to
-// DEFAULT_TIME_ZONE, then UTC. Dates are keys like "2026-11-02".
+// "Today" for the person asking. Whoever is signed in to a school gets that SCHOOL's time zone
+// (utils/schoolTime.js puts it on the request as req.schoolTimeZone; staff, parents, students,
+// drivers and a hub looking in all share it, so a family sees each school's day as that school
+// does). Only a visitor with no school (signed-out pages) uses their browser's zone, kept in the
+// mgr_tz cookie (views/layout.ejs); after that DEFAULT_TIME_ZONE, then UTC.
+// Dates are keys like "2026-11-02".
 const COOKIE = "mgr_tz";
 
 // One formatter per time zone, reused: building an Intl.DateTimeFormat is slow, and this runs
@@ -30,6 +33,8 @@ const requestZone = new AsyncLocalStorage();
 const inTimeZone = (zone, fn) => requestZone.run(validZone(zone) || null, fn);
 
 function timeZoneOf(req) {
+  const school = req && req.schoolTimeZone;
+  if (school && formatterFor(school)) return school;
   const raw = String((req && req.headers && req.headers.cookie) || "").split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`));
   const fromCookie = raw ? decodeURIComponent(raw.slice(COOKIE.length + 1)) : "";
   return validZone(fromCookie) || requestZone.getStore() || validZone(process.env.DEFAULT_TIME_ZONE) || "UTC";

@@ -328,7 +328,7 @@
       .then(function (d) { if (!d.success) throw new Error(); details[openId] = d.person; if (openId === String(id)) { renderPerson(d.person); $('slClose').focus(); } })
       .catch(function () { body.textContent = ''; body.appendChild(h('p', 'ux-alert', 'Couldn\'t open this person. Try again.')); });
   }
-  function showForm(mode, id) {
+  function showForm(mode, id, extra) {
     var frame = $('slFrame'), loading = $('slFrameLoading');
     setMode(mode); show();
     frame.style.visibility = 'hidden'; loading.style.display = 'flex';
@@ -341,7 +341,7 @@
       }
       loading.style.display = 'none'; frame.style.visibility = 'visible';
     };
-    frame.src = mode === 'add' ? '/common/createEmployee?embed=workspace' : '/common/modifyEmployee?userId=' + encodeURIComponent(id) + '&embed=workspace';
+    frame.src = mode === 'add' ? '/common/createEmployee?embed=workspace' + (extra ? '&' + extra : '') : '/common/modifyEmployee?userId=' + encodeURIComponent(id) + '&embed=workspace';
   }
   function closePanel() {
     panel.classList.remove('is-open', 'is-editing'); panel.setAttribute('aria-hidden', 'true');
@@ -358,6 +358,16 @@
   var addBtn = $('slAdd');
   if (addBtn) addBtn.addEventListener('click', function () { opener = addBtn; openId = null; showForm('add'); });
   window.openAddEmployeeModal = function () { if (addBtn) addBtn.click(); };
+  // "Add a teacher" beside a class with nobody in charge opens the same Add user panel with that class ticked
+  // (the form makes the role Teacher and ticks the class; main=1 also ticks "Main teacher").
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest && e.target.closest('[data-add-teacher]');
+    if (!link || !addBtn || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    var classId = link.getAttribute('data-add-teacher');
+    if (!/^\d+$/.test(classId)) return;
+    e.preventDefault(); opener = link; openId = null;
+    showForm('add', null, 'classId=' + classId + '&main=1');
+  });
 
   // A link from a person card (?user=<id>&edit=1) opens that person; the dashboard's warning opens the "no main teacher" list.
   var q = new URLSearchParams(window.location.search), wanted = q.get('user');

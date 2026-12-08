@@ -95,7 +95,7 @@ function publicUrl(key) {
 // A link to a stored file that works for `seconds` (5 minutes unless given; at most 7 days, the
 // longest storage allows). A public image keeps its plain address; anything that isn't a stored
 // file (another site's address) is returned as it was.
-async function signedUrl(value, { seconds = 300, downloadName = null } = {}) {
+async function signedUrl(value, { seconds = 300, downloadName = null, disposition = "inline" } = {}) {
   const key = keyOf(value);
   if (!key) return String(value || "");
   if (!isSafeKey(key)) return null;
@@ -103,7 +103,9 @@ async function signedUrl(value, { seconds = 300, downloadName = null } = {}) {
   const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
   const { s3Client } = require("../config/s3");
   const params = { Bucket: bucketName(), Key: key };
-  if (downloadName) params.ResponseContentDisposition = `inline; filename="${String(downloadName).replace(/["\\\r\n]/g, "")}"`;
+  const how = disposition === "attachment" ? "attachment" : "inline";
+  if (downloadName) params.ResponseContentDisposition = `${how}; filename="${String(downloadName).replace(/["\\\r\n]/g, "")}"`;
+  else if (how === "attachment") params.ResponseContentDisposition = "attachment";
   return getSignedUrl(s3Client, new GetObjectCommand(params), { expiresIn: Math.max(60, Math.min(Number(seconds) || 300, 7 * 24 * 3600)) });
 }
 
@@ -147,9 +149,9 @@ async function serveSchoolFile(req, res) {
 
 // Sends the person to a stored file through a link that works for a few minutes (a page that has
 // already checked who may open it: an admin page, a parent's own child).
-async function redirectToFile(res, value, { downloadName = null } = {}) {
+async function redirectToFile(res, value, { downloadName = null, disposition = "inline" } = {}) {
   try {
-    const link = value ? await signedUrl(value, { seconds: 300, downloadName }) : null;
+    const link = value ? await signedUrl(value, { seconds: 300, downloadName, disposition }) : null;
     if (!link) return res.status(404).send("That file isn't available.");
     res.set("Cache-Control", "private, no-store");
     res.set("Referrer-Policy", "no-referrer");
