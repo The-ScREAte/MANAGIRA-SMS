@@ -14,676 +14,129 @@
   <style>
     :root {
       --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", sans-serif;
-      --primary: #01535b;
-      --primary-hover: #014a51;
-      --primary-hover-fill: color-mix(in srgb, var(--primary) 88%, white);
-      --bg: #f3f4f6;
-      --surface: #ffffff;
-      --surface-muted: #f8fafc;
-      --border: #e5e7eb;
-      --text: #111827;
-      --muted: #6b7280;
-      --danger: #dc2626;
-      --warning: #d97706;
-      --success: #15803d;
-      --shadow-lg: 0 20px 44px rgba(15, 23, 42, 0.08);
-      --shadow-md: 0 12px 28px rgba(15, 23, 42, 0.06);
     }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: var(--font-family);
-      background: var(--bg);
-      color: var(--text);
-    }
-
-    .feedback-admin-page {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 30px 20px 40px;
-    }
-
-    .feedback-admin-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin-bottom: 18px;
-    }
-
-    .feedback-admin-head h1 {
-      margin: 0 0 6px;
-      font-size: 2rem;
-      letter-spacing: -0.03em;
-    }
-
-    .feedback-admin-head p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.95rem;
-    }
-
-    .feedback-admin-actions {
-      display: inline-flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .feedback-admin-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      border-radius: 10px;
-      padding: 11px 16px;
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text);
-      text-decoration: none;
-      font-weight: 700;
-      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-    }
-
-    .feedback-admin-btn:hover {
-      transform: translateY(-1px);
-      box-shadow: var(--shadow-md);}
-
-    .feedback-admin-btn--primary {
-      background: var(--primary);
-      border-color: transparent;
-      color: #fff;
-    }
-
-    
-
-    .support-tabs {
-      display: inline-flex;
-      gap: 10px;
-      margin-bottom: 20px;
-      flex-wrap: wrap;
-    }
-
-    .support-tab {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 10px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.88);
-      color: var(--muted);
-      text-decoration: none;
-      font-weight: 700;
-      font-size: 0.88rem;
-      transition: all 0.18s ease;
-    }
-
-    .support-tab.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
-      box-shadow: 0 12px 24px rgba(1, 83, 91, 0.18);
-    }
-
-    
-
-    .feedback-stats {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-
-    .feedback-stat {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 18px;
-      box-shadow: var(--shadow-md);
-    }
-
-    .feedback-stat__label {
-      display: block;
-      margin-bottom: 8px;
-      color: var(--muted);
-      font-size: 0.76rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .feedback-stat__value {
-      font-size: 1.75rem;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-    }
-
-    .feedback-toolbar,
-    .feedback-table-shell,
-    .feedback-notice {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      box-shadow: var(--shadow-md);
-    }
-
-    .feedback-toolbar {
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-
-    .feedback-toolbar__grid {
-      display: grid;
-      grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(140px, 0.7fr));
-      gap: 12px;
-    }
-
-    .feedback-filter {
-      display: grid;
-      gap: 7px;
-    }
-
-    .feedback-filter label {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--muted);
-    }
-
-    .feedback-filter input,
-    .feedback-filter select {
-      width: 100%;
-      padding: 12px 13px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      font: inherit;
-      background: #fff;
-      color: var(--text);
-    }
-
-    .feedback-filter input:focus,
-    .feedback-filter select:focus {
-      outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 4px rgba(1, 83, 91, 0.12);
-    }
-
-    .feedback-table-shell {
-      overflow: hidden;
-    }
-
-    .feedback-table-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      padding: 18px 18px 0;
-    }
-
-    .feedback-table-head h2 {
-      margin: 0;
-      font-size: 1.08rem;
-    }
-
-    .feedback-table-head p {
-      margin: 4px 0 0;
-      color: var(--muted);
-      font-size: 0.86rem;
-    }
-
-    .feedback-table-count {
-      color: var(--muted);
-      font-size: 0.84rem;
-      font-weight: 700;
-    }
-
-    .feedback-table-wrap {
-      overflow: auto;
-      margin-top: 14px;
-    }
-
-    .feedback-table {
-      width: 100%;
-      min-width: 1600px;
-      border-collapse: collapse;
-    }
-
-    .feedback-table th,
-    .feedback-table td {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      vertical-align: top;
-      font-size: 0.88rem;
-    }
-
-    .feedback-table th {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-      background: #f8fafc;
-      color: var(--muted);
-      font-size: 0.74rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-weight: 800;
-    }
-
-    .feedback-row {
-      cursor: pointer;
-      transition: background 0.16s ease;
-    }
-
-    
-
-    .feedback-row.is-active {
-      background: color-mix(in srgb, var(--primary) 6%, white);
-    }
-
-    .feedback-table__subject {
-      min-width: 220px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .feedback-table__message {
-      max-width: 320px;
-      color: var(--muted);
-      line-height: 1.5;
-    }
-
-    .feedback-pill {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-
-    .feedback-pill--type {
-      background: color-mix(in srgb, var(--primary) 12%, white);
-      color: var(--primary);
-    }
-
-    .feedback-pill--status-new {
-      background: #eff6ff;
-      color: #1d4ed8;
-    }
-
-    .feedback-pill--status-reviewed {
-      background: #fff7ed;
-      color: var(--warning);
-    }
-
-    .feedback-pill--status-done {
-      background: #ecfdf5;
-      color: var(--success);
-    }
-
-    .feedback-pill--priority-low {
-      background: #f1f5f9;
-      color: #475569;
-    }
-
-    .feedback-pill--priority-medium {
-      background: #fef3c7;
-      color: #92400e;
-    }
-
-    .feedback-pill--priority-high {
-      background: #ffedd5;
-      color: #c2410c;
-    }
-
-    .feedback-pill--priority-critical {
-      background: #fee2e2;
-      color: #b91c1c;
-    }
-
-    .feedback-empty {
-      display: none;
-      padding: 26px 18px 30px;
-      text-align: center;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    .feedback-empty.is-visible {
-      display: block;
-    }
-
-    .feedback-pagination {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      padding: 16px 18px 18px;
-    }
-
-    .feedback-pagination__meta {
-      color: var(--muted);
-      font-size: 0.86rem;
-      font-weight: 700;
-    }
-
-    .feedback-pagination__actions {
-      display: inline-flex;
-      gap: 10px;
-    }
-
-    .feedback-pagination__button {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
-      background: #fff;
-      color: var(--text);
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .feedback-pagination__button:disabled {
-      cursor: not-allowed;
-      opacity: 0.5;
-    }
-
-    .feedback-notice {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-      padding: 14px 16px;
-      font-weight: 700;
-    }
-
-    .feedback-notice.is-visible {
-      display: flex;
-    }
-
-    .feedback-notice.is-success {
-      border-color: #bbf7d0;
-      background: #f0fdf4;
-      color: var(--success);
-    }
-
-    .feedback-notice.is-error {
-      border-color: #fecaca;
-      background: #fff1f2;
-      color: var(--danger);
-    }
-
-    .feedback-notice button {
-      border: 0;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-      font: inherit;
-      font-weight: 800;
-    }
-
-    .feedback-drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.18s ease;
-      z-index: 50;
-    }
-
-    .feedback-drawer-backdrop.is-open {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .feedback-drawer {
-      position: fixed;
-      top: 0;
-      right: 0;
-      width: min(1040px, 100%);
-      height: 100vh;
-      background: #fff;
-      border-left: 1px solid var(--border);
-      box-shadow: -16px 0 42px rgba(15, 23, 42, 0.14);
-      transform: translateX(100%);
-      transition: transform 0.2s ease;
-      z-index: 60;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .feedback-drawer.is-open {
-      transform: translateX(0);
-    }
-
-    .feedback-drawer__head,
-    .feedback-drawer__body,
-    .feedback-drawer__foot {
-      padding: 18px 20px;
-    }
-
-    .feedback-drawer__head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 14px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .feedback-drawer__head h3 {
-      margin: 0 0 6px;
-      font-size: 1.18rem;
-      line-height: 1.3;
-    }
-
-    .feedback-drawer__head p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.84rem;
-    }
-
-    .feedback-drawer__close {
-      border: 0;
-      background: #f1f5f9;
-      color: var(--text);
-      border-radius: 999px;
-      width: 40px;
-      height: 40px;
-      cursor: pointer;
-      font-size: 1.1rem;
-      font-weight: 800;
-    }
-
-    .feedback-drawer__body {
-      flex: 1;
-      overflow: auto;
-      display: grid;
-      gap: 18px;
-    }
-
-    .feedback-detail-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-
-    .feedback-detail {
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: var(--surface-muted);
-      border: 1px solid var(--border);
-    }
-
-    .feedback-detail__label {
-      display: block;
-      margin-bottom: 4px;
-      color: var(--muted);
-      font-size: 0.74rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .feedback-detail__value {
-      font-weight: 700;
-      line-height: 1.45;
-      word-break: break-word;
-    }
-
-    .feedback-message-card {
-      padding: 16px;
-      border-radius: 16px;
-      background: #fff;
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow-md);
-    }
-
-    .feedback-message-card h4 {
-      margin: 0 0 10px;
-      font-size: 0.95rem;
-    }
-
-    .feedback-message-card p {
-      margin: 0;
-      color: var(--text);
-      white-space: pre-wrap;
-      line-height: 1.7;
-    }
-
-    .feedback-drawer__foot {
-      border-top: 1px solid var(--border);
-      background: #fff;
-    }
-
-    .feedback-status-form {
-      display: grid;
-      gap: 10px;
-    }
-
-    .feedback-status-form label {
-      font-size: 0.82rem;
-      font-weight: 800;
-      color: var(--muted);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-
-    .feedback-status-form select {
-      width: 100%;
-      padding: 12px 13px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      font: inherit;
-    }
-
-    .feedback-status-form button {
-      border: 0;
-      border-radius: 12px;
-      padding: 12px 14px;
-      background: var(--primary);
-      color: #fff;
-      font: inherit;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    
-
-    @media (max-width: 1180px) {
-      .feedback-stats {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-
-      .feedback-toolbar__grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 780px) {
-      .feedback-admin-page {
-        padding: 20px 12px 28px;
-      }
-
-      .feedback-stats,
-      .feedback-toolbar__grid,
-      .feedback-detail-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .feedback-drawer {
-        width: 100%;
-      }
+    body { font-family: var(--font-family); }
+
+    /* Page-only rules: what the admin shell does not already provide. */
+    .fbk-filters { display: grid; grid-template-columns: minmax(220px, 1.6fr) repeat(3, minmax(140px, .7fr)); gap: 0 var(--ad-gap); padding: 16px 18px 2px; }
+    .fbk-filters .ad-field { margin-bottom: 14px; }
+    table.ad-table.fbk-table { min-width: 1180px; }
+    table.ad-table.fbk-table th, table.ad-table.fbk-table td { padding-left: 12px !important; padding-right: 12px !important; }
+    table.ad-table.fbk-table td { vertical-align: top; padding-top: 12px !important; padding-bottom: 12px !important; }
+    table.ad-table.fbk-table td:nth-child(2), table.ad-table.fbk-table td:nth-child(3), table.ad-table.fbk-table td:nth-child(5) { min-width: 96px; }
+    table.ad-table.fbk-table td.fbk-subject { min-width: 160px; font-weight: 600; color: var(--ad-ink); }
+    table.ad-table.fbk-table td.fbk-message { min-width: 200px; max-width: 320px; color: var(--ad-muted); }
+    .fbk-row { cursor: pointer; }
+    .fbk-row.is-active > td { background: var(--ad-brand-soft); }
+    .fbk-notice[hidden] { display: none; }
+
+    /* Detail panel */
+    .fbk-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); opacity: 0; pointer-events: none; transition: opacity .18s ease; z-index: 50; }
+    .fbk-backdrop.is-open { opacity: 1; pointer-events: auto; }
+    .fbk-drawer {
+      position: fixed; top: 0; right: 0; width: min(720px, 100%); bottom: 0; display: flex; flex-direction: column;
+      background: var(--ad-surface); border-left: 1px solid var(--ad-line); box-shadow: none;
+      transform: translateX(100%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; z-index: 60;
+    }
+    .fbk-drawer.is-open { transform: translateX(0); visibility: visible; box-shadow: var(--ad-shadow-pop); transition: transform .2s ease, visibility 0s; }
+    .fbk-drawer__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--ad-line-soft); }
+    .fbk-drawer__head h3 { margin: 0 0 4px; font-size: var(--ad-fs-lg); font-weight: 650; color: var(--ad-ink); line-height: 1.3; }
+    .fbk-drawer__head p { margin: 0; color: var(--ad-muted); font-size: var(--ad-fs-sm); }
+    .fbk-drawer__body { flex: 1; overflow: auto; display: grid; align-content: start; gap: 16px; padding: 18px 20px; }
+    .fbk-drawer__foot { padding: 14px 20px; border-top: 1px solid var(--ad-line-soft); background: var(--ad-surface-2); }
+    .fbk-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .fbk-detail { padding: 10px 12px; border-radius: var(--ad-radius-sm); background: var(--ad-surface-2); border: 1px solid var(--ad-line-soft); }
+    .fbk-detail__label { display: block; margin-bottom: 3px; color: var(--ad-muted); font-size: var(--ad-fs-xs); font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+    .fbk-detail__value { font-weight: 600; color: var(--ad-ink); font-size: var(--ad-fs); line-height: 1.45; word-break: break-word; }
+    .fbk-message-card { padding: 14px 16px; border-radius: var(--ad-radius-sm); border: 1px solid var(--ad-line); background: var(--ad-surface); }
+    .fbk-message-card h4 { margin: 0 0 8px; font-size: var(--ad-fs); color: var(--ad-ink); }
+    .fbk-message-card p { margin: 0; color: var(--ad-text); white-space: pre-wrap; line-height: 1.65; font-size: var(--ad-fs); }
+    .fbk-status-form { display: flex; align-items: flex-end; gap: 10px; }
+    .fbk-status-form .ad-field { flex: 1; margin: 0; }
+
+    @media (max-width: 1180px) { .fbk-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) {
+      .fbk-filters, .fbk-detail-grid { grid-template-columns: 1fr; }
+      .fbk-drawer { width: 100%; }
     }
   </style>
 <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
 </head>
 <body>
-  <div class="feedback-admin-page">
-    <div class="support-tabs">
-      <a class="support-tab" href="/admin/helpMessages">Help Tickets</a>
-      <a class="support-tab active" href="/admin/feedback">Feedback</a>
-    </div>
-
-    <div class="feedback-admin-head">
+  <div class="ad-page">
+    <header class="ad-head">
       <div>
-        <h1>Feedback Inbox</h1>
-        <p>Review feedback from schools, update progress, and keep track of product signals in one place.</p>
+        <h1 class="ad-title">Feedback inbox</h1>
+        <p class="ad-sub">Review feedback from schools, update progress, and keep track of product signals in one place.</p>
       </div>
-      <div class="feedback-admin-actions">
-        <a class="feedback-admin-btn" href="/admin/helpMessages">Open Help Tickets</a>
-        <a class="feedback-admin-btn feedback-admin-btn--primary" href="/admin">Back to Admin</a>
+      <div class="ad-actions">
+        <a class="ad-btn" href="/admin/helpMessages">Open help tickets</a>
+        <a class="ad-btn ad-btn--primary" href="/admin">Back to admin</a>
       </div>
-    </div>
+    </header>
+
+    <nav class="ad-tabs" aria-label="Support">
+      <a class="ad-tab" href="/admin/helpMessages">Help Tickets</a>
+      <a class="ad-tab is-on" href="/admin/feedback" aria-current="page">Feedback</a>
+    </nav>
 
     <%- include('../partials/flash') %>
 
-    <div id="feedbackNotice" class="feedback-notice" hidden>
+    <div id="feedbackNotice" class="ad-alert fbk-notice" hidden>
       <span id="feedbackNoticeText"></span>
-      <button type="button" id="feedbackNoticeClose">Dismiss</button>
+      <button type="button" class="ad-btn ad-btn--quiet ad-btn--sm" id="feedbackNoticeClose" style="margin-left:auto;">Dismiss</button>
     </div>
 
-    <section class="feedback-stats">
-      <article class="feedback-stat">
-        <span class="feedback-stat__label">Total</span>
-        <div class="feedback-stat__value" id="feedbackStatTotal"><%= feedbackStats.total %></div>
+    <section class="ad-kpis">
+      <article class="ad-kpi">
+        <div>
+          <div class="ad-kpi__label">Total</div>
+          <div class="ad-kpi__value" id="feedbackStatTotal"><%= feedbackStats.total %></div>
+        </div>
       </article>
-      <article class="feedback-stat">
-        <span class="feedback-stat__label">New / Unread</span>
-        <div class="feedback-stat__value" id="feedbackStatNew"><%= feedbackStats.newCount %></div>
+      <article class="ad-kpi">
+        <div>
+          <div class="ad-kpi__label">New / Unread</div>
+          <div class="ad-kpi__value" id="feedbackStatNew"><%= feedbackStats.newCount %></div>
+        </div>
       </article>
-      <article class="feedback-stat">
-        <span class="feedback-stat__label">Feature Requests</span>
-        <div class="feedback-stat__value" id="feedbackStatFeatures"><%= feedbackStats.featureRequestCount %></div>
+      <article class="ad-kpi">
+        <div>
+          <div class="ad-kpi__label">Feature Requests</div>
+          <div class="ad-kpi__value" id="feedbackStatFeatures"><%= feedbackStats.featureRequestCount %></div>
+        </div>
       </article>
-      <article class="feedback-stat">
-        <span class="feedback-stat__label">Bug Reports</span>
-        <div class="feedback-stat__value" id="feedbackStatBugs"><%= feedbackStats.bugReportCount %></div>
+      <article class="ad-kpi">
+        <div>
+          <div class="ad-kpi__label">Bug Reports</div>
+          <div class="ad-kpi__value" id="feedbackStatBugs"><%= feedbackStats.bugReportCount %></div>
+        </div>
       </article>
-      <article class="feedback-stat">
-        <span class="feedback-stat__label">Average Rating</span>
-        <div class="feedback-stat__value" id="feedbackStatRating"><%= feedbackStats.averageRating ? feedbackStats.averageRating.toFixed(1) : '--' %></div>
+      <article class="ad-kpi">
+        <div>
+          <div class="ad-kpi__label">Average Rating</div>
+          <div class="ad-kpi__value" id="feedbackStatRating"><%= feedbackStats.averageRating ? feedbackStats.averageRating.toFixed(1) : '--' %></div>
+        </div>
       </article>
     </section>
 
-    <section class="feedback-toolbar">
-      <div class="feedback-toolbar__grid">
-        <div class="feedback-filter">
-          <label for="feedbackSearch">Search</label>
-          <input id="feedbackSearch" type="search" placeholder="Search subject, message, organization, user..." />
+    <section class="ad-card">
+      <div class="ad-card__head">
+        <div>
+          <h2 class="ad-card__title">All feedback</h2>
+          <p class="ad-card__sub">Click any row to open the full message and update its workflow status.</p>
         </div>
-        <div class="feedback-filter">
-          <label for="feedbackTypeFilter">Type</label>
-          <select id="feedbackTypeFilter">
+        <div class="ad-card__actions"><span class="ad-badge ad-badge--muted" id="feedbackVisibleCount">0 results</span></div>
+      </div>
+
+      <div class="fbk-filters">
+        <div class="ad-field">
+          <label class="ad-label" for="feedbackSearch">Search</label>
+          <input class="ad-input" id="feedbackSearch" type="search" placeholder="Search subject, message, organization, user..." />
+        </div>
+        <div class="ad-field">
+          <label class="ad-label" for="feedbackTypeFilter">Type</label>
+          <select class="ad-select" id="feedbackTypeFilter">
             <option value="">All types</option>
             <option value="feature_request">Feature Request</option>
             <option value="bug_report">Bug Report</option>
@@ -693,18 +146,18 @@
             <option value="performance">Performance</option>
           </select>
         </div>
-        <div class="feedback-filter">
-          <label for="feedbackStatusFilter">Status</label>
-          <select id="feedbackStatusFilter">
+        <div class="ad-field">
+          <label class="ad-label" for="feedbackStatusFilter">Status</label>
+          <select class="ad-select" id="feedbackStatusFilter">
             <option value="">All statuses</option>
             <% feedbackStatusOptions.forEach(function(option) { %>
               <option value="<%= option.value %>"><%= option.label %></option>
             <% }) %>
           </select>
         </div>
-        <div class="feedback-filter">
-          <label for="feedbackPriorityFilter">Priority</label>
-          <select id="feedbackPriorityFilter">
+        <div class="ad-field">
+          <label class="ad-label" for="feedbackPriorityFilter">Priority</label>
+          <select class="ad-select" id="feedbackPriorityFilter">
             <option value="">All priorities</option>
             <option value="low">Low</option>
             <option value="medium">Medium</option>
@@ -713,19 +166,9 @@
           </select>
         </div>
       </div>
-    </section>
 
-    <section class="feedback-table-shell">
-      <div class="feedback-table-head">
-        <div>
-          <h2>All Feedback</h2>
-          <p>Click any row to open the full message and update its workflow status.</p>
-        </div>
-        <div class="feedback-table-count" id="feedbackVisibleCount">0 results</div>
-      </div>
-
-      <div class="feedback-table-wrap">
-        <table class="feedback-table">
+      <div class="ad-table-wrap" style="border-top:1px solid var(--ad-line-soft);">
+        <table class="ad-table fbk-table">
           <thead>
             <tr>
               <th>ID</th>
@@ -747,37 +190,41 @@
         </table>
       </div>
 
-      <div class="feedback-empty" id="feedbackEmpty">No feedback matches the current search and filter combination.</div>
+      <div class="ad-empty ad-empty--sm" id="feedbackEmpty" hidden>
+        <p>No feedback matches the current search and filter combination.</p>
+      </div>
 
-      <div class="feedback-pagination">
-        <div class="feedback-pagination__meta" id="feedbackPaginationMeta">Showing 0 of 0</div>
-        <div class="feedback-pagination__actions">
-          <button type="button" class="feedback-pagination__button" id="feedbackPrevButton">Previous</button>
-          <button type="button" class="feedback-pagination__button" id="feedbackNextButton">Next</button>
+      <div class="ad-card__foot">
+        <div class="ad-hint" id="feedbackPaginationMeta">Showing 0 of 0</div>
+        <div class="ad-row">
+          <button type="button" class="ad-btn ad-btn--sm" id="feedbackPrevButton">Previous</button>
+          <button type="button" class="ad-btn ad-btn--sm" id="feedbackNextButton">Next</button>
         </div>
       </div>
     </section>
   </div>
 
-  <div class="feedback-drawer-backdrop" id="feedbackDrawerBackdrop"></div>
-  <aside class="feedback-drawer" id="feedbackDrawer" aria-hidden="true">
-    <div class="feedback-drawer__head">
+  <div class="fbk-backdrop" id="feedbackDrawerBackdrop"></div>
+  <aside class="fbk-drawer" id="feedbackDrawer" aria-hidden="true">
+    <div class="fbk-drawer__head">
       <div>
         <h3 id="feedbackDrawerTitle">Feedback</h3>
         <p id="feedbackDrawerMeta"></p>
       </div>
-      <button type="button" class="feedback-drawer__close" id="feedbackDrawerClose" aria-label="Close detail panel">&times;</button>
+      <button type="button" class="ad-btn ad-btn--icon" id="feedbackDrawerClose" aria-label="Close detail panel">&times;</button>
     </div>
-    <div class="feedback-drawer__body" id="feedbackDrawerBody"></div>
-    <div class="feedback-drawer__foot">
-      <form class="feedback-status-form" id="feedbackStatusForm">
-        <label for="feedbackStatusSelect">Status</label>
-        <select id="feedbackStatusSelect" name="status">
-          <% feedbackStatusOptions.forEach(function(option) { %>
-            <option value="<%= option.value %>"><%= option.label %></option>
-          <% }) %>
-        </select>
-        <button type="submit" id="feedbackStatusSubmit">Save</button>
+    <div class="fbk-drawer__body" id="feedbackDrawerBody"></div>
+    <div class="fbk-drawer__foot">
+      <form class="fbk-status-form" id="feedbackStatusForm">
+        <div class="ad-field">
+          <label class="ad-label" for="feedbackStatusSelect">Status</label>
+          <select class="ad-select" id="feedbackStatusSelect" name="status">
+            <% feedbackStatusOptions.forEach(function(option) { %>
+              <option value="<%= option.value %>"><%= option.label %></option>
+            <% }) %>
+          </select>
+        </div>
+        <button type="submit" class="ad-btn ad-btn--primary" id="feedbackStatusSubmit">Save</button>
       </form>
     </div>
   </aside>
@@ -857,6 +304,14 @@
         return lookup[value] || String(value || '').replace(/_/g, ' ');
       }
 
+      function priorityClass(value) {
+        return { low: 'ad-badge--muted', medium: 'ad-badge--info', high: 'ad-badge--warn', critical: 'ad-badge--danger' }[value] || 'ad-badge--muted';
+      }
+
+      function statusClass(value) {
+        return { new: 'ad-badge--info', reviewed: 'ad-badge--warn', done: 'ad-badge--ok' }[value] || 'ad-badge--muted';
+      }
+
       function formatDate(value) {
         if (!value) return '--';
         const parsed = new Date(value);
@@ -923,27 +378,27 @@
         prevButton.disabled = currentPage === 1;
         nextButton.disabled = currentPage >= totalPages;
 
-        emptyState.classList.toggle('is-visible', filteredItems.length === 0);
+        emptyState.hidden = filteredItems.length !== 0;
 
         tableBody.innerHTML = pageItems.map((item) => `
-          <tr class="feedback-row ${item.feedback_id === activeFeedbackId ? 'is-active' : ''}" data-feedback-id="${item.feedback_id}">
+          <tr class="fbk-row ${item.feedback_id === activeFeedbackId ? 'is-active' : ''}" data-feedback-id="${item.feedback_id}">
             <td>#${item.feedback_id}</td>
             <td>${escapeHtml(formatDate(item.created_at))}</td>
             <td>${escapeHtml(formatDate(item.updated_at))}</td>
             <td>${escapeHtml(item.organization_name || '--')}</td>
             <td>${escapeHtml(item.user_name || '--')}</td>
             <td>${escapeHtml(item.user_role || '--')}</td>
-            <td><span class="feedback-pill feedback-pill--type">${escapeHtml(toLabel(item.feedback_type))}</span></td>
+            <td><span class="ad-badge ad-badge--info">${escapeHtml(toLabel(item.feedback_type))}</span></td>
             <td>${escapeHtml(toLabel(item.area))}</td>
-            <td class="feedback-table__subject">${escapeHtml(item.subject || '--')}</td>
-            <td class="feedback-table__message">${escapeHtml(truncate(item.message || '--', 86))}</td>
+            <td class="fbk-subject">${escapeHtml(item.subject || '--')}</td>
+            <td class="fbk-message">${escapeHtml(truncate(item.message || '--', 86))}</td>
             <td>${item.rating ? `${item.rating}/5` : '--'}</td>
-            <td>${item.priority ? `<span class="feedback-pill feedback-pill--priority-${item.priority}">${escapeHtml(toLabel(item.priority))}</span>` : '--'}</td>
-            <td><span class="feedback-pill feedback-pill--status-${item.status}">${escapeHtml(toLabel(item.status))}</span></td>
+            <td>${item.priority ? `<span class="ad-badge ${priorityClass(item.priority)}">${escapeHtml(toLabel(item.priority))}</span>` : '--'}</td>
+            <td><span class="ad-badge ${statusClass(item.status)}">${escapeHtml(toLabel(item.status))}</span></td>
           </tr>
         `).join('');
 
-        tableBody.querySelectorAll('.feedback-row').forEach((row) => {
+        tableBody.querySelectorAll('.fbk-row').forEach((row) => {
           row.addEventListener('click', () => {
             const feedbackId = Number(row.getAttribute('data-feedback-id'));
             openDrawer(feedbackId);
@@ -963,49 +418,49 @@
         drawerTitle.textContent = item.subject || `Feedback #${item.feedback_id}`;
         drawerMeta.textContent = `${toLabel(item.feedback_type)} from ${item.user_name || 'Unknown User'} at ${item.organization_name || 'Unknown Organization'}`;
         drawerBody.innerHTML = `
-          <div class="feedback-detail-grid">
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">Feedback ID</span>
-              <div class="feedback-detail__value">#${item.feedback_id}</div>
+          <div class="fbk-detail-grid">
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">Feedback ID</span>
+              <div class="fbk-detail__value">#${item.feedback_id}</div>
             </div>
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">Organization</span>
-              <div class="feedback-detail__value">${escapeHtml(item.organization_name || '--')}</div>
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">Organization</span>
+              <div class="fbk-detail__value">${escapeHtml(item.organization_name || '--')}</div>
             </div>
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">User</span>
-              <div class="feedback-detail__value">${escapeHtml(item.user_name || '--')}</div>
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">User</span>
+              <div class="fbk-detail__value">${escapeHtml(item.user_name || '--')}</div>
             </div>
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">Role</span>
-              <div class="feedback-detail__value">${escapeHtml(item.user_role || '--')}</div>
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">Role</span>
+              <div class="fbk-detail__value">${escapeHtml(item.user_role || '--')}</div>
             </div>
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">Type</span>
-              <div class="feedback-detail__value">${escapeHtml(toLabel(item.feedback_type))}</div>
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">Type</span>
+              <div class="fbk-detail__value">${escapeHtml(toLabel(item.feedback_type))}</div>
             </div>
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">Area</span>
-              <div class="feedback-detail__value">${escapeHtml(toLabel(item.area))}</div>
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">Area</span>
+              <div class="fbk-detail__value">${escapeHtml(toLabel(item.area))}</div>
             </div>
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">Priority</span>
-              <div class="feedback-detail__value">${escapeHtml(item.priority ? toLabel(item.priority) : '--')}</div>
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">Priority</span>
+              <div class="fbk-detail__value">${escapeHtml(item.priority ? toLabel(item.priority) : '--')}</div>
             </div>
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">Rating</span>
-              <div class="feedback-detail__value">${item.rating ? `${item.rating}/5` : '--'}</div>
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">Rating</span>
+              <div class="fbk-detail__value">${item.rating ? `${item.rating}/5` : '--'}</div>
             </div>
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">Created</span>
-              <div class="feedback-detail__value">${escapeHtml(formatDate(item.created_at))}</div>
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">Created</span>
+              <div class="fbk-detail__value">${escapeHtml(formatDate(item.created_at))}</div>
             </div>
-            <div class="feedback-detail">
-              <span class="feedback-detail__label">Updated</span>
-              <div class="feedback-detail__value">${escapeHtml(formatDate(item.updated_at))}</div>
+            <div class="fbk-detail">
+              <span class="fbk-detail__label">Updated</span>
+              <div class="fbk-detail__value">${escapeHtml(formatDate(item.updated_at))}</div>
             </div>
           </div>
-          <div class="feedback-message-card">
+          <div class="fbk-message-card">
             <h4>Message</h4>
             <p>${escapeHtml(item.message || '--')}</p>
           </div>
@@ -1028,14 +483,13 @@
       function showNotice(message, type) {
         noticeText.textContent = message;
         notice.hidden = false;
-        notice.classList.add('is-visible');
-        notice.classList.toggle('is-success', type === 'success');
-        notice.classList.toggle('is-error', type === 'error');
+        notice.classList.toggle('ad-alert--ok', type === 'success');
+        notice.classList.toggle('ad-alert--error', type === 'error');
       }
 
       function hideNotice() {
         notice.hidden = true;
-        notice.classList.remove('is-visible', 'is-success', 'is-error');
+        notice.classList.remove('ad-alert--ok', 'ad-alert--error');
         noticeText.textContent = '';
       }
 
@@ -1108,4 +562,3 @@
     })();
   </script>
 </body>
-</html>
