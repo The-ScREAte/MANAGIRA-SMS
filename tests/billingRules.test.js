@@ -166,7 +166,7 @@ test("every link in the admin menu points at a live page", () => {
 test("Billing rules has four tabs, one Products save, and a row that opens for each product", () => {
   const view = read("views", "admin", "billingRules.ejs");
   ["schools", "hubs", "terms", "payments"].forEach((tab) => assert.ok(view.includes(`data-ap-panel="${tab}"`), tab));
-  assert.match(view, /<h1 class="ah-head__title">Billing rules<\/h1>/);
+  assert.match(view, /<h1 class="ad-title">Billing rules<\/h1>/);
   assert.equal((view.match(/data-ap-products-form/g) || []).length, 1, "one form, one Save, for every product price");
   assert.match(view, /name="apiPrice"/);
   assert.match(view, /aria-expanded="false" aria-controls="ap-sub-<%= i\.key %>"/);

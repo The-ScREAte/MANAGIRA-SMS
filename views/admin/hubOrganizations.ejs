@@ -10,29 +10,29 @@
 <link rel="stylesheet" href="<%= assetUrl('/css/adminHubs.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/adminPricing.css') %>" />
 
-<div class="ah">
+<div class="ah ad-page">
   <%- include('../partials/flash') %>
 
   <%- include('partials/hubHeader', { hub, active: 'schools' }) %>
 
-  <div class="ah-kpis">
-    <div class="ah-kpi ah-kpi--teal"><span class="ah-kpi__icon"><i class="fa-solid fa-school" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Schools</div><div class="ah-kpi__value"><%= _orgs.length %><span style="font-size:.95rem;color:#64748b;font-weight:600"> / <%= _max || '∞' %></span></div></div></div>
-    <div class="ah-kpi ah-kpi--blue"><span class="ah-kpi__icon"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Active students</div><div class="ah-kpi__value"><%= _num(_sum('student_count')) %></div></div></div>
-    <div class="ah-kpi ah-kpi--amber"><span class="ah-kpi__icon"><i class="fa-solid fa-user-tie" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Staff</div><div class="ah-kpi__value"><%= _num(_sum('teacher_count')) %></div></div></div>
-    <div class="ah-kpi ah-kpi--violet"><span class="ah-kpi__icon"><i class="fa-solid fa-chalkboard" aria-hidden="true"></i></span><div><div class="ah-kpi__label">Classes</div><div class="ah-kpi__value"><%= _num(_sum('class_count')) %></div></div></div>
+  <div class="ad-kpis">
+    <div class="ad-kpi ah-kpi--teal"><span class="ah-kpi__icon"><i class="fa-solid fa-school" aria-hidden="true"></i></span><div><div class="ad-kpi__label">Schools</div><div class="ad-kpi__value"><%= _orgs.length %><span class="ap-of"> / <%= _max || '∞' %></span></div></div></div>
+    <div class="ad-kpi ah-kpi--blue"><span class="ah-kpi__icon"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><div><div class="ad-kpi__label">Active students</div><div class="ad-kpi__value"><%= _num(_sum('student_count')) %></div></div></div>
+    <div class="ad-kpi ah-kpi--amber"><span class="ah-kpi__icon"><i class="fa-solid fa-user-tie" aria-hidden="true"></i></span><div><div class="ad-kpi__label">Staff</div><div class="ad-kpi__value"><%= _num(_sum('teacher_count')) %></div></div></div>
+    <div class="ad-kpi ah-kpi--violet"><span class="ah-kpi__icon"><i class="fa-solid fa-chalkboard" aria-hidden="true"></i></span><div><div class="ad-kpi__label">Classes</div><div class="ad-kpi__value"><%= _num(_sum('class_count')) %></div></div></div>
   </div>
 
-  <section class="ah-card" aria-label="Schools in this hub">
-    <div class="ah-card__bar">
-      <h2 class="ah-card__title">Schools in this hub</h2>
+  <section class="ad-card ah-card" aria-label="Schools in this hub">
+    <div class="ad-card__head">
+      <h2 class="ad-card__title">Schools in this hub</h2>
       <% if (_orgs.length > 1) { %>
-        <label class="ah-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search schools…" aria-label="Search schools" data-ah-filter /></label>
+        <label class="ad-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search schools…" aria-label="Search schools" data-ah-filter /></label>
       <% } %>
     </div>
 
     <% if (_orgs.length) { %>
-      <div class="ah-scroll">
-        <table class="ah-table">
+      <div class="ad-table-wrap">
+        <table class="ad-table">
           <thead>
             <tr>
               <th>School</th>
@@ -42,7 +42,7 @@
               <th>Licenses</th>
               <th>Joined</th>
               <th>Status</th>
-              <th class="ah-num">Actions</th>
+              <th class="ad-num">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -55,20 +55,20 @@
                     <span class="ah-avatar"><%= (org.organization_name || 'S').charAt(0).toUpperCase() %></span>
                     <div style="min-width:0">
                       <a class="ah-name__link" href="<%= openUrl %>" data-ah-open data-kind="school" data-name="<%= org.organization_name %>"><%= org.organization_name || '(No name)' %></a>
-                      <% if (org.nickname) { %><span class="ah-sub"><%= org.nickname %>.<%= hub.hub_nickname %>.managira.com</span><% } %>
+                      <% if (org.nickname) { %><span class="ad-cell-sub"><%= org.nickname %>.<%= hub.hub_nickname %>.managira.com</span><% } %>
                     </div>
                   </div>
                 </td>
                 <td class="ah-col-contact">
                   <%= contact || '—' %>
-                  <span class="ah-sub"><%= org.email %></span>
+                  <span class="ad-cell-sub"><%= org.email %></span>
                 </td>
-                <td class="ah-nowrap"><strong><%= _num(org.student_count) %></strong> student<%= Number(org.student_count) === 1 ? '' : 's' %><span class="ah-sub"><%= _num(org.teacher_count) %> staff · <%= _num(org.class_count) %> class<%= Number(org.class_count) === 1 ? '' : 'es' %></span></td>
+                <td class="ah-nowrap"><strong><%= _num(org.student_count) %></strong> student<%= Number(org.student_count) === 1 ? '' : 's' %><span class="ad-cell-sub"><%= _num(org.teacher_count) %> staff · <%= _num(org.class_count) %> class<%= Number(org.class_count) === 1 ? '' : 'es' %></span></td>
                 <td>
                   <a class="ah-license" href="/admin/hubs/<%= hub.hub_id %>/organizations/<%= org.organization_id %>/plan" data-ah-drawer title="Change plan">
                     <%= org.assigned_plan_name || (hub.default_plan_name ? hub.default_plan_name : 'Own plan') %> <i class="fa-solid fa-pen" aria-hidden="true"></i>
                   </a>
-                  <% if (!org.assigned_plan_name && hub.default_plan_name) { %><span class="ah-sub">Hub default</span><% } %>
+                  <% if (!org.assigned_plan_name && hub.default_plan_name) { %><span class="ad-cell-sub">Hub default</span><% } %>
                 </td>
                 <td class="ah-nowrap">
                   <a class="ah-license" href="/admin/hubs/<%= hub.hub_id %>/organizations/<%= org.organization_id %>/licenses" data-ah-drawer title="Change user licenses">
@@ -78,15 +78,15 @@
                 <td class="ah-nowrap"><%= _date(org.joined_hub_at || org.created_at) %></td>
                 <% const _mg = (locals.migrationByOrg || {})[org.organization_id] || null; %>
                 <td>
-                  <% if (org.on_hold) { %><span class="ah-status ah-status--hold">On hold</span><% } else { %><span class="ah-status">Active</span><% } %>
-                  <% const _mgS = _mg && typeof _mg === 'object' ? _mg : (_mg ? { status: _mg, allowed: true, on: true } : null); if (_mgS && _mgS.allowed) { %><a class="ah-status" href="/admin/migrations/<%= org.organization_id %>" data-no-spa title="<%= _mgS.on ? 'The school has its sandbox on: nothing new is saved.' : 'Given to the school; its managers have it switched off.' %>" style="<%= _mgS.on ? 'background:#ede9fe;color:#5b21b6' : 'background:#f2f4f7;color:#475467' %>"><%= _mgS.on ? 'Sandbox on' : 'Sandbox ready' %><%= _mgS.status === 'live' ? ' (live)' : '' %></a><% } %>
+                  <% if (org.on_hold) { %><span class="ad-badge ad-badge--dot ad-badge--ok ad-badge--warn">On hold</span><% } else { %><span class="ad-badge ad-badge--dot ad-badge--ok">Active</span><% } %>
+                  <% const _mgS = _mg && typeof _mg === 'object' ? _mg : (_mg ? { status: _mg, allowed: true, on: true } : null); if (_mgS && _mgS.allowed) { %><a class="ad-badge ad-badge--dot ad-badge--<%= _mgS.on ? 'info' : 'muted' %>" href="/admin/migrations/<%= org.organization_id %>" data-no-spa title="<%= _mgS.on ? 'The school has its sandbox on: nothing new is saved.' : 'Given to the school; its managers have it switched off.' %>"><%= _mgS.on ? 'Sandbox on' : 'Sandbox ready' %><%= _mgS.status === 'live' ? ' (live)' : '' %></a><% } %>
                 </td>
-                <td class="ah-actions-cell">
-                  <div class="ah-row-actions">
-                    <a class="ah-btn ah-btn--soft ah-btn--sm" href="<%= openUrl %>" data-ah-open data-kind="school" data-name="<%= org.organization_name %>"><i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i> Open school</a>
+                <td class="ad-actions-cell">
+                  <div class="ad-row">
+                    <a class="ad-btn ad-btn--sm" href="<%= openUrl %>" data-ah-open data-kind="school" data-name="<%= org.organization_name %>"><i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i> Open school</a>
                     <% if (locals.isSuperAdmin) { %>
                       <details class="ah-menu">
-                        <summary class="ah-btn ah-btn--sm ah-btn--icon" aria-label="More for <%= org.organization_name %>"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
+                        <summary class="ad-btn ad-btn--sm ad-btn--icon" aria-label="More for <%= org.organization_name %>"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
                         <div class="ah-menu__list"><%- include('partials/sandboxMenu', { org, status: _mg }) %></div>
                       </details>
                     <% } %>
@@ -97,9 +97,9 @@
           </tbody>
         </table>
       </div>
-      <div class="ah-empty" data-ah-noresults hidden><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>No schools match your search.</div>
+      <div class="ad-empty" data-ah-noresults hidden><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>No schools match your search.</div>
     <% } else { %>
-      <div class="ah-empty">
+      <div class="ad-empty">
         <i class="fa-solid fa-school" aria-hidden="true"></i>
         <h3>No schools yet</h3>
         <p>When a school accepts this hub's invitation, it shows here.</p>
