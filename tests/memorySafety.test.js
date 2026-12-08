@@ -221,8 +221,9 @@ test("a job lock held elsewhere skips the run", async () => {
 test("job locks are named after the job, not its position", () => {
   const source = fs.readFileSync(path.resolve(__dirname, "../jobs/scheduler.js"), "utf8");
   const names = [...source.matchAll(/cron\.schedule\('[^']+', '([a-z-]+)', async/g)].map((m) => m[1]);
-  assert.equal(names.length, 34);
-  assert.equal(new Set(names).size, 34, "each name is unique");
+  assert.equal(names.length, 35);
+  assert.equal(new Set(names).size, 35, "each name is unique");
+  assert.ok(names.includes("portal-close"), "portal accounts close after a student leaves, and families are emailed, from an hourly school-daytime job");
   assert.ok(names.includes("carpool-reminders"), "carpool families hear about rides with no driver from a job");
   assert.ok(names.includes("form-approval-reminders"), "a form-approval step waiting too long is reminded once by a job");
   assert.ok(names.includes("paygira-late-fees"), "a late fee is added once, by a daily job");

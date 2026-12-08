@@ -440,6 +440,13 @@ router.post(
   accountController.studentPortalActivationPost
 );
 router.post(
+  "/portal-close/save",
+  isAuthenticated,
+  requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),
+  express.json(),
+  (req, res) => require("../controllers/portalCloseController").save(req, res, db)
+);
+router.post(
   "/parent-portal/activate",
   isAuthenticated,
   requirePermission(PERMISSIONS.SETTINGS_INTEGRATIONS),

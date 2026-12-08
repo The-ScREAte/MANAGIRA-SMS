@@ -5689,9 +5689,21 @@ const accountController = {
       // the account whose password it is, the one they set first.
       const { passwordMatches } = require("../utils/passwordRules");
       let ga = null;
+      let closedMatch = null;
       for (const row of guardianAcc.rows) {
         if (!row.password_hash) continue;
-        if (await passwordMatches(password, row.password_hash)) { ga = row; break; }
+        if (await passwordMatches(password, row.password_hash)) {
+          // A portal account the school closed after the children left never signs in (utils/portalAccess.js);
+          // another school's open account for the same email still does.
+          if (row.closed_at) { closedMatch = closedMatch || row; continue; }
+          ga = row;
+          break;
+        }
+      }
+      if (!ga && closedMatch) {
+        const portalAccess = require("../utils/portalAccess");
+        req.flash("error", await portalAccess.closedMessage(db, { closedAt: closedMatch.closed_at, reason: closedMatch.closed_reason }, { organizationId: closedMatch.organization_id }));
+        return res.redirect("/account/guardian-login");
       }
       if (!ga) {
         req.flash("error", "Invalid email/phone or password.");
@@ -5874,7 +5886,10 @@ const accountController = {
       let studentAccount = null;
       let matchedSuspended = false;
       let matchedPortalInactive = false;
+      let closedMatch = null;
       for (const account of passwordMatchedAccounts) {
+        // A portal account the school closed after the student left never signs in (utils/portalAccess.js).
+        if (account.closed_at) { closedMatch = closedMatch || account; continue; }
         if (account.deleted || account.on_hold) {
           matchedSuspended = true;
           continue;
@@ -5895,6 +5910,13 @@ const accountController = {
         clearStudentAuthSession();
         req.flash("info", "Your school signs in with its own sign-in. Enter your email and choose Continue.");
         return res.redirect("/account/login");
+      }
+
+      if (!studentAccount && closedMatch && !matchedSuspended && !matchedPortalInactive) {
+        clearStudentAuthSession();
+        const portalAccess = require("../utils/portalAccess");
+        req.flash("error", await portalAccess.closedMessage(db, { closedAt: closedMatch.closed_at, reason: closedMatch.closed_reason }, { organizationId: closedMatch.organization_id }));
+        return res.redirect("/account/student-login");
       }
 
       if (!studentAccount && matchedSuspended) {
@@ -9182,6 +9204,7 @@ const accountController = {
       // The parent portal add-on (plan catalog): shown where released; on follows the school's
       // switch, or its plan until it chooses.
       let parentPortalIntegration = { shown: false, activated: false };
+      let portalCloseRule = { offered: false };
       let transportationIntegration = {
         activated: false,
         mapProvider: "openstreetmap",
@@ -9267,6 +9290,13 @@ const accountController = {
         whatsappIntegration = initialWhatsappIntegration;
         studentPortalIntegration = resolvedStudentPortalIntegration;
         parentPortalIntegration = { shown: true, activated: await hasGuardianPortalFeature(db, orgId).catch(() => false) };
+        // The rule that closes portal accounts after a student leaves (utils/portalClose.js): one small row in each portal's card.
+        try {
+          const portalAccess = require("../utils/portalAccess");
+          if (portalAccess.featureOn(orgId) && (await portalAccess.ready(db))) {
+            portalCloseRule = { offered: true, ...(await portalAccess.settingsFor(db, orgId)), open: await require("../utils/portalClose").openAfterLeaving(db, orgId) };
+          }
+        } catch (_) { portalCloseRule = { offered: false }; }
         transportationIntegration = resolvedTransportationIntegration;
         smsIntegration = resolvedSmsIntegration;
         miraIntegration = resolvedMiraIntegration;
@@ -9379,6 +9409,7 @@ const accountController = {
         whatsappServerTestConfig,
         studentPortalIntegration,
         parentPortalIntegration,
+        portalCloseRule,
         transportationIntegration,
         smsIntegration,
         settingsEncryptionKeyConfigured: isSettingsEncryptionKeyConfigured(),

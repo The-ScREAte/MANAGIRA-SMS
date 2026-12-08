@@ -8617,7 +8617,7 @@ const commonController = {
           const [integration, accountResult, canManage, classAllows] = await Promise.all([
             getStudentPortalIntegrationStatus(db, organizationId),
             db.query(
-              `SELECT login_email, password_hash FROM student_accounts WHERE organization_id = $1 AND student_id = $2 LIMIT 1`,
+              `SELECT login_email, password_hash, to_jsonb(student_accounts) ->> 'closed_at' AS closed_at FROM student_accounts WHERE organization_id = $1 AND student_id = $2 LIMIT 1`,
               [organizationId, studentId]
             ),
             (async () => {
@@ -8634,9 +8634,11 @@ const commonController = {
           ]);
           const account = accountResult.rows[0] || null;
           const active = Boolean(integration.activated);
-          const setupComplete = Boolean(account && account.password_hash && String(account.password_hash).trim());
+          // A portal account the school closed after the student left (utils/portalClose.js) is not "set up" any more.
+          const closedAt = account && account.closed_at ? new Date(account.closed_at) : null;
+          const setupComplete = Boolean(account && account.password_hash && String(account.password_hash).trim()) && !closedAt;
           return {
-            active, setupComplete,
+            active, setupComplete, closedAt,
             hasEmail: Boolean(normalizeStudentEmail(student.email)),
             canSend: Boolean(req.session && active && canManage && classAllows),
           };
@@ -8661,6 +8663,18 @@ const commonController = {
       const studentPortalSetupComplete = portal.setupComplete;
       const studentPortalHasEmail = portal.hasEmail;
       const canSendStudentPortalRequest = portal.canSend;
+      // "Portal closed <date>" where the invite button is (the date in the school's own zone). A student who has left can
+      // only be reopened by a manager; one who is back at the school is invited again with the same button.
+      let studentPortalClosed = null;
+      if (portal.closedAt) {
+        const schoolTime = require("../utils/schoolTime");
+        await schoolTime.entryFor(organizationId, db).catch(() => null);
+        studentPortalClosed = {
+          text: schoolTime.formatDate(organizationId, schoolTime.todayKey(organizationId, portal.closedAt), { year: "numeric", month: "short", day: "numeric" }),
+          left: Boolean(student.graduated),
+          canReopen: require("../utils/sessionRole").isManagerSession(req.session),
+        };
+      }
       const studentPortalAction = studentPortalSetupComplete ? "reset" : "setup";
       const studentPortalActionLabel = studentPortalSetupComplete
         ? "Reset Student Portal Password"
@@ -8983,6 +8997,7 @@ const commonController = {
         studentEnrolledInCurrent,
         studentPortalIntegrationActive,
         studentPortalSetupComplete,
+        studentPortalClosed,
         studentPortalHasEmail,
         studentPortalAction,
         studentPortalActionLabel,
@@ -24535,6 +24550,13 @@ NUMBERING:
       const hasPassword = hasAccount && accountCheck.rows[0].password_hash;
       const isNewAccount = !hasAccount;
 
+      // A portal account closed after the children left (utils/portalClose.js): it stays closed until a manager reopens it
+      // from a child's page; a parent with a child back at the school gets it opened again with a new password.
+      if (hasAccount) {
+        const closedInvite = await require('../utils/portalClose').beforeInvite(db, { kind: 'guardian', organizationId, id: guardianProfileId });
+        if (closedInvite.refused) return res.status(409).json({ success: false, error: closedInvite.refused });
+      }
+
       // Normalise phone to digits + optional leading '+' so login lookup always works.
       const cleanedContactPhone = contactPhone ? String(contactPhone).replace(/[^\d+]/g, "") : null;
 
@@ -24716,6 +24738,12 @@ NUMBERING:
         });
       }
 
+      // A portal account closed after the student left (utils/portalClose.js): someone who has left stays closed until a
+      // manager reopens it; a student who is back at the school gets a new account with a new password.
+      const closedInvite = await require("../utils/portalClose").beforeInvite(db, { kind: "student", organizationId, id: studentId });
+      if (closedInvite.refused) return res.status(409).json({ success: false, error: closedInvite.refused });
+      const reopenedForInvite = Boolean(closedInvite.reopened);
+
       const existingAccountResult = await db.query(
         `SELECT id, password_hash FROM student_accounts WHERE organization_id = $1 AND student_id = $2 LIMIT 1`,
         [organizationId, studentId]
@@ -24735,14 +24763,14 @@ NUMBERING:
         });
       }
 
-      if (requestedPortalAction === "reset" && !hasExistingPassword) {
+      if (requestedPortalAction === "reset" && !hasExistingPassword && !reopenedForInvite) {
         return res.status(400).json({
           success: false,
           error: "This student does not have portal access yet. Send setup first.",
         });
       }
 
-      const isSetupInvite = requestedPortalAction !== "reset";
+      const isSetupInvite = reopenedForInvite || requestedPortalAction !== "reset";
 
       await upsertStudentAccount(db, {
         organizationId,

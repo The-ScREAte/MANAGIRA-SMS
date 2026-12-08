@@ -230,6 +230,13 @@
         color: #166534;
       }
 
+      /* A portal account the school closed after the student left (utils/portalClose.js): quiet, not a warning. */
+      .student-portal-status.student-portal-status--closed {
+        border-color: #cbd5e1;
+        background: #f1f5f9;
+        color: #475569;
+      }
+
       .student-portal-check {
         display: inline-flex;
         align-items: center;
@@ -875,6 +882,7 @@
             <h1 class="sd-head__name"><%= _name %></h1>
             <% if (_studentDisplayId) { %><span class="student-id-chip">ID: <%= _studentDisplayId %></span><% } %>
             <% if (locals.studentPortalIntegrationActive && locals.studentPortalSetupComplete) { %><span class="student-portal-status"><span class="student-portal-check" aria-hidden="true">✓</span> Portal</span><% } %>
+            <% if (locals.studentPortalIntegrationActive && locals.studentPortalClosed) { %><span class="student-portal-status student-portal-status--closed" title="The school closes portal accounts after a student leaves">Portal closed <%= studentPortalClosed.text %></span><% } %>
           </div>
           <%- include('../partials/studentArchiveBanner') %>
         </div>
@@ -885,7 +893,14 @@
             <span>Edit student</span>
           </a>
           <% } %>
-          <% if (locals.studentPortalIntegrationActive && locals.canSendStudentPortalRequest) { %>
+          <% if (locals.studentPortalIntegrationActive && locals.studentPortalClosed && studentPortalClosed.left) { %>
+          <% if (studentPortalClosed.canReopen) { %>
+          <button type="button" class="sd-btn sd-btn--icon" id="student-portal-reopen-btn" aria-label="Reopen portal access" title="Reopen portal access" data-student-id="<%= student.student_id %>" data-student-name="<%= _name %>">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>
+            <span>Reopen portal access</span>
+          </button>
+          <% } %>
+          <% } else if (locals.studentPortalIntegrationActive && locals.canSendStudentPortalRequest) { %>
           <button type="button" class="sd-btn sd-btn--icon" id="student-password-reset-btn" aria-label="<%= studentPortalSetupComplete ? 'Reset portal password' : 'Invite to student portal' %>" title="<%= studentPortalSetupComplete ? 'Reset portal password' : 'Invite to student portal' %>" data-student-id="<%= student.student_id %>" data-portal-action="<%= studentPortalSetupComplete ? 'reset' : 'setup' %>" data-student-name="<%= _name %>" data-has-email="<%= locals.studentPortalHasEmail ? '1' : '' %>" data-edit-url="/common/editStudent?studentId=<%= student.student_id %>&termId=<%= currentTerm %>&classId=<%= student.class_id %>">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><% if (studentPortalSetupComplete) { %><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><% } else { %><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/><% } %></svg>
             <span><%= studentPortalSetupComplete ? 'Reset portal password' : 'Invite to student portal' %></span>
@@ -1703,6 +1718,34 @@
   }
 
   (function () {
+    // A manager reopens a portal account the school closed after the student left (utils/portalClose.js).
+    const reopenBtn = document.getElementById('student-portal-reopen-btn');
+    if (reopenBtn) {
+      reopenBtn.addEventListener('click', async function () {
+        const name = reopenBtn.dataset.studentName || 'this student';
+        if (!(await window.appConfirm('Reopen portal access for ' + name + ' and their parents? Their accounts were closed after they left the school. They will not be closed again by the school\'s rule.'))) return;
+        const label = reopenBtn.querySelector('span') || reopenBtn;
+        const previous = label.textContent;
+        reopenBtn.disabled = true;
+        label.textContent = 'Reopening...';
+        try {
+          const response = await fetch('/common/studentPortalReopen', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+            credentials: 'same-origin',
+            body: new URLSearchParams({ studentId: String(reopenBtn.dataset.studentId) }).toString(),
+          });
+          const data = await response.json();
+          if (data && data.success) { window.alert(data.message || 'Portal access reopened.'); window.location.reload(); return; }
+          window.alert((data && data.error) || 'Unable to reopen portal access.');
+        } catch (error) {
+          window.alert('Network error while reopening portal access.');
+        }
+        reopenBtn.disabled = false;
+        label.textContent = previous;
+      });
+    }
+
     const resetBtn = document.getElementById('student-password-reset-btn');
     if (!resetBtn) return;
 

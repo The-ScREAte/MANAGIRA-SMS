@@ -52,6 +52,17 @@ const isGuardianAuthenticated = async (req, res, next) => {
         return res.redirect("/account/guardian-login");
       }
 
+      // A portal account the school closed after the children left (utils/portalAccess.js): the session ends here.
+      // A state that can't be read counts as open, so a busy database never signs anyone out.
+      const portalAccess = require("../utils/portalAccess");
+      const closed = await portalAccess.closedFor(db, { kind: "guardian", organizationId: req.session.organizationId, id: req.session.guardianId });
+      if (closed) {
+        return portalAccess.endSession(req, res, {
+          loginPath: "/account/guardian-login",
+          message: await portalAccess.closedMessage(db, closed, { organizationId: req.session.organizationId }),
+        });
+      }
+
       // Keep session greeting identity in sync with canonical guardian profile.
       const guardianRow = await parentNames.get(req.session.organizationId, `guardian:${req.session.guardianId}`, async () => {
         const guardianProfile = await db.query(

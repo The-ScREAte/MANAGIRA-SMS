@@ -81,12 +81,22 @@ const SEATS = {
   },
   student: {
     unit: 'per student with access', one: 'student', many: 'students', who: 'each student who can sign in',
+    // A license: an account with a password, from the day it has one until it closes. Counted when a bill is made, so
+    // a student given access this period is billed at the next period's charge. A student who has graduated or left
+    // still counts while their account is open, but only for a school that closes accounts after students leave
+    // (portal_close_enabled): without that rule an archived student stopped counting, and that is kept. A closed
+    // account (utils/portalAccess.js) never counts. Columns are read through to_jsonb so this runs before the migration.
     sql: (o) => `(SELECT COUNT(*)::int FROM student_accounts sa JOIN students st ON st.student_id = sa.student_id AND st.organization_id = sa.organization_id
-       WHERE sa.organization_id = ${o}.organization_id AND sa.password_hash IS NOT NULL AND COALESCE(st.graduated, false) = false)`,
+       WHERE sa.organization_id = ${o}.organization_id AND sa.password_hash IS NOT NULL
+         AND (to_jsonb(sa) ->> 'closed_at') IS NULL
+         AND (COALESCE(st.graduated, false) = false
+              OR (SELECT COALESCE((to_jsonb(po) ->> 'portal_close_enabled')::boolean, false) FROM organizations po WHERE po.organization_id = ${o}.organization_id)))`,
   },
   parent: {
     unit: 'per parent with access', one: 'parent', many: 'parents', who: 'each parent who can sign in',
-    sql: (o) => `(SELECT COUNT(*)::int FROM guardian_accounts ga WHERE ga.organization_id = ${o}.organization_id AND ga.password_hash IS NOT NULL)`,
+    // A parent with an account that has a password, until the account closes (a closed account never counts).
+    sql: (o) => `(SELECT COUNT(*)::int FROM guardian_accounts ga WHERE ga.organization_id = ${o}.organization_id AND ga.password_hash IS NOT NULL
+       AND (to_jsonb(ga) ->> 'closed_at') IS NULL)`,
   },
   enrolled: {
     unit: 'per student', one: 'student', many: 'students', who: 'each student enrolled',

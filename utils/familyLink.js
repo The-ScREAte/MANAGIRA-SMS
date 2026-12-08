@@ -93,6 +93,7 @@ async function otherAccounts(db, email, homeOrganizationId) {
        JOIN organizations o ON o.organization_id = ga.organization_id
       WHERE LOWER(ga.login_email) = $1 AND ga.organization_id <> $2
         AND ga.family_status IS DISTINCT FROM 'declined'
+        AND (to_jsonb(ga) ->> 'closed_at') IS NULL
         AND COALESCE(o.deleted, FALSE) = FALSE AND COALESCE(o.on_hold, FALSE) = FALSE
       ORDER BY ga.organization_id, ga.guardian_id`,
     [lower(email), Number(homeOrganizationId)]

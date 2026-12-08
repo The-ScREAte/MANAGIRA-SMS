@@ -27,7 +27,7 @@ const CHANNEL_LABEL = { sms: "Text message", whatsapp: "WhatsApp", email: "Email
 const KIND_LABEL = {
   report: "Report card", transcript: "Transcript", mailroom: "Mail Room message", bus: "Bus notice", attendance: "Attendance notice",
   grade: "Grade alert", alert: "Alert", carpool: "Carpool notice", payment: "Payment request", form: "Form", activity: "Activity reminder",
-  summary: "Weekly summary", announcement: "Announcement", event: "Event notice", invite: "Portal invitation", notice: "Message from the school",
+  summary: "Weekly summary", announcement: "Announcement", event: "Event notice", invite: "Portal invitation", portal: "Portal access notice", notice: "Message from the school",
 };
 // Seen only by people who can open the page those messages come from.
 const PAYMENT_KINDS = ["payment"];

@@ -4361,6 +4361,29 @@
                 <% const _piLast = integrationActivityLine(p.activity).replace(/^<br>/, ''); %>
                 <% if (_piLast) { %><p class="pi-product__meta"><%- _piLast.replace(/<span class="text-muted-sm">/, '<span>') %></p><% } %>
                 <a href="#" class="integration-readmore-link" data-integration="<%= p.key %>">Learn more</a>
+                <%# The school's rule for closing portal accounts after a student leaves (feature portal_auto_close, utils/portalClose.js):
+                    one small row, the same in both portal cards, saved at once by public/js/productsIntegrations.js. %>
+                <% if ((p.key === 'student-portal' || p.key === 'parent-portal') && typeof portalCloseRule !== 'undefined' && portalCloseRule && portalCloseRule.offered) { %>
+                <div class="pi-close" data-pi-close data-pi-when="on"<%= p.on ? '' : ' hidden' %>>
+                  <div class="pi-close__row">
+                    <div class="pi-close__text">
+                      <span class="pi-close__label" id="pi-close-label-<%= p.key %>">Close portal accounts after a student leaves</span>
+                      <span class="pi-close__hint">Applies to students and their parents. They get emails before it closes.</span>
+                    </div>
+                    <button type="button" class="pi-switch" role="switch" aria-checked="<%= portalCloseRule.enabled ? 'true' : 'false' %>" aria-labelledby="pi-close-label-<%= p.key %>" data-pc-switch>
+                      <span class="pi-switch__state" aria-hidden="true"><%= portalCloseRule.enabled ? 'On' : 'Off' %></span><span class="pi-switch__track" aria-hidden="true"></span>
+                    </button>
+                  </div>
+                  <div class="pi-close__when" data-pc-when<%= portalCloseRule.enabled ? '' : ' hidden' %>>
+                    <label for="pi-close-months-<%= p.key %>">Close after</label>
+                    <select id="pi-close-months-<%= p.key %>" data-pc-months>
+                      <% [1, 2, 3, 4, 5, 6].forEach((m) => { %><option value="<%= m %>"<%= Number(portalCloseRule.months) === m ? ' selected' : '' %>><%= m %> month<%= m === 1 ? '' : 's' %></option><% }) %>
+                    </select>
+                    <span class="pi-close__status" data-pc-status role="status" aria-live="polite"></span>
+                  </div>
+                  <p class="pi-close__note" data-pc-note data-open="<%= Number(portalCloseRule.open) || 0 %>"></p>
+                </div>
+                <% } %>
               </div>
               <button type="button" class="pi-switch" role="switch" aria-checked="<%= p.on ? 'true' : 'false' %>" aria-label="<%= p.name %>" data-pi-switch>
                 <span class="pi-switch__state" aria-hidden="true"><%= p.on ? 'On' : 'Off' %></span><span class="pi-switch__track" aria-hidden="true"></span>

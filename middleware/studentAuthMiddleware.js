@@ -78,6 +78,17 @@ async function isStudentAuthenticated(req, res, next) {
       return destroyAndRedirect("/account/student-login?reason=student_not_found");
     }
 
+    // A portal account the school closed after the student left (utils/portalAccess.js): the session ends here.
+    // A state that can't be read counts as open, so a busy database never signs anyone out.
+    const portalAccess = require("../utils/portalAccess");
+    const closed = await portalAccess.closedFor(db, { kind: "student", organizationId, id: req.session.studentId });
+    if (closed) {
+      return portalAccess.endSession(req, res, {
+        loginPath: "/account/student-login",
+        message: await portalAccess.closedMessage(db, closed, { organizationId }),
+      });
+    }
+
     req.session.firstName = studentRow.first_name || req.session.firstName;
     req.session.lastName = studentRow.last_name || req.session.lastName;
     if (req.session.user && typeof req.session.user === "object") {
