@@ -1,5 +1,4 @@
 const cacheManager = require("./cacheManager");
-const { UNIFORM_SUBJECT_SCALING_TERM_ID } = require("./uniformSubjectScaling");
 // Report Builder definitions. Every report is a fixed, reviewed SQL source:
 // users only pick column keys and criteria values, which are validated against
 // these definitions and always bound as query parameters.
@@ -411,11 +410,8 @@ const scaleCriterion = () => ({
   group: "Scoring",
   // Each class's own Report Settings, shown (not changed) under "As in Report Settings".
   optionsSql: `SELECT c.class_id::text AS value,
-      c.class_name || ': ' || CASE WHEN us.display_settings -> 'sections' -> 'uniformSubjectScaling' ->> 'enabled' = 'true'
-        THEN 'each subject out of ' || COALESCE(NULLIF(us.display_settings -> 'sections' -> 'uniformSubjectScaling' ->> 'baseMaxScore', ''), '100')
-        ELSE 'off (each subject out of its weights)' END AS label
+      c.class_name || ': off (each subject out of its weights)' AS label
       FROM classes c
-      LEFT JOIN report_settings us ON us.organization_id = c.organization_id AND us.class_id = c.class_id AND us.term_id = ${UNIFORM_SUBJECT_SCALING_TERM_ID}
      WHERE c.organization_id = $1
      ORDER BY c.class_name`,
   inFrom: true,
@@ -456,11 +452,7 @@ function subjectTotals(bind, criteria) {
   // The base each subject is written out of (NULL = out of its own weights).
   const base = !scale ? "NULL::numeric"
     : scale === "settings"
-      ? `(SELECT CASE WHEN us.display_settings -> 'sections' -> 'uniformSubjectScaling' ->> 'enabled' = 'true'
-                 THEN COALESCE(NULLIF(us.display_settings -> 'sections' -> 'uniformSubjectScaling' ->> 'baseMaxScore', '')::numeric, 100) END
-            FROM report_settings us
-           WHERE us.organization_id = r.organization_id AND us.class_id = r.class_id AND us.term_id = ${UNIFORM_SUBJECT_SCALING_TERM_ID}
-           LIMIT 1)`
+      ? "NULL::numeric" // the Report Settings choice is retired: subjects are out of the school's weights
       : `${Number(scale)}::numeric`;
   return `(
       SELECT r.organization_id, r.student_id, r.class_id, r.term_id, r.subject_id, r.categories,
