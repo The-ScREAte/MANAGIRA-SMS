@@ -300,6 +300,51 @@
       <div class="as-card__body">
         <div class="as-appstd"><span>Always asked</span><div class="as-chips"><% standardFields.application.forEach((f) => { %><span><%= f %></span><% }) %></div></div>
         <div class="as-list" id="asAppList"></div>
+        <% if (locals.askChoices) { %>
+        <%# Optional questions (feature advanced_enrolment, utils/advancedEnrolment.js): only what this school has. A family
+            can only ask; staff decide when they approve the application. %>
+        <div class="as-asks" id="asAsks">
+          <span class="as-asks__title">Optional questions</span>
+          <% if (askChoices.available.transport) { %>
+          <label class="as-switch">
+            <span class="as-toggle"><input type="checkbox" data-ask="transport" <%= askChoices.saved.transport ? 'checked' : '' %> /><i></i></span>
+            <span><strong>Ask how the child gets to school</strong><span data-ask-state="transport"><%= askChoices.saved.transport ? 'Asked' : 'Not asked' %></span></span>
+          </label>
+          <% } %>
+          <% if (askChoices.available.portal) { %>
+          <label class="as-switch">
+            <span class="as-toggle"><input type="checkbox" data-ask="portal" <%= askChoices.saved.portal ? 'checked' : '' %> /><i></i></span>
+            <span><strong>Ask if the child would like a student portal login</strong><span data-ask-state="portal"><%= askChoices.saved.portal ? 'Asked' : 'Not asked' %></span></span>
+          </label>
+          <% } %>
+        </div>
+        <style>
+          .as-asks { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--as-line, #e5e7eb); }
+          .as-asks__title { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+        </style>
+        <script nonce="<%= locals.cspNonce || '' %>">
+          (function () {
+            var root = document.getElementById('asAsks');
+            if (!root || root.dataset.bound) return;
+            root.dataset.bound = '1';
+            root.addEventListener('change', function (event) {
+              var box = event.target.closest('[data-ask]');
+              if (!box) return;
+              var key = box.getAttribute('data-ask');
+              var wanted = box.checked;
+              var state = root.querySelector('[data-ask-state="' + key + '"]');
+              var words = function (on) { return on ? 'Asked' : 'Not asked'; };
+              box.disabled = true;
+              state.textContent = 'Saving…';
+              fetch('/common/admissionSettings/asks', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ key: key, on: wanted }) })
+                .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.success) throw new Error(j.error || 'Not saved'); return j; }); })
+                .then(function (j) { box.checked = Boolean(j.on); state.textContent = words(j.on) + ' · Saved'; })
+                .catch(function (e) { box.checked = !wanted; state.textContent = (e.message || 'Not saved') + '. ' + words(!wanted); })
+                .then(function () { box.disabled = false; });
+            });
+          })();
+        </script>
+        <% } %>
       </div>
     </div>
     <style>

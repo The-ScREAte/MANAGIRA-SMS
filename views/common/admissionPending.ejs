@@ -661,6 +661,55 @@ function setReviewStatus(text, tone) {
   el.dataset.tone = tone || '';
 }
 
+// Advanced enrolment (feature advanced_enrolment): what the family asked for, and what can be set up as the student is
+// approved. The choices go with the Approve request (advBusRoute, advBusStop, advPortalInvite); nothing is set up before that.
+function advancedApprovalHtml(adv, student) {
+  if (!adv) return '';
+  const options = adv.options || {};
+  const lines = (adv.requests || []).map((r) => `<div><dt>${paEsc(r.label)}</dt><dd>${paEsc(r.text)}</dd></div>`).join('');
+  const hasEmail = Boolean(String(student.email || '').trim());
+  const classOff = (options.portalOffClasses || []).map(String).includes(String(student.class_id));
+  const bus = options.bus && (adv.routes || []).length ? `
+      <div class="rv-grid">
+        <label class="rv-field"><span>Bus route</span>
+          <select name="advBusRoute" data-adv-route>
+            <option value="">Not on a bus</option>
+            ${adv.routes.map((r) => `<option value="${Number(r.id)}">${paEsc(r.code ? r.name + ' (' + r.code + ')' : r.name)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="rv-field" data-adv-stop-wrap hidden><span>Stop</span>
+          <select name="advBusStop" data-adv-stop><option value="">Choose later</option></select>
+        </label>
+      </div>` : '';
+  const portal = options.portal ? `
+      <label class="rv-chip" style="margin-top:10px"><input type="checkbox" name="advPortalInvite" value="1" ${adv.wantsPortal && hasEmail && !classOff ? 'checked' : ''} ${!hasEmail || classOff ? 'disabled' : ''}><span>Send the student a portal invitation</span></label>
+      ${!hasEmail ? '<p class="rv-muted">Add the student\'s email above first (save, then approve).</p>' : classOff ? '<p class="rv-muted">The student portal is switched off for this class.</p>' : ''}` : '';
+  if (!lines && !bus && !portal) return '';
+  return `
+          <section class="rv-section" data-adv-approve>
+            <h2>${bus || portal ? 'Set up on approval' : 'Asked for on the application'}</h2>
+            ${lines ? `<dl class="rv-answers">${lines}</dl>` : ''}
+            ${bus || portal ? `<p class="rv-muted" style="margin:${lines ? '10' : '0'}px 0 8px">Optional. Nothing is set up until you approve.</p>${bus}${portal}` : ''}
+          </section>`;
+}
+
+function bindAdvancedApproval(form, adv) {
+  const route = form.querySelector('[data-adv-route]');
+  if (!route || !adv) return;
+  const stopWrap = form.querySelector('[data-adv-stop-wrap]');
+  const stop = form.querySelector('[data-adv-stop]');
+  route.addEventListener('change', () => {
+    const chosen = (adv.routes || []).find((r) => String(r.id) === route.value);
+    stop.textContent = '';
+    const first = document.createElement('option');
+    first.value = '';
+    first.textContent = chosen && !chosen.stops.length ? 'No stops on this route yet' : 'Choose later';
+    stop.appendChild(first);
+    if (chosen) chosen.stops.forEach((s) => { const o = document.createElement('option'); o.value = String(s.id); o.textContent = s.name; stop.appendChild(o); });
+    stopWrap.hidden = !chosen;
+  });
+}
+
 async function loadStudentDetails(id) {
   const overlay = document.getElementById('studentDetailsOverlay');
   const container = document.getElementById('studentDetailsContainer');
@@ -776,6 +825,8 @@ async function loadStudentDetails(id) {
             </dl>
           </section>` : ''}
 
+${advancedApprovalHtml(data.advanced, student)}
+
           <section class="rv-section">
             <div class="rv-section-head"><h2>Parents &amp; guardians</h2><span class="rv-count" id="rvGuardianCount">${guardians.length}</span></div>
             <div id="guardiansContainer" class="rv-guardians">
@@ -797,7 +848,12 @@ async function loadStudentDetails(id) {
     const form = document.getElementById('pendingReviewForm');
     if (window.initPhoneCountryCombos) window.initPhoneCountryCombos(container);
     // Any edit counts, as it is typed.
-    const markChanged = () => { if (!hasChanges) { hasChanges = true; setReviewStatus('Unsaved changes', 'warn'); } };
+    const markChanged = (e) => {
+      // The choices under "Set up on approval" go with Approve; they are not changes to save.
+      if (e && e.target && e.target.closest && e.target.closest('[data-adv-approve]')) return;
+      if (!hasChanges) { hasChanges = true; setReviewStatus('Unsaved changes', 'warn'); }
+    };
+    bindAdvancedApproval(form, data.advanced);
     form.addEventListener('input', markChanged);
     form.addEventListener('change', markChanged);
     form.addEventListener('click', (e) => {

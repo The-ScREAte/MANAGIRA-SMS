@@ -1,0 +1,62 @@
+/* The Advanced part of Add student (views/partials/advancedEnrolment.ejs, public/js/advancedEnrolment.js).
+   Scoped to .adv. It uses the page's own tokens (--brand, --line, --ink-*), so it follows the school's colour and look. */
+.adv { gap: 0; }
+.adv .adv-toggle {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 8px 14px 8px 10px;
+  border: 1px solid var(--line-strong, #cfd6da); border-radius: 12px; background: var(--surface-muted, #f5f8f9); box-shadow: none;
+  color: var(--ink-900, #0b1f24); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.adv .adv-toggle:hover { border-color: var(--brand, #01535b); background: var(--surface, #fff); }
+.adv .adv-toggle:focus-visible { outline: none; border-color: var(--brand, #01535b); box-shadow: 0 0 0 4px var(--brand-ring, rgba(1, 83, 91, .28)); }
+.adv .adv-toggle-icon {
+  display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px;
+  background: var(--brand-soft, #e8f0f1); color: var(--brand, #01535b);
+}
+.adv .adv-toggle-icon svg { width: 17px; height: 17px; }
+.adv .adv-toggle-text { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.adv .adv-toggle-title { font-size: .86rem; font-weight: 650; line-height: 1.2; }
+.adv .adv-toggle-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; line-height: 1.3; color: var(--ink-500, #4b5e63); }
+.adv .adv-toggle.has-choices .adv-toggle-sub { color: var(--brand-strong, #014046); font-weight: 600; }
+.adv .adv-chevron { flex: none; width: 18px; height: 18px; color: var(--ink-400, #6b7a80); transition: transform .18s ease; }
+.adv .adv-toggle[aria-expanded="true"] .adv-chevron { transform: rotate(180deg); }
+
+/* Opening and closing: the panel's height animates from 0 to its content (no layout jump, no measured heights). */
+.adv .adv-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .18s ease, margin-top .18s ease; margin-top: 0; }
+.adv .adv-panel.is-open { grid-template-rows: 1fr; margin-top: 8px; }
+.adv .adv-panel-clip { min-height: 0; overflow: hidden; }
+.adv .adv-panel:not(.is-open) .adv-panel-clip { visibility: hidden; transition: visibility 0s linear .18s; }
+.adv .adv-cards { display: grid; gap: 10px; padding: 1px; }
+
+.adv .adv-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line, #e3e8eb); border-radius: 12px; background: var(--surface, #fff); }
+.adv .adv-card-head { display: flex; align-items: flex-start; gap: 12px; }
+.adv .adv-card-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--brand-soft, #e8f0f1); color: var(--brand, #01535b); }
+.adv .adv-card-icon svg { width: 19px; height: 19px; }
+.adv .adv-card-title { margin: 0; font-size: .88rem; font-weight: 650; line-height: 1.3; color: var(--ink-900, #0b1f24); }
+.adv .adv-card-help { margin: 2px 0 0; font-size: .78rem; line-height: 1.4; color: var(--ink-500, #4b5e63); }
+.adv .adv-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.adv .adv-fields [hidden] { display: none; }
+.adv .adv-fields .form-field-group { margin: 0; }
+.adv .adv-fields .form-label { margin: 0 0 5px; }
+.adv .adv-fields .form-input { margin: 0; }
+.adv .adv-check { display: flex; align-items: center; gap: 10px; margin: 0; font-size: .86rem; font-weight: 600; color: var(--ink-900, #0b1f24); cursor: pointer; }
+.adv .adv-check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--brand, #01535b); }
+.adv .adv-check input:disabled { cursor: not-allowed; }
+.adv .adv-check:has(input:disabled) { color: var(--ink-400, #6b7a80); cursor: not-allowed; }
+.adv .adv-hint, .adv .adv-note { margin: 0; font-size: .75rem; line-height: 1.4; color: var(--ink-500, #4b5e63); }
+.adv .adv-note { padding: 8px 10px; border-radius: 9px; background: var(--danger-soft, #fef3f2); color: var(--danger, #b42318); }
+.adv .adv-note[hidden] { display: none; }
+
+/* Something the import flagged: the same outline the page uses for a cell to check. */
+.adv select.import-flag { border-color: #d97706; background-color: #fffbeb; }
+
+@media (max-width: 640px) {
+  .adv .adv-fields { grid-template-columns: minmax(0, 1fr); }
+  .adv .adv-card { padding: 12px; }
+  .adv .adv-toggle { min-height: 52px; }
+  .adv .adv-check input { width: 22px; height: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adv .adv-panel, .adv .adv-chevron, .adv .adv-toggle { transition: none; }
+  .adv .adv-panel:not(.is-open) .adv-panel-clip { transition: none; }
+}

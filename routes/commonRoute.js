@@ -187,6 +187,9 @@ module.exports = (db) => {
   router.get("/addStudent", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.STUDENTS_ADD), (req, res) =>
     commonController.addStudentGet(req, res, db)
   );
+  router.get("/addStudent/advanced.json", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.STUDENTS_ADD), (req, res) =>
+    commonController.addStudentAdvancedData(req, res, db)
+  );
   // Every student form sends a few file boxes (photo, guardian photo, documents), empty ones
   // included, so an imported list of 300 needs a far higher count than the usual 20.
   const addStudentUpload = require("multer")({ storage: require("multer").memoryStorage(), ...require("../utils/uploadSafety").safeUploadOptions({ maxMb: 15, maxFiles: 4000 }) });
@@ -396,6 +399,7 @@ module.exports = (db) => {
   router.get("/admissionSettings", checkFeatureAccess, isAuthenticated, blockGuardians, admissionSettingsController.page);
   router.post("/admissionSettings/fields", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.fieldsApi("create"));
   router.post("/admissionSettings/files", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.filesApi);
+  router.post("/admissionSettings/asks", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.asksApi);
   router.post("/admissionSettings/fields/order", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.fieldsApi("order"));
   router.post("/admissionSettings/fields/indicators", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.fieldsApi("indicators"));
   router.post("/admissionSettings/fields/:id(\\d+)", isAuthenticated, blockGuardians, express.json(), admissionSettingsController.fieldsApi("update"));

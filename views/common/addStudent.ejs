@@ -2406,6 +2406,7 @@
 
       
       <% if (locals.studentFiles) { %><link rel="stylesheet" href="<%= assetUrl('/css/studentFilesFields.css') %>" /><script src="<%= assetUrl('/js/studentFilesFields.js') %>" defer></script><% } %>
+      <% if (locals.advancedOptions) { %><link rel="stylesheet" href="<%= assetUrl('/css/advancedEnrolment.css') %>" /><script nonce="<%= locals.cspNonce || '' %>" id="advancedPageData" type="application/json"><%- JSON.stringify({ portalOffClasses: advancedOptions.portalOffClasses || [], bus: Boolean(advancedOptions.bus), portal: Boolean(advancedOptions.portal), importColumns: locals.advancedImportHeaders || [] }) %></script><script src="<%= assetUrl('/js/advancedEnrolment.js') %>" defer></script><% } %>
       <form id="addStudentFormMain" action="/common/addStudent" method="post" enctype="multipart/form-data" data-onsubmit="common-addStudent.3">
         <div class="student-forms-grid" id="studentFormsContainer"></div>
       </form>
@@ -2691,6 +2692,11 @@
               <% if (_cfIn('guardian').length) { %><div class="scf-grid" style="margin-top:14px"><%- include('../partials/studentCustomFields', { customFields: _cfIn('guardian'), nameSuffix: '___INDEX__', customValues: {} }) %></div><% } %>
             </div>
 
+            <% if (locals.advancedOptions) { %>
+            <!-- ── Section: Advanced (feature advanced_enrolment): only what this school has switched on ── -->
+            <%- include('../partials/advancedEnrolment', { ao: advancedOptions, key: '__INDEX__' }) %>
+            <% } %>
+
           </div>
         </div>
       </template>
@@ -2747,6 +2753,7 @@
             <button type="button" class="template-link" data-onclick="common-addStudent.18">Word</button>
           </div>
           <div class="template-meta">Includes your school's own student fields.</div>
+          <% if (locals.advancedImportHeaders && advancedImportHeaders.length) { %><div class="template-meta">Optional columns for setting students up now: <b><%= advancedImportHeaders.join(', ') %></b>. <%= advancedOptions && advancedOptions.bus ? 'Use a route and stop exactly as they are named in Transportation.' : '' %> <%= advancedOptions && advancedOptions.portal ? 'Student Portal Invite is Yes or No, and needs the student\'s email.' : '' %></div><% } %>
           <div class="template-warning">Remove the example row before importing.</div>
         </div>
 

@@ -67,6 +67,8 @@ module.exports = {
           .then((d) => ({ connected: Boolean(d && d.provider), provider: d && d.provider === "paystack" ? "Paystack" : "Stripe" }))
           .catch(() => ({ connected: false, provider: "Stripe" }))
         : null;
+      // Advanced enrolment: the optional questions this school can ask on its application (null: none to offer).
+      const askChoices = website && canAdmissions ? await require("../utils/advancedEnrolment").askChoices(db, organizationId).catch(() => null) : null;
       const tabs = [website && "online", canAdmissions && "forms", canFamily && "family"].filter(Boolean);
       const tab = tabs.includes(req.query.tab) ? req.query.tab : tabs[0];
       return res.render("common/admissionSettings", {
@@ -83,6 +85,7 @@ module.exports = {
         registrationStatus: websiteExtras.registrationState(org),
         payments,
         formFields: list,
+        askChoices,
         filesSettings: filesSettings && filesSettings.ready ? filesSettings : null,
         fieldTypes: fields.FIELD_TYPES,
         standardFields: fields.STANDARD_FIELDS,
@@ -111,6 +114,22 @@ module.exports = {
       return res.json({ success: true, requiredOnAdd: saved.requiredOnAdd });
     } catch (err) {
       return fail(res, err, "Could not save the setting.");
+    }
+  },
+
+  // POST /common/admissionSettings/asks { key: "transport" | "portal", on }: which optional questions the online application asks.
+  asksApi: async (req, res) => {
+    try {
+      if (!(await canManage(req))) return res.status(403).json({ success: false, error: "You don't have permission to change admission settings." });
+      const organizationId = Number(req.session.organizationId);
+      const advanced = require("../utils/advancedEnrolment");
+      const choices = await advanced.askChoices(db, organizationId);
+      const key = String((req.body && req.body.key) || "");
+      if (!choices || !choices.available[key]) return res.status(400).json({ success: false, error: "That question isn't available for your school." });
+      const saved = await advanced.saveAsk(db, organizationId, key, req.body.on === true);
+      return res.json({ success: true, key, on: Boolean(saved && saved[key]) });
+    } catch (err) {
+      return fail(res, err, "Could not save the question.");
     }
   },
 

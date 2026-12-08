@@ -623,7 +623,7 @@
           const elements = form.querySelectorAll('input, select, textarea');
 
           elements.forEach((element) => {
-            if (!element.name || element.type === 'file') return;
+            if (!element.name || element.type === 'file' || element.hasAttribute('data-no-draft')) return;
 
             if (element.type === 'checkbox') {
               if (!fields[element.name]) fields[element.name] = [];
@@ -1389,6 +1389,8 @@ function addStudentForm() {
         const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
         const parts = [plural(info.added, 'student', 'students')];
         parts.push(`${plural(matched.length, 'custom column', 'custom columns')} matched`);
+        const advancedMatched = Array.isArray(w.advancedMatched) ? w.advancedMatched : [];
+        if (advancedMatched.length) parts.push(`${plural(advancedMatched.length, 'advanced column', 'advanced columns')} matched`);
         if (ignored.length) parts.push(`${plural(ignored.length, 'column', 'columns')} ignored`);
         if (issueTotal) parts.push(`${plural(issueTotal, 'cell', 'cells')} to check`);
         if (w.skippedRows) parts.push(`${plural(w.skippedRows, 'row', 'rows')} skipped`);
@@ -1397,6 +1399,7 @@ function addStudentForm() {
         const chips = document.getElementById('impChips');
         chips.textContent = '';
         matched.forEach((m) => { const c = document.createElement('span'); c.className = 'imp-chip'; c.textContent = m.label; chips.appendChild(c); });
+        advancedMatched.forEach((m) => { const c = document.createElement('span'); c.className = 'imp-chip'; c.textContent = m.label; chips.appendChild(c); });
         fillImportList('impIgnored', ignored.slice(0, 40), ignored.length);
         fillImportList('impCheck', issues.slice(0, 40).map((i) => [i.name || `#${i.n}`, i.label, i.raw ? `"${i.raw}"` : '', i.reason].filter(Boolean).join(' \u00b7 ')), issueTotal);
         const modal = document.getElementById('bulkImportModal');
@@ -1898,6 +1901,9 @@ function addStudentForm() {
         
         fillImportedCustomFields(cardElement, currentIndex, studentData);
 
+        // Advanced enrolment (bus route and stop, portal invitation) from the file's extra columns.
+        if (studentData.advanced && window.ManagiraAdvanced) window.ManagiraAdvanced.fill(cardElement, studentData.advanced);
+
         // Handle Guardian Information
         if (studentData.guardian) {
           const guardian = studentData.guardian;
@@ -2157,6 +2163,13 @@ function addStudentForm() {
         const futureStudentRows = mapRowsByRange(sections.future, 0, 15);
         const futureGuardianRows = mapRowsByRange(sections.future, 15);
 
+        // Advanced enrolment columns this school has (Bus Route, Bus Stop, Student Portal Invite): named in the notes.
+        let advancedColumns = [];
+        try { advancedColumns = (JSON.parse((document.getElementById('advancedPageData') || {}).textContent || '{}').importColumns) || []; } catch (_) { advancedColumns = []; }
+        const advancedNote = advancedColumns.length
+          ? `<p style="margin:0 0 14px;"><strong>Optional columns:</strong> ${advancedColumns.map(escapeHtml).join(', ')}. Add them as extra student columns to set a student up on a bus route or invite them to the student portal right away. Use a route and stop exactly as named in Transportation; Student Portal Invite is Yes or No.</p>`
+          : '';
+
         const docHtml = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Student Import Template</title>
 <style>
@@ -2171,6 +2184,7 @@ function addStudentForm() {
   <p style="margin:0 0 14px;">Use this template to prepare student data for import on Add student.</p>
   <p style="margin:0 0 14px;color:#dc2626;font-weight:700;">REMOVE EXAMPLE ROWS BEFORE IMPORT.</p>
   <p style="margin:0 0 14px;"><strong>Notes:</strong> Enrollment Type can be Current Term or Future Term. Gender can be Male or Female. Subjects can be comma-separated.</p>
+  ${advancedNote}
   <h3 style="margin:0 0 8px;">Current Tab (Section)</h3>
   <p style="margin:0 0 6px;font-weight:700;font-size:11px;">Current - Student Columns</p>
   ${renderWordTable(studentHeaders, currentStudentRows)}
