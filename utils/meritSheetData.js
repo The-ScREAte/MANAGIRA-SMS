@@ -116,7 +116,7 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
       [subjectIds, classId, organizationId]
     ),
     db.query(
-      `SELECT assessment_id, subject_id, title, weight, category, max_score
+      `SELECT assessment_id, subject_id, title, weight, category, max_score, ${require("./assessmentSimple").closedSql("")} AS closed
        FROM assessments
        WHERE assessment_id = ANY($1::int[]) AND class_id = $2 AND term_id = $3 AND organization_id = $4
        ORDER BY assessment_id ASC`,
@@ -229,33 +229,36 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
   // Process students and attach scores, grades, and positions
   const meritSheetData = students.map((student) => {
     const studentScores = selectedSubjectsData.map((subject) => {
+      // Out of every subject the student takes, scored yet or not (utils/subjectScore.js `overall`): a subject with
+      // assessments but nothing entered adds its full maximum (the sum of its weights) to what the student is out of, like the report card.
+      const takers = takersBySubject.get(Number(subject.subject_id));
+      const takes = !takers || takers.has(Number(student.student_id));
       const subjectAssessments = subject.assessments.map((assessment) => {
         const scoreData = scoreByKey.get(`${student.student_id}|${subject.subject_id}|${assessment.title}`);
 
-        // A score that was never entered shows "-" and isn't counted (utils/termTotals.js), as in the gradebook.
+        // A score that was never entered shows "-" and isn't counted (utils/termTotals.js), as in the gradebook,
+        // until the assessment's deadline has passed: then it is a 0 (utils/subjectScore.js).
         const entered = scoreData && !termTotals.isBlank(scoreData.score);
+        const zero = !entered && takes && assessment.closed === true;
         return {
           title: assessment.title,
-          score: entered ? scoreData.score : "-",
+          score: entered ? scoreData.score : (zero ? 0 : "-"),
           grade: scoreData ? scoreData.grade : "-",
           weight: assessment.weight,
           max: Number(assessment.max_score) || 0,
+          closed: assessment.closed === true && takes,
         };
       });
 
       // The one formula (utils/subjectScore.js): each assessment by the school's weight, out of the sum of the weights.
       const counted = require("./subjectScore").compute({
-        assessments: subjectAssessments.map((assessment, index) => ({ assessment_id: index, max_score: assessment.max, weight: assessment.weight })),
+        assessments: subjectAssessments.map((assessment, index) => ({ assessment_id: index, max_score: assessment.max, weight: assessment.weight, closed: assessment.closed })),
         scoreFor: (assessment) => {
           const found = subjectAssessments[assessment.assessment_id];
           return found && found.score !== "-" ? found.score : null;
         },
       });
 
-      // Out of every subject the student takes, scored yet or not (utils/subjectScore.js `overall`): a subject with
-      // assessments but nothing entered adds its full maximum (the sum of its weights) to what the student is out of, like the report card.
-      const takers = takersBySubject.get(Number(subject.subject_id));
-      const takes = !takers || takers.has(Number(student.student_id));
       return {
         subjectName: subject.subject_name,
         assessments: subjectAssessments,

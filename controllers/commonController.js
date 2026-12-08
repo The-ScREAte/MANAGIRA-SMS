@@ -11600,7 +11600,8 @@ const commonController = {
                        COALESCE(is_active, TRUE) AS is_active,
                     COALESCE(show_question_set_on_dashboard, FALSE) AS show_question_set_on_dashboard,
                        edit_window_start,
-                       edit_window_end
+                       edit_window_end,
+                       ${require("../utils/assessmentSimple").closedSql("")} AS closed
                 FROM assessments
                 WHERE subject_id = $1 AND class_id = $2 AND organization_id = $3 AND term_id = $4
                 ORDER BY assessment_id
@@ -11682,6 +11683,15 @@ const commonController = {
         studentScores[result.student_id].assessments[result.assessment_id] = result.score;
         studentScores[result.student_id].states[result.assessment_id] = assessmentApproval.cellState(result);
         if (result.choice_label) studentScores[result.student_id].choices[result.assessment_id] = result.choice_label;
+      });
+      // A student with nothing saved yet still has a row here: once an assessment's deadline has passed their blank
+      // counts as 0 (utils/subjectScore.js), so their totals and place show too.
+      students.forEach((student) => {
+        if (studentScores[student.student_id]) return;
+        studentScores[student.student_id] = {
+          assessments: {}, total_subject_score: 0, total_percentage: null, grade: '-', position: null,
+          max_total_score: 0, choices: {}, states: {},
+        };
       });
       // The one formula (utils/subjectScore.js), the same as the report card's and the stored totals': each assessment's
       // earned / out of x the school's weight, out of the sum of the school's weights (a blank adds 0, its weight stays).
@@ -16470,6 +16480,7 @@ NUMBERING:
       const existingAssessmentsResult = await client.query(
         `
           SELECT a.assessment_id, a.class_id, a.subject_id, a.max_score, a.weight, a.category, a.scale_base,
+                 a.edit_window_end, ${assessmentSimple.ready() ? "a.late_until," : ""}
                  EXISTS (
                    SELECT 1
                    FROM assessment_results ar
@@ -16483,6 +16494,10 @@ NUMBERING:
       );
 
       const existingAssessments = existingAssessmentsResult.rows;
+      // A moved deadline changes which blanks count as 0 (utils/subjectScore.js): the stored totals are redone below.
+      const deadlineMs = (value) => (value ? new Date(value).getTime() : null);
+      const deadlineMoved = existingAssessments.some((row) => deadlineMs(row.edit_window_end) !== deadlineMs(parsedWindowEnd))
+        || Object.prototype.hasOwnProperty.call(req.body, "lateUntil");
       const existingByPair = new Map(
         existingAssessments.map((row) => [`${row.class_id}-${row.subject_id}`, row])
       );
@@ -16790,6 +16805,17 @@ NUMBERING:
           if (Object.prototype.hasOwnProperty.call(req.body, "lateUntil") && (await assessmentSimple.whenChecked())) {
             const lateAt = parseDateTimeValue(req.body.lateUntil);
             await db.query("UPDATE assessments SET late_until = $1 WHERE group_id = $2 AND organization_id = $3", [lateAt && (!parsedWindowEnd || lateAt > parsedWindowEnd) ? lateAt : null, groupId, organizationId]);
+          }
+
+          // The deadline (or its late cut-off) moved: totals and places of the group's subjects follow it.
+          if (deadlineMoved) {
+            const pairs = await db.query(
+              "SELECT DISTINCT class_id, subject_id FROM assessments WHERE group_id = $1 AND organization_id = $2 AND term_id = $3",
+              [groupId, organizationId, termId]
+            );
+            for (const pair of pairs.rows) {
+              await recalculateAssignmentSummaries(db, { classId: Number(pair.class_id), subjectId: Number(pair.subject_id) });
+            }
           }
 
           let termName = "Unknown Term";

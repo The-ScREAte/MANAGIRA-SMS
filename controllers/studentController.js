@@ -927,6 +927,8 @@ module.exports = {
                       COALESCE(a.scale_base, 100) AS scale_base,
                       ${assessmentApproval.visibleScore("ar", gradeFlow)} AS score,
                       ${assessmentApproval.visibleChoice("ar", gradeFlow)} AS choice_label,
+                      -- Past its deadline a blank counts as 0 (utils/subjectScore.js), but not a score that is only waiting for approval.
+                      (${require("../utils/assessmentSimple").closedSql("a.")} AND NOT ${assessmentApproval.waitingSql("ar", gradeFlow)}) AS closed,
                       ${require("../utils/assessmentEntry").bandedSql("a")}
                  FROM subjects subj
                  LEFT JOIN assessments a
@@ -1125,7 +1127,7 @@ module.exports = {
         const summary = subjectGradeMap.get(row.subject_id);
         // The subject's assessments and the scores this student may see: the one formula works on them below.
         if (row.assessment_id) {
-          summary._assessments.set(Number(row.assessment_id), { assessment_id: Number(row.assessment_id), max_score: row.max_score, weight: row.weight });
+          summary._assessments.set(Number(row.assessment_id), { assessment_id: Number(row.assessment_id), max_score: row.max_score, weight: row.weight, closed: row.closed === true });
           if (row.score !== null && row.score !== undefined && Number.isFinite(Number(row.score))) summary._scores.set(Number(row.assessment_id), Number(row.score));
         }
         if (Number.isFinite(Number(row.scale_base))) {

@@ -1772,7 +1772,7 @@ input[type="number"].score-input-invalid {
                   </div><% } %>
                   <select class="choice-input<%= _tap ? ' choice-input--tap' : '' %>" name="scores[<%= student.student_id %>][<%= assessment.assessment_id %>]"
                           aria-label="<%= assessmentStudentName %>: <%= assessment.title %>" <%= assessment.can_edit_scores ? '' : 'disabled' %>>
-                    <option value="">–</option>
+                    <option value=""><%= assessment.closed === true && assessment.choice_counts && !_picked ? '0 (none chosen)' : '–' %></option>
                     <% assessment.choice_labels.forEach(function (label) { %>
                     <option value="<%= label %>" <%= _picked && String(_picked).toLowerCase() === String(label).toLowerCase() ? 'selected' : '' %>><%= label %></option>
                     <% }) %>
@@ -1787,6 +1787,8 @@ input[type="number"].score-input-invalid {
                     step="0.1"
                     value="<%= student.scores ? student.scores[assessment.assessment_id] : '' %>"
                     <% if (_gbState === 'suggested' && _gbSug) { %>placeholder="<%= Math.round(_gbSug.value * 100) / 100 %>" class="gb-suggested" title="Suggested from posts and replies. Not in the total until saved"<% } %>
+                    <%# Past its deadline a blank counts as 0 in the totals (utils/subjectScore.js): shown as a muted 0, never saved. %>
+                    <% if (assessment.closed === true && !(student.scores && student.scores[assessment.assessment_id] !== null && student.scores[assessment.assessment_id] !== undefined && student.scores[assessment.assessment_id] !== '') && !(_gbState === 'suggested' && _gbSug)) { %>placeholder="0" class="gb-auto0" data-gb-auto0="1" title="No score entered. It counts as 0 because the deadline has passed. Enter a score to replace it."<% } %>
                     <% if (assessment.is_banded) { %>data-bands="<%= JSON.stringify(assessment.bands) %>" data-max="<%= Number(assessment.max_score) %>"<% } %>
                     <%= assessment.can_edit_scores ? '' : 'disabled' %>
                   />

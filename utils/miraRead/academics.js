@@ -254,12 +254,14 @@ function gradebookCtes(flow) {
       SELECT assessment_id, class_id, subject_id, COALESCE(max_score, 0)::numeric AS max_score, obsolete_at, title, category,
              COALESCE(entry_mode, 'score') AS entry_mode, GREATEST(COALESCE(weight, 0), 0)::numeric AS weight,
              -- Whether the subject is weighted at all is the subject's own (utils/subjectScore.js).
-             BOOL_OR(COALESCE(weight, 0) > 0 AND COALESCE(max_score, 0) > 0) OVER (PARTITION BY class_id, subject_id) AS weighted
+             BOOL_OR(COALESCE(weight, 0) > 0 AND COALESCE(max_score, 0) > 0) OVER (PARTITION BY class_id, subject_id) AS weighted,
+             -- Past its deadline a score never entered counts as 0 (utils/subjectScore.js).
+             ${require("../assessmentSimple").closedSql("")} AS closed
         FROM assessments
        WHERE organization_id = $1 AND term_id = $2 AND class_id = ANY($3::int[]) AND subject_id = ANY($4::int[])
     ),
     cells AS (
-      SELECT st.student_id, st.class_id, a.subject_id, a.assessment_id, a.max_score, a.weight, a.weighted, a.obsolete_at, a.title, a.category, a.entry_mode,
+      SELECT st.student_id, st.class_id, a.subject_id, a.assessment_id, a.max_score, a.weight, a.weighted, a.closed, a.obsolete_at, a.title, a.category, a.entry_mode,
              ar.score, ar.choice_label,
              ${flow ? "ar.pending_since, ar.pending_source" : "NULL::timestamptz AS pending_since, NULL::text AS pending_source"},
              (ar.score IS NOT NULL OR NULLIF(TRIM(COALESCE(ar.choice_label, '')), '') IS NOT NULL) AS entered
@@ -278,12 +280,12 @@ const SUBJECT_TOTALS_SQL = `
              COUNT(*) FILTER (WHERE entered)::int AS entered,
              COUNT(*) FILTER (WHERE NOT entered AND obsolete_at IS NULL)::int AS missing,
              COUNT(*) FILTER (WHERE entered AND pending_since IS NOT NULL)::int AS waiting,
-             SUM(score) FILTER (WHERE score IS NOT NULL) AS total,
-             SUM(max_score) FILTER (WHERE score IS NOT NULL) AS max_total,
+             SUM(COALESCE(score, 0)) FILTER (WHERE score IS NOT NULL OR closed) AS total,
+             SUM(max_score) FILTER (WHERE score IS NOT NULL OR closed) AS max_total,
              -- The one formula (utils/subjectScore.js): earned / out of x the school's weight (its points when the
              -- subject has no weights), out of the sum of all the subject's weights: a blank adds 0 and its weight stays.
-             SUM(LEAST(1, GREATEST(0, score / NULLIF(max_score, 0))) * CASE WHEN weighted THEN weight ELSE max_score END)
-               FILTER (WHERE score IS NOT NULL AND max_score > 0) AS weighted_sum,
+             SUM(LEAST(1, GREATEST(0, COALESCE(score, 0) / NULLIF(max_score, 0))) * CASE WHEN weighted THEN weight ELSE max_score END)
+               FILTER (WHERE (score IS NOT NULL OR closed) AND max_score > 0) AS weighted_sum,
              SUM(CASE WHEN weighted THEN weight ELSE max_score END) FILTER (WHERE max_score > 0) AS weighted_den
         FROM cells GROUP BY student_id, class_id, subject_id
     ),

@@ -5,6 +5,11 @@
 // Every writer of scores calls this, so a stored number is never worked out another way: a score
 // saved, an online test marked, a discussion graded, Google Classroom's grades, a weight changed.
 //
+// An assessment whose deadline has passed counts a blank as 0 (utils/subjectScore.js), so a student with no score
+// still has a total and a place once something in the subject is closed (`closedSubject` / `refreshClosedSince`:
+// the hourly job that refreshes subjects whose deadline just passed). Nothing is written to assessment_results for
+// the blank itself.
+//
 // total_subject_score keeps the raw points earned on the graded assessments (what the old column
 // held); total_percentage is the weighted percentage, the number everything else ranks and grades by.
 
@@ -13,7 +18,7 @@ const { round2 } = require("./termTotals");
 
 async function loadSubject(db, { organizationId, classId, subjectId, termId, studentIds = null }) {
   const assessments = await db.query(
-    `SELECT assessment_id, max_score, weight, category
+    `SELECT assessment_id, max_score, weight, category, ${require("./assessmentSimple").closedSql("")} AS closed
        FROM assessments
       WHERE organization_id = $1 AND class_id = $2 AND subject_id = $3 AND term_id = $4
       ORDER BY assessment_id`,
@@ -43,11 +48,29 @@ function totalsFor(assessments, scores) {
   });
 }
 
+// Students of the class this term who take the subject and have no scores (so no row in `byStudent`): once an
+// assessment of the subject is closed their blanks are 0, so they are placed like everyone else.
+async function unscoredTakers(db, { organizationId, classId, subjectId, termId }, skip) {
+  const { rows } = await db.query(
+    `SELECT DISTINCT es.student_id
+       FROM enrolled_students es
+       JOIN enrollments e ON es.enrollment_id = e.enrollment_id
+      WHERE es.class_id = $1 AND e.term_id = $2 AND e.organization_id = $3
+        AND ${require("./stayedForTerm").stayedForTermSql("es.student_id", "es.class_id", "$2::int")}
+        AND ${require("./studentSubjects").takesSql("es.student_id", "$4::int", "$2")}`,
+    [classId, termId, organizationId, subjectId]
+  );
+  return rows.map((row) => Number(row.student_id)).filter((id) => !skip.has(id));
+}
+
 // Writes totals (for studentIds, or everyone with a score) and positions (always the whole class:
 // a place depends on everybody). resolveGrade(percent) -> grade label.
 async function refresh(db, ctx, { resolveGrade, studentIds = null } = {}) {
   const { organizationId, classId, subjectId, termId } = ctx;
   const { assessments, byStudent } = await loadSubject(db, ctx);
+  if (assessments.some((a) => a.closed === true)) {
+    for (const id of await unscoredTakers(db, ctx, new Set(byStudent.keys()))) byStudent.set(id, new Map());
+  }
   const rows = [];
   const placeRows = [];
   for (const [studentId, scores] of byStudent) {
@@ -102,4 +125,34 @@ async function refresh(db, ctx, { resolveGrade, studentIds = null } = {}) {
   return { rows, places };
 }
 
-module.exports = { loadSubject, totalsFor, refresh };
+// Subjects (class, subject, term) with an assessment whose deadline passed in the last `interval`: their stored
+// totals and places are redone, because a blank became a 0 when the deadline went by and nobody saved anything.
+// A refresh only writes what changed, so a repeat is cheap. Run hourly (jobs/scheduler.js), a bounded batch.
+async function refreshClosedSince(db, { interval = "100 minutes", limit = 300 } = {}) {
+  const assessmentSimple = require("./assessmentSimple");
+  const end = assessmentSimple.ready()
+    ? "GREATEST(a.edit_window_end, COALESCE(a.late_until, a.edit_window_end))"
+    : "a.edit_window_end";
+  const { rows } = await db.query(
+    `SELECT DISTINCT a.organization_id, a.class_id, a.subject_id, a.term_id
+       FROM assessments a
+      WHERE a.edit_window_end IS NOT NULL
+        AND ${end} < NOW() AND ${end} >= NOW() - $1::interval
+        AND a.subject_id IS NOT NULL AND a.class_id IS NOT NULL AND a.term_id IS NOT NULL
+      LIMIT $2`,
+    [interval, limit]
+  );
+  let done = 0;
+  for (const row of rows) {
+    try {
+      // The same call every score save makes (grade labels from the class's scale, then totals and places).
+      await require("../controllers/commonController").commonController.updateStudentPositions(db, row.subject_id, row.organization_id, row.class_id, row.term_id);
+      done += 1;
+    } catch (error) {
+      console.error("[Grading] Refreshing a closed subject failed:", error.message);
+    }
+  }
+  return { found: rows.length, done };
+}
+
+module.exports = { loadSubject, totalsFor, refresh, refreshClosedSince, unscoredTakers };

@@ -14,6 +14,12 @@
 // - An assessment with no score entered adds 0 to the score; its weight stays in the maximum. A 0 that
 //   was entered is the same 0. With no score entered at all there is no score (hasScores false, percent
 //   null), never 0, but the maximum is still known.
+// - A blank stays blank only while its deadline is still ahead. Once the assessment is closed (its due date,
+//   or "accept late until" when that is later, has passed: `isClosed`) a student with no score counts as an
+//   entered 0 (a graded 0): it is graded, the category shows 0 / N and the subject, percentage, grade, place
+//   and overall follow. An assessment with no deadline never closes, so its blank stays blank; a score that
+//   was entered always wins. Nothing is written for it: the 0 is worked out here, every time. The maximum is
+//   the same either way. `autoZero: false` leaves a student out of it (a subject they don't take).
 // - A category's own score (Class Score, Exam Score, any category) is the same sum over that category's
 //   assessments, out of that category's own total weight: Classwork 50 and Exams 50 give a Class Score
 //   out of 50, an Exam Score out of 50 and a subject out of 100. Showing or hiding a category never
@@ -25,11 +31,30 @@
 
 const { isBlank, round2, percentOf } = require("./termTotals");
 
-// assessments: [{ assessment_id, max_score, weight, category? }]
+// Has the assessment's deadline passed? `closed` (true / false, worked out by the database with
+// assessmentSimple.closedSql) wins; else edit_window_end (and late_until, when later) are compared with `now`.
+// No edit_window_end means no deadline: never closed.
+function isClosed(assessment, now = new Date()) {
+  if (!assessment) return false;
+  if (typeof assessment.closed === "boolean") return assessment.closed;
+  const at = (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    const time = value instanceof Date ? value.getTime() : new Date(value).getTime();
+    return Number.isFinite(time) ? time : null;
+  };
+  const end = at(assessment.edit_window_end);
+  if (end === null) return false;
+  const late = at(assessment.late_until);
+  const clock = now instanceof Date ? now.getTime() : Number(now);
+  return Math.max(end, late === null ? end : late) < clock;
+}
+
+// assessments: [{ assessment_id, max_score, weight, category?, closed? | edit_window_end?, late_until? }]
 // scoreFor(assessment) -> the entered score, or null / "" when none was entered.
 // categoryOf(assessment) -> the key its category score is kept under (optional; else the assessment's own category).
 // base: only when the school writes every subject out of one number (Report Settings); else null.
-function compute({ assessments, scoreFor, base = null, categoryOf = null }) {
+// now: the clock the deadlines are read against (tests pass their own). autoZero: false = a blank never becomes 0.
+function compute({ assessments, scoreFor, base = null, categoryOf = null, now = new Date(), autoZero = true }) {
   const list = Array.isArray(assessments) ? assessments : [];
   const eligible = [];
   for (const assessment of list) {
@@ -51,6 +76,7 @@ function compute({ assessments, scoreFor, base = null, categoryOf = null }) {
   let rawMax = 0;
   let eligibleCount = 0;
   let gradedCount = 0;
+  let autoZeroCount = 0;
   const byCategory = {};
   for (const entry of eligible) {
     const weight = weighted ? (Number.isFinite(entry.assigned) && entry.assigned > 0 ? entry.assigned : 0) : entry.maxScore;
@@ -61,8 +87,13 @@ function compute({ assessments, scoreFor, base = null, categoryOf = null }) {
     const key = String((categoryOf && categoryOf(entry.assessment)) || entry.assessment.category || "other");
     const slot = byCategory[key] || (byCategory[key] = { score: 0, max: 0, graded: 0 });
     slot.max += weight;
-    const raw = scoreFor(entry.assessment);
-    if (isBlank(raw)) continue;
+    let raw = scoreFor(entry.assessment);
+    if (isBlank(raw)) {
+      // Past its deadline a blank is a graded 0; before it (or with no deadline) it stays blank.
+      if (!autoZero || !isClosed(entry.assessment, now)) continue;
+      raw = 0;
+      autoZeroCount += 1;
+    }
     const earned = Number(raw);
     const part = Math.min(1, Math.max(0, earned / entry.maxScore)) * weight;
     earnedWeighted += part;
@@ -88,6 +119,7 @@ function compute({ assessments, scoreFor, base = null, categoryOf = null }) {
     base: baseNumber,
     categories,
     gradedCount,
+    autoZeroCount,
     eligibleCount,
     ungradedCount: eligibleCount - gradedCount,
     totalWeight,
@@ -132,4 +164,4 @@ function rank(rows) {
   return places;
 }
 
-module.exports = { compute, overall, rank };
+module.exports = { compute, overall, rank, isClosed };

@@ -45,7 +45,14 @@ function stillOpenSql(a = "a.") {
   return `(${a}edit_window_end IS NULL OR ${end} >= NOW())`;
 }
 
+// SQL: true once a test's cut-off has passed (the opposite of stillOpenSql; false with no due date). Every reader of
+// subject scores selects it as `closed`, so a blank score counts as a graded 0 only after the deadline
+// (utils/subjectScore.js).
+function closedSql(a = "a.") {
+  return `(NOT ${stillOpenSql(a)})`;
+}
+
 // Checked once when the server starts, so the answer is known before the first page is asked for.
 check();
 
-module.exports = { ready, whenChecked, stillOpenSql };
+module.exports = { ready, whenChecked, stillOpenSql, closedSql };

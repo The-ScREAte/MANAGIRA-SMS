@@ -86,6 +86,8 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
       `SELECT a.assessment_id, a.title, a.category, a.max_score, a.weight, a.edit_window_end, s.subject_id, s.subject_name,
               ${scoreSql} AS score, ${choiceSql} AS choice, ${require("./assessmentEntry").bandedSql("a")},
               ${staff ? "(to_jsonb(ar)->>'pending_since') IS NOT NULL" : "FALSE"} AS pending,
+              -- Past its deadline a blank counts as 0 in the subject's average (utils/subjectScore.js), but not a score only waiting for approval.
+              (${require("./assessmentSimple").closedSql("a.")} AND (to_jsonb(ar)->>'pending_since') IS NULL) AS closed,
               EXISTS (SELECT 1 FROM student_assessment_attempts saa
                        WHERE saa.organization_id = $1 AND saa.assessment_id = a.assessment_id AND saa.student_id = $2
                          AND saa.status = 'submitted') AS online
@@ -136,6 +138,7 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
       // Taken in the Testing Room (documented) or marked by hand (undocumented); nothing until marked.
       record: done ? (row.online ? "documented" : "undocumented") : null,
       pending: row.pending === true,
+      closed: row.closed === true,
     });
   });
   const documents = shared.map((row) => ({
@@ -155,7 +158,7 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
     const percents = subject.items.map((item) => item.percent).filter((value) => value !== null);
     const marked = subject.items.filter((item) => item.score !== null || item.choice).length;
     const counted = subjectScoreFormula.compute({
-      assessments: subject.items.map((item) => ({ assessment_id: item.id, max_score: item.maxScore, weight: item.weight })),
+      assessments: subject.items.map((item) => ({ assessment_id: item.id, max_score: item.maxScore, weight: item.weight, closed: item.closed })),
       scoreFor: (assessment) => (subject.items.find((item) => item.id === assessment.assessment_id) || {}).score,
     });
     return {

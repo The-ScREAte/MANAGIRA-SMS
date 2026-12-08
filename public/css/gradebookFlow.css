@@ -160,6 +160,8 @@ button.gb-dot--btn::after { content: ""; position: absolute; inset: -9px; }
 button.gb-dot--btn:hover { transform: scale(1.25); }
 button.gb-dot--btn:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 2px; }
 input.gb-suggested::placeholder { color: #94a3b8; font-style: italic; opacity: 1; }
+/* A blank past its deadline counts as 0 in the totals: a muted 0, never saved as a score. */
+input.gb-auto0::placeholder { color: #94a3b8; opacity: 1; }
 td.gb-cell--disc { cursor: default; }
 .gb-disc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; margin: 4px 0 2px; }
 .gb-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary, #01535b) 10%, #fff); color: var(--primary, #01535b); font-size: .68rem; font-weight: 700; letter-spacing: .01em; }

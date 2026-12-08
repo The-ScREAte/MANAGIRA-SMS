@@ -462,6 +462,15 @@ function subjectTotals(bind, criteria) {
            WHERE us.organization_id = r.organization_id AND us.class_id = r.class_id AND us.term_id = ${UNIFORM_SUBJECT_SCALING_TERM_ID}
            LIMIT 1)`
       : `${Number(scale)}::numeric`;
+  // Whether the subject is weighted at all is the subject's own, not the student's.
+  const subjectWeights = `(
+                      SELECT class_id, term_id, subject_id, BOOL_OR(COALESCE(weight, 0) > 0) AS weighted,
+                             SUM(GREATEST(COALESCE(weight, 0), 0)) AS all_weight, SUM(max_score) AS all_max
+                        FROM assessments a2
+                       WHERE a2.organization_id = $1 AND a2.obsolete_at IS NULL AND COALESCE(a2.entry_mode, 'score') = 'score' AND a2.max_score > 0
+                         ${counted("a2")}
+                       GROUP BY 1, 2, 3
+                    )`;
   return `(
       SELECT r.organization_id, r.student_id, r.class_id, r.term_id, r.subject_id, r.categories,
              -- The one formula (utils/subjectScore.js): earned / out of x the school's weight, out of the sum of all the
@@ -491,15 +500,7 @@ function subjectTotals(bind, criteria) {
                          ar.score, a.max_score, a.weight, sw.weighted, sw.all_weight, sw.all_max
                     FROM assessment_results ar
                     JOIN assessments a ON a.assessment_id = ar.assessment_id AND a.organization_id = ar.organization_id
-                    LEFT JOIN (
-                      -- Whether the subject is weighted at all is the subject's own, not the student's.
-                      SELECT class_id, term_id, subject_id, BOOL_OR(COALESCE(weight, 0) > 0) AS weighted,
-                             SUM(GREATEST(COALESCE(weight, 0), 0)) AS all_weight, SUM(max_score) AS all_max
-                        FROM assessments a2
-                       WHERE a2.organization_id = $1 AND a2.obsolete_at IS NULL AND COALESCE(a2.entry_mode, 'score') = 'score' AND a2.max_score > 0
-                         ${counted("a2")}
-                       GROUP BY 1, 2, 3
-                    ) sw ON sw.class_id = ar.class_id AND sw.term_id = ar.term_id AND sw.subject_id = a.subject_id
+                    LEFT JOIN ${subjectWeights} sw ON sw.class_id = ar.class_id AND sw.term_id = ar.term_id AND sw.subject_id = a.subject_id
                    WHERE ar.organization_id = $1 AND a.obsolete_at IS NULL AND COALESCE(a.entry_mode, 'score') = 'score'
                      AND ar.score IS NOT NULL
                      -- A student who has left counts only where they were enrolled in that class and term
@@ -511,6 +512,24 @@ function subjectTotals(bind, criteria) {
                                            WHERE esl.student_id = ar.student_id AND el.term_id = ar.term_id
                                              AND esl.class_id = ar.class_id AND el.organization_id = $1))
                      ${scope("ar")} ${counted("a")}
+                  UNION ALL
+                  -- A score never entered counts as an entered 0 once its assessment's deadline has passed
+                  -- (utils/subjectScore.js): one 0 for each student who takes the subject and has no score on it.
+                  SELECT a.organization_id, es.student_id, a.class_id, a.term_id, a.subject_id,
+                         COALESCE(NULLIF(TRIM(a.category), ''), 'Other') AS category,
+                         0::numeric AS score, a.max_score, a.weight, sw.weighted, sw.all_weight, sw.all_max
+                    FROM assessments a
+                    JOIN (SELECT DISTINCT es0.student_id, es0.class_id, e0.term_id
+                            FROM enrolled_students es0 JOIN enrollments e0 ON e0.enrollment_id = es0.enrollment_id
+                           WHERE e0.organization_id = $1) es ON es.class_id = a.class_id AND es.term_id = a.term_id
+                    LEFT JOIN ${subjectWeights} sw ON sw.class_id = a.class_id AND sw.term_id = a.term_id AND sw.subject_id = a.subject_id
+                   WHERE a.organization_id = $1 AND a.obsolete_at IS NULL AND COALESCE(a.entry_mode, 'score') = 'score'
+                     AND a.max_score > 0 AND ${require("./assessmentSimple").closedSql("a.")}
+                     AND NOT EXISTS (SELECT 1 FROM assessment_results arz
+                                      WHERE arz.assessment_id = a.assessment_id AND arz.student_id = es.student_id AND arz.score IS NOT NULL)
+                     AND ${require("./studentSubjects").takesSql("es.student_id", "a.subject_id", "a.term_id")}
+                     AND ${require("./stayedForTerm").stayedForTermSql("es.student_id", "es.class_id", "a.term_id")}
+                     ${scope("a")} ${counted("a")}
                 ) p
                GROUP BY 1, 2, 3, 4, 5, 6
             ) k

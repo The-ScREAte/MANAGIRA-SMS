@@ -79,6 +79,73 @@ test("a blank assessment adds 0 and its weight stays in what the subject is out 
   assert.equal(run({ 1: "", 2: null, 3: "  ", 4: 50 }).score, 20);
 });
 
+// A blank stays blank until its deadline; after it, it is a graded 0 (the deadline is the assessment's own).
+const NOW = new Date("2027-03-10T12:00:00Z");
+const DAY = 24 * 3600 * 1000;
+const withDeadline = (end, extra = {}) => GRADE6.map((a) => ({ ...a, edit_window_end: end, ...extra }));
+const runAt = (scores, assessments, now = NOW, extra = {}) =>
+  subjectScore.compute({
+    assessments, now, ...extra,
+    scoreFor: (a) => (a.assessment_id in scores ? scores[a.assessment_id] : null),
+    categoryOf: (a) => (a.category === "Class Assessment" ? "class" : "exams"),
+  });
+
+test("before the deadline a blank stays blank: nothing graded, no percentage", () => {
+  const open = withDeadline(new Date(NOW.getTime() + DAY));
+  const result = runAt({}, open);
+  assert.equal(result.hasScores, false);
+  assert.equal(result.percent, null);
+  assert.equal(result.gradedCount, 0);
+  assert.equal(result.maxScore, 85);
+  assert.equal(result.categories.exams.hasScores, false);
+  // One entered score, the others blank and still open: only the entered one is graded.
+  const some = runAt({ 1: 20 }, open);
+  assert.equal(some.gradedCount, 1);
+  assert.equal(some.score, 15);
+});
+
+test("after the deadline a blank is a graded 0 and everything follows it", () => {
+  const closed = withDeadline(new Date(NOW.getTime() - DAY));
+  const none = runAt({}, closed);
+  assert.equal(none.hasScores, true);
+  assert.equal(none.percent, 0);
+  assert.equal(none.score, 0);
+  assert.equal(none.maxScore, 85, "the maximum never changes");
+  assert.equal(none.gradedCount, 4);
+  assert.equal(none.autoZeroCount, 4);
+  assert.deepEqual([none.categories.exams.score, none.categories.exams.max, none.categories.exams.hasScores], [0, 40, true]);
+  assert.deepEqual([none.categories.class.score, none.categories.class.max, none.categories.class.hasScores], [0, 45, true]);
+  // An entered score always wins; only the blank one counts as 0.
+  const mixed = runAt({ 1: 20, 2: 20, 3: 20 }, closed);
+  assert.equal(mixed.score, 45);
+  assert.equal(mixed.gradedCount, 4);
+  assert.equal(mixed.autoZeroCount, 1);
+  assert.equal(mixed.percent, 52.94);
+  assert.equal(runAt({ 1: 20, 2: 20, 3: 20, 4: 100 }, closed).autoZeroCount, 0);
+  // The overall follows: a student with all of it blank is 0 out of the maximum, not left out.
+  const overall = subjectScore.overall([{ hasScores: none.hasScores, score: none.score, max: none.maxScore }, { hasScores: true, score: 85, max: 85 }]);
+  assert.equal(overall.possible, 170);
+  assert.equal(overall.earned, 85);
+  assert.equal(overall.percent, 50);
+  assert.equal(overall.count, 2);
+});
+
+test("no deadline never closes; a late cut-off keeps it open; autoZero false and a database flag are respected", () => {
+  assert.equal(runAt({}, GRADE6).hasScores, false, "no edit_window_end: blank stays blank");
+  assert.equal(runAt({}, withDeadline(null)).hasScores, false);
+  const past = new Date(NOW.getTime() - DAY);
+  // Accept late until: closed only when the later of the two has passed (like the test's own "still open").
+  assert.equal(runAt({}, withDeadline(past, { late_until: new Date(NOW.getTime() + DAY) })).hasScores, false);
+  assert.equal(runAt({}, withDeadline(past, { late_until: new Date(NOW.getTime() - 3600000) })).hasScores, true);
+  assert.equal(runAt({}, withDeadline(past.toISOString())).hasScores, true, "dates as text work");
+  assert.equal(runAt({}, withDeadline(past), NOW, { autoZero: false }).hasScores, false, "a subject the student doesn't take");
+  assert.equal(runAt({}, GRADE6.map((a) => ({ ...a, closed: true }))).percent, 0, "closed worked out by the database");
+  assert.equal(runAt({}, withDeadline(past, { closed: false })).hasScores, false, "the database's answer wins");
+  assert.equal(subjectScore.isClosed({ edit_window_end: past }, NOW), true);
+  assert.equal(subjectScore.isClosed({ edit_window_end: null }, NOW), false);
+  assert.equal(subjectScore.isClosed(null, NOW), false);
+});
+
 test("nothing graded means no score, never 0, NaN or Infinity, but the maximum is known", () => {
   const none = run({});
   assert.equal(none.hasScores, false);

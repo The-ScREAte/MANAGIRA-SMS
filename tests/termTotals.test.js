@@ -136,7 +136,8 @@ test("the report builder's subject totals match the shared rule", async (t) => {
       params
     );
     const { rows: cells } = await pool.query(
-      `SELECT a.assessment_id, a.subject_id, a.max_score::float AS max_score, a.weight::float AS weight, a.category
+      `SELECT a.assessment_id, a.subject_id, a.max_score::float AS max_score, a.weight::float AS weight, a.category,
+              ${require("../utils/assessmentSimple").closedSql("a.")} AS closed
          FROM assessments a
         WHERE a.organization_id = $1 AND a.class_id = $2 AND a.term_id = $3 AND a.obsolete_at IS NULL AND COALESCE(a.entry_mode, 'score') = 'score'`,
       [org, cls, term]
@@ -153,6 +154,7 @@ test("the report builder's subject totals match the shared rule", async (t) => {
     });
     const scoreOf = new Map(scores.map((r) => [r.student_id + "|" + r.assessment_id, r.score]));
     const formula = require("../utils/subjectScore");
+    // A subject with a closed assessment also lists the students who have no score on it (a graded 0).
     for (const row of rows) {
       const expected = formula.compute({
         assessments: bySubject.get(row.subject_id) || [],
@@ -164,4 +166,78 @@ test("the report builder's subject totals match the shared rule", async (t) => {
   } finally {
     await pool.end();
   }
+});
+
+// A score never entered is a graded 0 once the assessment's deadline has passed: the report builder's SQL and the
+// one formula agree, for students who have no row at all and for students who have scores elsewhere.
+test("the report builder counts a blank past its deadline as 0, like the shared rule", async (t) => {
+  if (!process.env.DB_CONNECTION_STRING) return t.skip("no database");
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: process.env.DB_CONNECTION_STRING, ssl: process.env.DB_SSL === "false" ? false : undefined, max: 1 });
+  const closedSql = require("../utils/assessmentSimple").closedSql("a.");
+  try {
+    const { rows: pick } = await pool.query(
+      `SELECT a.organization_id, a.class_id, a.term_id
+         FROM assessments a
+        WHERE ${closedSql} AND a.obsolete_at IS NULL AND COALESCE(a.entry_mode, 'score') = 'score' AND a.max_score > 0
+          AND a.class_id IS NOT NULL AND a.term_id IS NOT NULL
+        GROUP BY 1, 2, 3 ORDER BY COUNT(*) DESC LIMIT 1`
+    );
+    if (!pick.length) return t.skip("no assessment with a passed deadline");
+    const { organization_id: org, class_id: cls, term_id: term } = pick[0];
+    const params = [org];
+    const bind = (value) => { params.push(value); return "$" + params.length; };
+    const { subjectTotalsSql } = require("../utils/reportBuilder");
+    const { rows } = await pool.query(
+      "SELECT ss.student_id, ss.subject_id, ss.total, ss.max_total FROM " + subjectTotalsSql(bind, { class: [cls], term: [term] }) + " ORDER BY 1, 2 LIMIT 2000",
+      params
+    );
+    const { rows: cells } = await pool.query(
+      `SELECT a.assessment_id, a.subject_id, a.max_score::float AS max_score, a.weight::float AS weight, a.category,
+              ${closedSql} AS closed
+         FROM assessments a
+        WHERE a.organization_id = $1 AND a.class_id = $2 AND a.term_id = $3 AND a.obsolete_at IS NULL AND COALESCE(a.entry_mode, 'score') = 'score'`,
+      [org, cls, term]
+    );
+    const { rows: scores } = await pool.query(
+      `SELECT ar.student_id, ar.assessment_id, ar.score::float AS score
+         FROM assessment_results ar WHERE ar.organization_id = $1 AND ar.class_id = $2 AND ar.term_id = $3 AND ar.score IS NOT NULL`,
+      [org, cls, term]
+    );
+    const bySubject = new Map();
+    cells.forEach((c) => {
+      if (!bySubject.has(c.subject_id)) bySubject.set(c.subject_id, []);
+      bySubject.get(c.subject_id).push(c);
+    });
+    const scoreOf = new Map(scores.map((r) => [r.student_id + "|" + r.assessment_id, r.score]));
+    const formula = require("../utils/subjectScore");
+    let zeroed = 0;
+    for (const row of rows) {
+      const expected = formula.compute({
+        assessments: bySubject.get(row.subject_id) || [],
+        scoreFor: (a) => (scoreOf.has(row.student_id + "|" + a.assessment_id) ? scoreOf.get(row.student_id + "|" + a.assessment_id) : null),
+      });
+      if (expected.autoZeroCount > 0) zeroed += 1;
+      assert.ok(Math.abs(expected.score - Number(row.total)) < 0.011, "total " + row.student_id + "/" + row.subject_id);
+      assert.ok(Math.abs(expected.maxScore - Number(row.max_total)) < 0.011, "max " + row.student_id + "/" + row.subject_id);
+    }
+    assert.ok(rows.length > 0, "the closed class lists its students");
+    t.diagnostic(rows.length + " subject totals checked, " + zeroed + " with a blank counted as 0");
+  } finally {
+    await pool.end();
+  }
+});
+
+test("a blank counts as 0 only after its deadline, in every reader of subject scores", () => {
+  const print = read("controllers", "printController.js");
+  assert.match(print, /closedSql\(""\)/);
+  assert.match(print, /autoZero: takesSubject/);
+  assert.match(read("utils", "subjectScoreStore.js"), /closedSql\(""\)/);
+  assert.match(read("utils", "reportBuilder.js"), /closedSql\("a\."\)/);
+  assert.match(read("utils", "meritSheetData.js"), /closedSql\(""\)/);
+  assert.match(read("utils", "miraRead", "academics.js"), /closedSql\(""\)/);
+  assert.match(read("utils", "portfolio.js"), /closedSql\("a\."\)/);
+  assert.match(read("controllers", "studentController.js"), /closedSql\("a\."\)/);
+  assert.match(read("controllers", "commonController.js"), /closedSql\(""\)/);
+  assert.match(read("jobs", "scheduler.js"), /refreshClosedSince/);
 });

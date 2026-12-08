@@ -81,6 +81,26 @@ if (shouldRunScheduler) {
     }
   });
 
+  // Grading: an assessment with no score counts as 0 once its deadline has passed (utils/subjectScore.js). The
+  // pages work that out every time; this redoes the stored totals and places (utils/subjectScoreStore.js) of the
+  // subjects whose deadline just went by. Every half hour for the last 100 minutes, and a wider look each night
+  // in case a server was down. Only writes what changed.
+  cron.schedule('*/30 * * * *', 'grading-closed-subjects', async () => {
+    try {
+      const done = await require('../utils/subjectScoreStore').refreshClosedSince(require('../config/db'));
+      if (done.done) console.log(`[Grading] Refreshed ${done.done} subject(s) whose deadline passed.`);
+    } catch (error) {
+      console.error('[Grading] Refreshing closed subjects failed:', error.message);
+    }
+  });
+  cron.schedule('10 4 * * *', 'grading-closed-subjects-nightly', async () => {
+    try {
+      await require('../utils/subjectScoreStore').refreshClosedSince(require('../config/db'), { interval: '3 days', limit: 1000 });
+    } catch (error) {
+      console.error('[Grading] Nightly refresh of closed subjects failed:', error.message);
+    }
+  });
+
   // Files sent straight to storage for class discussions that no post ever used (utils/discussionUploads.js): removed after a day,
   // a bounded batch each hour.
   cron.schedule('15 * * * *', 'discussion-uploads-cleanup', async () => {

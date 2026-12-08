@@ -1783,7 +1783,8 @@ const printController = (db) => ({
         ),
         db.query(
           `SELECT assessment_id, subject_id, title, category, max_score, weight, COALESCE(scale_base, 100) AS scale_base,
-                  COALESCE(entry_mode, 'score') AS entry_mode, choice_options, ${require("../utils/assessmentEntry").bandsSql("assessments")}
+                  COALESCE(entry_mode, 'score') AS entry_mode, choice_options, ${require("../utils/assessmentEntry").bandsSql("assessments")},
+                  ${require("../utils/assessmentSimple").closedSql("")} AS closed
              FROM assessments
              WHERE class_id = $1 AND term_id = $2 AND organization_id = $3
              ORDER BY category, assessment_id`,
@@ -2188,6 +2189,8 @@ const printController = (db) => ({
             },
             base: uniformSubjectScaling.enabled ? uniformSubjectScaling.baseMaxScore : null,
             categoryOf: categoryKeyOf,
+            // A blank counts as 0 only after its deadline, and not for a subject this student doesn't take.
+            autoZero: takesSubject(student.student_id, subject.subject_id),
           });
           const totalScore = scored.score;
           const filteredMaxScore = scored.maxScore;
