@@ -33,7 +33,10 @@ async function people(req, res, db) {
     if (tab === "carpool") {
       const state = await carpools.stateFor(db, organizationId);
       if (!state.on) return res.json({ success: true, tab, enabled: false });
-      const data = await classTransport.carpoolTab(db, organizationId, classId, termId, { displayName });
+      // A carpool's meeting points show only to staff who hold Carpools, as they do on the school's own carpool list.
+      const perms = require("../middleware/permissionMiddleware");
+      const canPins = await perms.userHasPermission(db, perms.sessionActor(req), perms.PERMISSIONS.TRANSPORT_CARPOOLS).catch(() => false);
+      const data = await classTransport.carpoolTab(db, organizationId, classId, termId, { displayName, canPins });
       return res.json({ success: true, tab, enabled: true, ...withPhotos(res, data) });
     }
     const data = await classTransport.busTab(db, organizationId, classId, termId, { displayName });

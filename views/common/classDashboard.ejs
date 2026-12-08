@@ -820,38 +820,47 @@
               <link rel="stylesheet" href="<%= assetUrl('/css/classTransport.css') %>" />
               <% const _ctNames = _ctTabs.carpool ? ['bus', 'carpool'] : ['bus']; %>
               <% const _ctAccess = typeof workspaceAccess === 'function' ? workspaceAccess() : null; %>
-              <% const _ctLinks = { bus: _ctAccess && _ctAccess.management.transportation ? { href: '/transportation/manage', label: 'Open Transportation' } : null, carpool: _ctAccess && _ctAccess.transport.carpools ? { href: '/transportation/manage?section=carpools', label: 'Manage carpools' } : null }; %>
+              <%# The links show only to people who may open the Transportation workspace (Transportation, and Carpools for the carpool list): never drawn for anyone else. %>
+              <% const _ctCanManage = !!(_ctAccess && _ctAccess.management.transportation); %>
+              <% const _ctLinks = { bus: _ctCanManage ? { href: '/transportation/manage', label: 'Transportation', title: 'Open Transportation' } : null, carpool: _ctCanManage && _ctAccess.transport.carpools ? { href: '/transportation/manage?section=carpools', label: 'Carpools', title: 'Manage carpools' } : null }; %>
               <% const _ctLabel = { bus: 'School bus', carpool: 'Carpool' }; %>
+              <% const _ctIcon = { bus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6v6M15 6v6M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>', carpool: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17H3v-5l2-5h11l3 5h2v5h-2"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M3 12h16"/></svg>' }; %>
               <div class="ct" data-class-transport data-class-id="<%= classId %>" data-term-id="<%= _ctTabs.termId %>" data-start="<%= _ctTabs.start || '' %>" data-tabs="<%= _ctNames.join(',') %>">
-                <% if (_ctNames.length > 1) { %>
-                <div class="ct-tabs" role="tablist" aria-label="How students get to school">
+                <div class="ct-bar">
+                  <% if (_ctNames.length > 1) { %>
+                  <div class="ct-tabs" role="tablist" aria-label="How students get to school">
+                    <% _ctNames.forEach(function (name, index) { %>
+                    <button type="button" class="ct-tab" role="tab" id="ct-tab-<%= name %>" data-ct-tab="<%= name %>" aria-controls="ct-pane-<%= name %>" aria-selected="<%= index === 0 ? 'true' : 'false' %>" tabindex="<%= index === 0 ? '0' : '-1' %>"><%- _ctIcon[name] %><%= _ctLabel[name] %><span class="ct-tab__n" aria-hidden="true"></span></button>
+                    <% }); %>
+                  </div>
+                  <% } %>
                   <% _ctNames.forEach(function (name, index) { %>
-                  <button type="button" class="ct-tab" role="tab" id="ct-tab-<%= name %>" data-ct-tab="<%= name %>" aria-controls="ct-pane-<%= name %>" aria-selected="<%= index === 0 ? 'true' : 'false' %>" tabindex="<%= index === 0 ? '0' : '-1' %>">
-                    <% if (name === 'bus') { %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6v6M15 6v6M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>
-                    <% } else { %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17H3v-5l2-5h11l3 5h2v5h-2"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M3 12h16"/></svg><% } %>
-                    <%= _ctLabel[name] %><span class="ct-tab__n" aria-hidden="true"></span>
-                  </button>
+                  <div class="ct-bar__tools" data-ct-tools-for="<%= name %>"<% if (index > 0) { %> hidden<% } %>>
+                    <div class="ct-summary" data-ct-summary aria-live="polite"></div>
+                    <label class="ct-search" data-ct-tools hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-ct-search placeholder="Search" autocomplete="off" aria-label="Search students" /></label>
+                    <% if (_ctLinks[name]) { %><a class="ct-link" href="<%= _ctLinks[name].href %>" data-no-spa title="<%= _ctLinks[name].title %>" aria-label="<%= _ctLinks[name].title %>"><%= _ctLinks[name].label %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a><% } %>
+                  </div>
                   <% }); %>
                 </div>
-                <% } %>
                 <% _ctNames.forEach(function (name) { %>
                 <div class="ct-pane" role="<%= _ctNames.length > 1 ? 'tabpanel' : 'region' %>" id="ct-pane-<%= name %>" data-ct-pane="<%= name %>"<% if (_ctNames.length > 1) { %> aria-labelledby="ct-tab-<%= name %>"<% } else { %> aria-label="<%= _ctLabel[name] %>"<% } %>>
-                  <div class="ct-head">
-                    <div class="ct-summary" data-ct-summary aria-live="polite"></div>
-                    <div class="ct-actions">
-                      <label class="ct-search" data-ct-tools hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-ct-search placeholder="Search students" autocomplete="off" aria-label="Search students" /></label>
-                      <% if (_ctLinks[name]) { %><a class="ct-link" href="<%= _ctLinks[name].href %>" data-no-spa><%= _ctLinks[name].label %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a><% } %>
+                  <div class="ct-split">
+                    <div class="ct-visual">
+                      <div class="ct-map" data-ct-map role="region" aria-label="<%= name === 'bus' ? 'Bus routes map' : 'Carpool pick-up map' %>"></div>
+                      <p class="ct-nomap" data-ct-nomap hidden>No map data yet</p>
                     </div>
-                  </div>
-                  <div class="ct-state" data-ct-state role="status"><span class="ws-spin"></span><span>Loading students…</span></div>
-                  <div class="ct-content" data-ct-content hidden>
-                    <ul class="ct-list" data-ct-list></ul>
-                    <div data-ct-pager hidden></div>
-                    <details class="ct-others" data-ct-others hidden>
-                      <summary><span data-ct-others-title><%= name === 'bus' ? 'Not using the bus' : 'Not in a carpool' %></span><span class="ct-others__n" data-ct-others-count></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-                      <ul class="ct-names" data-ct-others-list></ul>
-                      <div data-ct-others-pager hidden></div>
-                    </details>
+                    <div class="ct-main">
+                      <div class="ct-state" data-ct-state role="status" aria-label="Loading"><span class="ws-spin"></span></div>
+                      <div class="ct-content" data-ct-content hidden>
+                        <ul class="ct-list" data-ct-list></ul>
+                        <div data-ct-pager hidden></div>
+                        <details class="ct-others" data-ct-others hidden>
+                          <summary><span data-ct-others-count></span><span data-ct-others-title></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                          <ul class="ct-names" data-ct-others-list></ul>
+                          <div data-ct-others-pager hidden></div>
+                        </details>
+                      </div>
+                    </div>
                   </div>
                   <% if (name === 'bus' && _ctAccess && _ctAccess.transport.classReports) { %>
                   <div class="tp-reports" id="classBusReports" data-class-id="<%= classId %>" hidden>
@@ -866,6 +875,7 @@
               <%# Only the chip beside each student on the Students list needs this; the rides are the Carpool tab. %>
               <div data-carpool-class="<%= classId %>" data-chips-only hidden></div>
               <% } %>
+              <script src="<%= assetUrl('/js/classTransportMap.js') %>" defer></script>
               <script src="<%= assetUrl('/js/classTransport.js') %>" defer></script>
               <% if (_ctAccess && _ctAccess.transport.classReports) { %>
               <script nonce="<%= locals.cspNonce || '' %>">
