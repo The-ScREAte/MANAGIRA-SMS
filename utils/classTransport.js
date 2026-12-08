@@ -34,7 +34,7 @@ async function busReading(db, organizationId, classId, termId) {
   const { rows } = await db.query(
     `SELECT DISTINCT ON (s.student_id)
             s.student_id, s.first_name, s.last_name, s.image_url,
-            tsa.assignment_id, b.bus_number, tr.route_name, ts.stop_name,
+            tsa.assignment_id, tsa.route_id, tsa.stop_id, b.bus_number, tr.route_name, ts.stop_name,
             to_char(COALESCE(tsa.pickup_time, ts.pickup_time), 'HH24:MI') AS pickup_time,
             to_char(COALESCE(tsa.dropoff_time, ts.dropoff_time), 'HH24:MI') AS dropoff_time
        FROM enrolled_students es
@@ -51,7 +51,36 @@ async function busReading(db, organizationId, classId, termId) {
       LIMIT $4`,
     [organizationId, termId, classId, MAX_STUDENTS]
   );
-  return rows;
+  // The map's data, for the routes this class's riders use: the stops of those routes (the road passes through
+  // them all) and the school. Two small statements, never one per student or per route.
+  const routeIds = [...new Set(rows.map((row) => Number(row.route_id)).filter((id) => id > 0))];
+  const [stops, school] = await Promise.all([
+    routeIds.length
+      ? db.query(
+        `SELECT route_id, stop_id, stop_name, latitude, longitude
+           FROM transport_stops
+          WHERE organization_id = $1 AND route_id = ANY($2::int[]) AND latitude IS NOT NULL AND longitude IS NOT NULL
+          ORDER BY route_id, stop_order, stop_name`,
+        [organizationId, routeIds]
+      ).then((result) => result.rows).catch(() => [])
+      : [],
+    schoolPoint(db, organizationId),
+  ]);
+  return { rows, stops, school };
+}
+
+// The school's pin, which every map has. Kept a minute: it hardly ever changes.
+const schools = new BoundedMap(500);
+async function schoolPoint(db, organizationId) {
+  const hit = schools.get(organizationId);
+  if (hit && Date.now() - hit.at < 60000) return hit.value;
+  const { rows } = await db.query("SELECT geo_lat, geo_lng, organization_address FROM organizations WHERE organization_id = $1", [organizationId]).catch(() => ({ rows: [] }));
+  const lat = Number(rows[0] && rows[0].geo_lat);
+  const lng = Number(rows[0] && rows[0].geo_lng);
+  const ok = rows[0] && rows[0].geo_lat !== null && rows[0].geo_lng !== null && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const value = { lat: ok ? lat : null, lng: ok ? lng : null, address: rows[0] ? String(rows[0].organization_address || "") : "" };
+  schools.set(organizationId, { at: Date.now(), value });
+  return value;
 }
 
 // A student's state on the bus today, from the school's shared read: waiting, not coming (and who said so), boarded, didn't board.
@@ -64,12 +93,28 @@ function todayOf(reading, studentId) {
   return { state: "riding" };
 }
 
+// What the map draws: each route's stops in order, with how many of this class ride from each, and the school.
+function busMap(reading, riders) {
+  const perStop = new Map();
+  riders.forEach((rider) => { if (rider.stopId) perStop.set(rider.stopId, (perStop.get(rider.stopId) || 0) + 1); });
+  const routes = new Map();
+  riders.forEach((rider) => {
+    if (rider.routeId && !routes.has(rider.routeId)) routes.set(rider.routeId, { id: rider.routeId, name: rider.route || "Route", bus: rider.bus || "", stops: [] });
+  });
+  reading.stops.forEach((stop) => {
+    const route = routes.get(Number(stop.route_id));
+    if (route) route.stops.push({ id: Number(stop.stop_id), name: stop.stop_name || "", lat: Number(stop.latitude), lng: Number(stop.longitude), riders: perStop.get(Number(stop.stop_id)) || 0 });
+  });
+  return { school: reading.school, routes: [...routes.values()] };
+}
+
 async function busTab(db, organizationId, classId, termId, { displayName }) {
   const day = transportBoarding.dayFrom(undefined, organizationId);
-  const [rows, school] = await Promise.all([
+  const [reading0, school] = await Promise.all([
     kept(`${organizationId}:${classId}:${termId}:bus`, () => busReading(db, organizationId, classId, termId)),
     transportBoarding.schoolDay(db, organizationId, day),
   ]);
+  const rows = reading0.rows;
   const ids = rows.map((row) => Number(row.student_id));
   const reading = transportBoarding.forStudents(school, ids);
   const name = (row) => displayName({ first_name: row.first_name, last_name: row.last_name });
@@ -79,6 +124,8 @@ async function busTab(db, organizationId, classId, termId, { displayName }) {
     initials: initialsOf(row.first_name, row.last_name),
     image: row.image_url || "",
     bus: row.bus_number || "",
+    routeId: Number(row.route_id) || 0,
+    stopId: Number(row.stop_id) || 0,
     route: row.route_name || "",
     stop: row.stop_name || "",
     pickup: row.pickup_time || "",
@@ -95,6 +142,7 @@ async function busTab(db, organizationId, classId, termId, { displayName }) {
     riders,
     others,
     routes: new Set(riders.map((rider) => rider.route).filter(Boolean)).size,
+    map: busMap(reading0, riders),
     notComing: riders.filter((rider) => rider.today.state === "off").length,
   };
 }
@@ -113,19 +161,31 @@ function rideCell(ride, clock) {
     const late = clock.minutes - (Number(c.time.slice(0, 2)) * 60 + Number(c.time.slice(3)));
     if (late > 10 && late <= 120) warning = "late";
   }
-  return { mode: "carpool", name: c.name, time: c.time || "", driver: carpools.fullName(c.driverFirst, c.driverLast), status, warning };
+  // A ride that is on its way and shares its position can be followed on the map (staff who hold Carpools only).
+  const following = c.shareLocation && status === "on_my_way" && c.runId ? { runId: c.runId } : {};
+  return { mode: "carpool", name: c.name, time: c.time || "", driver: carpools.fullName(c.driverFirst, c.driverLast), status, warning, ...following };
 }
 
 async function membership(db, organizationId, ids) {
   if (!ids.length) return [];
   const { rows } = await db.query(
-    `SELECT k.student_id, c.carpool_id, c.name
+    `SELECT k.student_id, k.point_id, c.carpool_id, c.name
        FROM carpool_member_children k
        JOIN carpool_members m ON m.member_id = k.member_id AND m.state = 'active'
        JOIN carpools c ON c.carpool_id = k.carpool_id AND c.status = 'active'
       WHERE k.organization_id = $1 AND k.state = 'active' AND k.student_id = ANY($2::int[])
       ORDER BY c.name, k.carpool_id`,
     [organizationId, ids]
+  );
+  return rows;
+}
+
+// The meeting points of these carpools, the only places a carpool map shows (a home address is never stored).
+async function pointsOf(db, carpoolIds) {
+  if (!carpoolIds.length) return [];
+  const { rows } = await db.query(
+    "SELECT point_id, carpool_id, label, area_label, lat, lng FROM carpool_points WHERE carpool_id = ANY($1::int[]) ORDER BY carpool_id, position, point_id",
+    [carpoolIds]
   );
   return rows;
 }
@@ -145,7 +205,7 @@ async function otherWays(db, organizationId, ids, day) {
   return out;
 }
 
-async function carpoolTab(db, organizationId, classId, termId, { displayName }) {
+async function carpoolTab(db, organizationId, classId, termId, { displayName, canPins = false }) {
   const roster = await kept(`${organizationId}:${classId}:${termId}:roster`, async () => {
     const { rows } = await db.query(
       `SELECT s.student_id, s.first_name, s.last_name, s.image_url
@@ -162,9 +222,12 @@ async function carpoolTab(db, organizationId, classId, termId, { displayName }) 
   const ids = roster.map((row) => Number(row.student_id));
   const members = await kept(`${organizationId}:${classId}:${termId}:members`, () => membership(db, organizationId, ids));
   const memberIds = [...new Set(members.map((row) => Number(row.student_id)))];
-  const [rides, other] = await Promise.all([
+  const carpoolIds = [...new Set(members.map((row) => Number(row.carpool_id)))];
+  const [rides, other, school, points] = await Promise.all([
     memberIds.length ? carpools.ridesFor(db, organizationId, memberIds, clock.today) : new Map(),
     otherWays(db, organizationId, ids, clock.today),
+    schoolPoint(db, organizationId),
+    canPins ? kept(`${organizationId}:${classId}:${termId}:points`, () => pointsOf(db, carpoolIds)) : [],
   ]);
   const byId = new Map(roster.map((row) => [Number(row.student_id), row]));
   const poolsOf = new Map();
@@ -174,11 +237,41 @@ async function carpoolTab(db, organizationId, classId, termId, { displayName }) 
     if (!poolsOf.get(id).includes(row.name)) poolsOf.get(id).push(row.name);
   });
   const name = (row) => displayName({ first_name: row.first_name, last_name: row.last_name });
+  const pointIdsOf = new Map();
+  members.forEach((row) => {
+    if (!row.point_id) return;
+    const id = Number(row.student_id);
+    if (!pointIdsOf.has(id)) pointIdsOf.set(id, []);
+    pointIdsOf.get(id).push(Number(row.point_id));
+  });
+  const carpoolIdsOf = new Map();
+  members.forEach((row) => {
+    const id = Number(row.student_id);
+    if (!carpoolIdsOf.has(id)) carpoolIdsOf.set(id, []);
+    carpoolIdsOf.get(id).push(Number(row.carpool_id));
+  });
   const students = memberIds.map((id) => {
     const row = byId.get(id);
     const ride = rides.get(id) || {};
-    return { id, name: name(row), initials: initialsOf(row.first_name, row.last_name), image: row.image_url || "", carpools: poolsOf.get(id) || [], am: rideCell(ride.am, clock), pm: rideCell(ride.pm, clock) };
+    const cells = { am: rideCell(ride.am, clock), pm: rideCell(ride.pm, clock) };
+    // Only staff who hold Carpools may follow a position; everyone else's cells carry no run.
+    if (!canPins) { delete cells.am.runId; delete cells.pm.runId; }
+    return { id, name: name(row), initials: initialsOf(row.first_name, row.last_name), image: row.image_url || "", carpools: poolsOf.get(id) || [], carpoolIds: carpoolIdsOf.get(id) || [], pointIds: pointIdsOf.get(id) || [], ...cells };
   }).filter((row) => row.name);
+  // Pins only for people who may already see a carpool's meeting points (the Carpools permission); the rest see the school.
+  const poolName = new Map(members.map((row) => [Number(row.carpool_id), row.name]));
+  const studentsIn = new Map();
+  members.forEach((row) => studentsIn.set(Number(row.carpool_id), (studentsIn.get(Number(row.carpool_id)) || 0) + 1));
+  const pins = points
+    .map((row) => ({ id: Number(row.point_id), carpoolId: Number(row.carpool_id), carpool: poolName.get(Number(row.carpool_id)) || "", label: row.label || "", area: row.area_label || "", lat: Number(row.lat), lng: Number(row.lng), students: studentsIn.get(Number(row.carpool_id)) || 0 }))
+    .filter((pin) => row_ok(pin));
+  const pinned = new Set(pins.map((pin) => pin.carpoolId));
+  const carpoolMap = {
+    school,
+    canPins: Boolean(canPins),
+    pins,
+    unpinned: canPins ? carpoolIds.filter((id) => !pinned.has(id)).map((id) => poolName.get(id)).filter(Boolean) : [],
+  };
   const others = roster.filter((row) => !poolsOf.has(Number(row.student_id))).map((row) => [Number(row.student_id), name(row)]);
   const byName = (a, b) => String(a.name || a[1]).localeCompare(String(b.name || b[1]), undefined, { sensitivity: "base" });
   students.sort(byName);
@@ -194,7 +287,12 @@ async function carpoolTab(db, organizationId, classId, termId, { displayName }) 
     today: students.filter(riding).length,
     warnings: students.filter(flagged).length,
     otherWays: other,
+    map: carpoolMap,
   };
+}
+
+function row_ok(pin) {
+  return Number.isFinite(pin.lat) && Number.isFinite(pin.lng) && Math.abs(pin.lat) <= 90 && Math.abs(pin.lng) <= 180 && !(pin.lat === 0 && pin.lng === 0);
 }
 
 module.exports = { busTab, carpoolTab, initialsOf };

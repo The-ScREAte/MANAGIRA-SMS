@@ -32,6 +32,25 @@ test("the tab's script puts every name and place in with textContent, never inne
   assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(code));
 });
 
+test("the links to Transportation are drawn only by the server, behind the workspace's own permission", () => {
+  const view = read("views/common/classDashboard.ejs");
+  assert.match(view, /_ctAccess\.management\.transportation/);
+  assert.match(view, /_ctAccess\.transport\.carpools/);
+  for (const file of ["public/js/classTransport.js", "public/js/classTransportMap.js"]) {
+    const code = read(file);
+    assert.ok(!/createElement\(['"]a['"]\)|<a[ >]|ct-link|\/transportation\/manage/.test(code), `${file} never makes a link to the workspace`);
+  }
+});
+
+test("the maps use the app's own basemap and its stop, school and route pieces", () => {
+  const code = read("public/js/classTransportMap.js");
+  assert.match(code, /ManagiraMaps\.addTiles/);
+  assert.match(code, /ManagiraMaps\.stopPin/);
+  assert.match(code, /ManagiraMaps\.schoolIcon/);
+  assert.match(code, /ManagiraMaps\.roadRoute/);
+  assert.match(code, /\/transportation\/live\/routes/);
+});
+
 test("the page draws the old Transportation panel unless the feature is on", () => {
   const view = read("views/common/classDashboard.ejs");
   assert.match(view, /transportActive && _ctTabs/);
@@ -58,8 +77,10 @@ test("set up: two students of the class in a carpool", { skip: skipDb }, async (
   const guardian = (await pool.query("SELECT guardian_id FROM guardian_profiles WHERE organization_id = $1 AND first_name <> '' ORDER BY guardian_id LIMIT 1", [ORG])).rows[0].guardian_id;
   const id = (await pool.query("INSERT INTO carpools (organization_id, name, status) VALUES ($1, $2, 'active') RETURNING carpool_id", [ORG, "<img src=x onerror=alert(1)> test pool"])).rows[0].carpool_id;
   made.carpools.push(id);
+  const point = (await pool.query("INSERT INTO carpool_points (carpool_id, organization_id, label, area_label, lat, lng, position) VALUES ($1, $2, 'Library corner', 'Maple Hill', 40.7450, -111.8800, 0) RETURNING point_id", [id, ORG])).rows[0].point_id;
+  made.point = Number(point);
   const member = (await pool.query("INSERT INTO carpool_members (carpool_id, organization_id, guardian_id, role, state) VALUES ($1, $2, $3, 'owner', 'active') RETURNING member_id", [id, ORG, guardian])).rows[0].member_id;
-  for (const s of free.slice(0, 2)) await pool.query("INSERT INTO carpool_member_children (carpool_id, organization_id, member_id, student_id, state) VALUES ($1, $2, $3, $4, 'active')", [id, ORG, member, s.student_id]);
+  for (const s of free.slice(0, 2)) await pool.query("INSERT INTO carpool_member_children (carpool_id, organization_id, member_id, student_id, point_id, state) VALUES ($1, $2, $3, $4, $5, 'active')", [id, ORG, member, s.student_id, point]);
   for (let weekday = 1; weekday <= 7; weekday += 1) for (const direction of ["am", "pm"]) {
     await pool.query("INSERT INTO carpool_plan (carpool_id, organization_id, weekday, direction, driver_member_id, time_label) VALUES ($1, $2, $3, $4, $5, $6)", [id, ORG, weekday, direction, member, direction === "am" ? "07:30" : "15:10"]);
   }
@@ -99,6 +120,32 @@ test("the carpool tab lists exactly the students in a carpool, with today's ride
   assert.equal(data.total, students.length);
 });
 
+test("the bus map holds the stops of the routes this class rides, with how many students use each", { skip: skipDb }, async () => {
+  const { busTab } = require("../utils/classTransport");
+  const data = await busTab(pool, ORG, CLASS, TERM, { displayName: name });
+  assert.ok(data.map.routes.length >= 1);
+  const routeIds = new Set(data.riders.map((r) => r.routeId).filter(Boolean));
+  assert.deepEqual(new Set(data.map.routes.map((r) => r.id)), routeIds, "only the routes this class's riders use");
+  const stops = data.map.routes.flatMap((r) => r.stops);
+  assert.ok(stops.every((st) => Number.isFinite(st.lat) && Number.isFinite(st.lng)));
+  assert.equal(stops.reduce((n, st) => n + st.riders, 0), data.riders.filter((r) => r.stopId && stops.some((st) => st.id === r.stopId)).length);
+  assert.ok("lat" in data.map.school && "lng" in data.map.school, "the school is always there");
+});
+
+test("the carpool map shows meeting points only to people who may see them, and always the school", { skip: skipDb }, async () => {
+  const { carpoolTab } = require("../utils/classTransport");
+  const allowed = await carpoolTab(pool, ORG, CLASS, TERM, { displayName: name, canPins: true });
+  assert.equal(allowed.map.pins.length, 1);
+  assert.equal(allowed.map.pins[0].label, "Library corner");
+  assert.equal(allowed.map.pins[0].students, 2);
+  assert.ok(allowed.students.every((s) => s.pointIds.includes(made.point)));
+  const refused = await carpoolTab(pool, ORG, CLASS, TERM, { displayName: name, canPins: false });
+  assert.deepEqual(refused.map.pins, [], "no coordinates leave the server");
+  assert.equal(refused.map.canPins, false);
+  assert.ok(!JSON.stringify(refused).includes("40.745"), "no meeting point coordinate anywhere in the answer");
+  assert.ok("lat" in refused.map.school);
+});
+
 test("a carpool a parent ended no longer lists the student, and a student who left isn't counted", { skip: skipDb }, async () => {
   const { carpoolTab } = require("../utils/classTransport");
   await pool.query("UPDATE carpools SET status = 'ended' WHERE carpool_id = ANY($1::int[])", [made.carpools]);
@@ -114,7 +161,7 @@ test("each tab is a fixed number of statements however many students (no query p
   const counting = { query: (...args) => { count += 1; return pool.query(...args); } };
   await new Promise((resolve) => setTimeout(resolve, 5200));
   await busTab(counting, ORG, CLASS, TERM, { displayName: name });
-  assert.ok(count <= 6, `bus tab used ${count} statements`);
+  assert.ok(count <= 7, `bus tab used ${count} statements`);
   count = 0;
   await carpoolTab(counting, ORG, CLASS, TERM, { displayName: name });
   assert.ok(count <= 12, `carpool tab used ${count} statements`);
@@ -186,6 +233,40 @@ test("a driver, a teacher of another class, a parent and a visitor are refused; 
   const parent = await session({ guardianId: guardian.guardian_id, userRole: "Guardian", accountType: "Guardian", firstName: guardian.first_name, lastName: guardian.last_name, organizationId: ORG });
   shut(await call(url_("bus"), parent));
   shut(await call(url_("bus"), ""));
+});
+
+test("Open Transportation and Manage carpools show only to people who hold them, in the page itself", { skip: skipHttp }, async () => {
+  const scenarios = [
+    ["a manager", null, 240, ["/transportation/manage", "/transportation/manage?section=carpools"]],
+    ["a teacher saved with no Transportation", ["permissions_saved", "manage_students"], null, []],
+    ["a teacher holding only a follow-up (Rider list)", ["permissions_saved", "transport_students"], null, []],
+    ["a teacher with Transportation", ["permissions_saved", "manage_transportation"], null, ["/transportation/manage"]],
+    ["a teacher with Transportation and Carpools", ["permissions_saved", "manage_transportation", "transport_carpools"], null, ["/transportation/manage", "/transportation/manage?section=carpools"]],
+  ];
+  for (const [label, keys, existing, expected] of scenarios) {
+    let id = existing;
+    if (!id) {
+      const email = `link-test-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.invalid`;
+      id = (await pool.query("INSERT INTO users (organization_id, first_name, last_name, email, account_type, username, password) VALUES ($1, 'Link', 'Tester', $2, 'Teacher', $2, 'x') RETURNING user_id", [ORG, email])).rows[0].user_id;
+      await pool.query("INSERT INTO user_classes (user_id, class_id) VALUES ($1, $2)", [id, CLASS]);
+      for (const key of keys) await pool.query("INSERT INTO user_permissions (user_id, organization_id, permission_key, granted_by) VALUES ($1, $2, $3, 240)", [id, ORG, key]);
+    }
+    try {
+      const res = await fetch(`${BASE}/common/classDashboard/${CLASS}/transportation?termId=${TERM}`, { headers: { cookie: await staff(id), "user-agent": "Mozilla/5.0 class-transport-test" } });
+      const html = await res.text();
+      assert.equal(res.status, 200, label);
+      assert.match(html, /data-class-transport/, label);
+      const links = [...html.matchAll(/class="ct-link" href="([^"]+)"/g)].map((m) => m[1]);
+      assert.deepEqual(links, expected, label);
+      if (!expected.length) assert.ok(!html.includes("/transportation/manage"), `${label}: no address of the workspace in the page`);
+    } finally {
+      if (!existing) {
+        await pool.query("DELETE FROM user_permissions WHERE user_id = $1", [id]);
+        await pool.query("DELETE FROM user_classes WHERE user_id = $1", [id]);
+        await pool.query("DELETE FROM users WHERE user_id = $1", [id]);
+      }
+    }
+  }
 });
 
 test("not coming today shows on the bus tab and is put back", { skip: skipHttp }, async () => {
