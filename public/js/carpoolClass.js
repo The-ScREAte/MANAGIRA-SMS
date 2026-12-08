@@ -44,7 +44,8 @@
         if (old) old.remove();
         if (!entry || !host) return;
         var ride = entry[direction];
-        if (!ride || ride.mode === "none") return;
+        // A bus rider already has the bus button beside the name, so the "Bus" chip would only say it twice.
+        if (!ride || ride.mode === "none" || ride.mode === "bus") return;
         var word = ride.mode === "carpool" ? (ride.detail || "Carpool") : ride.mode === "parent" ? "Parent" : ride.mode === "walking" ? "Walks" : "Bus";
         var chip = el("span", { class: "cp-chip" + (ride.mode === "carpool" ? " is-carpool" : "") + (ride.mode === "carpool" && ride.detail === "no driver" ? " is-warn" : ""), "data-cp": "1", title: (direction === "am" ? "To school" : "Home") + " today: " + CP.MODE_WORD[ride.mode] }, CP.icon(ride.mode), word);
         host.parentNode.insertBefore(chip, host.nextSibling);
