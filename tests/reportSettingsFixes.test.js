@@ -194,8 +194,8 @@ test("Scores list: an arrow for every category, the weight beside each assessmen
   assert.match(view, /\/common\/modifyAssessment\?groupId=/);
   assert.match(view, /rs-cat-open/, "open categories are remembered for the tab");
   assert.doesNotMatch(view, /ds-master-off-banner|No assessments in this category this term/);
-  // Every on / off setting is a switch drawn on the checkbox itself: same inputs, 28x16 track, 12px knob, 120ms.
-  assert.match(view, /input\[type="checkbox"\]:not\(\.ds-paygira-apply-class\)[^{]*\{\s*-webkit-appearance: none; appearance: none;[^}]*width: 28px; height: 16px/);
+  // Every on / off setting is a switch drawn on the checkbox itself: same inputs, 18x10 track, 6px knob, 120ms.
+  assert.match(view, /input\[type="checkbox"\]:not\(\.ds-paygira-apply-class\)[^{]*\{\s*-webkit-appearance: none; appearance: none;[^}]*width: 18px; height: 10px/);
   assert.match(view, /width: 12px; height: 12px; border-radius: 50%/);
   assert.match(view, /transition: background-color 120ms ease/);
   assert.match(view, /prefers-reduced-motion: reduce/);
