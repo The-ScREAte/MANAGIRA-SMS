@@ -2865,6 +2865,180 @@
     html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-opt,
     html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-cols .ds-adv-flat-lbl,
     html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .ds-adv-masterrow { color: var(--ap-text, #f1f5f9); }
+
+    /* ═══ Polish: calm, consistent look for the whole page ═════════════════════════════════
+       One set of tokens: hairlines, soft translucent fills (they follow light and dark by themselves, and the
+       appearance script leaves translucent fills alone), the school's colour (--primary) for what is chosen.
+       Muted text uses opacity, never a grey colour: in the light look the appearance script turns every
+       mid-grey text near-black, so a grey would not stay quiet. */
+    #rsClassesCard, #reportLayoutCard, #globalRemarksCard, #rsSignaturesCard, #transcriptDesignCard {
+      --rs-fill: rgba(15, 23, 42, 0.035); --rs-fill-2: rgba(15, 23, 42, 0.06); --rs-line: var(--border, #e5e7eb);
+      --rs-tint: color-mix(in srgb, var(--primary) 9%, transparent); --rs-ring: color-mix(in srgb, var(--primary) 55%, transparent);
+    }
+    html[data-appearance="dark"] #rsClassesCard, html[data-appearance="dark"] #reportLayoutCard, html[data-appearance="dark"] #globalRemarksCard, html[data-appearance="dark"] #rsSignaturesCard, html[data-appearance="dark"] #transcriptDesignCard {
+      --rs-fill: rgba(255, 255, 255, 0.05); --rs-fill-2: rgba(255, 255, 255, 0.09); --rs-line: var(--ap-line, rgba(255, 255, 255, 0.14));
+      --rs-tint: color-mix(in srgb, var(--primary) 22%, transparent);
+    }
+    .rs-muted-text { opacity: 0.68; }
+
+    /* Card headings: name on the left, one quiet chip on the right, then the caret. */
+    html body .card-collapse-hdr { align-items: center; min-height: 40px; gap: 10px; }
+    html body .card-collapse-hdr:hover { opacity: 1; }
+    html body .card-collapse-hdr > h2, html body .card-collapse-hdr > .section-title { font-size: 1.02rem !important; font-weight: 700; letter-spacing: -0.005em; }
+    html body .card-collapse-sum { flex: 0 1 auto; margin-left: auto; max-width: 60%; padding: 3px 10px; border-radius: 999px; background: var(--rs-fill, rgba(15,23,42,.035)); font-size: 0.74rem; font-weight: 600; line-height: 1.4; opacity: 0.8; }
+    html body .card-collapse-sum:empty { display: none; }
+    html body .card-collapse-arrow { margin-left: 0; width: 20px; text-align: center; }
+    html body .collapsible-card:not(.collapsed) .card-collapse-hdr { margin-bottom: 14px; padding-bottom: 12px; }
+
+    /* ── The class list ── */
+    @media (min-width: 961px) { .class-layout { grid-template-columns: minmax(220px, 264px) minmax(0, 1fr); } }
+    #classList.class-list { gap: 1px; padding: 0 6px 6px; border-radius: 12px; }
+    #classList .rs-classlist-head { padding: 8px 12px 6px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.09em; opacity: 0.7; }
+    #classList .rs-class-find { position: sticky; top: 0; z-index: 2; margin: 0; padding: 6px 2px 8px; font-size: 0.86rem; letter-spacing: 0; text-transform: none; font-weight: 400; opacity: 1; background: inherit; }
+    #classList .rs-class-find__icon { position: absolute; left: 12px; top: 50%; margin-top: -3px; opacity: 0.55; pointer-events: none; }
+    #classList .rs-class-find .rs-class-search { position: static; display: block; width: 100%; height: 36px; margin: 0; padding: 0 10px 0 32px; border: 1px solid var(--rs-line, var(--border)); border-radius: 9px; box-shadow: none; font-size: 0.86rem; }
+    #classList .rs-class-find .rs-class-search:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--rs-tint, rgba(15,90,102,.12)); }
+    #classList .class-button { position: relative; width: 100%; min-height: 40px; padding: 0 12px 0 16px; border: 0 !important; border-radius: 8px; background: transparent; box-shadow: none; font-size: 0.88rem; font-weight: 500; line-height: 1.25; gap: 10px; transition: background-color 120ms ease; }
+    #classList .class-button[hidden] { display: none; }
+    #classList .class-button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #classList .class-button:hover { background: var(--rs-fill, rgba(15,23,42,.04)); }
+    #classList .class-button.active, #classList .class-button[aria-current="true"] { background: var(--rs-tint); font-weight: 650; }
+    #classList .class-button.active::before, #classList .class-button[aria-current="true"]::before { content: ""; position: absolute; left: 4px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--primary); }
+    #classList .class-button:focus { outline: none; }
+    #classList .class-button:focus-visible { outline: 2px solid var(--rs-ring); outline-offset: -2px; }
+    /* Status is a small dot: filled = promotion set, half = a rule but no next class yet, hollow = none yet. */
+    html body #classList .rs-cls-status { flex: none; display: block; width: 8px; height: 8px; min-width: 8px; padding: 0; border: 1.5px solid rgba(100, 116, 139, 0.45); border-radius: 50%; background: transparent; font-size: 0; line-height: 0; overflow: hidden; opacity: 0.8; }
+    html body #classList .rs-cls-status.is-set { border-color: var(--primary); background: var(--primary); opacity: 1; }
+    html body #classList .rs-cls-status.is-partial { border-color: #d97706; background: linear-gradient(90deg, #f59e0b 50%, transparent 50%); opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { #classList .class-button { transition: none; } }
+    @media (max-width: 960px) {
+      #classList.class-list { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 2px 6px; max-height: 216px; padding: 0 6px 6px; border-radius: 12px; }
+      #classList .rs-classlist-head, #classList .rs-class-find { grid-column: 1 / -1; }
+      #classList .class-button { display: flex; width: 100%; }
+    }
+
+    /* ── Parts of a class: Promotion, Grade scale, What prints on report cards ── */
+    .rs-fold, #advancedDsAccordion.rs-adv { margin-top: 10px; border-radius: 12px; background: transparent; transition: border-color 140ms ease, box-shadow 140ms ease; }
+    html body .rs-fold__hrow, html body #advancedDsAccordion > .rs-fold__hrow { background: var(--rs-fill, rgba(15,23,42,.03)) !important; min-height: 48px; }
+    html body .rs-fold__hrow:hover { background: var(--rs-fill-2, rgba(15,23,42,.05)) !important; }
+    html body .rs-fold__head, html body .rs-adv-toggle { background: transparent !important; min-height: 48px; padding: 0 16px; gap: 10px; }
+    html body .rs-fold__hrow > .rs-fold__head, html body .rs-fold__hrow > .rs-adv-toggle { padding-right: 228px; }
+    .rs-fold__title, .rs-adv-toggle__title { font-size: 0.92rem; font-weight: 650; letter-spacing: -0.003em; }
+    html body .rs-fold__sum { flex: 0 1 auto; margin: 0; text-align: left; font-size: 0.78rem; font-weight: 500; opacity: 0.62; }
+    html body .rs-fold__sum:empty { display: none; }
+    html body .rs-fold__sum::before { content: "\00b7"; margin-right: 8px; }
+    html body .rs-fold__hrow .rs-fold__sum, html body .rs-fold__hrow > .rs-adv-toggle .rs-adv-toggle__text { margin-right: 0; }
+    html body .rs-fold__head .rs-fold__arrow, html body .rs-adv-toggle__arrow { position: absolute; right: 16px; top: 50%; margin: -8px 0 0; width: 16px; height: 16px; display: grid; place-items: center; font-size: 11px; opacity: 0.6; transition: transform 160ms ease; }
+    html body .rs-fold__head[aria-expanded="true"] .rs-fold__arrow { transform: rotate(180deg); }
+    html body .rs-fold__head, html body .rs-adv-toggle { position: relative; }
+    html body #advancedDsAccordion #advancedDsToggleBtn[aria-expanded="true"] .rs-adv-toggle__arrow { transform: rotate(180deg); }
+    html body .rs-fold:not(:has(.rs-fold__hrow)) > .rs-fold__head { padding-right: 40px; }
+    /* "Also use for other classes": a quiet text button with a small copy icon, before the caret. */
+    html body .rs-fold__hrow > button.rs-also { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 0.78rem; font-weight: 500; line-height: 1; opacity: 0.72; transition: background-color 120ms ease, opacity 120ms ease; }
+    html body .rs-fold__hrow > button.rs-also:hover { background: var(--rs-fill-2, rgba(15,23,42,.06)); opacity: 1; }
+    html body .rs-fold__hrow > button.rs-also:focus-visible { outline: 2px solid var(--rs-ring); outline-offset: 1px; opacity: 1; }
+    .rs-also__icon { flex: none; }
+    html body .rs-fold__head:focus-visible, html body .rs-adv-toggle:focus-visible, html body .card-collapse-hdr:focus-visible { outline: 2px solid var(--rs-ring, var(--primary)); outline-offset: -2px; border-radius: 10px; }
+    /* The open part stands out: the school's colour on its left edge and a firmer border. */
+    .rs-fold:has(> .rs-fold__body:not([hidden])), #advancedDsAccordion:has(#advancedDsToggleBtn[aria-expanded="true"]) { border-color: color-mix(in srgb, var(--primary) 32%, var(--border, #e5e7eb)); }
+    .rs-fold:has(> .rs-fold__body:not([hidden])) > .rs-fold__hrow, .rs-fold:has(> .rs-fold__body:not([hidden])) > .rs-fold__head,
+    #advancedDsAccordion:has(#advancedDsToggleBtn[aria-expanded="true"]) > .rs-fold__hrow { box-shadow: inset 3px 0 0 var(--primary); }
+    .rs-fold__body { padding: 14px 16px 16px; }
+    @media (prefers-reduced-motion: reduce) { .rs-fold, html body .rs-fold__head .rs-fold__arrow, html body .rs-adv-toggle__arrow, html body .rs-fold__hrow > button.rs-also { transition: none; } }
+    @media (max-width: 640px) {
+      html body .rs-fold__hrow > .rs-fold__head, html body .rs-fold__hrow > .rs-adv-toggle { flex: 1 1 100%; padding-right: 40px; padding-bottom: 0; min-height: 44px; }
+      html body .rs-fold__hrow > button.rs-also { position: static; transform: none; margin: 0 0 8px 10px; }
+      html body .rs-fold__hrow { align-items: flex-start; }
+      html body .rs-fold__head .rs-fold__arrow, html body .rs-adv-toggle__arrow { top: 22px; margin-top: -8px; }
+      html body .rs-fold__hrow .rs-fold__sum:not(:empty) { display: inline; }
+    }
+
+    /* ── What prints on report cards ── */
+    #advancedDsPanel { padding-top: 6px; }
+    #advancedDsPanel .rs-groups { gap: 18px 36px; }
+    #advancedDsPanel .rs-col { gap: 18px; }
+    #advancedDsAccordion #advancedDsPanel .rs-group__head { padding: 0 8px 6px !important; margin: 0 0 4px; border-bottom: 1px solid var(--rs-line, var(--border)); }
+    #advancedDsAccordion #advancedDsPanel .rs-group__title { font-size: 0.66rem !important; font-weight: 650; letter-spacing: 0.1em; opacity: 0.62; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt, #advancedDsAccordion #advancedDsPanel .rs-cols .ds-adv-flat-lbl, #advancedDsAccordion #advancedDsPanel .rs-cat__row, #advancedDsAccordion #advancedDsPanel .rs-as { min-height: 36px; padding-left: 8px !important; padding-right: 8px !important; }
+    /* Pills: one style. Weights read as a quiet fill; a total takes the school's colour. */
+    #advancedDsAccordion #advancedDsPanel .rs-wt { padding: 2px 9px; border-radius: 999px; background: var(--rs-fill-2, rgba(15,23,42,.06)); font-size: 0.72rem; font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; opacity: 1; }
+    #advancedDsAccordion #advancedDsPanel .rs-wt--total { background: var(--rs-tint); }
+    #advancedDsAccordion #advancedDsPanel .rs-as .rs-wt { padding: 0; background: transparent; font-weight: 500; opacity: 0.7; }
+    #advancedDsAccordion #advancedDsPanel .rs-as { gap: 10px; }
+    /* The right edge: pills, the Total weight row and the dash all end where the arrows begin. */
+    #advancedDsAccordion #advancedDsPanel .rs-scores-total { margin: 6px 0 4px; padding: 10px 46px 6px 8px; border-top: 1px solid var(--rs-line, var(--border)); font-size: 0.8rem; font-weight: 650; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__row > .rs-tag { margin-right: 38px; opacity: 0.55; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__row .rs-tag + * { margin-left: 0; }
+    #advancedDsAccordion #advancedDsPanel .rs-sub-sum { font-size: 0.72rem; font-variant-numeric: tabular-nums; opacity: 0.6; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__sub { margin: 0 0 6px 20px !important; padding-left: 10px !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-cols { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rs-line, var(--border)); gap: 0 12px; }
+    #advancedDsAccordion #advancedDsPanel .rs-overall-opts { margin-top: 0; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt:hover, #advancedDsAccordion #advancedDsPanel .rs-cols .ds-adv-flat-lbl:hover, #advancedDsAccordion #advancedDsPanel .ds-adv-masterrow:hover, #advancedDsAccordion #advancedDsPanel .ds-adv-sub-lbl:hover { background: var(--rs-fill, rgba(15,23,42,.035)) !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__arrow:hover, #advancedDsAccordion #advancedDsPanel .rs-sub-arrow:hover, #advancedDsAccordion #advancedDsPanel .rs-pencil:hover { background: var(--rs-fill-2, rgba(15,23,42,.06)); }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__arrow, #advancedDsAccordion #advancedDsPanel .rs-sub-arrow, #advancedDsAccordion #advancedDsPanel .rs-pencil { opacity: 0.75; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__arrow:hover, #advancedDsAccordion #advancedDsPanel .rs-sub-arrow:hover, #advancedDsAccordion #advancedDsPanel .rs-pencil:hover, #advancedDsAccordion #advancedDsPanel .rs-cat__arrow:focus-visible, #advancedDsAccordion #advancedDsPanel .rs-sub-arrow:focus-visible, #advancedDsAccordion #advancedDsPanel .rs-pencil:focus-visible { opacity: 1; }
+    /* Advanced: a quiet line, not a dashed box. */
+    #advancedDsAccordion #advancedDsPanel .rs-more { margin-top: 14px; border: 0; border-top: 1px solid var(--rs-line, var(--border)); border-radius: 0; background: transparent; }
+    #advancedDsAccordion #advancedDsPanel .rs-more > summary { padding: 10px 8px; font-size: 0.8rem; font-weight: 600; opacity: 0.8; }
+    #advancedDsAccordion #advancedDsPanel .rs-more > summary:hover { opacity: 1; }
+    #advancedDsAccordion #advancedDsPanel .rs-more > .rs-groups { padding: 4px 0 6px; }
+    #advancedDsAccordion #advancedDsPanel .rs-adv-foot { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rs-line, var(--border)); }
+    @media (max-width: 640px) {
+      #advancedDsAccordion #advancedDsPanel .rs-scores-total { padding-right: 54px; }
+      #advancedDsAccordion #advancedDsPanel .rs-cat__row > .rs-tag { margin-right: 46px; }
+    }
+
+    /* ── Report templates ── */
+    #reportLayoutCard .rl-empty { margin: 0; font-size: 0.88rem; line-height: 1.5; }
+    #reportLayoutCard .rl-empty a, #reportLayoutCard .rl-more { color: var(--primary); text-decoration: none; font-weight: 600; }
+    #reportLayoutCard .rl-empty a:hover, #reportLayoutCard .rl-more:hover { text-decoration: underline; }
+    #reportLayoutCard .rl-more { margin-left: auto; font-size: 0.84rem; }
+    #reportLayoutCard .rl-list { margin-top: 0; gap: 8px 14px; }
+    #reportLayoutCard .rl-row { min-height: 44px; border-color: var(--rs-line, #e5e7eb); font-size: 0.88rem; font-weight: 600; }
+    #reportLayoutCard .rl-row select { border-color: var(--rs-line, #d1d5db); }
+
+    /* ── Remarks ── */
+    #globalRemarksCard .rm-bar { padding-bottom: 10px; }
+    #globalRemarksCard .rm-bar__title { font-size: 0.66rem; letter-spacing: 0.1em; opacity: 0.62; }
+    #globalRemarksCard .rm-row { padding: 12px 2px; }
+    #globalRemarksCard .rm-row:last-child { border-bottom: 0; }
+    #globalRemarksCard .rm-name { font-size: 0.9rem; font-weight: 600; }
+    #globalRemarksCard .rm-name small { font-size: 0.74rem; opacity: 0.62; }
+    #globalRemarksCard .rm-toggle .rm-state { min-width: 74px; font-size: 0.8rem; opacity: 0.75; }
+    #globalRemarksCard .rm-row.is-off .rm-state { opacity: 0.55; }
+
+    /* ── Signatures ── */
+    #rsSignaturesCard .rs-sig-cols { gap: 14px; }
+    #rsSignaturesCard .rs-sig-col { padding: 16px; border-color: var(--rs-line, var(--border)); border-radius: 12px; background: transparent; }
+    #rsSignaturesCard .rs-sig-col__title { margin: 0 0 12px; font-size: 0.92rem; font-weight: 650; color: inherit; }
+    #rsSignaturesCard .rs-sig-col__label { margin: 0 0 8px; font-size: 0.66rem; letter-spacing: 0.1em; opacity: 0.62; }
+    .rs-sig-list { display: grid; gap: 10px; margin-bottom: 14px; }
+    .rs-sig-item { padding: 14px; border: 1px solid var(--rs-line, var(--border)); border-radius: 10px; background: transparent; }
+    .rs-sig-who { margin-bottom: 6px; }
+    .rs-sig-who__title { font-size: 0.92rem; font-weight: 650; }
+    .rs-sig-who__name { font-size: 0.86rem; opacity: 0.68; }
+    .rs-sig-applied { margin: 0 0 6px; font-size: 0.78rem; font-weight: 500; opacity: 0.65; }
+    .rs-sig-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .rs-sig-chip { gap: 6px; padding: 3px 4px 3px 10px !important; border-radius: 999px !important; background: var(--rs-tint) !important; color: inherit !important; font-size: 0.78rem !important; font-weight: 600; }
+    .rs-sig-chip__x { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: inherit; font-weight: 600; line-height: 1; text-decoration: none; opacity: 0.6; }
+    .rs-sig-chip__x:hover { background: rgba(220, 38, 38, 0.12); color: #dc2626; opacity: 1; }
+    .rs-sig-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+    .rs-sig-act { color: var(--primary); font-size: 0.84rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .rs-sig-act:hover { text-decoration: underline; }
+    .rs-sig-act.is-quiet { color: inherit; font-weight: 500; opacity: 0.7; }
+    .rs-sig-act.is-danger { color: #dc2626; font-weight: 500; }
+    .rs-sig-new { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--rs-line, var(--border)); }
+    .rs-sig-new__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
+    .rs-sig-new__title { margin: 0; font-size: 0.88rem; font-weight: 650; color: inherit; }
+    .rs-sig-none { margin-bottom: 14px; padding: 10px 14px; font-size: 0.84rem; }
+    .rs-sig-none, .rs-sig-add { opacity: 1; }
+
+    /* ── Transcript design ── */
+    #transcriptDesignCard .rs-td-option { border-radius: 12px; border-color: var(--rs-line, var(--border)); }
+    #transcriptDesignCard .rs-td-name { font-size: 0.9rem; }
+    #transcriptDesignCard .rs-td-current { background: var(--rs-tint); color: inherit; font-weight: 600; }
+    #transcriptDesignCard .rs-td-preview { font-size: 0.8rem; font-weight: 600; }
+    #transcriptDesignCard .rs-td-actions { margin-top: 16px; }
     </style>
     <header class="gp-head gp-scope">
       <div>
@@ -2888,12 +3062,16 @@
       </div>
     <% } else { %>
 
-    <div class="card" id="rsClassesCard" data-summary="<%= _promoSet %> of <%= _plural((enrolledClasses || []).length, 'class', 'classes') %> have promotion set" style="margin-bottom:14px;">
+    <div class="card" id="rsClassesCard" data-summary="<%= _promoSet %> of <%= (enrolledClasses || []).length %> set" data-summary-title="<%= _promoSet %> of <%= _plural((enrolledClasses || []).length, 'class', 'classes') %> have promotion set" style="margin-bottom:14px;">
       <div class="section-title">Grading &amp; promotion by class</div>
       <div class="class-layout">
         <div class="class-list" id="classList">
-          <div class="rs-classlist-head">Classes</div>
-          <% if ((enrolledClasses || []).length > 8) { %><input type="search" class="rs-class-search" id="rsClassSearch" placeholder="Find a class" aria-label="Find a class" autocomplete="off"><% } %>
+          <% if ((enrolledClasses || []).length > 8) { %>
+          <div class="rs-classlist-head rs-class-find">
+            <svg class="rs-class-find__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>
+            <input type="search" class="rs-class-search" id="rsClassSearch" placeholder="Find a class" aria-label="Find a class" autocomplete="off">
+          </div>
+          <% } else { %><div class="rs-classlist-head">Classes</div><% } %>
           <% const _copyOn = locals.promotionCopyOn === true; %>
           <% enrolledClasses.forEach((cls, idx) => {
             const _row = groupedStatusSettings.find(s => s.classes && s.classes.includes(cls.class_id));
@@ -2903,7 +3081,7 @@
             const _tip = !_copyOn ? (hasSetting ? 'Promotion is set for this class' : 'Promotion isn\'t set for this class yet') : (!hasSetting ? 'No promotion rule yet for this class' : needsNext ? 'This class has a rule but no class to move up to yet' : 'Promotion is set for this class'); %>
             <button type="button" class="class-button" data-class-id="<%= cls.class_id %>"<% if (currentClass ? String(currentClass.class_id) === String(cls.class_id) : idx === 0) { %> aria-current="true"<% } %>>
               <span><%= cls.class_name %></span>
-              <span class="rs-cls-status<%= hasSetting ? ' is-set' : '' %><%= needsNext ? ' is-partial' : '' %>" title="<%= _tip %>"><%= _word %></span>
+              <span class="rs-cls-status<%= hasSetting ? ' is-set' : '' %><%= needsNext ? ' is-partial' : '' %>" role="img" title="<%= _tip %>" aria-label="<%= _tip %>"></span>
             </button>
           <% }); %>
         </div>
@@ -2912,7 +3090,7 @@
           <section class="rs-fold" data-fold="promotion">
             <div class="rs-fold__hrow">
               <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">Promotion</span><span class="rs-fold__sum" data-fold-sum="promotion"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
-              <button type="button" class="rs-also" data-also="promotion" aria-haspopup="dialog">Also use for other classes</button>
+              <button type="button" class="rs-also" data-also="promotion" aria-haspopup="dialog" title="Copy this part's settings to other classes"><svg class="rs-also__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg><span>Also use for other classes</span></button>
             </div>
             <div class="rs-fold__body" hidden>
           <div id="settingsFormContainer">
@@ -3079,7 +3257,7 @@
           <section class="rs-fold" data-fold="grades">
             <div class="rs-fold__hrow">
               <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">Grade scale</span><span class="rs-fold__sum" data-fold-sum="grades"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
-              <button type="button" class="rs-also" data-also="grades" aria-haspopup="dialog">Also use for other classes</button>
+              <button type="button" class="rs-also" data-also="grades" aria-haspopup="dialog" title="Copy this part's settings to other classes"><svg class="rs-also__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg><span>Also use for other classes</span></button>
             </div>
             <div class="rs-fold__body" hidden>
           <div class="rs-psec">
@@ -3263,7 +3441,7 @@
               </span>
               <span id="advancedDsArrow" class="rs-adv-toggle__arrow" aria-hidden="true">▾</span>
             </button>
-              <button type="button" class="rs-also" data-also="prints" aria-haspopup="dialog">Also use for other classes</button>
+              <button type="button" class="rs-also" data-also="prints" aria-haspopup="dialog" title="Copy this part's settings to other classes"><svg class="rs-also__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg><span>Also use for other classes</span></button>
             </div>
             <div id="advancedDsPanel" class="rs-adv__panel" style="display:none;">
               <!-- Populated by renderAdvancedDs(classId) -->
@@ -3280,12 +3458,11 @@
 
     <div class="rs-stack">
       <% const _rtCount = ((typeof reportTemplates !== 'undefined' && reportTemplates) || []).length; %>
-      <div class="card" id="reportLayoutCard" data-summary="<%= _rtCount ? _plural(_rtCount, 'template') + ' to choose from' : 'Standard template' %>">
+      <div class="card" id="reportLayoutCard" data-summary="<%= _rtCount ? _plural(_rtCount, 'template') : 'Standard' %>">
         <h2>Report templates</h2>
-        <div class="notice">Choose the report template each class prints with. Make your own in <a href="/documents" target="_blank" rel="noopener" style="text-decoration:underline">Docs &amp; sheets</a>.</div>
         <% const _rtList = (typeof reportTemplates !== 'undefined' && reportTemplates) || []; const _rtMap = (typeof reportTemplateMap !== 'undefined' && reportTemplateMap) || {}; %>
         <% if (!_rtList.length) { %>
-          <p class="rl-empty">Every class prints the standard report card for now. To make your own: open <a href="/documents" target="_blank" rel="noopener" style="text-decoration:underline">Docs &amp; sheets</a>, add a Sheet, choose <strong>Fields</strong>, pick a sample, then turn on <strong>Use as a report card</strong> in the Sheet's settings. It will then show here.</p>
+          <p class="rl-empty">Every class prints the standard report card. To make your own, open <a href="/documents" target="_blank" rel="noopener">Docs &amp; sheets</a>, add a Sheet, choose <strong>Fields</strong> and turn on <strong>Use as a report card</strong>.</p>
         <% } else { %>
           <div class="rl-list">
             <% (enrolledClasses || []).forEach((cls) => { %>
@@ -3301,6 +3478,7 @@
           <div class="rl-actions">
             <button type="button" class="rl-save" id="rlSave">Save templates</button>
             <span id="rlNote" class="rl-note"></span>
+            <a class="rl-more" href="/documents" target="_blank" rel="noopener">Make your own in Docs &amp; sheets</a>
           </div>
         <% } %>
       </div>
@@ -3363,7 +3541,7 @@
            .concat((customRemarkTypes || []).filter((t) => t.obsolete).map((t) => ({ key: t.type_key, label: t.label, custom: true, retired: true }))); %>
       <% const _rmActive = _rmTypes.filter((t) => !t.retired); %>
       <% const _rmCount = (key) => (remarks || []).filter((r) => r.remark_type === key && !r.obsolete_at).length; %>
-      <div class="card" id="globalRemarksCard" data-summary="<%= _rmActive.filter((t) => _inClass(t.key)).length %> of <%= _plural(_rmActive.length, 'remark') %> in class">
+      <div class="card" id="globalRemarksCard" data-summary="<%= _rmActive.filter((t) => _inClass(t.key)).length %> of <%= _rmActive.length %> in class" data-summary-title="<%= _rmActive.filter((t) => _inClass(t.key)).length %> of <%= _plural(_rmActive.length, 'remark') %> in class">
         <h2>Remarks</h2>
         <div class="rm-bar">
           <span class="rm-bar__title">All remarks</span>
@@ -3460,7 +3638,7 @@
 
       <% const _sigCount = signatureGroups ? Object.values(signatureGroups).filter((g) => !g.obsolete).length : 0; %>
       <% const _tsigCount = (hasTranscriptFeature && transcriptSignatureGroups) ? Object.values(transcriptSignatureGroups).filter((g) => !g.obsolete).length : 0; %>
-      <div class="card" id="rsSignaturesCard" data-summary="<%= _plural(_sigCount, 'report card signature') %><%= hasTranscriptFeature ? ' · ' + _plural(_tsigCount, 'transcript signature') : '' %>">
+      <div class="card" id="rsSignaturesCard" data-summary="<%= _plural(_sigCount, 'report card') %><%= hasTranscriptFeature ? ' · ' + _plural(_tsigCount, 'transcript') : '' %>">
         <h2>Signatures</h2>
         <div class="rs-sig-cols">
         <section class="rs-sig-col" aria-label="Report card signatures">
@@ -3468,9 +3646,9 @@
 
         <% if (signatureGroups && Object.keys(signatureGroups).length) { %>
           <div class="rs-sig-col__label">In use</div>
-          <div style="display:grid;gap:12px;margin-bottom:20px;">
+          <div class="rs-sig-list">
             <% Object.keys(signatureGroups).forEach(signaturePath => { const sig = signatureGroups[signaturePath]; %>
-              <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;">
+              <div class="rs-sig-item">
                 <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;"<%- sig.obsolete ? ' class="sig-obsolete"' : '' %>>
                   <% if (sig.signature_image_url) { %>
                     <div class="sig-paper" data-ap-skip style="flex-shrink:0;border:1px solid #e0e0e0;border-radius:6px;padding:8px;background:#fafafa;">
@@ -3481,34 +3659,34 @@
                   <% } %>
                   
                   <div style="flex:1;min-width:0;">
-                    <div style="margin-bottom:8px;">
-                      <div style="font-weight:700;color:#0f172a;"<%- sig.obsolete ? ' class="obs-struck"' : '' %>><%= sig.signature_title || 'Authorized Signature' %></div>
-                      <div style="font-size:0.95rem;color:var(--muted);"<%- sig.obsolete ? ' class="obs-struck"' : '' %>><%= sig.signature_name || 'Authorized Signer' %></div>
+                    <div class="rs-sig-who">
+                      <div class="rs-sig-who__title<%= sig.obsolete ? ' obs-struck' : '' %>"><%= sig.signature_title || 'Authorized Signature' %></div>
+                      <div class="rs-sig-who__name<%= sig.obsolete ? ' obs-struck' : '' %>"><%= sig.signature_name || 'Authorized Signer' %></div>
                     </div>
-                    <div style="font-weight:600;color:var(--primary);margin-bottom:8px;font-size:0.95rem;">Applied to <%= sig.classes.length %> class<%= sig.classes.length !== 1 ? 'es' : '' %>:</div>
-                    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                    <div class="rs-sig-applied">Applied to <%= sig.classes.length %> class<%= sig.classes.length !== 1 ? 'es' : '' %></div>
+                    <div class="rs-sig-chips">
                       <% sig.classes.slice().sort((a,b)=> (classOrderIndexMap[String(a.class_id)] ?? 2147483647) - (classOrderIndexMap[String(b.class_id)] ?? 2147483647)).forEach(classInfo=>{ %>
-                        <span class="tag" style="background:rgba(15,90,102,0.1);color:var(--primary);padding:4px 10px;border-radius:6px;font-size:0.85rem;display:inline-flex;align-items:center;gap:6px;">
+                        <span class="tag rs-sig-chip">
                           <%= classInfo.class_name %>
                           <a href="#" data-noop 
-                             style="color:#e11d48;text-decoration:none;font-weight:700;line-height:1;"
+                             class="rs-sig-chip__x" aria-label="Remove from this class"
                              data-onclick="print-reportSettings.2" data-mga0="<%= classInfo.class_id %>" data-mga1="<%= classInfo.class_name %>" data-mga2="<%= termId %>">×</a>
                         </span>
                       <% }); %>
                     </div>
-                    <div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;">
+                    <div class="rs-sig-acts">
                       <% if (sig.obsolete) { %>
                       <span class="obs-tag" title="Stays on these classes; can't be added to more">Obsolete</span>
                       <% } else { %>
                       <a href="#" data-noop 
-                         class="add-classes-link" 
+                         class="add-classes-link rs-sig-act"
                          data-signature-path="<%= signaturePath %>"
-                         style="color:var(--primary);font-weight:600;text-decoration:none;font-size:0.9rem;">+ Classes</a>
+                         >+ Classes</a>
                       <% } %>
                       <a href="#" data-signature-obsolete data-kind="report" data-signature-path="<%= signaturePath %>" data-action="<%= sig.obsolete ? 'restore' : 'obsolete' %>"
-                         style="color:var(--muted);font-weight:600;text-decoration:none;font-size:0.9rem;"><%= sig.obsolete ? 'Restore' : 'Make obsolete' %></a>
+                         class="rs-sig-act is-quiet"><%= sig.obsolete ? 'Restore' : 'Make obsolete' %></a>
                       <a href="#" data-noop 
-                         style="color:#e11d48;font-weight:600;text-decoration:none;font-size:0.9rem;"
+                         class="rs-sig-act is-danger"
                          data-onclick="print-reportSettings.3" data-mga0="<%= encodeURIComponent(signaturePath) %>" data-mga1="<%= termId %>">Delete</a>
                     </div>
                   </div>
@@ -3517,18 +3695,17 @@
             <% }); %>
           </div>
         <% } else { %>
-          <div class="empty-inline" style="margin-bottom:20px;">No report signatures created yet.</div>
+          <div class="empty-inline rs-sig-none">None yet.</div>
         <% } %>
         
-        <div style="border-top:2px solid var(--border);padding-top:16px;margin-top:8px;">
-          <div style="display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h3 style="margin:0;font-size:1.05rem;color:var(--primary);">New report signature</h3>
-            <a href="#" data-noop id="toggleSignatureForm" style="color:var(--primary);font-weight:600;text-decoration:none;font-size:0.9rem;white-space:nowrap;">+ Add</a>
+        <div class="rs-sig-new">
+          <div class="rs-sig-new__head">
+            <h3 class="rs-sig-new__title">New report signature</h3>
+            <a href="#" data-noop id="toggleSignatureForm" class="rs-sig-act rs-sig-add">+ Add</a>
           </div>
           
           <div id="signatureFormContainer" style="display:none;">
             <div class="sig-canvas-wrapper"><canvas id="signatureCanvas" class="sig-canvas"></canvas></div>
-            <div class="sig-helper-text">Draw slowly for the cleanest signature. The pad smooths your stroke automatically and saves a tightly trimmed PNG.</div>
             <div class="sig-canvas-actions">
               <button type="button" class="btn btn-danger" data-onclick="print-reportSettings.4">Clear</button>
               <button type="button" class="btn" data-onclick="print-reportSettings.5">Save Signature</button>
@@ -3558,9 +3735,9 @@
           
           <% if (transcriptSignatureGroups && Object.keys(transcriptSignatureGroups).length) { %>
             <div class="rs-sig-col__label">In use</div>
-            <div style="display:grid;gap:12px;margin-bottom:20px;">
+            <div class="rs-sig-list">
               <% Object.keys(transcriptSignatureGroups).forEach(signaturePath => { const sig = transcriptSignatureGroups[signaturePath]; %>
-                <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;">
+                <div class="rs-sig-item">
                   <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;"<%- sig.obsolete ? ' class="sig-obsolete"' : '' %>>
                     <% if (sig.signature_image_url) { %>
                       <div class="sig-paper" data-ap-skip style="flex-shrink:0;border:1px solid #e0e0e0;border-radius:6px;padding:8px;background:#fafafa;">
@@ -3571,34 +3748,34 @@
                     <% } %>
                     
                     <div style="flex:1;min-width:0;">
-                      <div style="margin-bottom:8px;">
-                        <div style="font-weight:700;color:#0f172a;"<%- sig.obsolete ? ' class="obs-struck"' : '' %>><%= sig.signature_title || 'Authorized Transcript Signature' %></div>
-                        <div style="font-size:0.95rem;color:var(--muted);"<%- sig.obsolete ? ' class="obs-struck"' : '' %>><%= sig.signature_name || 'Authorized Signer' %></div>
+                      <div class="rs-sig-who">
+                        <div class="rs-sig-who__title<%= sig.obsolete ? ' obs-struck' : '' %>"><%= sig.signature_title || 'Authorized Transcript Signature' %></div>
+                        <div class="rs-sig-who__name<%= sig.obsolete ? ' obs-struck' : '' %>"><%= sig.signature_name || 'Authorized Signer' %></div>
                       </div>
-                      <div style="font-weight:600;color:var(--primary);margin-bottom:8px;font-size:0.95rem;">Applied to <%= sig.classes.length %> class<%= sig.classes.length !== 1 ? 'es' : '' %>:</div>
-                      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                      <div class="rs-sig-applied">Applied to <%= sig.classes.length %> class<%= sig.classes.length !== 1 ? 'es' : '' %></div>
+                      <div class="rs-sig-chips">
                         <% sig.classes.slice().sort((a,b)=> (classOrderIndexMap[String(a.class_id)] ?? 2147483647) - (classOrderIndexMap[String(b.class_id)] ?? 2147483647)).forEach(classInfo=>{ %>
-                          <span class="tag" style="background:rgba(15,90,102,0.1);color:var(--primary);padding:4px 10px;border-radius:6px;font-size:0.85rem;display:inline-flex;align-items:center;gap:6px;">
+                          <span class="tag rs-sig-chip">
                             <%= classInfo.class_name %>
                             <a href="#" data-noop 
-                               style="color:#e11d48;text-decoration:none;font-weight:700;line-height:1;"
+                               class="rs-sig-chip__x" aria-label="Remove from this class"
                                data-onclick="print-reportSettings.6" data-mga0="<%= classInfo.class_id %>" data-mga1="<%= classInfo.class_name %>">×</a>
                           </span>
                         <% }); %>
                       </div>
-                      <div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;">
+                      <div class="rs-sig-acts">
                         <% if (sig.obsolete) { %>
                         <span class="obs-tag" title="Stays on these classes; can't be added to more">Obsolete</span>
                         <% } else { %>
                         <a href="#" data-noop 
-                           class="add-transcript-classes-link" 
+                           class="add-transcript-classes-link rs-sig-act"
                            data-signature-path="<%= signaturePath %>"
-                           style="color:var(--primary);font-weight:600;text-decoration:none;font-size:0.9rem;">+ Classes</a>
+                           >+ Classes</a>
                         <% } %>
                         <a href="#" data-signature-obsolete data-kind="transcript" data-signature-path="<%= signaturePath %>" data-action="<%= sig.obsolete ? 'restore' : 'obsolete' %>"
-                           style="color:var(--muted);font-weight:600;text-decoration:none;font-size:0.9rem;"><%= sig.obsolete ? 'Restore' : 'Make obsolete' %></a>
+                           class="rs-sig-act is-quiet"><%= sig.obsolete ? 'Restore' : 'Make obsolete' %></a>
                         <a href="#" data-noop 
-                           style="color:#e11d48;font-weight:600;text-decoration:none;font-size:0.9rem;"
+                           class="rs-sig-act is-danger"
                            data-onclick="print-reportSettings.7" data-mga0="<%= encodeURIComponent(signaturePath) %>">Delete</a>
                       </div>
                     </div>
@@ -3607,18 +3784,17 @@
               <% }); %>
             </div>
           <% } else { %>
-            <div class="empty-inline" style="margin-bottom:20px;">No transcript signatures created yet.</div>
+            <div class="empty-inline rs-sig-none">None yet.</div>
           <% } %>
 
-          <div style="border-top:2px solid var(--border);padding-top:16px;margin-top:8px;">
-            <div style="display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:center;margin-bottom:12px;">
-              <h3 style="margin:0;font-size:1.05rem;color:var(--primary);">New transcript signature</h3>
-              <a href="#" data-noop id="toggleTranscriptSignatureForm" style="color:var(--primary);font-weight:600;text-decoration:none;font-size:0.9rem;white-space:nowrap;">+ Add</a>
+          <div class="rs-sig-new">
+            <div class="rs-sig-new__head">
+              <h3 class="rs-sig-new__title">New transcript signature</h3>
+              <a href="#" data-noop id="toggleTranscriptSignatureForm" class="rs-sig-act rs-sig-add">+ Add</a>
             </div>
             
             <div id="transcriptSignatureFormContainer" style="display:none;">
               <div class="sig-canvas-wrapper"><canvas id="transcriptSignatureCanvas" class="sig-canvas"></canvas></div>
-              <div class="sig-helper-text">Draw slowly for the cleanest signature. The pad smooths your stroke automatically and saves a tightly trimmed PNG.</div>
               <div class="sig-canvas-actions">
                 <button type="button" class="btn btn-danger" data-onclick="print-reportSettings.8">Clear</button>
                 <button type="button" class="btn" data-onclick="print-reportSettings.9">Save Transcript Signature</button>
@@ -3648,7 +3824,7 @@
       <% if (hasTranscriptFeature && Array.isArray(locals.transcriptDesigns) && locals.featureOn && featureOn('transcript_designs')) { %>
       <%- include('../partials/transcriptDesignThumbs') %>
       <% const _tdCurrent = (transcriptDesigns || []).find((d) => d.key === transcriptDesign); %>
-      <div class="card" id="transcriptDesignCard" data-summary="<%= _tdCurrent ? _tdCurrent.name + ' design' : '' %>">
+      <div class="card" id="transcriptDesignCard" data-summary="<%= _tdCurrent ? _tdCurrent.name : '' %>">
         <h2>Transcript design</h2>
         <div class="rs-td-grid" role="radiogroup" aria-label="Transcript design">
           <% transcriptDesigns.forEach((d) => { %>
@@ -7974,7 +8150,7 @@
           </label>`;
       if (items.length === 0) {
         return `<div class="ds-adv-group rs-cat" data-cat="${cat}"><div class="ds-adv-masterrow rs-cat__row" style="cursor:default;">
-          ${toggle}<span class="rs-tag">No assessments</span>
+          ${toggle}<span class="rs-tag" title="No assessments yet" aria-label="No assessments">&mdash;</span>
         </div></div>`;
       }
       const open = rsCatOpen.has(cat);
@@ -8384,7 +8560,7 @@
       const onCardHtml = activatePromotionRow + promotionSubRow
         + secRow('attendance') + secRow('lunch') + attendanceManualRow
         + remarksHtml
-        + secRow('gradeKey') + secRow('choiceResults') + secRow('gpa') + (gpaHtml ? '<p class="rs-gpa-pointer" data-gpa-pointer>Turn GPA on to set Honors / AP weights and credits.</p>' : '') + secRow('customSections') + cfSectionsHtml
+        + secRow('gradeKey') + secRow('choiceResults') + secRow('gpa')  + secRow('customSections') + cfSectionsHtml
         + teachersHtml;
       panel.innerHTML = `
         <div class="rs-groups">
@@ -8411,14 +8587,16 @@
       if (gpaRoot) gpaRoot.innerHTML = gpaHtml || '';
       // GPA weights & credits only matter while GPA prints: hidden while it is off (what was saved stays), with a one-line pointer.
       const gpaTick = panel.querySelector('.ds-adv-sec[data-key="gpa"]');
-      const gpaPointer = panel.querySelector('[data-gpa-pointer]');
+      // No sentence under the GPA switch: the same words are its tooltip.
+      if (gpaTick && gpaHtml) { const gpaRow = gpaTick.closest('.rs-opt'); if (gpaRow) gpaRow.title = 'Turn GPA on to set Honors / AP weights and credits.'; }
       const syncGpaFold = () => {
         const on = !!(gpaTick && gpaTick.checked);
         if (gpaFold) gpaFold.hidden = !gpaHtml || !on;
-        if (gpaPointer) gpaPointer.hidden = on || !gpaHtml;
       };
       gpaTick?.addEventListener('change', syncGpaFold);
       syncGpaFold();
+      // The one-line descriptions are not drawn; they stay as each row's tooltip.
+      panel.querySelectorAll('.rs-opt__text small').forEach((note) => { const row = note.closest('.rs-opt'); if (row && !row.title) row.title = note.textContent.trim(); });
       window.rsFoldSummaries && window.rsFoldSummaries();
       rsSubWire(panel);
       rsSubSync(panel);
@@ -9617,7 +9795,7 @@
       const summary = () => {
         const sum = document.querySelector('#globalRemarksCard .card-collapse-sum');
         const all = switches();
-        if (sum) sum.textContent = `${all.filter((b) => b.checked).length} of ${all.length} remark${all.length === 1 ? '' : 's'} in class`;
+        if (sum) { sum.textContent = `${all.filter((b) => b.checked).length} of ${all.length} in class`; sum.title = `${all.filter((b) => b.checked).length} of ${all.length} remark${all.length === 1 ? '' : 's'} in class`; }
       };
       async function saveInClass(extraKey) {
         const keys = switches().filter((box) => box.checked).map((box) => box.dataset.remarkKey);
@@ -9788,6 +9966,7 @@
         const sum = document.createElement('span');
         sum.className = 'card-collapse-sum';
         sum.textContent = card.dataset.summary || '';
+        if (card.dataset.summaryTitle) sum.title = card.dataset.summaryTitle;
         hdr.appendChild(sum);
         const arrow = document.createElement('span');
         arrow.className = 'card-collapse-arrow';
@@ -9846,7 +10025,7 @@
       window.rsFoldSummaries = function () {
         const put = (name, text) => { const el = document.querySelector(`[data-fold-sum="${name}"]`); if (el) el.textContent = text || ''; };
         const status = document.querySelector('.class-button.active .rs-cls-status, .class-button[aria-current="true"] .rs-cls-status');
-        put('promotion', status ? (status.classList.contains('is-set') ? 'Set' : 'Not set yet') : '');
+        put('promotion', status && status.classList.contains('is-set') ? 'Set' : '');
         const grades = Array.from(document.querySelectorAll('.rs-fold[data-fold="grades"] .rs-grade-row')).filter((row) => row.offsetParent !== null || row.closest('[hidden]'));
         put('grades', grades.length ? `${grades.length} grade${grades.length === 1 ? '' : 's'}` : 'No grades yet');
         const levels = Array.from(document.querySelectorAll('#gpaFoldPanel .ds-gpa-level')).filter((sel) => sel.value).length;
@@ -9854,6 +10033,18 @@
       };
       document.addEventListener('click', (e) => { if (e.target.closest('.class-button')) setTimeout(window.rsFoldSummaries, 60); });
       window.rsFoldSummaries();
+
+      // The chosen class is brought into view inside the list (the list scrolls, never the page).
+      const keepChosenInView = () => {
+        const list = document.getElementById('classList');
+        const chosen = list && list.querySelector('.class-button[aria-current="true"]');
+        if (!chosen || list.scrollHeight <= list.clientHeight) return;
+        const find = list.querySelector('.rs-class-find');
+        const above = find ? find.offsetHeight : 0;
+        list.scrollTop = Math.max(0, chosen.offsetTop - above - (list.clientHeight - above - chosen.offsetHeight) / 2);
+      };
+      keepChosenInView();
+      document.querySelectorAll('.card-collapse-hdr').forEach((h) => h.addEventListener('click', () => setTimeout(keepChosenInView, 30)));
 
       // Find a class
       const search = document.getElementById('rsClassSearch');
