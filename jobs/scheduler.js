@@ -316,6 +316,20 @@ if (shouldRunNotifications) {
       console.error('[Transport Arrival Sweep] Failed:', error.message);
     }
   });
+  // Portal accounts close a set time after a student leaves (utils/portalClose.js, feature portal_auto_close): each hour, for
+  // every school with the rule on and only in that school's own daytime, the schedule is brought up to date, accounts whose day
+  // has come are closed, and families get their notice, reminders (14 and 3 days before) and confirmation, each once.
+  // Bounded per school and safe to run twice.
+  cron.schedule('25 * * * *', 'portal-close', async () => {
+    try {
+      const summary = await require('../utils/portalClose').runSweep(require('../config/db'));
+      if (summary.schools > 0 && (summary.students || summary.guardians || summary.told)) {
+        console.log(`[Portal close] schools=${summary.schools}, students closed=${summary.students}, parents closed=${summary.guardians}, emails=${summary.told}`);
+      }
+    } catch (error) {
+      console.error('[Portal close] Failed:', error.message);
+    }
+  });
   // Every 10 minutes: carpool families hear when a ride has no driver, the evening before (6 pm) and
   // the morning of (7 am), each in their own school's time. Each notice is kept once per person.
   cron.schedule('*/10 * * * *', 'carpool-reminders', async () => {

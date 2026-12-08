@@ -370,6 +370,9 @@ module.exports = (db) => {
   router.post("/studentRequestPasswordReset", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MANAGE_STUDENTS), (req, res) =>
     commonController.studentRequestPasswordReset(req, res, db)
   );
+  router.post("/studentPortalReopen", checkFeatureAccess, isAuthenticated, requirePermission(PERMISSIONS.MANAGE_STUDENTS), (req, res) =>
+    require("../controllers/portalCloseController").reopen(req, res, db)
+  );
   router.post(
     "/studentRequestPasswordResetBulk",
     checkFeatureAccess,

@@ -97,6 +97,10 @@ async function signIn(db, req, connection, account) {
     const portal = await getStudentPortalIntegrationStatus(db, school.organization_id);
     if (!portal.activated) throw new SignInRefused("Student portal is deactivated for this organization. Please contact your school administrator.");
     const { student } = account;
+    // A portal account the school closed after the student left never signs in (utils/portalAccess.js).
+    const portalAccess = require("../portalAccess");
+    const closed = await portalAccess.closedFor(db, { kind: "student", organizationId: school.organization_id, id: student.student_id });
+    if (closed) throw new SignInRefused(await portalAccess.closedMessage(db, closed, { organizationId: school.organization_id }));
     await regenerate(req);
     schoolSession(req, school);
     req.session.user = { user_id: student.student_id, first_name: student.first_name, last_name: student.last_name, email: account.email, account_type: "Student" };
