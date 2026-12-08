@@ -47,9 +47,9 @@ test("the icon is drawn only for a subject that has a description, and its words
 });
 
 // ---- wiring: every surface carries the icon hook, the feature is gated, nothing leaks ------------------------------------
-test("the feature is registered as selected and the migration is safe to repeat", () => {
+test("the feature is released and the migration is safe to repeat", () => {
   const { FEATURES } = require("../utils/shards/features");
-  assert.equal(FEATURES.subject_descriptions.access, "selected");
+  assert.equal(FEATURES.subject_descriptions.access, "everyone");
   const sql = read("database/migrations/2027-03-06_subject_descriptions.sql");
   for (const column of ["description_html", "description_text", "description_updated_at"]) assert.match(sql, new RegExp(`ADD COLUMN IF NOT EXISTS ${column}`));
   assert.ok(!/\b(DROP|DELETE|UPDATE)\b/i.test(sql.replace(/--.*$/gm, "")), "the migration only adds columns");

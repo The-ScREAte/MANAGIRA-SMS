@@ -15,8 +15,8 @@ const notes = require("../utils/studentNotes");
 
 // ---- wiring (no database) -------------------------------------------------------------------
 
-test("the feature starts on the sandbox only, and the module's contract is documented", () => {
-  assert.match(read("utils/shards/features.js"), /student_notes: \{ label: "[^"]+", access: "selected" \}/);
+test("the feature is released, and the module's contract is documented", () => {
+  assert.match(read("utils/shards/features.js"), /student_notes: \{ label: "[^"]+", access: "everyone" \}/);
   const head = read("utils/studentNotes.js").split("\n").slice(0, 32).join("\n");
   ["addNote(", "addNotes(", "listFor(", "cleanBody(", "migration", "admission", "managers"].forEach((word) => assert.ok(head.includes(word), word));
   ["addNote", "addNotes", "listFor", "countFor", "cleanBody", "plainOf", "textToHtml", "ready"].forEach((name) => assert.equal(typeof notes[name], "function", name));
