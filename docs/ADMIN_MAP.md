@@ -48,6 +48,18 @@ untouched. A school's bill is worked out only in `utils/orgPricing.js`, a hub's 
 - `adminController.newAdminAnnouncementForm`, `createAdminAnnouncement` and `views/admin/adminAnnouncementForm.ejs` (no route).
 - `views/admin/createPromo.ejs` and the three promo handlers' redirects to it (now the Discounts tab).
 
+## What changed (the result)
+
+- **Billing rules** (`/admin/billing-rules`) has four tabs: Schools, Hubs, Terms & discounts, Payment settings. `/admin/servicePricing`
+  and `/admin/create-promo` redirect to it (the tab is kept).
+- Removed: `views/admin/createPromo.ejs`, `views/admin/adminAnnouncementForm.ejs`, `adminController.createPromoPage`,
+  `updateFeature`, `newAdminAnnouncementForm`, `createAdminAnnouncement`, and the routes `POST /admin/pricing/cycles` and
+  `POST /admin/updateFreeTrialSettings` (replaced by one `POST /admin/pricing/terms`). The dashboard's four buttons that
+  repeated the menu are gone.
+- Menu: Overview, Schools & billing (Organizations, Billing rules, API requests, Subscription Cancellation), Platform
+  (Shards, Migration queue, Backups, Data Export), Communication, Team, Resources. Discounts and the separate "Pricing"
+  item are gone; API requests now has a menu item. Guards of every kept route are unchanged (`tests/billingRules.test.js`).
+
 ## Findings left alone
 
 - A school's price list is found by its country **code** (`organization_country`, `dynamicPricing.getRegionForCountry`).

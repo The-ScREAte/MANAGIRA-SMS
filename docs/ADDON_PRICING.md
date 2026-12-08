@@ -1,4 +1,4 @@
-# Pricing every product (audit of 2026-12-08)
+# Pricing every product (audit of 2026-12-08; page renamed Billing rules the same week)
 
 One list decides what can be priced: `hubBilling.INTEGRATIONS` (`utils/hubBilling.js`). Admin › Billing rules
 (Schools and Hubs tabs), a school's own prices (Admin › Organizations › Pricing), a hub's contract, both
@@ -25,7 +25,7 @@ says "Free in plans".
 | Text messages | Integrations: Twilio, Arkesel, Africa's Talking (`sms_*_activated`) | Yes, `sms` (one charge however many providers) | student enrolled | Add-on |
 | WhatsApp | Integrations (`whatsapp_activated`) | Yes, `whatsapp` | student enrolled | Add-on |
 | Google Classroom | Integrations (`google_classroom_activated`) | Yes, `google_classroom` | student enrolled | Add-on |
-| Bigger API allowance | Granted per school in Admin › API requests (`api_allowances.monthly_price`) | Yes, but per school on API requests, not in the list; Pricing now links to it | - | Priced elsewhere (see decisions) |
+| Bigger API allowance | Granted per school in Admin › API requests (`api_allowances.monthly_price`) | Standard price in Billing rules › Products (`api_allowance_price`, optionally by country): where a grant starts. Each grant's own price is what the bill adds | - | Priced per grant; standard starting price on Billing rules |
 | Hub: students, employees, users, base fee, extra schools, extra user licenses | The hub's contract | Yes, on the hub | - | Hub contract |
 | Hub: extra products (training and the like) | Admin › Billing rules › Hubs › Extra products (`hub_billing_addons`) | Yes, manual charges for hubs | - | Hubs only |
 | Online payments service fee (PayGira) | Finance › Settings | Its own setting | - | Left alone |
@@ -52,8 +52,8 @@ connected product that is outside the plan ladder and the core, so no new produc
    It appears at 0 on every page and bill until priced; read `carpool_settings` only after `schemaHas`.
 2. Data migration. A service Managira runs for a school, normally a one-time fee, not a monthly add-on.
    Recommend a one-time charge (hubs already have "Extra products"; single schools have no equivalent).
-3. Bigger API allowance is the one price set somewhere other than Admin › Billing rules. Recommend leaving it
-   per school (each grant differs) and keeping the link on Pricing.
+3. Bigger API allowance: its standard price is now typed in Billing rules (Products, last row) and pre-fills the grant
+   form; each grant still has its own monthly price, which is what is billed. Nothing about billing changed.
 4. One-off or manual extra charges for a single school (training, setup) do not exist; hubs have Extra
    products. Recommend adding the same list for schools only if the owner wants to bill that way.
 
@@ -64,3 +64,10 @@ Pricing, the school and hub price pages, the bills and the Billing card pick it 
 Pricing when decided. Nothing in a bill changes before that. A new column or table goes in a repeat-safe
 migration, read through `to_jsonb` or `schemaHas` so the code runs before it, and a new table is classified in
 `utils/shards/schoolTables.js`.
+
+## Prices by country (Billing rules)
+
+Open a product's row in Billing rules › Schools › Products to give a country's price list its own price for it
+(`addon_prices_by_region`; see AGENTS.md). Precedence for a single school: its own price, then its country's list
+(else the default list), then the standard price; a plan that includes the product still makes it free, and hubs
+are never priced by country. All figures are US dollars a month, the unit the price lists already use.
