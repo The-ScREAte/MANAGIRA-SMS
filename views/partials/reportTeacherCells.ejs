@@ -1,0 +1,9 @@
+<%# Teachers beside the promotion (Report Settings › What prints › Teachers): label and name cells that fill the spare
+    columns of the promotion row, so the teachers sit to the right of "Promoted To: <class>". Locals: lines [{ role, name, phone }]
+    (only as many as fit), spare (the columns left in that row, two per pair). The last name cell takes any leftover column
+    so the table stays rectangular. The pairs that don't fit go in reportTeacherRows, under the promotion row. %>
+<% const _used = lines.length * 2; %>
+<% lines.forEach((line, _n) => { const _span = _n === lines.length - 1 ? 1 + Math.max(0, (Number(spare) || 0) - _used) : 1; %>
+<td class="report-teachers__role"><%= line.role %>:</td>
+<td class="report-teachers__name"<% if (_span > 1) { %> colspan="<%= _span %>"<% } %>><%= line.name %><% if (line.phone) { %> · <%= line.phone %><% } %></td>
+<% }); %>
