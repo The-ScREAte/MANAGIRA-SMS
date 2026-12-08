@@ -39,6 +39,9 @@ const schoolRoles = require("./schoolRoles");
 const { featureOf } = require("./migration/features");
 const feat = require("./migration/features");
 const loadFeatures = require("./migration/loadFeatures");
+const migrationNotes = require("./migration/notes");
+const loadNotes = require("./migration/loadNotes");
+const studentNotes = require("./studentNotes");
 const zlib = require("zlib");
 const { promisify } = require("util");
 const gzip = promisify(zlib.gzip);
@@ -1234,6 +1237,9 @@ async function runImport(db, job, actor, { progress = quiet, offset = 0, phases 
   }
   // Every other list: each row kept whole (bar Social Security numbers), with its student number.
   report.lists = [];
+  // How many students will get a note of what can't be placed (shown on Check & import and Review & sign).
+  const notesOn = (await studentNotes.ready(db).catch(() => false)) && studentNotes.featureOn(job.organization_id);
+  const noted = new Set();
   let otherRows = 0;
   let otherStaged = 0;
   const graduateIds = new Set(); // graduates become students at go-live: their documents are theirs
@@ -1246,6 +1252,7 @@ async function runImport(db, job, actor, { progress = quiet, offset = 0, phases 
     let students = 0;
     let way = null;
     const people = new Set();
+    const fileNoted = new Set();
     for await (const chunk of fileChunks(db, file)) {
       if (!way) way = reachOf(chunk.header, chunk.rows, seen.studentColumn, reach);
       const keepCol = chunk.header.map((h) => Boolean(h) && ps.sensitiveOf(h, []) !== "ssn");
@@ -1261,6 +1268,7 @@ async function runImport(db, job, actor, { progress = quiet, offset = 0, phases 
         if (way.kind === "student" && way.column >= 0 && excluded.has(reach.toStudent(cells[way.column]))) return;
         if (who.length) students += 1;
         for (const id of who) people.add(id);
+        if (notesOn && who.length && !feature && !seen.restricted && way.kind === "student" && migrationNotes.rowItem(seen.label, row, { isoDate })) for (const id of who) fileNoted.add(id);
         const raw = way.kind === "student" && way.column >= 0 ? clean(cells[way.column], 120) || null : null;
         (who.length ? who : [raw]).forEach((student, n) => {
           if (student && feature === "graduates") graduateIds.add(student);
@@ -1278,6 +1286,7 @@ async function runImport(db, job, actor, { progress = quiet, offset = 0, phases 
     otherRows += rows;
     const kept = { name: file.file_name, label: seen.label, rows, restricted: seen.restricted, details: seen.details, perStudent: Boolean(way && way.kind !== "none"), via: way ? way.kind : "none",
       students, people: people.size, feature, columns: (file.header || []).length, header: (file.header || []).slice(0, 60), keyColumn: way && way.column >= 0 ? (file.header || [])[way.column] || null : null, topic: oldForms.topicOf(seen.label) };
+    if (notesOn && fileNoted.size && migrationNotes.listEligible(kept) && oldForms.useOf(job, kept) !== "form") for (const id of fileNoted) noted.add(id);
     // Whether Managira suggests the school keeps using it (a form in the Custom editor) or keeps it as history.
     const idea = oldForms.suggest(kept);
     report.lists.push({ ...kept, suggest: idea.use, why: idea.why, offered: oldForms.offered(kept) });
@@ -1287,6 +1296,17 @@ async function runImport(db, job, actor, { progress = quiet, offset = 0, phases 
   for (const l of suggested.slice(oldForms.MAX_FORMS)) { l.suggest = "history"; l.why = `Up to ${oldForms.MAX_FORMS} lists become forms`; }
   await db.query("DELETE FROM migration_records WHERE job_id = $1 AND entity = 'other' AND updated_at < $2", [job.job_id, started]);
   if (otherRows) report.entities.other = { source: otherRows, staged: otherStaged };
+  if (notesOn) {
+    const hasExtra = (r) => Object.entries(r.extra || {}).some(([label, item]) => migrationNotes.extraItem(label, item));
+    for (const r of byEntity.students || []) if (hasExtra(r)) noted.add(clean(r.data.source_id, 120));
+    for (const r of byEntity.student_details || []) if (hasExtra(r)) noted.add(clean(r.data.student_source_id, 120));
+    for (const g of byEntity.guardians || []) {
+      if (g.fromStudent || !g.data.student_source_id || !Object.keys(g.archive || {}).length) continue;
+      if (migrationNotes.parentItem(g.data.full_name || [g.data.first_name, g.data.last_name].filter(Boolean).join(" "), g.data.relationship, g.archive)) noted.add(clean(g.data.student_source_id, 120));
+    }
+    const mine = (byEntity.students || []).filter((r) => noted.has(clean(r.data.source_id, 120)));
+    report.notes = { students: mine.length, sample: mine.slice(0, 3).map((r) => nameOf(r.data)) };
+  } else report.notes = null;
   report.documents = await matchDocuments(db, job, new Set([...studentIds, ...graduateIds]), reach.aliases, excluded);
   report.tidied = source.tidied || 0;
   const totals = { ...job.totals, report, source: { credits: round(source.credits), gpa: gpaOf(source.grades), attendance: source.attendanceTotalRows ? source.attendance : source.attendanceDays }, importedAt: new Date().toISOString() };
@@ -1750,6 +1770,7 @@ const yearOfDate = (iso) => { const y = Number(iso.slice(0, 4)); return Number(i
 // The school's live tables a go-live writes, each with its key. A rollback deletes the rows it
 // made in this order (whatever points at a row goes first) and puts back the ones it changed.
 const LOADED = {
+  student_notes: ["id"],
   custom_section_entries: ["entry_id"],
   custom_sections: ["section_id"],
   finance_payments: ["payment_id"],
@@ -2149,13 +2170,15 @@ async function loadLive(db, job, actor, progress = quiet) {
   await require("./transportation").ensureTransportationSchema(db).catch(() => {}); // buses, routes, riders
   const org = job.organization_id;
   const system = job.source_system;
+  // What can't be placed goes into each student's Notes, where the school has them (feature and table): nothing changes otherwise.
+  const notesOn = (await studentNotes.ready(db).catch(() => false)) && studentNotes.featureOn(org);
   const client = await db.connect();
   const counts = {
     students: 0, enrolled: 0, guardians: 0, classes: 0, subjects: 0, staff: 0, staffNew: 0, staffInactive: 0, teacherLinks: 0, mainTeachers: 0, assistants: 0, sectionsUnplaced: 0,
     courses: 0, credits: 0, gpa: null, attendanceTerms: 0, attendance: { present: 0, absent: 0, excused: 0, tardy: 0 }, customValues: 0, extras: 0, alerts: 0, archives: 0,
     // Records Managira already had: kept, with only empty fields filled in; differences kept as Managira had them.
     matched: 0, guardiansMatched: 0, staffMatched: 0, filled: 0, keptValues: 0, kept: [], studentsWaiting: 0, lists: 0, listRows: 0, listRowsUnmatched: 0, documents: 0,
-    customFieldsMade: 0, customFieldsSkipped: 0, detailsUnmatched: 0, medicalAlerts: 0, forms: 0, formEntries: 0, formsSkipped: 0, formerStudents: 0, sharedEmails: 0,
+    notes: 0, notesUpdated: 0, notesStudents: 0, notesManagers: 0, customFieldsMade: 0, customFieldsSkipped: 0, detailsUnmatched: 0, medicalAlerts: 0, forms: 0, formEntries: 0, formsSkipped: 0, formerStudents: 0, sharedEmails: 0,
   };
   const noteKept = (who, kept) => {
     counts.keptValues += kept.length;
@@ -2192,6 +2215,8 @@ async function loadLive(db, job, actor, progress = quiet) {
       a.restricted = a.restricted || Boolean(restricted) || SENSITIVE_MODULES.has(module);
       for (const row of rows) a.rows.push(row);
     };
+    // What can't be placed, gathered per student for their Notes (utils/migration/notes.js): written at the end of the load.
+    const noteItems = notesOn ? migrationNotes.collector() : null;
 
     // Classes: by name, or a new one ("Grade 6" for a grade level of 6).
     const existingClasses = (await q("SELECT class_id, class_name FROM classes WHERE organization_id = $1 AND obsolete_at IS NULL", [org])).rows;
@@ -2542,6 +2567,11 @@ async function loadLive(db, job, actor, progress = quiet) {
       if (d.phone) extras["Home phone"] = { value: d.phone };
       if (d.enroll_status) extras["Enrollment status (old system)"] = { value: d.enroll_status };
       for (const [label, item] of Object.entries(extras)) await extraOn("student", id, label, item);
+      if (noteItems) {
+        // The columns kept as details, and a custom field the school's limit left no room for.
+        for (const [label, item] of Object.entries(s.extra || {})) noteItems.add(id, migrationNotes.extraItem(label, item));
+        for (const [label, value] of Object.entries(d.customNew || {})) if (!fieldByName.has(String(label).toLowerCase())) noteItems.add(id, migrationNotes.extraItem(label, { value }));
+      }
       for (const [label, text] of Object.entries(d.alerts || {})) {
         await q(
           `INSERT INTO student_alerts (organization_id, student_id, kind, label, text, source, job_id) VALUES ($1, $2, 'custody', $3, $4, $5, $6)
@@ -2568,6 +2598,10 @@ async function loadLive(db, job, actor, progress = quiet) {
       const sid = await studentOf(r.data.student_source_id);
       if (!sid) { counts.detailsUnmatched += 1; continue; }
       for (const [label, item] of Object.entries(r.extra || {})) await extraOn("student", sid, label, item);
+      if (noteItems && approved("students")) {
+        for (const [label, item] of Object.entries(r.extra || {})) noteItems.add(sid, migrationNotes.extraItem(label, item));
+        for (const [label, value] of Object.entries(r.data.customNew || {})) if (!fieldByName.has(String(label).toLowerCase())) noteItems.add(sid, migrationNotes.extraItem(label, { value }));
+      }
       for (const [fieldId, value] of Object.entries(fieldValues(r.data))) {
         if (value === null) continue;
         const { rows: [had] } = await q("SELECT value FROM student_field_values WHERE field_id = $1 AND student_id = $2", [Number(fieldId), sid]);
@@ -2690,6 +2724,7 @@ async function loadLive(db, job, actor, progress = quiet) {
         );
         counts.alerts += 1;
       }
+      if (noteItems && Object.keys(g.archive || {}).length) noteItems.add(studentId, migrationNotes.parentItem([first, last].filter(Boolean).join(" "), clean(g.data.relationship, 60), g.archive));
       if (Object.keys(g.archive || {}).length || sharedEmail) keep(studentId, "Parents & contacts", [{ Name: [first, last].filter(Boolean).join(" "), Relationship: clean(g.data.relationship, 60) || "", Email: sharedEmail ? `${email} (a family email shared with another parent)` : email || "", Phone: parentValues.phone || "", ...flat(g.archive) }]);
       counts.guardians += 1;
     }
@@ -3025,6 +3060,18 @@ async function loadLive(db, job, actor, progress = quiet) {
     // Other lists, documents and what loads into features come with the "Archive" area; the safety
     // alerts in them (do not release, medical) come with the students whatever is approved.
     const keepLists = approved("archive");
+    // A list's rows go into notes when the list is about the student themselves and fits nothing else (see notes.listEligible).
+    const listMeta = new Map(((job.totals && job.totals.report && job.totals.report.lists) || []).map((l) => [l.label, l]));
+    const noteListOk = new Map();
+    const noteRow = (studentId, d) => {
+      if (!noteItems || !keepLists || !studentId || d.restricted || d.via || d.feature) return;
+      let ok = noteListOk.get(d.list);
+      if (ok === undefined) {
+        ok = migrationNotes.listEligible(listMeta.get(d.list) || { label: d.list, name: d.list, perStudent: true, students: 1, header: Object.keys(d.row || {}) });
+        noteListOk.set(d.list, ok);
+      }
+      if (ok && !releaseAlertOf(d.list, d.row || {})) noteItems.add(studentId, migrationNotes.rowItem(d.list, d.row || {}, { isoDate }));
+    };
     // Lists the school keeps using: a form each (when the Custom editor is there for it).
     const cf = require("./customForms");
     const formsReady = keepLists && (await cf.ready(client));
@@ -3047,6 +3094,7 @@ async function loadLive(db, job, actor, progress = quiet) {
         if (studentId && d.details) {
           const studentColumn = Object.keys(d.row || {}).find((k) => lists.STUDENT_KEYS.includes(String(k).toLowerCase().replace(/^\[[^\]]*\]/, "").replace(/[^a-z0-9]/g, "")));
           for (const [column, value] of Object.entries(d.row || {})) if (column !== studentColumn && !/^last_?first$|^student_?name$/i.test(column)) await extraOn("student", studentId, prettyLabel(column), { value, sensitive: Boolean(d.restricted) });
+          noteRow(studentId, d);
           continue;
         }
         const release = releaseAlertOf(d.list, d.row || {});
@@ -3072,7 +3120,7 @@ async function loadLive(db, job, actor, progress = quiet) {
         }
         if (!keepLists) continue;
         if (studentId && formLists.has(d.list)) { formLists.get(d.list).rows.push({ studentId, sourceId: String(d.student_source_id), row: d.row || {} }); continue; }
-        if (studentId) keep(studentId, d.list, [d.row], d.restricted);
+        if (studentId) { keep(studentId, d.list, [d.row], d.restricted); noteRow(studentId, d); }
         else { keep(null, d.list, [d.row], d.restricted); if (d.student_source_id) counts.listRowsUnmatched += 1; }
       }
     }
@@ -3132,7 +3180,7 @@ async function loadLive(db, job, actor, progress = quiet) {
       for (const { list, rows } of formLists.values()) {
         progress({ done: ++done });
         if (!rows.length) continue;
-        const asHistory = () => { for (const r of rows) keep(r.studentId, list.label, [r.row], list.restricted); };
+        const asHistory = () => { for (const r of rows) { keep(r.studentId, list.label, [r.row], list.restricted); noteRow(r.studentId, { list: list.label, row: r.row, restricted: list.restricted }); } };
         const linked = await linkOf("form", list.label);
         let section = null;
         if (linked) {
@@ -3244,6 +3292,12 @@ async function loadLive(db, job, actor, progress = quiet) {
         await q("UPDATE students SET image_url = $2 WHERE student_id = $1 AND organization_id = $3 AND (image_url IS NULL OR image_url = '' OR image_url = 'profilePlaceholder.png')", [photo.student_id, url, org]);
         counts.photos += 1;
       }
+    }
+
+    // What couldn't be placed, in each student's Notes (one tidy note, kept the same note when applied again).
+    if (noteItems) {
+      progress({ step: "Adding what we couldn't place to students' Notes", done: 0, total: noteItems.size() });
+      await loadNotes.write({ client, q, ledger, org, job, system, counts, items: noteItems, processed: new Set([...studentIds.values(), ...noteItems.students()]), progress, tick });
     }
 
     // Everything kept read-only, written a batch at a time.
@@ -3528,6 +3582,12 @@ async function rollback(db, job, actor) {
               AND NOT EXISTS (SELECT 1 FROM custom_section_entries e WHERE e.section_id = s.section_id AND NOT (e.student_id = ANY($3::int[])))`,
           [made.map((k) => k.section_id), org, madeStudents]
         )).rowCount;
+      } else if (table === "student_notes") {
+        // A note it made goes, unless staff have changed it since (theirs to keep); the notes of students it made go with them.
+        removed = (await client.query("DELETE FROM student_notes WHERE id = ANY($1::bigint[]) AND organization_id = $2 AND source = 'migration' AND edited = FALSE", [made.map((k) => k.id), org])).rowCount;
+        const madeStudents = entries.filter((e) => e.created && e.table_name === "students").map((e) => Number(e.row_key.student_id));
+        const { rows: stayed } = await client.query("SELECT id FROM student_notes WHERE id = ANY($1::bigint[]) AND organization_id = $2 AND NOT (student_id = ANY($3::int[]))", [made.map((k) => k.id), org, madeStudents]);
+        for (const r of stayed) result.kept.push({ table, id: Number(r.id) });
       } else if (table === "school_roles") {
         // A role it made goes, unless the school has since given it to someone.
         removed = (await client.query(

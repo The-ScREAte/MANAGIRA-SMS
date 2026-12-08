@@ -21,6 +21,7 @@
 //   addNotes(db, orgId, notes[])  one statement for many (unnest); each item shaped like addNote's without orgId -> count stored.
 //   listFor(db, { orgId, studentId, manager, limit, offset }) -> { notes, total }, pinned first then newest.
 //   countFor(db, orgId, studentId, { manager }) -> number.
+//   addNotesWithIds / statesOf / refreshMigrationNotes / removeMigrationNotes: the data migration's own (see above their code).
 //   cleanBody(html) -> cleaned html;  plainOf(html) -> plain text;  textToHtml(text) -> html;  ready(db) -> boolean.
 
 const sanitizeHtml = require("./sanitizeHtml");
@@ -239,6 +240,65 @@ async function addNotes(db, orgId, notes) {
   return stored;
 }
 
+// ---- the data migration's notes ---------------------------------------------------------------------------------
+// What a school's old system had that Managira has no place for (utils/migration/notes.js) is written here, one note per
+// student per audience, and kept the same note when the migration is applied again. All four work in one statement for
+// many notes (one array per column) and do nothing before the table exists.
+//   addNotesWithIds(db, orgId, notes[{ ref, studentId, title, bodyHtml, visibility }]) -> [{ ref, id }]   (source 'migration')
+//   statesOf(db, orgId, ids[]) -> Map(id -> { edited })      the notes that still exist, and whether staff changed them
+//   refreshMigrationNotes(db, orgId, [{ id, title, bodyHtml, visibility }]) -> [ids refreshed]   only a migration note nobody has edited
+//   removeMigrationNotes(db, orgId, ids[]) -> number removed   likewise only untouched migration notes
+async function addNotesWithIds(db, orgId, notes) {
+  if (!(await ready(db)) || !Array.isArray(notes) || !notes.length) return [];
+  const made = notes.map((n) => ({ ref: String(n.ref), note: shape(orgId, n.studentId, { ...n, text: undefined, source: "migration", createdByName: "Data migration" }) })).filter((n) => n.note && !n.note.error);
+  const out = [];
+  for (let i = 0; i < made.length; i += 2000) {
+    const part = made.slice(i, i + 2000);
+    // Numbers set aside first, so each note is known by the one it was made for.
+    const { rows: seq } = await db.query("SELECT nextval(pg_get_serial_sequence('student_notes', 'id'))::bigint AS id FROM generate_series(1, $1)", [part.length]);
+    const ids = seq.map((r) => String(r.id));
+    const { rows } = await db.query(
+      `INSERT INTO student_notes (id, organization_id, student_id, title, body_html, body_text, source, visibility, pinned, created_by, created_by_name, created_at, updated_by, updated_at)
+       SELECT x.id, $1, s.student_id, x.title, x.html, x.text, 'migration', x.visibility, FALSE, NULL, 'Data migration', NOW(), NULL, NOW()
+         FROM unnest($2::bigint[], $3::int[], $4::text[], $5::text[], $6::text[], $7::text[]) AS x(id, student_id, title, html, text, visibility)
+         JOIN students s ON s.student_id = x.student_id AND s.organization_id = $1
+       RETURNING id`,
+      [orgId, ids, part.map((n) => n.note.studentId), part.map((n) => n.note.title), part.map((n) => n.note.html), part.map((n) => n.note.text), part.map((n) => n.note.visibility)]
+    );
+    const stored = new Set(rows.map((r) => String(r.id)));
+    part.forEach((n, k) => { if (stored.has(ids[k])) out.push({ ref: n.ref, id: Number(ids[k]) }); });
+  }
+  return out;
+}
+async function statesOf(db, orgId, ids) {
+  const map = new Map();
+  if (!(await ready(db)) || !ids.length) return map;
+  const { rows } = await db.query("SELECT id, edited FROM student_notes WHERE organization_id = $1 AND id = ANY($2::bigint[])", [orgId, ids]);
+  for (const r of rows) map.set(Number(r.id), { edited: r.edited === true });
+  return map;
+}
+async function refreshMigrationNotes(db, orgId, items) {
+  if (!(await ready(db)) || !items.length) return [];
+  const done = [];
+  const made = items.map((n) => ({ id: Number(n.id), body: bodyOf({ bodyHtml: n.bodyHtml }), title: clean(n.title, LIMITS.title) || null, visibility: visibilityOf(n.visibility) })).filter((n) => n.body && !n.body.error);
+  for (let i = 0; i < made.length; i += 2000) {
+    const part = made.slice(i, i + 2000);
+    const { rows } = await db.query(
+      `UPDATE student_notes n SET title = x.title, body_html = x.html, body_text = x.text, visibility = x.visibility, updated_at = NOW()
+         FROM unnest($2::bigint[], $3::text[], $4::text[], $5::text[], $6::text[]) AS x(id, title, html, text, visibility)
+        WHERE n.organization_id = $1 AND n.id = x.id AND n.source = 'migration' AND n.edited = FALSE RETURNING n.id`,
+      [orgId, part.map((n) => n.id), part.map((n) => n.title), part.map((n) => n.body.html), part.map((n) => n.body.text), part.map((n) => n.visibility)]
+    );
+    for (const r of rows) done.push(Number(r.id));
+  }
+  return done;
+}
+async function removeMigrationNotes(db, orgId, ids) {
+  if (!(await ready(db)) || !ids.length) return 0;
+  const { rowCount } = await db.query("DELETE FROM student_notes WHERE organization_id = $1 AND id = ANY($2::bigint[]) AND source = 'migration' AND edited = FALSE", [orgId, ids]);
+  return rowCount;
+}
+
 async function updateNote(db, { orgId, studentId, id, bodyHtml, text, title, visibility, pinned, updatedBy }) {
   const body = bodyOf({ bodyHtml, text });
   if (!body) return { error: "Write something in the note first." };
@@ -311,7 +371,7 @@ module.exports = {
   cleanBody, plainOf, textToHtml, bodyOf,
   actorOf, isManager, seesManagersOnly, sameStudent, canWrite, canChange,
   present, listFor, countFor, findOne,
-  addNote, addNotes, updateNote, setPinned, removeNote,
+  addNote, addNotes, addNotesWithIds, statesOf, refreshMigrationNotes, removeMigrationNotes, updateNote, setPinned, removeNote,
   saveFromForm,
   settingsFor, saveSettings, askedOnApplication, applicationText, approveApplicationNote,
 };

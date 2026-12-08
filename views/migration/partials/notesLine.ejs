@@ -1,0 +1,8 @@
+<%# One plain line: what the old system had that Managira can't place goes into each student's Notes (feature student_notes; the count is worked out when the files are imported). %>
+<% const _notes = (job.totals && job.totals.report && job.totals.report.notes) || null; %>
+<% if (_notes && _notes.students > 0 && job.status !== 'live') { const _who = _notes.sample || []; %>
+<p class="mg-notesline">
+  <strong>Anything we can’t place goes into each student’s Notes.</strong>
+  <%= Number(_notes.students).toLocaleString('en-US') %> <%= _notes.students === 1 ? 'student' : 'students' %> will get a note<% if (_who.length) { %>, such as <%= _who.length === 1 ? _who[0] : _who.slice(0, -1).join(', ') + ' and ' + _who[_who.length - 1] %><% } %>.
+</p>
+<% } %>
