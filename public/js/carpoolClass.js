@@ -17,7 +17,8 @@
     var load = function () {
       CP.api("GET", "/carpool/class/" + encodeURIComponent(classId) + "/today.json").then(function (data) {
         if (!data.enabled) { if (box.parentNode) box.parentNode.removeChild(box); clearInterval(timer); removeChips(); return; }
-        drawSection(data);
+        // With the Transportation tab's Carpool tab (data-chips-only) the rides live there: only the chips are drawn.
+        if (!box.hasAttribute("data-chips-only")) drawSection(data);
         drawChips(data);
       }).catch(function () { /* the next look tries again */ });
     };

@@ -17895,6 +17895,19 @@ NUMBERING:
         }
       }
 
+      // The Transportation tab's two tabs (feature class_transport_tabs): School bus, and Carpool where carpools are on.
+      const classTransportTabs = {
+        on: false,
+        carpool: false,
+        termId: Number(currentTerm.term_id),
+        // ?tab=bus|carpool: the workspace tidies the address before the page's script runs, so the server keeps it.
+        start: req.query.tab === "carpool" ? "carpool" : req.query.tab === "bus" ? "bus" : "",
+      };
+      if (transportationIntegration.activated && require("../utils/shards/features").isOn("class_transport_tabs", { organizationId: Number(organizationId) })) {
+        classTransportTabs.on = true;
+        classTransportTabs.carpool = await require("../utils/carpools").stateFor(db, Number(organizationId)).then((state) => state.on).catch(() => false);
+      }
+
       const classTransportationSnapshot = transportationIntegration.activated
         ? await getClassTransportationSnapshot(
             db,
@@ -18237,6 +18250,7 @@ NUMBERING:
         assessmentQuestionsLocked,
         transportationIntegration,
         classTransportationSnapshot,
+        classTransportTabs,
         classPickup,
         classCarpoolPickup,
         classTransportationSchoolDestination,

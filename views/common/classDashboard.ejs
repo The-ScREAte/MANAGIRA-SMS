@@ -810,7 +810,91 @@
               <% if (locals.featureOn && featureOn('unified_create')) { %><link rel="stylesheet" href="<%= assetUrl('/css/createDialog.css') %>" /><script src="<%= assetUrl('/js/createDialog.js') %>" defer></script><% } %>
               <script src="<%= assetUrl('/js/activities.js') %>" defer></script>
             </section>
-            <% if (transportActive) { %>
+            <% const _ctTabs = locals.classTransportTabs && classTransportTabs.on ? classTransportTabs : null; %>
+            <% if (transportActive && _ctTabs) { %>
+            <%# Two tabs, School bus and Carpool (feature class_transport_tabs): who in this class uses each. Drawn by public/js/classTransport.js. %>
+            <section class="workspace-panel" id="panel-transportation" data-panel-key="transportation">
+              <link rel="stylesheet" href="<%= assetUrl('/css/classTransport.css') %>" />
+              <% const _ctNames = _ctTabs.carpool ? ['bus', 'carpool'] : ['bus']; %>
+              <% const _ctAccess = typeof workspaceAccess === 'function' ? workspaceAccess() : null; %>
+              <% const _ctLinks = { bus: _ctAccess && _ctAccess.management.transportation ? { href: '/transportation/manage', label: 'Open Transportation' } : null, carpool: _ctAccess && _ctAccess.transport.carpools ? { href: '/transportation/manage?section=carpools', label: 'Manage carpools' } : null }; %>
+              <% const _ctLabel = { bus: 'School bus', carpool: 'Carpool' }; %>
+              <div class="ct" data-class-transport data-class-id="<%= classId %>" data-term-id="<%= _ctTabs.termId %>" data-start="<%= _ctTabs.start || '' %>" data-tabs="<%= _ctNames.join(',') %>">
+                <% if (_ctNames.length > 1) { %>
+                <div class="ct-tabs" role="tablist" aria-label="How students get to school">
+                  <% _ctNames.forEach(function (name, index) { %>
+                  <button type="button" class="ct-tab" role="tab" id="ct-tab-<%= name %>" data-ct-tab="<%= name %>" aria-controls="ct-pane-<%= name %>" aria-selected="<%= index === 0 ? 'true' : 'false' %>" tabindex="<%= index === 0 ? '0' : '-1' %>">
+                    <% if (name === 'bus') { %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6v6M15 6v6M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>
+                    <% } else { %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17H3v-5l2-5h11l3 5h2v5h-2"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M3 12h16"/></svg><% } %>
+                    <%= _ctLabel[name] %><span class="ct-tab__n" aria-hidden="true"></span>
+                  </button>
+                  <% }); %>
+                </div>
+                <% } %>
+                <% _ctNames.forEach(function (name) { %>
+                <div class="ct-pane" role="<%= _ctNames.length > 1 ? 'tabpanel' : 'region' %>" id="ct-pane-<%= name %>" data-ct-pane="<%= name %>"<% if (_ctNames.length > 1) { %> aria-labelledby="ct-tab-<%= name %>"<% } else { %> aria-label="<%= _ctLabel[name] %>"<% } %>>
+                  <div class="ct-head">
+                    <div class="ct-summary" data-ct-summary aria-live="polite"></div>
+                    <div class="ct-actions">
+                      <label class="ct-search" data-ct-tools hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-ct-search placeholder="Search students" autocomplete="off" aria-label="Search students" /></label>
+                      <% if (_ctLinks[name]) { %><a class="ct-link" href="<%= _ctLinks[name].href %>" data-no-spa><%= _ctLinks[name].label %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a><% } %>
+                    </div>
+                  </div>
+                  <div class="ct-state" data-ct-state role="status"><span class="ws-spin"></span><span>Loading students…</span></div>
+                  <div class="ct-content" data-ct-content hidden>
+                    <ul class="ct-list" data-ct-list></ul>
+                    <div data-ct-pager hidden></div>
+                    <details class="ct-others" data-ct-others hidden>
+                      <summary><span data-ct-others-title><%= name === 'bus' ? 'Not using the bus' : 'Not in a carpool' %></span><span class="ct-others__n" data-ct-others-count></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                      <ul class="ct-names" data-ct-others-list></ul>
+                      <div data-ct-others-pager hidden></div>
+                    </details>
+                  </div>
+                  <% if (name === 'bus' && _ctAccess && _ctAccess.transport.classReports) { %>
+                  <div class="tp-reports" id="classBusReports" data-class-id="<%= classId %>" hidden>
+                    <h3 class="tp-reports__title">Bus reports</h3>
+                    <ul class="tp-reports__list" id="classBusReportsList"></ul>
+                  </div>
+                  <% } %>
+                </div>
+                <% }); %>
+              </div>
+              <% if (locals.featureOn && featureOn('transport_carpools')) { %>
+              <%# Only the chip beside each student on the Students list needs this; the rides are the Carpool tab. %>
+              <div data-carpool-class="<%= classId %>" data-chips-only hidden></div>
+              <% } %>
+              <script src="<%= assetUrl('/js/classTransport.js') %>" defer></script>
+              <% if (_ctAccess && _ctAccess.transport.classReports) { %>
+              <script nonce="<%= locals.cspNonce || '' %>">
+                (function () {
+                  var box = document.getElementById('classBusReports');
+                  if (!box || !window.IntersectionObserver) return;
+                  var clean = function (v) { var d = document.createElement('div'); d.textContent = v == null ? '' : v; return d.innerHTML; };
+                  var when = function (v) { return new Date(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+                  var panel = document.getElementById('panel-transportation');
+                  var loaded = false;
+                  new IntersectionObserver(function (entries) {
+                    if (loaded || !entries[0].isIntersecting) return;
+                    loaded = true;
+                    fetch('/transportation/reports/class/' + box.getAttribute('data-class-id'), { headers: { Accept: 'application/json' } })
+                      .then(function (r) { return r.json(); })
+                      .then(function (data) {
+                        if (!data.success || !data.reports.length) return;
+                        document.getElementById('classBusReportsList').innerHTML = data.reports.map(function (r) {
+                          return '<li class="tp-report"><div class="tp-report__top"><strong>' + clean(r.studentName || r.categoryLabel) + '</strong><time>' + clean(when(r.createdAt)) + '</time></div>'
+                            + (r.issue ? '<div class="tp-report__issue">' + clean(r.issue) + '</div>' : '')
+                            + (r.details ? '<p class="tp-report__text">' + clean(r.details) + '</p>' : '')
+                            + (r.note ? '<p class="tp-report__text tp-report__text--note">From the school: ' + clean(r.note) + '</p>' : '')
+                            + '</li>';
+                        }).join('');
+                        box.hidden = false;
+                      }).catch(function () {});
+                  }).observe(panel);
+                })();
+              </script>
+              <% } %>
+            </section>
+            <% } else if (transportActive) { %>
             <section class="workspace-panel" id="panel-transportation" data-panel-key="transportation">
               <%
                 // Riders grouped by route (in pickup order); details load on demand when a rider is opened.
@@ -2981,7 +3065,7 @@
         setTimeout(tick, 200);
       }
 
-      <% if (transportActive && classTransportationMapRows.length) { %>
+      <% if (transportActive && classTransportationMapRows.length && !(locals.classTransportTabs && classTransportTabs.on)) { %>
       // The map tools load only when the Transportation tab is opened, not with every class page.
       (function whenClassMapShown(draw) {
         var mapBox = document.getElementById('classDashboardTransportMap');
