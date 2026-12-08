@@ -298,8 +298,9 @@
         /* Teachers under the report card (Report Settings › What prints › Class teachers). */
         /* The grade key above sits 15px lower than its place (top: 15px), so the teachers leave room for it. */
         .report-teachers { margin-top: 26px; }
-        /* In the Overall / Attendance table the teachers are label and name pairs like Attendance and Vacation Date. */
-        .report-teachers__role { white-space: nowrap; }
+        /* In the Overall / Attendance table the teachers are label and name pairs like Attendance and Vacation Date, beside
+           the promotion. A long label ("Physical Education teacher:") wraps inside its cell, so a row never runs past the card;
+           on a phone the table scrolls and keeps every cell on one line (the table's own rule below). */
 
         .attendance-info .promotion-table {
             width: 100%;
@@ -2773,6 +2774,46 @@
     /* The overall line says how it was worked out; a total can print with what it's out of. */
     .rc-overall-how { font-weight: 500; color: #475569; font-size: 0.92em; }
     .rc-outof { color: #64748b; font-weight: 500; }
+
+    /* ===== Academic remarks: a compact grid (last block of this sheet, so it wins over the older remark rules above) =====
+       Two equal columns (one on a narrow phone); each remark is a small cell: a muted capitalised label with a quiet
+       chevron that opens the ready-made remarks, and its text on one thin rule. The same cells print (no chevron, no
+       box), an empty remark keeps its label and a blank rule for writing by hand. Ids, names and handlers are unchanged. */
+    .remarks-signature-wrapper { gap: 28px; margin-top: 14px; padding-top: 12px; }
+    .remarks { gap: 4px; min-width: 0; }
+    .remarks .remarks-header { font-size: 12px; letter-spacing: .08em; margin-bottom: 4px; }
+    .remarks .remarks-header::before { width: 3px; height: 14px; }
+    .remarks-container { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 26px; }
+    .remarks-container .remark-line { display: block; width: auto; min-width: 0; margin: 0; padding: 0; }
+    .remarks-container .remark-line label { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: auto; min-width: 0; flex: none; font-size: 10.5px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: #6b7280; }
+    .remarks-container .remark-arrow { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; margin: 0; border: 0; border-radius: 4px; background: transparent; color: #94a3b8; font-size: 0; }
+    .remarks-container .remark-arrow:hover,
+    .remarks-container .remark-arrow:focus-visible { background: #eef2f6; color: var(--primary); }
+    .remarks-container .remark-arrow svg { display: block; width: 10px; height: 10px; pointer-events: none; }
+    .remarks-container .remark-line textarea { display: block; position: static; top: auto !important; box-sizing: border-box; width: 100%; height: auto; min-height: calc(1.3em + 5px); max-height: calc(3.9em + 5px); margin: 1px 0 0; padding: 2px 0 3px; border: 0; border-bottom: 1px solid #d3d9e0; border-radius: 0; background: transparent; box-shadow: none; outline: none; font-size: 13px; font-weight: 500; line-height: 1.3; color: #111827; resize: none; overflow-y: auto; field-sizing: content; }
+    .remarks-container .remark-line textarea:focus { border-bottom-color: var(--primary); box-shadow: 0 1px 0 var(--primary); color: #111827; font-weight: 500; }
+    .remarks-container .remark-line textarea.remark-from-form,
+    .remarks-container .remark-line textarea.remark-from-form:focus { border-bottom: 1px solid #d3d9e0; box-shadow: none; cursor: default; }
+    .remarks-container .remark-dropdown { min-width: 200px; max-height: 240px; border-width: 1px; border-radius: 8px; box-shadow: 0 10px 28px rgba(15, 23, 42, .18); }
+    .remarks-container .remark-dropdown-option { padding: 8px 12px; font-size: 12.5px; line-height: 1.4; }
+    @media (max-width: 480px) {
+        .remarks-container { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    }
+    @media print {
+        /* A4 is narrower than the phone breakpoint, whose id rule keeps the toolbar showing: it never prints. */
+        #actionsBar { display: none !important; }
+        /* The same 16px phone rule enlarges the promotion choice on a page laid out for A4: it keeps the table's size. */
+        html body .promotion-table .promotion-select-wrapper select:not(#_):not(#_) { font-size: 11px !important; }
+        /* On paper the remarks are one column, label beside its text: seven remarks take about seven short lines. */
+        .remarks-signature-wrapper { margin-top: 8px; padding-top: 8px; }
+        .remarks-container { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+        .remarks-container .remark-line { display: grid; grid-template-columns: 118px minmax(0, 1fr); column-gap: 8px; align-items: end; }
+        .remarks-container .remark-line label { margin: 0; padding-bottom: 2px; font-size: 8.5px; color: #4b5563; }
+        .remarks-container .remark-arrow,
+        .remarks-container .remark-dropdown { display: none !important; }
+        /* The phone rule that sets every field to 16px (a11y.css, so iOS doesn't zoom) also matches a page laid out for A4: win over it on paper. */
+        html body .remarks-container .remark-line textarea:not(#_):not(#_) { margin: 0; min-height: calc(1.3em + 3px); max-height: none; padding: 1px 0 2px; border-bottom: 1px solid #9ca3af; font-size: 11px !important; overflow: hidden; }
+    }
 </style>
 
     <br>
@@ -2969,6 +3010,10 @@
                     <% const lunchCols = showLunch ? 2 : 0; %>
                     <% const teacherLines = (typeof reportTeacherLines !== 'undefined' && reportTeacherLines) || []; %>
                     <% const teachersInTable = teacherLines.length > 0 && (displaySettings.sections.attendance || showOverall || showGradeTotalRow || showLunch || showPromotionRow); %>
+                    <%# With promotion on, the teachers sit beside it, in that row's spare columns (two per pair), and only the pairs that
+                        don't fit go on rows under it. Without promotion they stay right under the table's first row. %>
+                    <% const teachersBesidePromotion = teachersInTable && showPromotionRow; %>
+                    <% const teacherSplit = (spare) => { const fit = teachersBesidePromotion ? Math.max(0, Math.floor(spare / 2)) : 0; return { beside: teacherLines.slice(0, fit), under: teacherLines.slice(fit) }; }; %>
 
                                         <% if (displaySettings.sections.attendance) { %>
                     <div class="attendance-info">
@@ -3010,8 +3055,10 @@
                                   <%= formattedReopenDate %>
                                 </td>
                                                             </tr>
-                            <% if (teachersInTable) { %><%- include('../partials/reportTeacherRows', { lines: teacherLines, cols: overallCols + 2 + lunchCols + 4 }) %><% } %>
+                            <% const _tableCols = overallCols + 2 + lunchCols + 4; %>
+                            <% if (teachersInTable && !teachersBesidePromotion) { %><%- include('../partials/reportTeacherRows', { lines: teacherLines, cols: _tableCols }) %><% } %>
                             <% if (showGradeTotalRow && showPromotionRow) { %>
+                                <% const _spareA = _tableCols - 4; const _tA = teacherSplit(_spareA); %>
                                 <tr>
                                     <td>Total Grade Score:</td>
                                     <td><%= Number.isFinite(Number(student.totalGradeNumericScore)) ? Number(student.totalGradeNumericScore) : '-' %></td>
@@ -3025,8 +3072,9 @@
                                         </span>
                                     </td>
                                     <td id="promotionClass-<%= student.student_id %>" data-class-id="<%= student.promotionClassId || '' %>"><%= student.promotionClass %></td>
-                                    <td colspan="<%= 2 + overallCols + lunchCols %>"></td>
+                                    <% if (_tA.beside.length) { %><%- include('../partials/reportTeacherCells', { lines: _tA.beside, spare: _spareA }) %><% } else { %><td colspan="<%= 2 + overallCols + lunchCols %>"></td><% } %>
                                 </tr>
+                                <% if (_tA.under.length && teachersBesidePromotion) { %><%- include('../partials/reportTeacherRows', { lines: _tA.under, cols: _tableCols }) %><% } %>
                             <% } else { %>
                                 <% if (showGradeTotalRow) { %>
                                     <tr>
@@ -3036,6 +3084,7 @@
                                     </tr>
                                 <% } %>
                                 <% if (showPromotionRow) { %>
+                                    <% const _spareB = _tableCols - 2; const _tB = teacherSplit(_spareB); %>
                                     <tr>
                                         <td>
                                             <span class="promotion-select-wrapper">
@@ -3047,8 +3096,9 @@
                                             </span>
                                         </td>
                                         <td id="promotionClass-<%= student.student_id %>" data-class-id="<%= student.promotionClassId || '' %>"><%= student.promotionClass %></td>
-                                        <td colspan="<%= 4 + overallCols + lunchCols %>"></td>
+                                        <% if (_tB.beside.length) { %><%- include('../partials/reportTeacherCells', { lines: _tB.beside, spare: _spareB }) %><% } else { %><td colspan="<%= 4 + overallCols + lunchCols %>"></td><% } %>
                                     </tr>
+                                    <% if (_tB.under.length && teachersBesidePromotion) { %><%- include('../partials/reportTeacherRows', { lines: _tB.under, cols: _tableCols }) %><% } %>
                                 <% } %>
                             <% } %>
                         </table>
@@ -3085,9 +3135,10 @@
                                 </td>
                                 <td id="promotionClass-<%= student.student_id %>" data-class-id="<%= student.promotionClassId || '' %>"><%= student.promotionClass %></td>
                                 <% } %>
-                                <% if (_filler > 0) { %><td colspan="<%= _filler %>"></td><% } %>
+                                <% const _tC = teacherSplit(Math.max(0, _filler)); %>
+                                <% if (_tC.beside.length) { %><%- include('../partials/reportTeacherCells', { lines: _tC.beside, spare: _filler }) %><% } else if (_filler > 0) { %><td colspan="<%= _filler %>"></td><% } %>
                             </tr>
-                            <% if (teachersInTable) { %><%- include('../partials/reportTeacherRows', { lines: teacherLines, cols: 8 }) %><% } %>
+                            <% if (teachersInTable) { %><%- include('../partials/reportTeacherRows', { lines: _tC.under, cols: 8 }) %><% } %>
                         </table>
                     </div>
                     <% } %>
@@ -3175,8 +3226,9 @@
                                                                                         <%= remarkRow.label %>
 
                                                                                         <span class="remark-arrow" id="arrow-<%= remarkRow.rowKey %>-<%= student.student_id %>" 
-                                                                                                data-onclick="print-printStudentReport.8" data-mga0="<%= remarkRow.rowKey %>" data-mga1="<%= student.student_id %>">
-                                              ▼
+                                                                                                data-onclick="print-printStudentReport.8" data-mga0="<%= remarkRow.rowKey %>" data-mga1="<%= student.student_id %>"
+                                                                                                role="button" aria-label="Ready-made <%= remarkRow.label %> remarks" title="Ready-made remarks">
+                                              <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                           </span>
                                         </label>
                                         
@@ -4062,36 +4114,33 @@
             });
         });
 
-        document.addEventListener('input', function (e) {
-            if (e.target.tagName === 'TEXTAREA') {
-                // Reset height to calculate scrollHeight properly
-                e.target.style.height = '22px';
-                e.target.style.whiteSpace = 'pre-wrap';
-                e.target.style.overflowY = 'hidden';
-                
-                // If content needs more space, expand (max 66px = 3 lines)
-                if (e.target.scrollHeight > 22) {
-                    const newHeight = Math.min(e.target.scrollHeight, 66);
-                    e.target.style.height = newHeight + 'px';
-                    e.target.style.overflowY = e.target.scrollHeight > 66 ? 'auto' : 'hidden';
-                }
+        // A textarea is one line tall and grows to at most three lines as its text needs. Where the browser sizes a
+        // textarea to its text itself (CSS field-sizing, used by the compact remarks), it is left to do that, so the
+        // box also fits when the same page is laid out for print at another width.
+        const fitsItself = !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
+        function fitTextarea(el) {
+            if (!el || el.tagName !== 'TEXTAREA') return;
+            if (fitsItself && el.closest('.remark-line')) { el.style.height = ''; return; }
+            const cs = getComputedStyle(el);
+            const line = parseFloat(cs.lineHeight) || 22;
+            const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+            const one = line + pad;
+            el.style.height = one + 'px';
+            el.style.whiteSpace = 'pre-wrap';
+            el.style.overflowY = 'hidden';
+            if (el.scrollHeight > one + 1) {
+                const most = line * 3 + pad;
+                el.style.height = Math.min(el.scrollHeight, most) + 'px';
+                el.style.overflowY = el.scrollHeight > most ? 'auto' : 'hidden';
             }
+        }
+
+        document.addEventListener('input', function (e) {
+            fitTextarea(e.target);
         });
         
         document.addEventListener('DOMContentLoaded', function () {
-            document.querySelectorAll('textarea').forEach(function (textarea) {
-                // Set initial height to one line
-                textarea.style.height = '22px';
-                textarea.style.whiteSpace = 'pre-wrap';
-                textarea.style.overflowY = 'hidden';
-                
-                // If content needs more space on load, expand
-                if (textarea.scrollHeight > 22) {
-                    const newHeight = Math.min(textarea.scrollHeight, 66);
-                    textarea.style.height = newHeight + 'px';
-                    textarea.style.overflowY = textarea.scrollHeight > 66 ? 'auto' : 'hidden';
-                }
-            });
+            document.querySelectorAll('textarea').forEach(fitTextarea);
         });
 
     // Toggle dropdowns properly
@@ -4147,17 +4196,8 @@ function selectRemark(remarkType, studentId, remark) {
     const textarea = document.getElementById(`${remarkType}-${studentId}`);
     textarea.value = remark.trim();
     
-    // Reset height and set white-space
-    textarea.style.height = '22px';
-    textarea.style.whiteSpace = 'pre-wrap';
-    textarea.style.overflowY = 'hidden';
-    
-    // If content needs more space, expand (max 66px = 3 lines)
-    if (textarea.scrollHeight > 22) {
-        const newHeight = Math.min(textarea.scrollHeight, 66);
-        textarea.style.height = newHeight + 'px';
-        textarea.style.overflowY = textarea.scrollHeight > 66 ? 'auto' : 'hidden';
-    }
+    // Fit the box to the chosen text (one line, up to three)
+    if (typeof fitTextarea === 'function') fitTextarea(textarea);
     
     // Close dropdown after selection
     toggleDropdown(remarkType, studentId);
