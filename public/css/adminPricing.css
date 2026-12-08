@@ -1,51 +1,56 @@
 /* Admin › Billing rules and Organizations (views/admin/billingRules.ejs, organizations.ejs and their side
-   panels), on top of public/css/adminHubs.css. */
-.ap-tabs { display: flex; gap: 4px; margin: 4px 0 18px; padding: 4px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; width: fit-content; max-width: 100%; overflow-x: auto; }
-.ap-tab { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; color: #475569; font: inherit; font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.ap-tab:hover { color: #0f172a; }
-.ap-tab.is-on { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, .08), 0 1px 6px rgba(15, 23, 42, .06); }
-.ap-tab .fa-solid { font-size: .85rem; opacity: .75; }
-.ap-tab__count { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: .72rem; }
+   panels), on the shared admin shell (public/css/adminShell.css) and public/css/adminHubs.css.
+   Colours come from the shell's --ad-* tokens, so light and dark follow it. */
 .ap-panel[hidden] { display: none; }
+.ap-panel > .ad-card, .ap-panel > form { margin-bottom: var(--ad-gap); }
+.ap-panel > form > .ad-card { margin-bottom: 0; }
+.ap-note { color: var(--ad-muted); font-size: var(--ad-fs-sm); line-height: 1.45; }
+.ap-note--warn { color: var(--ad-warn); margin: 0; }
+.ap-includes { color: var(--ad-text); max-width: 460px; }
+.ap-more { color: var(--ad-muted); font-weight: 600; white-space: nowrap; }
+table.ad-table.ap-grid td.ap-price { white-space: nowrap; }
+.ap-price strong { font-size: var(--ad-fs); font-variant-numeric: tabular-nums; color: var(--ad-ink); }
+.ap-per { color: var(--ad-muted); font-size: var(--ad-fs-sm); margin-left: 1px; }
+.ap-row-off > td { opacity: .6; }
+.ap-warn { color: var(--ad-warn); font-weight: 600; }
+.ap-fields { display: grid; gap: 14px; align-content: start; }
+.ap-fields .ad-field { margin: 0; }
+.ad-empty > i { display: block; margin-bottom: 10px; color: var(--ad-muted); font-size: 1.6rem; opacity: .7; }
+.ap-money { display: flex; align-items: center; width: 140px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface); overflow: hidden; }
+.ap-money:focus-within { border-color: var(--ad-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ad-focus) 22%, transparent); }
+.ap-money > span { align-self: stretch; display: grid; place-items: center; padding: 0 10px; border-right: 1px solid var(--ad-line); background: var(--ad-surface-2); color: var(--ad-muted); font-size: var(--ad-fs); }
+body.admin-area .ap-money .ad-input { border: 0; border-radius: 0; box-shadow: none; background: transparent; min-width: 0; }
+body.admin-area .ap-money .ad-input:focus { box-shadow: none; }
 
-.ap-card { margin-bottom: 16px; padding: 0; overflow: hidden; }
-.ap-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 18px 12px; }
-.ap-card__sub { margin: 4px 0 0; color: #64748b; font-size: .86rem; line-height: 1.45; max-width: 72ch; }
-.ap-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-top: 1px solid #eef2f7; background: #fbfcfe; }
-.ap-card .ah-scroll { border-top: 1px solid #eef2f7; }
-.ap-card .ah-empty { border-top: 1px solid #eef2f7; }
-.ap-note { color: #64748b; font-size: .82rem; }
-.ap-stack { display: grid; gap: 12px; padding: 0 18px 0; }
-.ap-stack .ap-card__foot { margin: 4px -18px 0; }
-.ap-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.ap-two > .ap-card { margin-bottom: 0; }
-.ap-two + .ap-card, .ap-two { margin-bottom: 16px; }
-
-.ap-includes { color: #334155; font-size: .86rem; max-width: 420px; }
-.ap-more { color: #64748b; font-weight: 600; white-space: nowrap; }
-.ap-grid td.ap-price { white-space: nowrap; }
-.ap-price strong { font-size: .95rem; font-variant-numeric: tabular-nums; }
-.ap-per { color: #64748b; font-size: .8rem; margin-left: 1px; }
-.ap-row-off td { opacity: .6; }
-.ap-pill--default { background: #ecfeff !important; color: #0e7490 !important; border-color: #a5f3fc !important; }
-
-/* Products: a small (i) after the name carries what it is and who counts as a seat. */
-.ap-tip { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border: 1px solid #cbd5e1; border-radius: 50%; color: #64748b; font-size: .66rem; font-weight: 800; font-style: normal; line-height: 1; vertical-align: 1px; cursor: help; }
-.ap-tip:hover, .ap-tip:focus-visible { border-color: #0f766e; color: #0f766e; outline: 0; }
-.ap-products td:first-child { white-space: nowrap; }
-
-/* Add-ons: a price, then how it is charged, each in its own column. */
-.ap-card td > .ahb-money { width: 140px; }
-.ap-card td > .ap-unit-pick { min-width: 190px; }
-.ap-money-unit { display: inline-flex; align-items: center; gap: 10px; }
-.ap-money-unit .ahb-money { width: 150px; }
-.ap-unit { color: #64748b; font-size: .82rem; font-weight: 600; white-space: nowrap; }
+/* Products: a month's price each. A product's name opens its price in each country list. */
+.ap-tip { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border: 1px solid var(--ad-line); border-radius: 50%; color: var(--ad-muted); font-size: .66rem; font-weight: 800; font-style: normal; line-height: 1; vertical-align: 1px; cursor: help; }
+.ap-tip:hover, .ap-tip:focus-visible { border-color: var(--ad-brand); color: var(--ad-brand); outline: 0; }
+table.ad-table.ap-products { min-width: 780px; }
+table.ad-table.ap-products td:first-child { white-space: nowrap; }
+.ap-products .ap-money { width: 140px; }
+body.admin-area .ap-products .ap-unit-pick { width: 100%; min-width: 180px; max-width: 240px; }
+.ap-unit { color: var(--ad-muted); font-size: var(--ad-fs-sm); font-weight: 600; white-space: nowrap; }
 .ap-pct { display: inline-flex; align-items: center; gap: 6px; }
-.ap-pct .ahb-input { width: 84px; }
-.ap-pct span { color: #64748b; font-weight: 600; }
-.ap-input-name { max-width: 180px; height: 34px; }
+body.admin-area .ap-pct .ad-input { width: 84px; }
+.ap-pct > span { color: var(--ad-muted); font-weight: 600; }
+body.admin-area .ap-input-name { max-width: 200px; }
 .ap-switch { gap: 0; }
-.ap-keys { margin: 0; font-size: .86rem; }
+.ap-keys { margin: 0; font-size: var(--ad-fs); }
+
+/* Cards that carry a form: the Save row stays at the bottom of the card. */
+.ap-two > .ad-card { display: flex; flex-direction: column; margin: 0; }
+.ap-two > .ad-card > form, .ap-two > .ad-card > .ap-cardform { flex: 1; display: flex; flex-direction: column; margin: 0; }
+.ap-cardform > .ad-card__body { flex: 1; }
+.ap-two > .ad-card > .ad-card__body { flex: 1; }
+.ap-two { align-items: stretch; margin-bottom: var(--ad-gap); }
+.ap-panel > form > .ap-two { margin-bottom: var(--ad-gap); }
+/* A Save row that follows you down a long card or page. overflow: clip keeps the card's corners
+   without making the card a scroll box, so the row can stick to the window's bottom. */
+.ad-card.ap-sticky { overflow: clip; }
+.ap-sticky > form > .ad-card__foot { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -6px 14px -10px rgba(15, 23, 42, .25); }
+.ap-savebar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 12px; margin: 0 0 var(--ad-gap); padding: 10px 14px 10px 18px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius); background: var(--ad-surface); box-shadow: var(--ad-shadow-pop); }
+.ap-promo-form { display: grid; grid-template-columns: minmax(160px, 1.4fr) minmax(120px, 1fr) minmax(150px, 1fr) auto; gap: 12px; align-items: end; padding: 16px 18px; border-bottom: 1px solid var(--ad-line-soft); }
+.ap-promo-form .ad-field { margin: 0; }
 
 /* Side panels: price list, plan, a school's pricing and details. */
 .ap-countries { display: grid; gap: 10px; max-height: 300px; overflow: auto; padding: 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fbfcfe; }
@@ -142,89 +147,76 @@ a.ap-tab { text-decoration: none; }
 /* A hub plan add-on: room for "per parent with access". */
 .ahb-mini select[data-ahb-unit] { min-width: 196px; }
 
-/* Payment settings: the banner, Stripe's two modes with what each still needs, cards that line up. */
-.ap-two { align-items: stretch; }
-.ap-two > .ap-card, .ap-two > .ap-card + .ap-card { margin: 0; display: flex; flex-direction: column; }
-.ap-two > .ap-card > form { flex: 1; display: flex; flex-direction: column; }
-.ap-two > .ap-card > form > .ap-card__foot { margin-top: auto; }
-.ap-banner { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid; font-size: .9rem; line-height: 1.5; }
-.ap-banner > i { margin-top: 3px; }
-.ap-banner--live { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
-.ap-banner--test { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+
+/* Payment settings: Stripe's two modes with what each still needs. */
 .ap-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.ap-mode { position: relative; display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 12px; cursor: pointer; background: #fff; }
-.ap-mode:hover { border-color: #cbd5e1; }
-.ap-mode.is-on { border-color: #0f766e; box-shadow: 0 0 0 1px #0f766e inset; background: #f8fffe; }
+.ap-mode { position: relative; display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius); cursor: pointer; background: var(--ad-surface); }
+.ap-mode:hover { border-color: var(--ad-muted); }
+.ap-mode.is-on { border-color: var(--ad-brand); box-shadow: 0 0 0 1px var(--ad-brand) inset; background: var(--ad-brand-soft); }
 .ap-mode input { position: absolute; opacity: 0; pointer-events: none; }
-.ap-mode:focus-within { outline: 2px solid #0f766e; outline-offset: 2px; }
-.ap-mode__name { font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; }
-.ap-mode__warn { font-style: normal; font-size: .7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #fee2e2; color: #991b1b; }
-.ap-mode__desc { color: #64748b; font-size: .82rem; }
-.ap-checks { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: .8rem; color: #334155; }
+.ap-mode:focus-within { outline: 2px solid var(--ad-focus); outline-offset: 2px; }
+.ap-mode__name { font-weight: 700; color: var(--ad-ink); display: flex; align-items: center; gap: 8px; }
+.ap-mode__warn { font-style: normal; font-size: var(--ad-fs-xs); font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--ad-danger-bg); color: var(--ad-danger); }
+.ap-mode__desc { color: var(--ad-muted); font-size: var(--ad-fs-sm); }
+.ap-checks { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--ad-fs-sm); color: var(--ad-text); }
 .ap-checks li { display: flex; align-items: flex-start; gap: 6px; }
 .ap-checks li i { margin-top: 2px; }
-.ap-checks .is-ok i { color: #15803d; }
-.ap-checks .is-no i { color: #b91c1c; }
-.ap-checks .is-opt i { color: #94a3b8; }
-.ap-note--warn { color: #b45309; margin: 0; }
-.ap-stripe .ap-card__foot .ap-note { max-width: 60%; }
-@media (max-width: 760px) { .ap-modes { grid-template-columns: 1fr; } .ap-stripe .ap-card__foot { flex-wrap: wrap; } .ap-stripe .ap-card__foot .ap-note { max-width: none; } }
-
-/* Products as cards (tablet and phone): the "Charged per" choice gets a row of its own so its words fit. */
-@media (max-width: 1100px) {
-  .ah table.ah-table.ap-products tbody tr > td:nth-child(2),
-  .ah table.ah-table.ap-products tbody tr > td:nth-child(4) { order: 1; }
-  .ah table.ah-table.ap-products tbody tr > td:nth-child(3) { order: 2; grid-column: 1 / -1; }
-  .ah table.ah-table.ap-products tbody tr > td:nth-child(5) { order: 3; grid-column: 1 / -1; }
-  .ap-card td > .ap-unit-pick { width: 100%; min-width: 0; }
-}
+.ap-checks .is-ok i { color: var(--ad-ok); }
+.ap-checks .is-no i { color: var(--ad-danger); }
+.ap-checks .is-opt i { color: var(--ad-muted); }
+.ap-stripe .ad-card__foot .ap-note { max-width: 60%; }
+.ad-alert > i { margin-top: 3px; }
 
 /* Billing rules › Products: a product opens to show its price in each country list.
-   The product's name is the button; its row below grows with a light transition (none for reduced motion). */
+   Its row below grows with a light transition (none for reduced motion). */
 .ap .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.ah button.ap-prod { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 6px 4px 0; border-radius: 8px; color: var(--ah-ink); font: inherit; font-size: .9rem; cursor: pointer; }
-.ah button.ap-prod:hover strong { text-decoration: underline; text-decoration-color: #94a3b8; text-underline-offset: 3px; }
-.ah button.ap-prod:focus-visible { outline: 2px solid var(--ah-brand); outline-offset: 2px; }
-.ap-prod__chev { flex: none; width: 14px; color: var(--ah-muted); font-size: .72rem; transition: transform .2s ease; }
+body.admin-area button.ap-prod { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 6px 4px 0; border-radius: 8px; color: var(--ad-ink); font: inherit; font-size: var(--ad-fs); cursor: pointer; }
+body.admin-area button.ap-prod:hover strong { text-decoration: underline; text-decoration-color: var(--ad-muted); text-underline-offset: 3px; }
+body.admin-area button.ap-prod:focus-visible { outline: 2px solid var(--ad-focus); outline-offset: 2px; }
+.ap-prod__chev { flex: none; width: 14px; color: var(--ad-muted); font-size: .72rem; transition: transform .2s ease; }
 .ap-prow.is-open .ap-prod__chev { transform: rotate(90deg); }
-.ap-count { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--ah-brand-soft); color: var(--ah-brand-dark); font-size: .7rem; font-weight: 700; white-space: nowrap; }
-.ah table.ah-table.ap-products tr.ap-prow > td { border-bottom: 0 !important; }
-.ah table.ah-table.ap-products tr.ap-prow.is-open > td { background: #f8fafc !important; }
-.ah table.ah-table.ap-products tr.ap-srow > td { padding: 0 !important; border-bottom: 1px solid var(--ah-line) !important; background: transparent !important; }
-.ah table.ah-table.ap-products tr.ap-srow.is-open > td, .ah table.ah-table.ap-products tr.ap-srow:has(.ap-sub.is-open) > td { background: #f8fafc !important; }
-.ah table.ah-table.ap-products tbody tr.ap-srow:last-child > td { border-bottom: 0 !important; }
+.ap-count { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--ad-brand-soft); color: var(--ad-brand); font-size: var(--ad-fs-xs); font-weight: 700; white-space: nowrap; }
+table.ad-table.ap-products tr.ap-prow > td { border-bottom: 0 !important; height: 52px; }
+table.ad-table.ap-products tr.ap-prow.is-open > td { background: var(--ad-surface-2); }
+table.ad-table.ap-products tr.ap-srow > td { padding: 0 !important; height: 0; border-bottom: 1px solid var(--ad-line-soft) !important; background: transparent; }
+table.ad-table.ap-products tr.ap-srow:has(.ap-sub.is-open) > td { background: var(--ad-surface-2); }
+table.ad-table.ap-products tbody tr.ap-srow:last-child > td { border-bottom: 0 !important; }
+table.ad-table.ap-products tr.ap-srow:hover > td { background: transparent; }
+table.ad-table.ap-products tr.ap-srow:has(.ap-sub.is-open):hover > td { background: var(--ad-surface-2); }
 .ap-sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease; }
 .ap-sub.is-open { grid-template-rows: 1fr; }
 .ap-sub__in { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s linear .22s; }
 .ap-sub.is-open .ap-sub__in { visibility: visible; transition-delay: 0s; }
-.ap-sub__pad { display: grid; gap: 10px; padding: 4px 16px 18px 46px; max-width: 760px; }
-.ap-sub__title { color: var(--ah-ink); font-size: .84rem; font-weight: 700; }
-.ap-sub__table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--ah-line); border-radius: 10px; overflow: hidden; }
-.ap-sub__table th { padding: 8px 12px; background: #f1f5f9; color: var(--ah-muted); font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
-.ap-sub__table td { padding: 8px 12px; border-top: 1px solid var(--ah-line); vertical-align: middle; font-size: .88rem; }
-.ap-sub__table td:last-child, .ap-sub__table th:last-child { width: 190px; }
-.ap-sub__table .ah-sub { display: block; margin-top: 1px; }
-.ap-sub__table .ahb-money { width: 150px; }
-.ap-savebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 18px; border: 1px solid var(--ah-line); border-radius: 12px; background: #fbfcfe; }
-.ap-promo-form { display: grid; grid-template-columns: minmax(160px, 1.4fr) minmax(120px, 1fr) minmax(150px, 1fr) auto; gap: 12px; align-items: end; padding: 0 18px 16px; }
-.ap-promo-form .ah-btn { height: 40px; }
+.ap-sub__pad { display: grid; gap: 10px; padding: 4px 16px 18px 46px; max-width: 820px; white-space: normal; }
+.ap-sub__title { color: var(--ad-ink); font-size: var(--ad-fs-sm); font-weight: 650; }
+.ap-sub .ad-table-wrap { border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface); overflow: hidden; }
+table.ad-table.ap-sub__table { min-width: 0; }
+table.ad-table.ap-sub__table td:last-child, table.ad-table.ap-sub__table th:last-child { width: 190px; }
+table.ad-table.ap-sub__table tbody tr:hover > td { background: transparent; }
+
+@media (max-width: 900px) {
+  .ap-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) { .ap-modes { grid-template-columns: 1fr; } .ap-stripe .ad-card__foot .ap-note { max-width: none; } }
 @media (max-width: 1100px) {
-  .ah table.ah-table.ap-products tr.ap-prow { border-bottom: 0 !important; padding-bottom: 6px; }
-  .ah table.ah-table.ap-products tr.ap-srow { display: block; padding: 0 !important; border-bottom: 1px solid var(--ah-line); }
-  .ah table.ah-table.ap-products tbody tr.ap-srow:last-child { border-bottom: 0; }
-  .ah table.ah-table.ap-products tr.ap-srow > td { display: block; border-bottom: 0 !important; }
   .ap-sub__pad { padding: 4px 16px 16px; max-width: none; }
-  .ap-sub__table td:last-child, .ap-sub__table th:last-child { width: 150px; }
   .ap-promo-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ap-promo-form .ah-btn { grid-column: 1 / -1; justify-self: start; }
+  .ap-promo-form .ad-btn { grid-column: 1 / -1; justify-self: start; }
 }
 @media (max-width: 560px) {
-  .ap-sub__table .ahb-money { width: 120px; }
-  .ap-sub__table td:last-child, .ap-sub__table th:last-child { width: 130px; }
+  .ap-sub__pad { padding: 4px 12px 14px; }
+  table.ad-table.ap-sub__table td:last-child, table.ad-table.ap-sub__table th:last-child { width: 140px; }
   .ap-promo-form { grid-template-columns: minmax(0, 1fr); }
-  .ap-savebar { flex-direction: column; align-items: stretch; }
-  .ap-savebar .ah-btn { justify-content: center; }
+  .ap-savebar { flex-direction: column; align-items: stretch; bottom: 8px; }
+  .ap-savebar .ad-btn { justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ap-sub, .ap-prod__chev, .ap-sub__in { transition: none; }
+}
+
+/* Phones: wide tables scroll inside their card; a long text column keeps a readable width; Save rows scroll with the card. */
+.ap-includes { min-width: 260px; }
+@media (max-width: 760px) {
+  .ap-sticky > form > .ad-card__foot { position: static; box-shadow: none; }
+  .ap-savebar { position: static; box-shadow: none; }
 }

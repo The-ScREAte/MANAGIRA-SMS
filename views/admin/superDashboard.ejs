@@ -9,128 +9,23 @@
   <style>
     :root {
       --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", sans-serif;
-      --primary: #01535b;
-      --text-primary: #111827;
-      --text-secondary: #6b7280;
-      --border: #e5e7eb;
-      --bg: #f9fafb;
+      /* The page's older names, on the admin shell's tokens (public/css/adminShell.css): light and dark follow it. */
+      --primary: var(--ad-brand);
+      --text-primary: var(--ad-ink);
+      --text-secondary: var(--ad-muted);
+      --border: var(--ad-line);
+      --bg: var(--ad-bg);
     }
 
-    body {
-      margin: 0;
-      font-family: var(--font-family);
-      background: var(--bg);
-      color: var(--text-primary);
-    }
+    body { margin: 0; font-family: var(--font-family); }
 
-    .dashboard-wrapper {
-      max-width: 1400px;
-      margin: 32px auto;
-      padding: 0 16px;
-    }
-
-    .dashboard-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
-      flex-wrap: wrap;
-    }
-
-    .dashboard-header h1 {
-      margin: 0;
-      font-size: 1.7rem;
-      font-weight: 700;
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .btn-secondary {
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text-primary);
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .btn-secondary.is-accent {
-      background: #ecfeff;
-      color: #155e75;
-      border-color: #a5f3fc;
-    }
-
-    
-
-    .section-card {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      margin-bottom: 18px;
-    }
-
-    .section-header {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border);
-      background: #fafafa;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .section-header h2 {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
-    .table-wrapper {
-      overflow-x: auto;
-    }
-
-    .clean-table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 900px;
-    }
-
-    .clean-table th,
-    .clean-table td {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      vertical-align: middle;
-      font-size: 0.88rem;
-    }
-
-    .clean-table th {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      color: var(--text-secondary);
-      letter-spacing: 0.5px;
-      font-weight: 700;
-    }
-
-    
+    /* The page frame, header, cards, tables and buttons are the admin shell's (public/css/adminShell.css). */
+    .clean-table th, .clean-table td { vertical-align: middle; }
+    .sd-count { flex: none; }
 
     .expand-button {
       border: 1px solid #d1d5db;
-      background: #fff;
+      background: var(--ad-surface);
       color: #374151;
       width: 26px;
       height: 26px;
@@ -148,7 +43,7 @@
 
     .details-row {
       display: none;
-      background: #fcfcfd;
+      background: var(--ad-surface-2);
     }
 
     .details-panel {
@@ -233,7 +128,7 @@
     .linked-orgs-box {
       border: 1px solid var(--border);
       border-radius: 8px;
-      background: #fff;
+      background: var(--ad-surface);
       padding: 10px;
       margin-bottom: 10px;
     }
@@ -299,7 +194,7 @@
       max-height: 97vh;
       overflow: hidden;
       border-radius: 18px;
-      background: #ffffff;
+      background: var(--ad-surface);
       border: 1px solid rgba(229, 231, 235, 0.9);
       box-shadow: 0 30px 80px rgba(15, 23, 42, 0.25);
       display: flex;
@@ -324,7 +219,7 @@
 
     .users-modal-close {
       border: 1px solid var(--border);
-      background: #fff;
+      background: var(--ad-surface);
       color: #374151;
       width: 38px;
       height: 38px;
@@ -338,7 +233,7 @@
       display: flex;
       gap: 8px;
       padding: 14px 22px 0;
-      background: #fff;
+      background: var(--ad-surface);
     }
 
     .users-modal-tab {
@@ -352,7 +247,7 @@
     }
 
     .users-modal-tab.is-active {
-      background: #fff;
+      background: var(--ad-surface);
       border-bottom-color: #fff;
       font-weight: 600;
     }
@@ -360,7 +255,7 @@
     .users-modal-toolbar {
       padding: 16px 22px;
       border-bottom: 1px solid var(--border);
-      background: #fff;
+      background: var(--ad-surface);
       display: grid;
       gap: 14px;
     }
@@ -407,7 +302,7 @@
 
     .permissions-picker {
       padding: 12px;
-      background: #f9fafb;
+      background: var(--ad-surface-2);
       border: 1px solid var(--border);
       border-radius: 12px;
       margin-left: 25px;
@@ -419,7 +314,7 @@
       border-radius: 10px;
       padding: 10px 12px;
       font: inherit;
-      background: #fff;
+      background: var(--ad-surface);
     }
 
     .permissions-picker-results {
@@ -428,7 +323,7 @@
       margin-top: 8px;
       max-height: 170px;
       overflow-y: auto;
-      background: #fff;
+      background: var(--ad-surface);
     }
 
     .permissions-picker-results:empty {
@@ -526,7 +421,7 @@
       padding: 11px 12px;
       font: inherit;
       color: var(--text-primary);
-      background: #fff;
+      background: var(--ad-surface);
     }
 
     .users-summary-grid {
@@ -681,18 +576,6 @@
     }
 
     @media (max-width: 768px) {
-      .dashboard-header h1 {
-        font-size: 1.4rem;
-      }
-
-      .dashboard-header {
-        align-items: center;
-      }
-
-      .clean-table {
-        min-width: 760px;
-      }
-
       .users-modal {
         padding: 10px;
       }
@@ -707,43 +590,22 @@
         grid-template-columns: 1fr;
       }
 
-      .header-actions {
-        width: 100%;
-        flex-wrap: nowrap;
-        gap: 8px;
-      }
-
-      .header-actions .btn-secondary {
-        flex: 1 1 0;
-        min-width: 0;
-        white-space: nowrap;
-        padding-left: 10px;
-        padding-right: 10px;
-      }
-    }
-    /* Plain and calm: the same type on every screen, and nothing where there's nothing to show. */
-    .dashboard-wrapper, .dashboard-wrapper button, .dashboard-wrapper input, .dashboard-wrapper select, .dashboard-wrapper table { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-    .dashboard-header h1 { font-size: 1.25rem; font-weight: 700; }
-    .section-header h2 { font-size: .95rem; font-weight: 600; }
-    .section-header:last-child { border-bottom: 0; }
-    .section-card { margin-bottom: 12px; }
-    @media (max-width: 640px) {
-      .dashboard-wrapper { padding-left: 12px; padding-right: 12px; }
-      .header-actions { width: 100%; }
-      .header-actions > * { flex: 1 1 0; justify-content: center; text-align: center; }
     }
   </style>
 <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
 </head>
 <body>
-  <div class="dashboard-wrapper">
-    <div class="dashboard-header">
-      <h1>Super Admin</h1>
-      <div class="header-actions">
-        <button type="button" class="btn-secondary is-accent" id="open-users-modal">All Users</button>
-        <a href="/admin/superSettings" class="btn-secondary">Settings</a>
+  <div class="dashboard-wrapper ad-page">
+    <header class="ad-head">
+      <div>
+        <h1 class="ad-title">Super Admin</h1>
+        <p class="ad-sub">Everyone's access, and the records deleted from Managira that can be restored or removed for good.</p>
       </div>
-    </div>
+      <div class="ad-actions">
+        <button type="button" class="ad-btn ad-btn--primary" id="open-users-modal">All Users</button>
+        <a href="/admin/superSettings" class="ad-btn">Settings</a>
+      </div>
+    </header>
 
     <%- include('../partials/flash') %>
 
@@ -787,8 +649,8 @@
         <div class="users-modal-body">
           <div id="users-loading" class="empty-state users-loading" hidden>Loading users...</div>
           <div id="users-empty" class="empty-state" hidden>No users match the current filters.</div>
-          <div class="table-wrapper">
-            <table class="clean-table users-table">
+          <div class="ad-table-wrap">
+            <table class="ad-table clean-table users-table">
               <thead>
                 <tr>
                   <th>User</th>
@@ -886,19 +748,19 @@
       </div>
     </div>
 
-    <div class="section-card">
-      <div class="section-header">
-        <h2>Deleted applications</h2>
-        <span class="muted"><%= deletedAccounts ? deletedAccounts.length : 0 %> records</span>
+    <section class="ad-card">
+      <div class="ad-card__head">
+        <h2 class="ad-card__title">Deleted applications</h2>
+        <span class="ad-badge ad-badge--muted sd-count"><%= deletedAccounts ? deletedAccounts.length : 0 %> records</span>
       </div>
       <% if (deletedAccounts && deletedAccounts.length > 0) { %>
       <form id="bulk-orgs-form" action="/admin/permanentlyDelete/bulk" method="post" data-onsubmit="admin-superDashboard.1" style="margin:0;"></form>
       <div class="bulk-toolbar is-hidden" data-bulk-toolbar="orgs">
         <span class="bulk-count" data-bulk-count="orgs">0 selected</span>
-        <button type="submit" form="bulk-orgs-form" class="btn-bulk-delete" data-bulk-button="orgs" disabled>✕ Delete Selected Permanently</button>
+        <button type="submit" form="bulk-orgs-form" class="ad-btn ad-btn--sm ad-btn--danger" data-bulk-button="orgs" disabled>✕ Delete Selected Permanently</button>
       </div>
-      <div class="table-wrapper">
-        <table class="clean-table" data-bulk-table="orgs">
+      <div class="ad-table-wrap">
+        <table class="ad-table clean-table" data-bulk-table="orgs">
           <thead>
             <tr>
               <th><input type="checkbox" class="select-all-checkbox" data-select-all="orgs" aria-label="Select all applications"></th>
@@ -930,11 +792,11 @@
                   <div class="details-actions">
                     <form action="/admin/restore" method="post" data-onsubmit="admin-superDashboard.3">
                       <input type="hidden" name="orgId" value="<%= account.organization_id %>" />
-                      <button type="submit" class="btn-action btn-restore">✓ Restore</button>
+                      <button type="submit" class="ad-btn ad-btn--sm">✓ Restore</button>
                     </form>
                     <form action="/admin/permanentlyDelete" method="post" data-onsubmit="admin-superDashboard.4">
                       <input type="hidden" name="orgId" value="<%= account.organization_id %>" />
-                      <button type="submit" class="btn-action btn-delete">✕ Delete Permanently</button>
+                      <button type="submit" class="ad-btn ad-btn--sm ad-btn--danger">✕ Delete Permanently</button>
                     </form>
                   </div>
                 </div>
@@ -945,23 +807,23 @@
         </table>
       </div>
       <% } else { %>
-      
+      <div class="ad-empty ad-empty--sm"><p>Nothing deleted.</p></div>
       <% } %>
-    </div>
+    </section>
 
-    <div class="section-card">
-      <div class="section-header">
-        <h2>Deleted hubs</h2>
-        <span class="muted"><%= deletedHubs ? deletedHubs.length : 0 %> records</span>
+    <section class="ad-card">
+      <div class="ad-card__head">
+        <h2 class="ad-card__title">Deleted hubs</h2>
+        <span class="ad-badge ad-badge--muted sd-count"><%= deletedHubs ? deletedHubs.length : 0 %> records</span>
       </div>
       <% if (deletedHubs && deletedHubs.length > 0) { %>
       <form id="bulk-hubs-form" action="/admin/hubs/permanently-delete/bulk" method="post" data-onsubmit="admin-superDashboard.5" style="margin:0;"></form>
       <div class="bulk-toolbar is-hidden" data-bulk-toolbar="hubs">
         <span class="bulk-count" data-bulk-count="hubs">0 selected</span>
-        <button type="submit" form="bulk-hubs-form" class="btn-bulk-delete" data-bulk-button="hubs" disabled>✕ Delete Selected Permanently</button>
+        <button type="submit" form="bulk-hubs-form" class="ad-btn ad-btn--sm ad-btn--danger" data-bulk-button="hubs" disabled>✕ Delete Selected Permanently</button>
       </div>
-      <div class="table-wrapper">
-        <table class="clean-table" data-bulk-table="hubs">
+      <div class="ad-table-wrap">
+        <table class="ad-table clean-table" data-bulk-table="hubs">
           <thead>
             <tr>
               <th><input type="checkbox" class="select-all-checkbox" data-select-all="hubs" aria-label="Select all hubs"></th>
@@ -1020,11 +882,11 @@
                   <div class="details-actions">
                     <form action="/admin/hubs/restore" method="post" data-onsubmit="admin-superDashboard.7">
                       <input type="hidden" name="hubId" value="<%= hub.hub_id %>" />
-                      <button type="submit" class="btn-action btn-restore">✓ Restore Hub</button>
+                      <button type="submit" class="ad-btn ad-btn--sm">✓ Restore Hub</button>
                     </form>
                     <form action="/admin/hubs/permanently-delete" method="post" data-onsubmit="admin-superDashboard.8">
                       <input type="hidden" name="hubId" value="<%= hub.hub_id %>" />
-                      <button type="submit" class="btn-action btn-delete">✕ Delete Permanently</button>
+                      <button type="submit" class="ad-btn ad-btn--sm ad-btn--danger">✕ Delete Permanently</button>
                     </form>
                   </div>
                 </div>
@@ -1035,23 +897,23 @@
         </table>
       </div>
       <% } else { %>
-      
+      <div class="ad-empty ad-empty--sm"><p>Nothing deleted.</p></div>
       <% } %>
-    </div>
+    </section>
 
-    <div class="section-card">
-      <div class="section-header">
-        <h2>Deleted tickets</h2>
-        <span class="muted"><%= deletedTickets ? deletedTickets.length : 0 %> records</span>
+    <section class="ad-card">
+      <div class="ad-card__head">
+        <h2 class="ad-card__title">Deleted tickets</h2>
+        <span class="ad-badge ad-badge--muted sd-count"><%= deletedTickets ? deletedTickets.length : 0 %> records</span>
       </div>
       <% if (deletedTickets && deletedTickets.length > 0) { %>
       <form id="bulk-tickets-form" action="/admin/permanentDeleteMessage/bulk" method="post" data-onsubmit="admin-superDashboard.9" style="margin:0;"></form>
       <div class="bulk-toolbar is-hidden" data-bulk-toolbar="tickets">
         <span class="bulk-count" data-bulk-count="tickets">0 selected</span>
-        <button type="submit" form="bulk-tickets-form" class="btn-bulk-delete" data-bulk-button="tickets" disabled>✕ Delete Selected Permanently</button>
+        <button type="submit" form="bulk-tickets-form" class="ad-btn ad-btn--sm ad-btn--danger" data-bulk-button="tickets" disabled>✕ Delete Selected Permanently</button>
       </div>
-      <div class="table-wrapper">
-        <table class="clean-table" data-bulk-table="tickets">
+      <div class="ad-table-wrap">
+        <table class="ad-table clean-table" data-bulk-table="tickets">
           <thead>
             <tr>
               <th><input type="checkbox" class="select-all-checkbox" data-select-all="tickets" aria-label="Select all tickets"></th>
@@ -1095,11 +957,11 @@
                   <div class="details-actions">
                     <form action="/admin/restoreMessage" method="POST" data-onsubmit="admin-superDashboard.11">
                       <input type="hidden" name="threadId" value="<%= ticket.thread_id %>" />
-                      <button type="submit" class="btn-action btn-restore">✓ Restore</button>
+                      <button type="submit" class="ad-btn ad-btn--sm">✓ Restore</button>
                     </form>
                     <form action="/admin/permanentDeleteMessage" method="POST" data-onsubmit="admin-superDashboard.12">
                       <input type="hidden" name="threadId" value="<%= ticket.thread_id %>" />
-                      <button type="submit" class="btn-action btn-delete">✕ Delete Permanently</button>
+                      <button type="submit" class="ad-btn ad-btn--sm ad-btn--danger">✕ Delete Permanently</button>
                     </form>
                   </div>
                 </div>
@@ -1110,18 +972,18 @@
         </table>
       </div>
       <% } else { %>
-      
+      <div class="ad-empty ad-empty--sm"><p>Nothing deleted.</p></div>
       <% } %>
-    </div>
+    </section>
 
-    <div class="section-card">
-      <div class="section-header">
-        <h2>Deleted referrals</h2>
-        <span class="muted"><%= deletedContacts ? deletedContacts.length : 0 %> records</span>
+    <section class="ad-card">
+      <div class="ad-card__head">
+        <h2 class="ad-card__title">Deleted referrals</h2>
+        <span class="ad-badge ad-badge--muted sd-count"><%= deletedContacts ? deletedContacts.length : 0 %> records</span>
       </div>
       <% if (deletedContacts && deletedContacts.length > 0) { %>
-      <div class="table-wrapper">
-        <table class="clean-table">
+      <div class="ad-table-wrap">
+        <table class="ad-table clean-table">
           <thead>
             <tr>
               <th></th>
@@ -1167,11 +1029,11 @@
                   <div class="details-actions">
                     <form action="/admin/contacts/restore" method="post" data-onsubmit="admin-superDashboard.14">
                       <input type="hidden" name="contactId" value="<%= c.id %>" />
-                      <button type="submit" class="btn-action btn-restore">✓ Restore</button>
+                      <button type="submit" class="ad-btn ad-btn--sm">✓ Restore</button>
                     </form>
                     <form action="/admin/contacts/permanent-delete" method="post" data-onsubmit="admin-superDashboard.15">
                       <input type="hidden" name="contactId" value="<%= c.id %>" />
-                      <button type="submit" class="btn-action btn-delete">✕ Delete Permanently</button>
+                      <button type="submit" class="ad-btn ad-btn--sm ad-btn--danger">✕ Delete Permanently</button>
                     </form>
                   </div>
                 </div>
@@ -1182,9 +1044,9 @@
         </table>
       </div>
       <% } else { %>
-      
+      <div class="ad-empty ad-empty--sm"><p>Nothing deleted.</p></div>
       <% } %>
-    </div>
+    </section>
   </div>
 
   <script nonce="<%= locals.cspNonce || '' %>">

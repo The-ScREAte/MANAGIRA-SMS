@@ -9,335 +9,16 @@
   <style>
     :root {
       --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", sans-serif;
-      --primary: #01535b;
-      --primary-hover: #014a51;
-        --primary-hover-fill: color-mix(in srgb, var(--primary) 88%, white);
-      --text-primary: #111827;
-      --text-secondary: #6b7280;
-      --border: #e5e7eb;
-      --bg: #f9fafb;
-      --success: #10b981;
-      --warning: #f59e0b;
-      --danger: #ef4444;
+      /* The page's older names, on the admin shell's tokens (public/css/adminShell.css): light and dark follow it. */
+      --primary: var(--ad-brand);
+      --text-primary: var(--ad-ink);
+      --text-secondary: var(--ad-muted);
+      --border: var(--ad-line);
+      --bg: var(--ad-bg);
     }
 
-    body {
-      margin: 0;
-      font-family: var(--font-family);
-      background: var(--bg);
-      color: var(--text-primary);
-    }
-
-    .dashboard-wrapper {
-      padding: 40px 24px;
-      min-height: 100vh;
-    }
-
-    .dashboard-header {
-      max-width: 1400px;
-      margin: 0 auto 32px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
-    .dashboard-title h1 {
-      margin: 0;
-      font-size: 2rem;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
-    .dashboard-title p {
-      margin: 4px 0 0;
-      color: var(--text-secondary);
-      font-size: 0.95rem;
-    }
-
-    .dashboard-actions {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-    }
-
-    .btn-primary,
-    .btn-secondary {
-      border: 1px solid transparent;
-      border-radius: 8px;
-      padding: 10px 16px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      transition: all 0.15s;
-      font-family: inherit;
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-    }
-
-    
-
-    .btn-secondary {
-      background: #fff;
-      color: var(--text-primary);
-      border-color: var(--border);
-    }
-
-    
-
-    .stats-grid {
-      max-width: 1400px;
-      margin: 0 auto 24px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 16px;
-    }
-
-    .stat-card {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-    }
-
-    .stat-label {
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 8px;
-      font-weight: 600;
-    }
-
-    .stat-value {
-      font-size: 1.8rem;
-      font-weight: 700;
-      line-height: 1;
-    }
-
-    .orgs-container {
-      max-width: 1400px;
-      margin: 0 auto;
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-    }
-
-    .orgs-header {
-      padding: 20px 24px;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .orgs-header h2 {
-      margin: 0;
-      font-size: 1.1rem;
-      font-weight: 700;
-    }
-
-    .table-wrapper {
-      overflow-x: auto;
-    }
-
-    .admin-table-clean {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 880px;
-    }
-
-    .admin-table-clean th,
-    .admin-table-clean td {
-      padding: 14px 18px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-      vertical-align: middle;
-    }
-
-    .admin-table-clean th {
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      font-weight: 700;
-      background: #fff;
-    }
-
-    
-
-    .org-link {
-      color: var(--primary);
-      text-decoration: none;
-      font-weight: 700;
-    }
-
-    .org-link:hover {
-      text-decoration: underline;
-    }
-
-    .owner-meta,
-    .email-meta {
-      color: var(--text-secondary);
-      font-size: 0.85rem;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-
-    .badge-active {
-      background: #ecfdf5;
-      color: #065f46;
-    }
-
-    .badge-hold {
-      background: #fef3c7;
-      color: #92400e;
-    }
-
-    .table-actions {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .btn-action {
-      border: none;
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      font-family: inherit;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.15s;
-    }
-
-    .btn-view {
-      background: #eff6ff;
-      color: #1e40af;
-    }
-
-    
-
-    .btn-hold {
-      background: #fef3c7;
-      color: #92400e;
-    }
-
-    
-
-    .btn-resume {
-      background: #ecfdf5;
-      color: #065f46;
-    }
-
-    
-
-    .btn-delete {
-      background: #fef2f2;
-      color: #991b1b;
-    }
-
-    
-
-    .details-row {
-      display: none;
-      background: #fcfcfd;
-    }
-
-    .details-panel {
-      padding: 18px;
-    }
-
-    .details-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 10px 16px;
-      margin-bottom: 14px;
-      font-size: 0.88rem;
-      color: var(--text-secondary);
-    }
-
-    .details-grid strong {
-      color: var(--text-primary);
-      margin-right: 6px;
-    }
-
-    .proofs-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 14px;
-      margin-bottom: 14px;
-    }
-
-    .proof-card {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-      background: #fff;
-    }
-
-    .proof-card h4 {
-      margin: 0 0 8px;
-      font-size: 0.85rem;
-      color: var(--text-primary);
-    }
-
-    .thumbnail {
-      width: 100%;
-      max-height: 210px;
-      object-fit: cover;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      cursor: pointer;
-    }
-
-    .proof-link {
-      display: inline-block;
-      font-size: 0.82rem;
-      color: #1e40af;
-      font-weight: 600;
-      text-decoration: none;
-      margin-top: 6px;
-    }
-
-    .proof-link:hover {
-      text-decoration: underline;
-    }
-
-    .details-actions {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .details-actions form {
-      margin: 0;
-    }
+    body { margin: 0; font-family: var(--font-family); }
+    /* The page frame, header, cards, KPIs and buttons are the admin shell's. */
 
     .empty-state {
       padding: 40px 24px;
@@ -347,8 +28,7 @@
 
     /* === Internal Worker / Contacts widget === */
     .iw-announcement {
-      max-width: 1400px;
-      margin: 0 auto 24px;
+      margin: 0 0 var(--ad-gap-lg);
       padding: 18px 22px;
       background: linear-gradient(135deg, rgba(1, 83, 91, 0.06), rgba(1, 83, 91, 0.02));
       border: 1px solid rgba(1, 83, 91, 0.18);
@@ -377,8 +57,7 @@
     }
 
     .iw-quicklinks {
-      max-width: 1400px;
-      margin: 0 auto 24px;
+      margin: 0 0 var(--ad-gap-lg);
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 14px;
@@ -388,7 +67,7 @@
       flex-direction: column;
       gap: 4px;
       padding: 16px 18px;
-      background: #fff;
+      background: var(--ad-surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       text-decoration: none;
@@ -403,15 +82,14 @@
     .iw-quicklink__hint { font-size: 0.82rem; color: var(--text-secondary); }
 
     .iw-card {
-      max-width: 1400px;
-      margin: 0 auto 24px;
-      background: #fff;
+      margin: 0 0 var(--ad-gap-lg);
+      background: var(--ad-surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       overflow: hidden;
     }
     .iw-card__header {
-      padding: 16px 22px;
+      padding: 14px 18px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
@@ -423,7 +101,9 @@
     .iw-card__header--toggle { width: 100%; margin: 0; background: transparent; color: var(--text-primary); text-align: left; }
     .iw-card__title { font-size: 1.05rem; font-weight: 700; margin: 0; }
     .iw-card__subtitle { font-size: 0.85rem; color: var(--text-secondary); margin: 2px 0 0; }
-    .iw-card__body { padding: 18px 22px; }
+    .iw-card__header--toggle .iw-card__subtitle { color: var(--ad-muted); font-weight: 400; }
+    .iw-card__header--toggle { border-bottom: 0; }
+    .iw-card__body { padding: 16px 18px; }
 
     .iw-form {
       display: grid;
@@ -450,7 +130,7 @@
       font-size: 0.9rem;
       font-family: inherit;
       color: var(--text-primary);
-      background: #fff;
+      background: var(--ad-surface);
     }
     .iw-form textarea { min-height: 84px; resize: vertical; }
     .iw-form .iw-form__full { grid-column: 1 / -1; }
@@ -570,7 +250,7 @@
       font-size: 0.88rem;
       color: var(--text-primary);
       white-space: pre-wrap;
-      background: #fff;
+      background: var(--ad-surface);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 8px 10px;
@@ -718,7 +398,7 @@
       z-index: 5000;
       min-width: 220px;
       max-width: min(320px, calc(100vw - 24px));
-      background: #fff;
+      background: var(--ad-surface);
       border: 1px solid #dbe3ef;
       border-radius: 12px;
       box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
@@ -744,7 +424,7 @@
       z-index: 5000;
       min-width: 280px;
       max-width: min(360px, calc(100vw - 24px));
-      background: #fff;
+      background: var(--ad-surface);
       border: 1px solid #dbe3ef;
       border-radius: 12px;
       box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
@@ -775,7 +455,7 @@
       font-size: 0.9rem;
       font-family: inherit;
       color: var(--text-primary);
-      background: #fff;
+      background: var(--ad-surface);
     }
     .iw-assign-panel__actions {
       display: flex;
@@ -826,7 +506,7 @@
     }
     .iw-action-btn {
       border: 1px solid var(--border);
-      background: #fff;
+      background: var(--ad-surface);
       color: var(--text-primary);
       border-radius: 8px;
       padding: 8px 14px;
@@ -856,7 +536,7 @@
     .iw-action-btn--danger {
       color: var(--danger);
       border-color: #fecaca;
-      background: #fff;
+      background: var(--ad-surface);
     }
     
 
@@ -923,149 +603,39 @@
       .iw-assign-panel__actions { flex-direction: column; }
     }
 
-    .modal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.8);
-      z-index: 1000;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .modal-content {
-      max-width: 90vw;
-      max-height: 88vh;
-      border-radius: 8px;
-    }
-
-    .close {
-      position: absolute;
-      top: 18px;
-      right: 28px;
-      font-size: 2rem;
-      color: #fff;
-      cursor: pointer;
-    }
-
-    .superadmin-org-modal {
-      display: none;
-      position: fixed;
-      z-index: 2000;
-      left: 0;
-      top: 0;
-      width: 100vw;
-      height: 100vh;
-      background: rgba(30, 41, 59, 0.25);
-      align-items: center;
-      justify-content: center;
-    }
-
-    .superadmin-org-modal-content {
-      background: #fff;
-      border-radius: 14px;
-      box-shadow: 0 4px 24px rgba(30, 41, 59, 0.12);
-      max-width: 95vw;
-      width: 420px;
-      padding: 1.8rem 1.3rem;
-      text-align: center;
-    }
-
-    .superadmin-org-modal-content h2 {
-      margin: 0 0 0.6rem;
-      font-size: 1.2rem;
-      color: #2563eb;
-    }
-
-    .superadmin-org-modal-content p {
-      margin: 0;
-      font-size: 0.96rem;
-      color: #1f2937;
-      line-height: 1.45;
-    }
-
-    .superadmin-org-modal-actions {
-      margin-top: 1rem;
-      display: flex;
-      justify-content: center;
-      gap: 10px;
-    }
-
-    .superadmin-org-modal-actions button {
-      border: none;
-      border-radius: 6px;
-      padding: 8px 14px;
-      font-size: 0.9rem;
-      font-weight: 700;
-      cursor: pointer;
-      font-family: inherit;
-    }
-
-    .superadmin-org-modal-actions .confirm {
-      background: #2563eb;
-      color: #fff;
-    }
-
-    .superadmin-org-modal-actions .cancel {
-      background: #e5e7eb;
-      color: #111827;
-    }
-
-    @media (max-width: 768px) {
-      .dashboard-wrapper {
-        padding: 24px 14px;
-      }
-
-      .dashboard-header {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-
-      .dashboard-title h1 {
-        font-size: 1.5rem;
-      }
-
-      .admin-table-clean {
-        min-width: 760px;
-      }
-    }
-
     /* Dashboard notices (rendered by announcementFeed.js) */
     .ann-dashboard-notices--admin {
-      max-width: 1400px;
-      margin: 0 auto 24px;
+      margin: 0 0 var(--ad-gap-lg);
     }
-    .license-form { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; }
-    .license-form input { width: 110px; height: 32px; margin: 0 !important; padding: 0 8px; border: 1px solid #e2e8f0; border-radius: 8px; font: inherit; }
-    .license-form button { height: 32px; margin: 0 !important; padding: 0 12px !important; width: auto !important; border-radius: 8px; font-size: .82rem; box-shadow: none !important; }
-  </style>
+</style>
 <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
 </head>
 <body>
-  <div class="dashboard-wrapper">
+  <div class="dashboard-wrapper ad-page">
     <% const _isInternal = (typeof isInternalWorker !== 'undefined') && isInternalWorker; %>
     <% const _isFullAdmin = (typeof isFullAdmin !== 'undefined') && isFullAdmin; %>
     <% const _contacts = (typeof contacts !== 'undefined' && Array.isArray(contacts)) ? contacts : []; %>
     <% const _displayName = (session && (session.firstName || session.lastName)) ? `${session.firstName || ''} ${session.lastName || ''}`.trim() : ''; %>
     <% const _canAccessFeedbackInbox = ['admin', 'mini admin'].includes(String(session && session.accountType ? session.accountType : '').trim().toLowerCase()); %>
 
-    <div class="dashboard-header">
-      <div class="dashboard-title">
+    <header class="ad-head">
+      <div>
         <% if (_isInternal) { %>
-          <h1>👋 Welcome<%= _displayName ? ', ' + _displayName : '' %></h1>
-          <p>Your hub for announcements, referrals, and quick links.</p>
+          <h1 class="ad-title">Welcome<%= _displayName ? ', ' + _displayName : '' %></h1>
+          <p class="ad-sub">Your hub for announcements, referrals, and quick links.</p>
         <% } else { %>
-          <h1>Dashboard</h1>
+          <h1 class="ad-title">Dashboard</h1>
+          <p class="ad-sub">Schools at a glance, and what is waiting for an answer.</p>
         <% } %>
       </div>
-      <div class="dashboard-actions">
-        <a href="/admin/helpMessages" class="btn-secondary">Help Tickets</a>
+      <div class="ad-actions">
+        <a href="/admin/helpMessages" class="ad-btn">Help Tickets</a>
         <% if (_canAccessFeedbackInbox) { %>
-        <a href="/admin/feedback" class="btn-primary">Feedback<%= feedbackSummary && feedbackSummary.newCount ? ` (${feedbackSummary.newCount})` : '' %></a>
+        <a href="/admin/feedback" class="ad-btn ad-btn--primary">Feedback<%= feedbackSummary && feedbackSummary.newCount ? ` (${feedbackSummary.newCount})` : '' %></a>
         <% } %>
         <% if (!_isInternal) { %>
           <%# Organizations, Shards, the Migration queue and Backups are in the menu; only what waits for an answer is here. %>
-          <a href="/admin/api-requests" class="btn-secondary">API requests<span data-api-requests-count></span></a>
+          <a href="/admin/api-requests" class="ad-btn">API requests<span data-api-requests-count></span></a>
           <script nonce="<%= locals.cspNonce || '' %>">
             // Pending school requests for more API calls (count only).
             fetch('/admin/api-requests/count.json', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => {
@@ -1075,37 +645,33 @@
           </script>
         <% } %>
       </div>
-    </div>
+    </header>
 
     <%- include('../partials/flash') %>
 
     <div id="ann-dashboard-notices" class="ann-dashboard-notices ann-dashboard-notices--admin" aria-label="Announcements"></div>
     <% if (_isInternal) { %>
       <div class="iw-announcement" id="ann-dashboard-empty">
-        <div class="iw-announcement__eyebrow">📣 Announcement</div>
+        <div class="iw-announcement__eyebrow">Announcement</div>
         <div class="iw-announcement__title">No announcements right now</div>
         <div class="iw-announcement__body">Check back later for the latest updates from the Managira team.</div>
       </div>
     <% } %>
 
     <% if (!_isInternal) { %>
-    <div class="stats-grid">
-      <a class="stat-card" href="/admin/hubs" style="text-decoration:none;color:inherit">
-        <div class="stat-label">Single Schools</div>
-        <div class="stat-value"><%= applications ? applications.length : 0 %></div>
+    <div class="ad-kpis">
+      <a class="ad-kpi" href="/admin/hubs" style="text-decoration:none;color:inherit">
+        <div><div class="ad-kpi__label">Single schools</div><div class="ad-kpi__value"><%= applications ? applications.length : 0 %></div></div>
       </a>
-      <div class="stat-card">
-        <div class="stat-label">Active</div>
-        <div class="stat-value"><%= applications ? applications.filter(app => !app.on_hold).length : 0 %></div>
+      <div class="ad-kpi">
+        <div><div class="ad-kpi__label">Active</div><div class="ad-kpi__value"><%= applications ? applications.filter(app => !app.on_hold).length : 0 %></div></div>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">On Hold</div>
-        <div class="stat-value"><%= applications ? applications.filter(app => app.on_hold).length : 0 %></div>
+      <div class="ad-kpi">
+        <div><div class="ad-kpi__label">On hold</div><div class="ad-kpi__value"><%= applications ? applications.filter(app => app.on_hold).length : 0 %></div></div>
       </div>
       <% if (_canAccessFeedbackInbox) { %>
-      <div class="stat-card">
-        <div class="stat-label">New Feedback</div>
-        <div class="stat-value"><%= feedbackSummary ? feedbackSummary.newCount : 0 %></div>
+      <div class="ad-kpi">
+        <div><div class="ad-kpi__label">New feedback</div><div class="ad-kpi__value"><%= feedbackSummary ? feedbackSummary.newCount : 0 %></div></div>
       </div>
       <% } %>
     </div>
@@ -1114,17 +680,17 @@
     <% if (_isInternal) { %>
       <div class="iw-quicklinks">
         <a class="iw-quicklink" href="https://forms.gle/uc9qatwCgWf1jMnv6" target="_blank" rel="noopener">
-          <span class="iw-quicklink__icon">📝</span>
+          <span class="iw-quicklink__icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span>
           <span class="iw-quicklink__label">Weekly Internal Report</span>
           <span class="iw-quicklink__hint">Submit your weekly update</span>
         </a>
         <a class="iw-quicklink" href="/book" target="_blank" rel="noopener">
-          <span class="iw-quicklink__icon">📅</span>
+          <span class="iw-quicklink__icon"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></span>
           <span class="iw-quicklink__label">Calendar</span>
           <span class="iw-quicklink__hint">Book a 30-minute meeting</span>
         </a>
         <a class="iw-quicklink" href="/legal/app-demo" target="_blank" rel="noopener">
-          <span class="iw-quicklink__icon">▶️</span>
+          <span class="iw-quicklink__icon"><i class="fa-solid fa-circle-play" aria-hidden="true"></i></span>
           <span class="iw-quicklink__label">App Demo (Preview)</span>
           <span class="iw-quicklink__hint">Walk through the platform</span>
         </a>
