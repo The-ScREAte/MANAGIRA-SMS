@@ -1193,8 +1193,8 @@
         <% } %>
       </div>
       <% } %>
-      <% if (locals.transportationSnapshot) { %>
       <% if (_isStaff && locals.studentNotes) { %><%- include('../partials/studentNotesTab', { _name: _name }) %><% } %>
+      <% if (locals.transportationSnapshot) { %>
       <div class="sd-panel" id="sd-panel-transport" role="tabpanel" aria-labelledby="sd-tab-transport" data-sd-panel="transport" hidden>
       <% if (locals.transportationSnapshot) { const _ts = transportationSnapshot;
            // "07:37:00" reads as "7:37 AM"; distances in miles.

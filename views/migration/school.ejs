@@ -238,6 +238,7 @@
       <% } %>
       <%- include('partials/apps', { apps }) %>
       <% if (_report.tidied) { %><div class="mg-chips"><span class="mg-chip" title="Names, phones, emails and genders were tidied as they came in"><strong><%= _report.tidied %></strong> <%= _report.tidied === 1 ? 'value' : 'values' %> tidied</span></div><% } %>
+      <%- include('partials/notesLine') %>
       <h3>Check report <%- _tip('Red must be fixed in your export, then upload and import again. Amber is worth a look.') %></h3>
       <% if (!_report.examples.length) { %><p class="mg-good">No problems found.</p><% } else { const _red = _report.examples.filter((e) => e.blocking).length; %>
       <details class="mg-issues"<%= _red ? ' open' : '' %>><summary><span class="mg-chip mg-chip--bad"><strong><%= _red %></strong> must fix</span> <span class="mg-chip mg-chip--warn"><strong><%= _report.examples.length - _red %></strong> to look at</span></summary>
@@ -448,6 +449,7 @@
       <% if (gpaCheck.differ.length > 100) { %><p class="mg-hint">And <%= gpaCheck.differ.length - 100 %> more.</p><% } %>
       <% } %>
     <% } %>
+    <%- include('partials/notesLine') %>
     <h3>Approve each area <%- _tip('Only approved areas go to your live account. Approve more later and apply again.') %></h3>
     <div class="mg-approvals">
       <% needed.forEach((s) => { const on = (job.approvals || {})[s]; %>
@@ -521,6 +523,7 @@
            (loaded.alerts || loaded.medicalAlerts) ? ['Alerts', `${loaded.medicalAlerts || 0} medical (care plans, severe allergies) and ${loaded.alerts || 0} custody alerts at the top of each student's page, for every teacher and substitute who opens it`] : null,
            loaded.parentDetails ? ["Parents' details", `${loaded.parentDetails} parents' phone, email or address filled in from your parent list`] : null,
            loaded.gradGroups ? ['Graduation years', `${loaded.gradGroups} graduation year ${loaded.gradGroups === 1 ? 'group' : 'groups'} made`] : null,
+           loaded.notesStudents ? ['Student notes', `What your old system had that Managira can't place is in ${Number(loaded.notesStudents).toLocaleString('en-US')} ${loaded.notesStudents === 1 ? "student's" : "students'"} Notes, under "From your old system"${loaded.notesManagers ? `; health, support and behavior text is for managers and supervisors only (${loaded.notesManagers})` : ''}`] : null,
            loaded.formerStudents ? ['Former students', `${loaded.formerStudents} ${loaded.formerStudents === 1 ? 'student who had left comes' : 'students who had left come'} in under Admissions › Graduates & Alumni (Transferred & withdrawn, with the reason), in no class`] : null,
            loaded.sharedEmails ? ['Shared family emails', `${loaded.sharedEmails} ${loaded.sharedEmails === 1 ? 'parent shares' : 'parents share'} an email with another parent: each is their own person, and the email stays with the first for signing in`] : null,
            loaded.forms || loaded.formEntries ? ['Forms you keep using', `${loaded.forms || 0} ${loaded.forms === 1 ? 'list' : 'lists'} in the Custom editor, under "From your old system", with ${Number(loaded.formEntries || 0).toLocaleString('en-US')} entries on students' records${loaded.formsSkipped ? ` (${loaded.formsSkipped} kept read-only: the Custom editor is full)` : ''}`] : null,

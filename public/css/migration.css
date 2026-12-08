@@ -368,3 +368,7 @@ html[data-appearance="dark"] .mg { --mg-line: var(--ap-line, #5b6670); --mg-mute
 .mg-sum > summary h4 { display: inline; }
 .mg-summary > div { border-width: 1.5px; border-radius: 9px; border-color: var(--mg-line); }
 .mg-sum ul { max-height: 280px; overflow: auto; }
+
+/* The one line on Check & import and Review & sign: what can't be placed goes into each student's Notes. */
+.mg-notesline { margin: 12px 0 14px; padding: 10px 14px; border: 1px solid var(--mg-line); border-radius: 12px; background: #f8fafc; font-size: 13.5px; color: var(--mg-muted); line-height: 1.5; }
+.mg-notesline strong { color: inherit; font-weight: 700; margin-right: 4px; }
