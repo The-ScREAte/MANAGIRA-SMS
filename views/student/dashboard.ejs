@@ -1187,7 +1187,7 @@
               <tbody>
                 <% assessmentGrades.forEach(item => { %>
                   <tr>
-                    <td><%= item.subject_name %></td>
+                    <td><%= item.subject_name %><%- subjectInfoIcon(locals.subjectDescriptionIds, item.subject_id, item.subject_name, { door: 'student' }) %></td>
                     <% (gradeAssessmentHeaders || []).forEach((assessment) => { %>
                       <% const scoreValue = item.assessment_scores ? item.assessment_scores[assessment.assessment_key] : null; %>
                       <td>
@@ -1209,7 +1209,7 @@
                   <tr><td class="sp-muted">No subjects found.</td></tr>
                 <% } %>
                 <% subjects.forEach(s => { %>
-                  <tr><td><%= s.subject_name %></td></tr>
+                  <tr><td><%= s.subject_name %><%- subjectInfoIcon(locals.subjectDescriptionIds, s.subject_id, s.subject_name, { door: 'student' }) %></td></tr>
                 <% }) %>
               </tbody>
             </table>

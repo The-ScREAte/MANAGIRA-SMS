@@ -764,7 +764,7 @@ async function loadStudentDetails(id) {
           <section class="rv-section">
             <div class="rv-section-head"><h2>Subjects</h2>${allSubjects.length ? '<button type="button" class="rv-link" data-all-subjects>Select all</button>' : ''}</div>
             ${allSubjects.length
-              ? `<div class="rv-chips">${allSubjects.map(s => `<label class="rv-chip"><input type="checkbox" name="subjects" value="${s.subject_id}" ${studentSubjects.includes(s.subject_id) ? 'checked' : ''}><span>${paEsc(s.subject_name)}</span></label>`).join('')}</div>`
+              ? `<div class="rv-chips">${allSubjects.map(s => `<label class="rv-chip"><input type="checkbox" name="subjects" value="${s.subject_id}" ${studentSubjects.includes(s.subject_id) ? 'checked' : ''}><span>${paEsc(s.subject_name)}${s.has_description && window.ManagiraSubjectInfo ? window.ManagiraSubjectInfo.iconHtml(s.subject_id, s.subject_name) : ''}</span></label>`).join('')}</div>`
               : '<p class="rv-muted">No subjects</p>'}
           </section>
 

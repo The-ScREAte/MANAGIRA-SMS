@@ -1,0 +1,82 @@
+/* Subject descriptions (feature subject_descriptions, public/js/subjectInfo.js): the small (i) button beside a subject's name,
+   the description pop-up (the shared .dlg look from dialogs.css) and the small rich text editor. The page's own element rules
+   (buttons, labels, headings) are set again here because they would otherwise change these controls. */
+
+html body .si-btn {
+  display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; min-width: 0; margin: 0 0 0 6px; padding: 0;
+  border: 0; border-radius: 999px; background: transparent; color: #64748b; box-shadow: none; cursor: pointer; vertical-align: middle;
+  line-height: 1; transition: background-color .12s, color .12s;
+}
+html body .si-btn svg { width: 16px; height: 16px; display: block; }
+html body .si-btn:hover { background: color-mix(in srgb, var(--org-primary-color, #0f766e) 12%, transparent); color: var(--org-primary-color, #0f766e); }
+html body .si-btn:focus-visible { outline: 2px solid var(--org-primary-color, #0f766e); outline-offset: 1px; }
+html body .si-btn.is-busy { opacity: .5; cursor: progress; }
+html[data-appearance="dark"] body .si-btn { color: #9aa5b1; }
+@media (pointer: coarse) { html body .si-btn { width: 30px; height: 30px; } }
+@media print { html body .si-btn { display: none; } }
+
+/* Pop-up */
+html body .si-overlay { z-index: 13000; }
+html body .si-dlg { --si-brand: var(--org-primary-color, #0f766e); --si-line: #e2e8f0; --si-muted: #64748b; }
+html body .si-dlg .dlg-head h3.si-title { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
+html body .si-dlg .si-body { overflow-y: auto; padding: 16px 20px 18px; }
+html body .si-dlg .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+html body .si-dlg .dlg-foot button { width: auto; height: 38px; min-height: 0; margin: 0; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; color: #0f172a; box-shadow: none; font-size: 14px; font-weight: 600; cursor: pointer; }
+html body .si-dlg .dlg-foot button:hover { background: #f1f5f9; }
+html[data-appearance="dark"] body .si-dlg .dlg-foot button { background: transparent; border-color: var(--ap-line, #3a424c); color: var(--ap-text, #e5e7eb); }
+html body .si-dlg .dlg-foot .si-primary, html body .si-dlg .dlg-foot .si-primary:hover { background: var(--si-brand); border-color: var(--si-brand); color: #fff; }
+html body .si-dlg .dlg-foot .si-primary[disabled] { opacity: .6; }
+
+/* The description as people read it, and inside the editor */
+.si-text { font-size: 14.5px; line-height: 1.6; color: #0f172a; overflow-wrap: anywhere; text-align: left; }
+.si-text > :first-child { margin-top: 0; }
+.si-text > :last-child { margin-bottom: 0; }
+.si-text p { margin: 0 0 .7em; }
+.si-text :is(h3, h4) { margin: 1em 0 .35em; font-size: 15.5px; font-weight: 700; line-height: 1.35; text-align: left; }
+.si-text h4 { font-size: 14.5px; }
+.si-text :is(ul, ol) { margin: 0 0 .7em; padding-left: 1.4em; list-style: revert; }
+.si-text li { margin: 0 0 .25em; }
+.si-text a { color: var(--org-primary-color, #0f766e); text-decoration: underline; }
+html[data-appearance="dark"] .si-text { color: var(--ap-text, #e5e7eb); }
+
+/* Editor */
+.si-dlg .si-hint { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; color: var(--si-muted); text-align: left; }
+.si-dlg .si-hint--note { margin: 10px 0 0; font-size: 12.5px; }
+.si-dlg .si-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 650; color: #0f172a; }
+.si-editor { border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; overflow: hidden; }
+.si-editor:focus-within { outline: 2px solid var(--org-primary-color, #0f766e); border-color: transparent; }
+.si-editor__bar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+html body .si-editor__btn { display: grid; place-items: center; width: 34px; height: 34px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #475569; box-shadow: none; cursor: pointer; }
+html body .si-editor__btn:hover { background: #e9eef4; color: #0f172a; }
+html body .si-editor__btn.is-on { background: color-mix(in srgb, var(--org-primary-color, #0f766e) 14%, #fff); color: var(--org-primary-color, #0f766e); }
+html body .si-editor__btn:focus-visible { outline: 2px solid var(--org-primary-color, #0f766e); outline-offset: -2px; }
+.si-editor__link { display: flex; gap: 6px; padding: 6px; border-bottom: 1px solid #e2e8f0; background: #fff; }
+.si-editor__link[hidden] { display: none; }
+html body .si-input { flex: 1; min-width: 0; min-height: 34px; margin: 0; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 14px; background: #fff; color: #0f172a; }
+html body .si-mini { width: auto; height: 34px; margin: 0; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; font-size: 13px; font-weight: 600; cursor: pointer; }
+html body .si-mini--quiet { border-color: transparent; background: transparent; color: #64748b; }
+.si-editor__area { min-height: 170px; max-height: 340px; overflow-y: auto; padding: 10px 12px; outline: none; }
+.si-count { margin-top: 6px; font-size: 12.5px; color: var(--si-muted); text-align: right; }
+.si-count.is-over { color: #b91c1c; font-weight: 650; }
+.si-error { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fee2e2; color: #991b1b; font-size: 13px; }
+.si-error[hidden] { display: none; }
+html[data-appearance="dark"] .si-editor, html[data-appearance="dark"] .si-editor__link, html[data-appearance="dark"] .si-input { background: var(--ap-surface-2, #2a2f36); border-color: var(--ap-line, #3a424c); color: var(--ap-text, #e5e7eb); }
+html[data-appearance="dark"] .si-editor__bar { background: rgba(255, 255, 255, .05); border-color: var(--ap-line, #3a424c); }
+html[data-appearance="dark"] .si-dlg .si-label { color: var(--ap-text, #e5e7eb); }
+@media (max-width: 640px) {
+  .si-editor__area, html body .si-input { font-size: 16px; }
+  html body .si-editor__btn { width: 40px; height: 40px; }
+}
+
+/* A quiet link on Add subject cards, and the marker in the Management list */
+html body .si-add { display: inline-flex; align-items: center; gap: 6px; width: auto; margin: 6px 0 0; padding: 4px 2px; border: 0; background: none; box-shadow: none; color: var(--org-primary-color, #0f766e); font-size: 13px; font-weight: 650; cursor: pointer; }
+html body .si-add:hover { text-decoration: underline; }
+html body .si-add:focus-visible { outline: 2px solid var(--org-primary-color, #0f766e); outline-offset: 2px; border-radius: 4px; }
+.si-has { margin-left: 8px; font-size: 11.5px; font-weight: 650; color: #64748b; }
+.si-toast { position: fixed; left: 50%; bottom: 22px; z-index: 13500; transform: translate(-50%, 12px); max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 10px; background: #0f172a; color: #fff; font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; }
+.si-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .si-toast, html body .si-btn { transition: none; } }
+
+/* Inside the classroom's subject cards the icon stays on the name's line. */
+html body :is(.subject-card .subject-text, .workspace-resource-text):has(.si-btn) { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: nowrap; min-width: 0; text-align: left; }
+html body :is(.subject-card .subject-text, .workspace-resource-text):has(.si-btn) strong { min-width: 0; overflow-wrap: anywhere; }

@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <link rel="stylesheet" href="/css/globalScale.css">
-    <% if (locals.subjectTakersPrompt) { %><link rel="stylesheet" href="<%= assetUrl('/css/dialogs.css') %>"><% } %>
+    <% if (locals.subjectTakersPrompt || locals.subjectDescriptionsOn) { %><link rel="stylesheet" href="<%= assetUrl('/css/dialogs.css') %>"><% } %>
+    <% if (locals.subjectDescriptionsOn) { %><link rel="stylesheet" href="<%= assetUrl('/css/subjectInfo.css') %>"><script src="<%= assetUrl('/js/subjectInfo.js') %>" defer></script><% } %>
     <meta charset="UTF-8" />
     <meta name="viewport" content="<%= locals.viewportContent || 'width=device-width, initial-scale=1.0' %>" />
     <title>Add classes, subjects / courses and graduation years</title>
@@ -189,6 +190,7 @@
         var CLASSES = <%- JSON.stringify((classes || []).map(function (c) { return { id: c.class_id, name: c.class_name }; })) %>;
         var ASSIGNABLE = <%- JSON.stringify(assignableSubjects || []) %>;
         var PROMPT = <%- JSON.stringify(Boolean(locals.subjectTakersPrompt)) %>;
+        var DESCRIBE = <%- JSON.stringify(Boolean(locals.subjectDescriptionsOn)) %>; // feature subject_descriptions
         var $ = function (sel, root) { return (root || document).querySelector(sel); };
         var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
         function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -285,15 +287,33 @@
           return wrap;
         }
 
+        // A description for a new subject (feature subject_descriptions): a quiet link opens one small editor; the text travels in a
+        // hidden field of the card (subjectDescription[], in the order of the cards) and is cleaned again on the server.
+        function descriptionControl(nameInput) {
+          var wrap = el('div', 'acs-desc'), hidden = el('input'), link = el('button', 'si-add');
+          hidden.type = 'hidden'; hidden.name = 'subjectDescription[]'; hidden.value = '';
+          link.type = 'button';
+          function paint() { link.textContent = hidden.value ? 'Edit description' : 'Add a description (optional)'; link.setAttribute('aria-label', hidden.value ? 'Edit the description of this subject' : 'Add a description of this subject'); }
+          paint();
+          link.addEventListener('click', function () {
+            if (!window.ManagiraSubjectInfo) return;
+            window.ManagiraSubjectInfo.editLocal({ name: nameInput.value.trim(), html: hidden.value, onDone: function (html) { hidden.value = html; paint(); } });
+          });
+          wrap.appendChild(hidden); wrap.appendChild(link);
+          return wrap;
+        }
+
         // New subjects: each with its own classes.
         var subjectBox = $('#subject-fields');
         function addSubject() {
           var card = el('div', 'acs-card'), head = el('div', 'acs-card__head'), input = el('input');
           input.type = 'text'; input.name = 'subjectName[]'; input.required = true; input.maxLength = 120; input.placeholder = 'Name, e.g. Mathematics or AP Biology'; input.autocomplete = 'off'; input.setAttribute('list', 'subject-library'); input.setAttribute('aria-label', 'Subject name');
           var x = el('button', 'acs-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove subject or course');
-          x.addEventListener('click', function () { if ($$('.acs-card', subjectBox).length > 1) card.remove(); else { input.value = ''; $$('input[type=checkbox]', card).forEach(function (c) { c.checked = false; }); } });
+          x.addEventListener('click', function () { if ($$('.acs-card', subjectBox).length > 1) card.remove(); else { card.remove(); addSubject(); } });
           head.appendChild(input); head.appendChild(x);
-          card.appendChild(head); card.appendChild(el('label', 'acs-label', 'Classes that have this subject or course'));
+          card.appendChild(head);
+          if (DESCRIBE) card.appendChild(descriptionControl(input));
+          card.appendChild(el('label', 'acs-label', 'Classes that have this subject or course'));
           card.appendChild(picker(CLASSES, function () { return 'classId[0][]'; }));
           subjectBox.appendChild(card); return input;
         }
@@ -304,7 +324,7 @@
         // Who takes a subject this term: asked before anything is saved (a class with no pupils needs no answer).
         function pupilsUrl(classIds) { return '/common/subjectTakers/pupils?' + classIds.map(function (id) { return 'classId=' + encodeURIComponent(id); }).join('&'); }
         function addHidden(form, name, value) { var i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; i.setAttribute('data-takers', '1'); form.appendChild(i); }
-        function askTakers(subject, classes, term, position, total) {
+        function askTakers(subject, classes, term, position, total, description) {
           return new Promise(function (resolve) {
             var all = classes.reduce(function (n, c) { return n + c.pupils.length; }, 0);
             var overlay = el('div', 'dlg-overlay tk-overlay'), dlg = el('div', 'dlg dlg--md');
@@ -313,7 +333,15 @@
             title.id = 'tkTitle'; title.style.cssText = 'margin:0;font-size:17px;font-weight:700'; dlg.setAttribute('aria-labelledby', 'tkTitle');
             var close = el('button', 'dlg-close', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close dialog');
             close.style.cssText = 'flex:none;width:32px!important;height:32px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:8px;background:transparent!important;color:#64748b!important;font-size:22px;line-height:1;cursor:pointer;box-shadow:none!important';
-            head.appendChild(title); head.appendChild(close);
+            head.appendChild(title);
+            // The description the school just wrote, one tap away while it chooses who takes the subject.
+            if (description && window.ManagiraSubjectInfo) {
+              var info = window.ManagiraSubjectInfo.icon(0, subject);
+              info.removeAttribute('data-subject-info');
+              info.addEventListener('click', function () { window.ManagiraSubjectInfo.show({ name: subject, html: description }); });
+              title.style.flex = '1'; title.appendChild(info);
+            }
+            head.appendChild(close);
             var body = el('div', 'dlg-body');
             var where = classes.length === 1 ? classes[0].name : classes.length + ' classes';
             body.appendChild(el('p', 'tk-note', (term ? term + ' · ' : '') + where + ' already ' + (classes.length === 1 ? 'has' : 'have') + ' pupils, so choose who takes this subject now. You can change it for any pupil later from Edit student.'));
@@ -400,7 +428,7 @@
               needing.forEach(function (x, i) {
                 chain = chain.then(function (ok) {
                   if (!ok) return false;
-                  return askTakers(x.subject.name, x.classes, data.term && data.term.name, i + 1, needing.length).then(function (res) { if (!res) return false; out.push({ index: x.subject.index, choice: res }); return true; });
+                  return askTakers(x.subject.name, x.classes, data.term && data.term.name, i + 1, needing.length, x.subject.description).then(function (res) { if (!res) return false; out.push({ index: x.subject.index, choice: res }); return true; });
                 });
               });
               return chain.then(function (ok) { return ok ? out : null; });
@@ -434,7 +462,8 @@
           showError(subjectForm, '');
           if ($$('input[required]', subjectForm).some(function (i) { return !i.value.trim(); })) return; // the check below says what's missing
           withTakers(subjectForm, $$('.acs-card', subjectBox).map(function (card, i) {
-            return { index: i, name: $('input[type=text]', card).value.trim(), classIds: $$('input[type=checkbox]:checked', card).map(function (c) { return Number(c.value); }) };
+            var d = $('input[name="subjectDescription[]"]', card);
+            return { index: i, name: $('input[type=text]', card).value.trim(), description: d ? d.value : '', classIds: $$('input[type=checkbox]:checked', card).map(function (c) { return Number(c.value); }) };
           }), e);
         });
 

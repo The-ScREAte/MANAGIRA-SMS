@@ -526,6 +526,17 @@
 <% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
   <link rel="stylesheet" href="<%= assetUrl('/css/a11y.css') %>">
   <script src="<%= assetUrl('/js/a11y.js') %>" defer></script>
+  <% if (locals.classSubjects && Object.keys(locals.classSubjects).length) { %>
+  <%# Subject descriptions (feature subject_descriptions): the pop-up look and the info icon beside each described subject. %>
+  <link rel="stylesheet" href="<%= assetUrl('/css/dialogs.css') %>">
+  <link rel="stylesheet" href="<%= assetUrl('/css/subjectInfo.css') %>">
+  <script src="<%= assetUrl('/js/subjectInfo.js') %>" defer></script>
+  <style>
+    .si-offer__list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+    .si-offer__list li { display: inline-flex; align-items: center; padding: 4px 4px 4px 12px; border: 1px solid #d7dee8; border-radius: 999px; background: #f8fafc; font-size: .86rem; font-weight: 600; color: #334155; }
+    .si-offer__note { margin: 0; font-size: .8rem; font-weight: 400; color: #64748b; }
+  </style>
+  <% } %>
 </head>
 <body>
   <%- include('../partials/flash') %>
@@ -722,6 +733,32 @@
                 <% }) %>
               </select>
             </div>
+            <% if (locals.classSubjects && Object.keys(locals.classSubjects).length) { %>
+            <div class="form-group full-width" id="classSubjectsInfo" hidden>
+              <label>Subjects in this class</label>
+              <p class="si-offer__note">Tap the <span aria-hidden="true">i</span> beside a subject to read what it covers and what it asks of students.</p>
+              <ul class="si-offer__list" id="classSubjectsList"></ul>
+            </div>
+            <script nonce="<%= locals.cspNonce || '' %>">
+              (function () {
+                var BY_CLASS = <%- JSON.stringify(locals.classSubjects) %>, ORG = <%- JSON.stringify(String(organizationId)) %>;
+                var select = document.getElementById('classId'), box = document.getElementById('classSubjectsInfo'), list = document.getElementById('classSubjectsList');
+                function paint() {
+                  var subjects = BY_CLASS[select.value] || [];
+                  list.textContent = '';
+                  subjects.forEach(function (s) {
+                    var li = document.createElement('li');
+                    li.appendChild(document.createTextNode(s.name));
+                    if (window.ManagiraSubjectInfo) li.appendChild(window.ManagiraSubjectInfo.icon(s.id, s.name, { door: 'public', org: ORG }));
+                    list.appendChild(li);
+                  });
+                  box.hidden = !subjects.length;
+                }
+                select.addEventListener('change', paint);
+                window.addEventListener('load', paint);
+              })();
+            </script>
+            <% } %>
               <div class="form-group full-width">
                   <label>Student Photo *</label>
                   <input type="file" name="studentImage" accept="image/*" required />

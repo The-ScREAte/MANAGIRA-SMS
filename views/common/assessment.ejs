@@ -1567,7 +1567,7 @@ input[type="number"].score-input-invalid {
       <div class="assessment-header compact">
         <div class="assessment-compact-heading">
           <div class="assessment-compact-titles">
-            <h1 class="assessment-compact-title" title="<%= subjectName %>"><%= subjectName %></h1>
+            <h1 class="assessment-compact-title" title="<%= subjectName %>"><%= subjectName %><%- subjectInfoIcon(locals.subjectDescriptionIds, subjectId, subjectName) %></h1>
             <p class="assessment-compact-subtitle"><%= students.length %> student<%= students.length === 1 ? '' : 's' %></p>
           </div>
         </div>
@@ -1618,7 +1618,7 @@ input[type="number"].score-input-invalid {
         </button>
         <div class="meta-content" id="assessment-meta-content" hidden>
           <p class="meta-row"><span class="meta-label">Class:</span> <%= className %></p>
-          <p class="meta-row"><span class="meta-label">Subject:</span> <%= subjectName %></p>
+          <p class="meta-row"><span class="meta-label">Subject:</span> <%= subjectName %><%- subjectInfoIcon(locals.subjectDescriptionIds, subjectId, subjectName) %></p>
           <div class="meta-row"><span class="meta-label">Teachers:</span></div>
           <div class="assigned-employees">
             <% employees.forEach(function(employee, index) { %>

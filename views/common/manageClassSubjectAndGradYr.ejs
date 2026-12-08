@@ -1034,7 +1034,7 @@
                 data-onclick="common-manageClassSubjectAndGradYr.6"
               >
                 <span><%= group.subject_name %></span>
-                <span class="subject-meta"><%= group.assigned_classes.length %> assigned</span>
+                <span class="subject-meta"><%= group.assigned_classes.length %> assigned<% if (locals.subjectDescriptionsOn && group.has_description) { %><span class="si-has" title="Has a description">Has description</span><% } %></span>
               </button>
 
               <div class="subject-group-content" style="display: none;">
@@ -1065,6 +1065,11 @@
                   </div>
                 </div>
 
+                <% if (locals.subjectDescriptionsOn) { %>
+                  <div class="subject-section-title">Description</div>
+                  <button type="button" class="si-add" data-si-edit="<%= group.description_subject_id %>" data-si-key="<%= group.subject_key %>"><%= group.has_description ? 'Edit description' : 'Add a description' %></button>
+                  <div class="subject-separator"></div>
+                <% } %>
                 <div class="subject-section-title">Assigned classes</div>
                 <% if (group.assigned_classes.length > 0) { %>
                   <div class="subject-class-list">
@@ -1602,6 +1607,26 @@
         if (document.readyState !== 'loading') init(); else document.addEventListener('DOMContentLoaded', init);
       })();
     </script>
+    <% if (locals.subjectDescriptionsOn) { %>
+    <script nonce="<%= locals.cspNonce || '' %>">
+      // Subject descriptions (feature subject_descriptions): one editor, opened for the subject whose button was pressed.
+      (function () {
+        if (window.__siManageBound) return; window.__siManageBound = true;
+        document.addEventListener('click', function (e) {
+          var btn = e.target.closest && e.target.closest('[data-si-edit]');
+          if (!btn || !window.ManagiraSubjectInfo) return;
+          e.preventDefault();
+          window.ManagiraSubjectInfo.edit(btn.getAttribute('data-si-edit'), { onSaved: function (html) {
+            var has = /\S/.test(String(html).replace(/<[^>]*>/g, ''));
+            btn.textContent = has ? 'Edit description' : 'Add a description';
+            var card = btn.closest('.subject-group-card'), meta = card && card.querySelector('.subject-meta'), mark = meta && meta.querySelector('.si-has');
+            if (has && meta && !mark) { mark = document.createElement('span'); mark.className = 'si-has'; mark.title = 'Has a description'; mark.textContent = 'Has description'; meta.appendChild(mark); }
+            if (!has && mark) mark.remove();
+          } });
+        });
+      })();
+    </script>
+    <% } %>
     </div>
     <script src="<%= assetUrl('/js/belowHeaderPanels.js') %>" defer></script>
   </body>

@@ -1123,6 +1123,8 @@ app.locals.brandColorChoices = require("./utils/themePalette").BRAND_COLOR_OPTIO
 app.locals.footerPaletteFor = require("./utils/themePalette").footerPaletteFor;
 app.locals.canSeeSetupSteps = require("./utils/setupChecklist").canSeeSetupSteps;
 app.locals.navIcon = require("./utils/navIcons").navIcon;
+// The info icon beside a subject's name (feature subject_descriptions): "" unless the subject has a description.
+app.locals.subjectInfoIcon = require("./utils/subjectDescriptions").iconHtml;
 // A Custom editor section's own icon, for its tile or menu item (the browser's icons, one set).
 app.locals.formIcon = (name, size) => require("./public/js/customFormRender.js").icon(name, size || 24);
 // Stamped on changing scripts/styles (?v=) so browsers and the offline cache load new versions at once.
@@ -1485,6 +1487,8 @@ app.use("/common/student-documents", require("./routes/studentDocumentsRoute"));
 app.use("/common/briefing", require("./routes/briefingRoute"));
 // Lesson plans (feature lesson_notes): the classroom writes them, Management › Lesson plans inspects them.
 app.use("/common/lesson-notes", require("./routes/lessonNotesRoute"));
+// Subject descriptions (feature subject_descriptions): the info icon beside a subject's name, one door per kind of person.
+app.use("/subject-info", require("./routes/subjectInfoRoute"));
 app.use("/common", commonRoute);
 // Service accounts, access tokens and client secrets (school admin screens).
 app.use("/api-access", require("./routes/apiAccessRoute"));
