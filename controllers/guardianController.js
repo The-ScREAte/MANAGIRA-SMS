@@ -1222,7 +1222,10 @@ module.exports = {
           }).catch((error) => { console.error('[Guardian Academic Details] GPA:', error?.message || error); return null; })
         : null;
 
+      // The subjects the school described get an info icon beside their name (feature subject_descriptions).
+      const subjectDescriptionIds = await require('../utils/subjectDescriptions').idsWith(db, organizationId, subjects.map((s) => s.subject_id));
       return res.render('guardian/studentAcademicDetails', {
+        subjectDescriptionIds,
         gpaInfo,
         title: `${student.first_name}'s Academic Details`,
         student,

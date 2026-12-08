@@ -34,6 +34,7 @@ const SENSITIVE_KEYS = new Set([
   "connect.sid",
   "_csrf",
   "accessCode", // a report card link's code (utils/reportLinkCodes.js): never in the log
+  "subjectDescription", // a subject's description (utils/subjectDescriptions.js): the log says it was written, never the words
 ]);
 const VALUELESS_KEYS = new Set(["submit", "confirm", "redirect", "returnTo", "organizationId"]);
 

@@ -221,7 +221,7 @@
                   <li class="nav-sub-heading" id="courses-heading" role="presentation"><span>Subjects / courses</span></li>
                   <% if (subjects.length > 0) { %>
                     <% subjects.forEach(function(subject) { %>
-                      <li><button class="nav-sublink" type="button" data-onclick="common-classDashboard.16" data-mga0="<%= subject.subject_id %>"><%= subject.subject_name %></button></li>
+                      <li><button class="nav-sublink" type="button" data-onclick="common-classDashboard.16" data-mga0="<%= subject.subject_id %>"><%= subject.subject_name %><%- subjectInfoIcon(locals.subjectDescriptionIds, subject.subject_id, subject.subject_name, { inline: true }) %></button></li>
                     <% }); %>
                   <% } else { %>
                     <li class="nav-sub-empty">No subjects / courses assigned.</li>
@@ -588,7 +588,7 @@
                           <button class="subject-card" type="button" data-subject-id="<%= subject.subject_id %>" data-subject-name="<%= String(subject.subject_name || '').toLowerCase() %>" data-onclick="common-classDashboard.16" data-mga0="<%= subject.subject_id %>">
                             <span class="subject-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v17H6.5A2.5 2.5 0 0 0 4 22.5"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H19"/></svg></span>
                             <span class="subject-text">
-                              <strong><%= subject.subject_name %></strong>
+                              <strong><%= subject.subject_name %></strong><%- subjectInfoIcon(locals.subjectDescriptionIds, subject.subject_id, subject.subject_name, { inline: true }) %>
                             </span>
                             <% const _toReview = Number((locals.toReviewBySubject || {})[subject.subject_id] || 0); %>
                             <% if (_toReview > 0) { %>
@@ -1099,7 +1099,7 @@
                   <% subjects.forEach(function(subject) { %>
                     <button class="workspace-resource-button" type="button" data-onclick="common-classDashboard.16" data-mga0="<%= subject.subject_id %>">
                       <span class="workspace-resource-text">
-                        <strong><%= subject.subject_name %></strong>
+                        <strong><%= subject.subject_name %></strong><%- subjectInfoIcon(locals.subjectDescriptionIds, subject.subject_id, subject.subject_name, { inline: true }) %>
                       </span>
                       <span class="workspace-resource-arrow">›</span>
                     </button>

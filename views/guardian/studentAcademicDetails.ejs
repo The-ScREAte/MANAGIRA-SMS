@@ -1419,7 +1419,7 @@
           <tbody>
             <% subjects.forEach(subject => { %>
               <tr>
-                <td style="position: sticky; left: 0; background: white; z-index: 1;"><%= subject.subject_name %></td>
+                <td style="position: sticky; left: 0; background: white; z-index: 1;"><%= subject.subject_name %><%- subjectInfoIcon(locals.subjectDescriptionIds, subject.subject_id, subject.subject_name, { door: 'guardian' }) %></td>
                 <% uniqueAssessments.forEach(uniqueAssessment => { 
                   const assessment = subject.assessments.find(a => a.title === uniqueAssessment.title);
                 %>

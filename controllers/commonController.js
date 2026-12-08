@@ -1149,6 +1149,12 @@ function subjectTakersPromptOn(organizationId) {
     && require("../utils/studentSubjects").ready();
 }
 
+// Subject descriptions (feature subject_descriptions, utils/subjectDescriptions.js): on for this school and the columns exist.
+async function subjectDescriptionsOn(db, organizationId) {
+  const descriptions = require("../utils/subjectDescriptions");
+  return descriptions.featureOn(organizationId) && (await descriptions.ready(db));
+}
+
 // A value the form sent for one subject: `takers[s0]` (never a bare number as a key: the body parser turns
 // numeric keys into a compacted array and a subject with no question would shift the others).
 function subjectTakerPick(source, index) {
@@ -6598,6 +6604,8 @@ const commonController = {
         classes: classResult.rows,
         graduationYearGroups: graduationYearGroupResult.rows,
         subjects: subjectResult.rows,
+        // The subjects of each class that the school described, for the info icon on the form (feature subject_descriptions).
+        classSubjects: await require("../utils/subjectDescriptions").publicClassSubjects(db, organizationId),
         schoolYears,
         currentTerm,
         organizationId,
@@ -7776,6 +7784,8 @@ const commonController = {
       `,
         [organizationId, student.class_id]
       );
+      // The subjects the school described get an info icon (feature subject_descriptions).
+      await require("../utils/subjectDescriptions").markRows(db, organizationId, allSubjectsResult.rows);
 
       // Fetch guardians
       const guardiansResult = await db.query(
@@ -8344,6 +8354,8 @@ const commonController = {
         `,
         [classId, organizationId]
       );
+      // Subjects the school described get an info icon beside them (feature subject_descriptions).
+      await require("../utils/subjectDescriptions").markRows(db, organizationId, result.rows);
 
       res.json(result.rows);
     } catch (err) {
@@ -8931,6 +8943,7 @@ const commonController = {
         classes: classResult.rows,
         graduationYearGroups: graduationYearGroups.rows,
         subjects: subjects.rows,
+        subjectDescriptionIds: await require("../utils/subjectDescriptions").idsWith(db, organizationId, subjects.rows.map((row) => row.subject_id)),
         studentGuardians: guardians.rows,
         studentSubjects: studentSubjects.rows.map((row) => row.subject_id),
         currentTerm, // ✅ Fix: Now always defined
@@ -11894,6 +11907,7 @@ const commonController = {
       const schoolYearIdForTerm = (await db.query("SELECT school_year_id FROM terms WHERE term_id = $1 AND organization_id = $2", [currentTerm.term_id, organizationId])).rows[0]?.school_year_id || null;
 
       res.render("common/assessment", {
+        subjectDescriptionIds: await require("../utils/subjectDescriptions").idsWith(db, req.session.organizationId, [subjectId]),
         gradebookPrefs,
         questionSetByAssessment,
         schoolYearIdForTerm,
@@ -18248,6 +18262,8 @@ NUMBERING:
         return true;
       })();
       res.render("common/classDashboard", {
+        // The subjects the school described get an info icon (feature subject_descriptions).
+        subjectDescriptionIds: await require("../utils/subjectDescriptions").idsWith(db, req.session.organizationId, (subjectsResult.rows || []).map((row) => row.subject_id)),
         gradedDiscussionsReview,
         hideGlobalFooter: true, // the classroom uses the whole screen: no site footer under it
         classServices,
@@ -20094,6 +20110,8 @@ NUMBERING:
         assignableSubjects,
         availableGradYearGroups,
         subjectTakersPrompt: subjectTakersPromptOn(organizationId),
+        // A description for each new subject (feature subject_descriptions): the quiet link on each subject card.
+        subjectDescriptionsOn: await subjectDescriptionsOn(db, organizationId),
         messages: req.flash(),
         isEmbedded,
         hideGlobalHeader: true,
@@ -20209,9 +20227,15 @@ NUMBERING:
         ? await require("../utils/studentSubjects").currentTermId(client, organizationId)
         : null;
 
+      const descriptionsOn = await subjectDescriptionsOn(client, organizationId);
+      const descriptions = require("../utils/subjectDescriptions");
+      const typedDescriptions = [].concat(req.body.subjectDescription || []);
+      const newSubjectIds = [];
+      const describedNames = new Map();
       for (let i = 0; i < subjectName.length; i++) {
         // The library spelling, so "mathematics" joins the existing Mathematics.
         const name = await librarySubjectName(client, organizationId, subjectName[i]);
+        if (descriptionsOn && name !== "" && String(typedDescriptions[i] || "").trim()) describedNames.set(name, typedDescriptions[i]);
 
         // Only add the subject if the name is not empty
         if (name !== "") {
@@ -20240,6 +20264,7 @@ NUMBERING:
                 "INSERT INTO subjects (subject_name, class_id, organization_id) VALUES ($1, $2, $3) RETURNING subject_id",
                 [name, classIdValue, organizationId]
               );
+              if (added.rows[0]) newSubjectIds.push(added.rows[0].subject_id);
               // Who takes it this term, saved with the subject (a class with no pupils needs no answer).
               if (takersTermId && added.rows[0]) {
                 await saveNewSubjectTakers(client, {
@@ -20250,12 +20275,19 @@ NUMBERING:
           }
         }
       }
+      if (descriptionsOn) {
+        // What the school wrote for a subject is its description in every class that has it; the rest take the one their name already has.
+        for (const [name, html] of describedNames) {
+          await descriptions.save(client, { organizationId, subjectKey: name, html, everywhere: true });
+        }
+        await descriptions.inherit(client, organizationId, newSubjectIds);
+      }
       await client.query("COMMIT");
       req.flash("success", "Subjects added successfully.");
       res.redirect("/common/addClassSubject");
     } catch (error) {
       await client.query("ROLLBACK");
-            req.flash("error", "Failed to add subjects.");
+      req.flash("error", error instanceof require("../utils/subjectDescriptions").SubjectDescriptionError ? error.message : "Failed to add subjects.");
       res.redirect("/common/addClassSubject");
     } finally {
       client.release();
@@ -20345,6 +20377,7 @@ NUMBERING:
         ? await require("../utils/studentSubjects").currentTermId(client, organizationId)
         : null;
       const takersChoice = subjectTakerChoice(req.body, 0);
+      const assignedIds = [];
       for (const classId of classIdsToInsert) {
         const added = await client.query(
           "INSERT INTO subjects (subject_name, class_id, organization_id) VALUES ($1, $2, $3) RETURNING subject_id",
@@ -20353,7 +20386,10 @@ NUMBERING:
         if (takersTermId && added.rows[0]) {
           await saveNewSubjectTakers(client, { organizationId, subjectId: added.rows[0].subject_id, classId, termId: takersTermId, choice: takersChoice });
         }
+        if (added.rows[0]) assignedIds.push(added.rows[0].subject_id);
       }
+      // The classes that get the subject get its description too.
+      if (assignedIds.length && (await subjectDescriptionsOn(client, organizationId))) await require("../utils/subjectDescriptions").inherit(client, organizationId, assignedIds);
 
       await client.query("COMMIT");
 
@@ -20641,10 +20677,14 @@ NUMBERING:
             subject_key: subjectKey,
             subject_name: rawName,
             assigned_classes: [],
+            // Subject descriptions (feature subject_descriptions): one row of the group opens the editor; any row with text marks it.
+            description_subject_id: Number(subject.subject_id),
+            has_description: false,
           });
         }
 
         const group = subjectGroupMap.get(subjectKey);
+        if (subject.description_text) group.has_description = true;
         const classId = Number(subject.class_id);
         if (!Number.isInteger(classId)) return;
 
@@ -20713,6 +20753,7 @@ NUMBERING:
         subjects,
         subjectGroups,
         obsoleteSubjectGroups,
+        subjectDescriptionsOn: await subjectDescriptionsOn(db, req.session.organizationId),
         messages: {
           success: req.flash("success"),
           error: req.flash("error"),

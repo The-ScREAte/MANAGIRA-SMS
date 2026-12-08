@@ -316,6 +316,9 @@
   <script src="<%= assetUrl('/js/quietLinks.js') %>" defer></script>
   <%# Add / Edit / New links (data-drawer) open in the shared right-side drawer, never as a page (public/js/drawerLinks.js). %>
   <script src="<%= assetUrl('/js/drawerLinks.js') %>" defer></script>
+  <%# The info icon beside a subject's name opens its description (feature subject_descriptions; draws nothing without it). %>
+  <link rel="stylesheet" href="<%= assetUrl('/css/subjectInfo.css') %>">
+  <script src="<%= assetUrl('/js/subjectInfo.js') %>" defer></script>
   <script src="<%= assetUrl('/js/script.js') %>" defer></script>
   <script src="<%= assetUrl('/js/index.js') %>" defer></script>
   <script src="<%= assetUrl('/js/classDashboard.js') %>" defer></script>

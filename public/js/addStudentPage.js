@@ -817,7 +817,9 @@
         if (Array.isArray(subjectsData) && subjectsData.length > 0) {
           let html = `<label><input type="checkbox" id="selectAllSubjects-${index}"> Select All</label><br>`;
           subjectsData.forEach(subject => {
-            html += `<label><input type="checkbox" name="subjects_${index}[]" data-subject-name="${subject.subject_name}" value="${subject.subject_id}"> ${subject.subject_name}</label><br>`;
+            // A little info icon when the school wrote a description for the subject (feature subject_descriptions).
+            const info = subject.has_description && window.ManagiraSubjectInfo ? window.ManagiraSubjectInfo.iconHtml(subject.subject_id, subject.subject_name) : "";
+            html += `<label><input type="checkbox" name="subjects_${index}[]" data-subject-name="${subject.subject_name}" value="${subject.subject_id}"> ${subject.subject_name}${info}</label><br>`;
           });
           container.innerHTML = html;
           container.style.display = "block";

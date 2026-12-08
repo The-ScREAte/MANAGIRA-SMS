@@ -1221,7 +1221,10 @@ module.exports = {
       const discussionsTile = classDiscussions.featureOn(organizationId)
         ? await classDiscussions.studentRow(db, organizationId, Number(studentId)).then((me) => (me ? classDiscussions.tileFor(db, me) : { show: false })).catch(() => ({ show: false }))
         : { show: false };
+      // The subjects the school described get an info icon beside their name (feature subject_descriptions).
+      const subjectDescriptionIds = await require("../utils/subjectDescriptions").idsWith(db, organizationId, (subjectsResult.rows || []).map((row) => row.subject_id).concat(assessmentGrades.map((row) => row.subject_id)));
       res.render("student/dashboard", {
+        subjectDescriptionIds,
         discussionsTile,
         gpaInfo,
         // The class may keep the portfolio from its students (Class settings).
