@@ -1449,4 +1449,4 @@ module.exports = runRecurringBilling;
 module.exports.chargeOrganizationNow = chargeOrganizationNow;
 
 // For tests: what pays the plan, in order.
-module.exports._internal = { planSources };
+module.exports._internal = { planSources, schoolChargeUsd };

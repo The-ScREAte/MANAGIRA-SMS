@@ -171,6 +171,8 @@ async function pricingGet(req, res) {
       getPaymentProvider(db),
       getPlatformFeeSettings(db),
     ]);
+    // Schools given a bigger API allowance at a price (priced per school on API requests, not here).
+    const apiPriced = await db.query("SELECT COUNT(*)::int AS n FROM api_allowances WHERE monthly_price > 0").then((r) => r.rows[0].n).catch(() => 0);
     const stripeStatus = await getStripePlatformCredentials(db).catch(() => ({ mode: stripe.mode, issue: "Stripe platform key status could not be checked." }));
     // What each Stripe mode needs before it can take payments (the same checks as switching).
     const webhookSet = Boolean(String(process.env.STRIPE_FINANCE_WEBHOOK_SECRET || process.env.STRIPE_CONNECT_WEBHOOK_SECRET || process.env.STRIPE_WEBHOOK_SECRET || "").trim());
@@ -197,6 +199,9 @@ async function pricingGet(req, res) {
       cycles,
       countriesByContinent: COUNTRIES_BY_CONTINENT,
       integrations: hubBilling.INTEGRATIONS,
+      includedIn: planCatalog.addonTiers(),
+      planTiers: planCatalog.TIERS,
+      apiPriced,
       unitsFor: hubBilling.unitsFor,
       unitOf: hubBilling.unitOf,
       unitLabel: hubBilling.unitLabel,
