@@ -29,6 +29,13 @@
 .ap-row-off td { opacity: .6; }
 .ap-pill--default { background: #ecfeff !important; color: #0e7490 !important; border-color: #a5f3fc !important; }
 
+/* Products: a small (i) after the name carries what it is and who counts as a seat. */
+.ap-tip { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border: 1px solid #cbd5e1; border-radius: 50%; color: #64748b; font-size: .66rem; font-weight: 800; font-style: normal; line-height: 1; vertical-align: 1px; cursor: help; }
+.ap-tip:hover, .ap-tip:focus-visible { border-color: #0f766e; color: #0f766e; outline: 0; }
+.ap-products td:first-child { white-space: nowrap; }
+.ap-row-elsewhere td { background: #fbfcfe; color: #475569; }
+.ap-row-elsewhere a { color: #0f766e; font-weight: 600; }
+
 /* Add-ons: a price, then how it is charged, each in its own column. */
 .ap-card td > .ahb-money { width: 140px; }
 .ap-card td > .ap-unit-pick { min-width: 190px; }
@@ -164,3 +171,12 @@ a.ap-tab { text-decoration: none; }
 .ap-note--warn { color: #b45309; margin: 0; }
 .ap-stripe .ap-card__foot .ap-note { max-width: 60%; }
 @media (max-width: 760px) { .ap-modes { grid-template-columns: 1fr; } .ap-stripe .ap-card__foot { flex-wrap: wrap; } .ap-stripe .ap-card__foot .ap-note { max-width: none; } }
+
+/* Products as cards (tablet and phone): the "Charged per" choice gets a row of its own so its words fit. */
+@media (max-width: 1100px) {
+  .ah table.ah-table.ap-products tbody tr > td:nth-child(2),
+  .ah table.ah-table.ap-products tbody tr > td:nth-child(4) { order: 1; }
+  .ah table.ah-table.ap-products tbody tr > td:nth-child(3) { order: 2; grid-column: 1 / -1; }
+  .ah table.ah-table.ap-products tbody tr > td:nth-child(5) { order: 3; grid-column: 1 / -1; }
+  .ap-card td > .ap-unit-pick { width: 100%; min-width: 0; }
+}

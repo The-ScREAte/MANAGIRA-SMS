@@ -42,14 +42,26 @@ const PARENT_PORTAL_ON_SQL = (o) => `COALESCE((to_jsonb(${o}) ->> 'parent_portal
                              THEN COALESCE(${o}.hub_assigned_plan_id, (SELECT mh.plan_id FROM managira_hubs mh WHERE mh.hub_id = ${o}.hub_id))
                              ELSE ${o}.plan_id END
       AND LOWER(TRIM(ppx.feature_name)) IN ('parent/guardian portal', 'guardian portal', 'parent portal', 'parent guardian portal')))`;
+// Every entry names: `key`, `label`, how "on" is read (`columns` of organizations, or `sql`), the kind of
+// `seat` it can be priced by, its default `unit` ("school" | "seat"), `where` (where a school switches it
+// on, for the admin) and `help` (one line for the admin's tooltip). A new product goes here and nowhere
+// else: Admin › Pricing, the school's and the hub's price pages, both bills and the school's Billing card
+// all read this list, and an unpriced one adds nothing (docs/ADDON_PRICING.md, tests/addonCatalog.test.js).
 const INTEGRATIONS = [
-  { key: 'mira', label: 'Mira AI assistant', columns: ['mira_activated'], seat: 'staff', unit: 'seat' },
-  { key: 'student_portal', label: 'Student portal', columns: ['student_portal_activated'], seat: 'student', unit: 'school' },
-  { key: 'parent_portal', label: 'Parent portal', sql: PARENT_PORTAL_ON_SQL, seat: 'parent', unit: 'seat' },
-  { key: 'whatsapp', label: 'WhatsApp messages', columns: ['whatsapp_activated'], seat: 'enrolled', unit: 'school' },
-  { key: 'sms', label: 'Text messages (SMS)', columns: ['sms_twilio_activated', 'sms_africastalking_activated', 'sms_arkesel_activated'], seat: 'enrolled', unit: 'school' },
-  { key: 'transportation', label: 'Transportation', columns: ['transportation_activated'], seat: 'rider', unit: 'school' },
-  { key: 'google_classroom', label: 'Google Classroom', columns: ['google_classroom_activated'], seat: 'enrolled', unit: 'school' },
+  { key: 'mira', label: 'Mira AI assistant', columns: ['mira_activated'], seat: 'staff', unit: 'seat',
+    where: 'Products › Mira', help: 'Mira, the AI assistant for staff. A seat is each member of staff given Use Mira (free during its trial).' },
+  { key: 'student_portal', label: 'Student portal', columns: ['student_portal_activated'], seat: 'student', unit: 'school',
+    where: 'Products › Student portal', help: 'The student portal. A seat is each student who can sign in.' },
+  { key: 'parent_portal', label: 'Parent portal', sql: PARENT_PORTAL_ON_SQL, seat: 'parent', unit: 'seat',
+    where: 'Products › Parent portal', help: 'The parent portal. A seat is each parent who can sign in.' },
+  { key: 'whatsapp', label: 'WhatsApp messages', columns: ['whatsapp_activated'], seat: 'enrolled', unit: 'school',
+    where: 'Integrations › WhatsApp', help: 'WhatsApp messages to families. A seat is each student enrolled.' },
+  { key: 'sms', label: 'Text messages (SMS)', columns: ['sms_twilio_activated', 'sms_africastalking_activated', 'sms_arkesel_activated'], seat: 'enrolled', unit: 'school',
+    where: 'Integrations › Twilio, Arkesel or Africa\'s Talking', help: 'Text messages through any text provider (one charge however many are connected). A seat is each student enrolled.' },
+  { key: 'transportation', label: 'Transportation', columns: ['transportation_activated'], seat: 'rider', unit: 'school',
+    where: 'Products › Transportation', help: 'Buses, routes, drivers and live tracking. A seat is each student on a bus route.' },
+  { key: 'google_classroom', label: 'Google Classroom', columns: ['google_classroom_activated'], seat: 'enrolled', unit: 'school',
+    where: 'Integrations › Google Classroom', help: 'Google Classroom sync. A seat is each student enrolled.' },
 ];
 const INTEGRATION_BY_KEY = Object.fromEntries(INTEGRATIONS.map((i) => [i.key, i]));
 

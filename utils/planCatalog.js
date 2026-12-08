@@ -145,8 +145,15 @@ function includedAddons(featureList) {
   return new Set(PLAN.filter((item) => item.addon && hasItem(have, item)).map((item) => item.addon));
 }
 
+// For Admin › Pricing's Products list: the plan that first includes each add-on, as { key: "Starter" },
+// so the admin reads "Free in Starter and up". Add-ons no plan includes are left out.
+function addonTiers() {
+  return Object.fromEntries(PLAN.filter((item) => item.addon).map((item) => [item.addon, item.tier]));
+}
+
 module.exports = {
   TIERS,
+  addonTiers,
   CORE,
   PLAN,
   NOT_IN_PLANS,
