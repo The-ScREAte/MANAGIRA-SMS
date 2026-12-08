@@ -207,6 +207,10 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
   }));
 
   const students = studentsResult.rows;
+  // A subject given to particular students (Edit student › Subjects) counts only for them, as on the report card.
+  const takersBySubject = await require("./studentSubjects")
+    .limitedTakers(db, organizationId, termId, selectedSubjectsData.map((subject) => Number(subject.subject_id)))
+    .catch(() => new Map());
   const scoreBands = scoreBandsResult.rows;
   const displaySettings = gradeDisplaySettingsResult.rows[0]?.display_settings || {};
   const gradeMode = displaySettings.sections?.gradePresentation?.mode === "numbers"
@@ -239,7 +243,7 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
         };
       });
 
-      // The one formula (utils/subjectScore.js): graded assessments only, each by its weight, out of 100.
+      // The one formula (utils/subjectScore.js): each assessment by the school's weight, out of the sum of the weights.
       const counted = require("./subjectScore").compute({
         assessments: subjectAssessments.map((assessment, index) => ({ assessment_id: index, max_score: assessment.max, weight: assessment.weight })),
         scoreFor: (assessment) => {
@@ -248,11 +252,15 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
         },
       });
 
+      // Out of every subject the student takes, scored yet or not (utils/subjectScore.js `overall`): a subject with
+      // assessments but nothing entered adds its full maximum (the sum of its weights) to what the student is out of, like the report card.
+      const takers = takersBySubject.get(Number(subject.subject_id));
+      const takes = !takers || takers.has(Number(student.student_id));
       return {
         subjectName: subject.subject_name,
         assessments: subjectAssessments,
         totalScore: counted.hasScores ? counted.score : 0,
-        maxScore: counted.hasScores ? counted.maxScore : 0,
+        maxScore: counted.hasScores || takes ? counted.maxScore : 0,
         entered: counted.gradedCount,
       };
     });
@@ -261,15 +269,16 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
       (total, subject) => total + subject.totalScore,
       0
     );
-    // Out of what this student was scored on, and the average over the subjects they have scores in.
+    // Out of every subject the student takes (each out of the sum of its weights), and the average over the subjects they have scores in.
     const maxPossibleTotal = studentScores.reduce((total, subject) => total + subject.maxScore, 0);
     const scoredSubjects = studentScores.filter((subject) => subject.entered > 0).length;
     const averageScore = scoredSubjects > 0 ? totalScore / scoredSubjects : 0;
     // Two decimals (halves up), as on the gradebook and report card; the grade band is looked up from it.
-    const percentageValue = termTotals.percentOf(totalScore, maxPossibleTotal);
     const hasRecordedScore = studentScores.some((subject) =>
       subject.assessments.some((assessment) => assessment.score !== "-" && assessment.score !== null)
     );
+    // No scores yet: no percentage, rather than 0 out of everything.
+    const percentageValue = hasRecordedScore ? termTotals.percentOf(totalScore, maxPossibleTotal) : null;
     // No scores yet: no grade band, rather than the lowest band.
     const scoreBand = percentageValue === null || !hasRecordedScore ? null : resolveScoreBand(scoreBands, percentageValue);
     const genderText = String(student.gender || "").trim();
@@ -291,9 +300,8 @@ async function buildMeritSheetData(db, { organizationId, classId, termId, subjec
   });
 
   // Sort students by total score and assign positions
-  // Ranked by the percentage of what each student was scored on (a score never entered is left out of
-  // the total and of what it is out of, so it must not cost a place); students scored on everything
-  // rank as they would by total. Without a percentage, last.
+  // Ranked by each student's overall percentage: their subjects' scores over every subject's maximum, the
+  // same overall the report card ranks by. Without a percentage, last.
   const rankKey = (student) => (student.percentageValue === null ? -Infinity : student.percentageValue);
   meritSheetData.sort((a, b) => rankKey(b) - rankKey(a) || Number(b.totalScore) - Number(a.totalScore));
   const hasAnyRecordedScore = meritSheetData.some((student) =>

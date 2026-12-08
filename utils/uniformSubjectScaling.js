@@ -15,13 +15,17 @@ function normalizeUniformSubjectScaling(value = {}) {
   };
 }
 
-// The scaled score of one student in one subject: the shared formula (utils/subjectScore.js) on the
-// school's base. Kept under its old name for callers that already use it.
+// The score of one student in one subject written out of the school's chosen total: the shared formula
+// (utils/subjectScore.js) with that base. Kept under its old name for callers that already use it.
 function calculateUniformSubjectScores(assessments, scoreForAssessment, baseMaxScore, categoryForAssessment) {
   const result = subjectScore.compute({
     assessments, scoreFor: scoreForAssessment, base: baseMaxScore, categoryOf: categoryForAssessment,
   });
-  return { totalScore: result.score, maxScore: result.maxScore, categoryScores: result.categoryScores, detail: result };
+  return {
+    totalScore: result.score, maxScore: result.maxScore,
+    categoryScores: Object.fromEntries(Object.entries(result.categories).map(([key, value]) => [key, value.score])),
+    detail: result,
+  };
 }
 
 module.exports = {

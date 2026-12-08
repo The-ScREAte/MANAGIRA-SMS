@@ -3,7 +3,7 @@
 // The rules every new score assessment follows, whoever makes it: Create test (controllers/commonController.js
 // createTestPost) and a graded class discussion (utils/discussionGrading.js). One copy, so a rule is never fixed
 // in one place only: the three categories the report card has columns for, one spelling for a name in a school,
-// a weight and a "Marked out of" above 0, term / class / subject that belong to the school (and, for a teacher,
+// a weight and a "Marked out of" above 0 (the school's own numbers), term / class / subject that belong to the school (and, for a teacher,
 // to what they teach), and the insert itself (one assessment per class, subject, name and term).
 const CATEGORIES = Object.freeze(["Class Assessment", "Exams Assessment", "Other"]);
 
@@ -11,23 +11,39 @@ const cleanName = (value) => String(value || "").trim().replace(/\s+/g, " ");
 // Only the categories the form offers: anything else would be missing from the report card's columns.
 const normalizeCategory = (category) => (CATEGORIES.includes(category) ? category : "Class Assessment");
 
-// What a new assessment counts for until the teacher types their own: the weights schools use for a continuous
-// assessment (15) and an exam (40); anything else starts at 1. Only a new assessment takes it: an existing one
-// keeps what it has. The create form shows the same numbers (CATEGORY_WEIGHTS is sent to it).
-const CATEGORY_WEIGHTS = Object.freeze({ "Class Assessment": 15, "Exams Assessment": 40, Other: 1 });
-const defaultWeight = (category) => CATEGORY_WEIGHTS[normalizeCategory(category)];
-// A weight is relative (15 against 40); nothing a school uses is near this, and a number past it only breaks totals.
-const MAX_WEIGHT = 1000;
+// A weight is the school's own number: any number above 0, used as typed and only as a ratio against the other
+// weights, so nothing here caps it or asks for a total of 100. The server never makes one up: a form that sends
+// none is refused. The create form is only given what the school itself used last (lastWeights).
 const weightMissing = (value) => value === undefined || value === null || (typeof value === "string" && value.trim() === "");
 
 // The sentence for a weight or a "Marked out of" that can't be used, or null.
 function scoreProblem({ weight, outOf }, name) {
+  if (weightMissing(weight)) return `"${name}": enter a weight.`;
   const w = Number(weight);
   const o = Number(outOf);
   if (!Number.isFinite(w) || w <= 0) return `"${name}": enter a weight above 0.`;
-  if (w > MAX_WEIGHT) return `"${name}": the weight can be at most ${MAX_WEIGHT}.`;
   if (!Number.isFinite(o) || o <= 0) return `"${name}": enter the score it is out of.`;
   return null;
+}
+
+// What this school itself last used for each category: { "Class Assessment": 20, ... }, only for categories it has
+// used, from its most recent assessment in each (any class, newest first; a graded discussion's own weight is not
+// a choice the school made for the category). The new-assessment form starts the weight there; with none, it is empty.
+async function lastWeights(db, organizationId) {
+  const { rows } = await db.query(
+    `SELECT DISTINCT ON (category) category, weight
+       FROM assessments
+      WHERE organization_id = $1 AND weight > 0 AND category IS NOT NULL
+        AND COALESCE(to_jsonb(assessments) ->> 'source', '') <> 'discussion'
+      ORDER BY category, assessment_id DESC`,
+    [organizationId]
+  );
+  const found = {};
+  rows.forEach((row) => {
+    const category = normalizeCategory(row.category);
+    if (row.category === category && Number.isFinite(Number(row.weight)) && Number(row.weight) > 0) found[category] = Number(row.weight);
+  });
+  return found;
 }
 
 // Every term, class and subject named must be this school's: ids are numbered across all schools, and an
@@ -122,4 +138,4 @@ function takenProblem(title, rows) {
   return { where, message: `${name} is already used in ${shown} this term. Choose another name, for example ${nextFreeName(name, rows)}.`, next: nextFreeName(name, rows) };
 }
 
-module.exports = { MAX_WEIGHT, CATEGORY_WEIGHTS, defaultWeight, weightMissing, titlesInUse, nextFreeName, takenProblem, CATEGORIES, cleanName, normalizeCategory, scoreProblem, schoolProblem, uniqueName, insertAssessment, nextGroupId };
+module.exports = { lastWeights, weightMissing, titlesInUse, nextFreeName, takenProblem, CATEGORIES, cleanName, normalizeCategory, scoreProblem, schoolProblem, uniqueName, insertAssessment, nextGroupId };

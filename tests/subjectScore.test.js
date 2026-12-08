@@ -1,86 +1,110 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const subjectScore = require("../utils/subjectScore");
-const { calculateUniformSubjectScores } = require("../utils/uniformSubjectScaling");
 const reportSnapshots = require("../utils/reportSnapshots");
 const fs = require("node:fs");
 const path = require("node:path");
 
-// Grade 6 Mathematics from the audit: Quiz 1, Homework 1, Quiz 2 (class, 15 each) and Midterm (exam, 40).
+// A subject with weights 15, 15, 15 and 40: out of 85, whatever the school's other subjects add up to.
 const GRADE6 = [
   { assessment_id: 1, max_score: 20, weight: 15, category: "Class Assessment" },
   { assessment_id: 2, max_score: 20, weight: 15, category: "Class Assessment" },
   { assessment_id: 3, max_score: 20, weight: 15, category: "Class Assessment" },
   { assessment_id: 4, max_score: 100, weight: 40, category: "Exams Assessment" },
 ];
-const run = (scores, assessments = GRADE6, base = 100) =>
+const run = (scores, assessments = GRADE6, base = null) =>
   subjectScore.compute({
     assessments,
     scoreFor: (a) => (a.assessment_id in scores ? scores[a.assessment_id] : null),
     base,
     categoryOf: (a) => (a.category === "Class Assessment" ? "class" : "exams"),
   });
+const r2 = (n) => Number(n.toFixed(2));
 
-test("the audit's students get the weighted score, the same everywhere", () => {
+test("a subject is out of the sum of the school's weights, used exactly as typed", () => {
+  const full = run({ 1: 20, 2: 20, 3: 20, 4: 100 });
+  assert.equal(full.maxScore, 85);
+  assert.equal(full.score, 85);
+  assert.equal(full.percent, 100);
   const aguilar = run({ 1: 11, 2: 11, 3: 13, 4: 55 });
+  assert.equal(r2(aguilar.score), r2(15 * 0.55 + 15 * 0.55 + 15 * 0.65 + 40 * 0.55));
+  assert.equal(aguilar.maxScore, 85);
   assert.equal(aguilar.percent, 56.76);
-  const stone = run({ 1: 20, 2: 19, 3: 19, 4: 89 });
-  assert.equal(stone.percent, 93.06);
-  // The report card's Class Score and Exam Score are the parts of that same score (52.94 and 47.06 at most).
-  assert.equal(Number((aguilar.categoryScores.class + aguilar.categoryScores.exams).toFixed(2)), 56.76);
-  assert.equal(Number(run({ 1: 20, 2: 20, 3: 20, 4: 100 }).categoryScores.class.toFixed(2)), 52.94);
-  assert.equal(Number(run({ 1: 20, 2: 20, 3: 20, 4: 100 }).categoryScores.exams.toFixed(2)), 47.06);
-  // The old function the report card used gives the same number.
-  const old = calculateUniformSubjectScores(GRADE6, (a) => ({ 1: 11, 2: 11, 3: 13, 4: 55 })[a.assessment_id], 100, () => "x");
-  assert.equal(old.totalScore, aguilar.score);
+  // 50 / 50 is out of 100, 60 is out of 60, 150 is out of 150, 250 is out of 250: nothing is rescaled.
+  const two = [{ assessment_id: 1, max_score: 10, weight: 50, category: "Class Assessment" }, { assessment_id: 2, max_score: 10, weight: 50, category: "Exams Assessment" }];
+  const half = run({ 1: 10, 2: 5 }, two);
+  assert.equal(half.score, 75);
+  assert.equal(half.maxScore, 100);
+  assert.equal(run({ 1: 10, 2: 5 }, [{ ...two[0], weight: 20 }, { ...two[1], weight: 40 }]).maxScore, 60);
+  assert.equal(run({ 1: 10, 2: 5 }, [{ ...two[0], weight: 70 }, { ...two[1], weight: 80 }]).maxScore, 150);
+  assert.equal(run({ 1: 10, 2: 5 }, [{ ...two[0], weight: 100 }, { ...two[1], weight: 150 }]).maxScore, 250);
 });
 
-test("perfect scores are 100 and zeros are 0, never blank", () => {
+test("a category's own score is out of that category's own total weight", () => {
+  const two = [{ assessment_id: 1, max_score: 10, weight: 50, category: "Class Assessment" }, { assessment_id: 2, max_score: 10, weight: 50, category: "Exams Assessment" }];
+  const result = run({ 1: 8, 2: 6 }, two);
+  assert.deepEqual([result.categories.class.score, result.categories.class.max], [40, 50]);
+  assert.deepEqual([result.categories.exams.score, result.categories.exams.max], [30, 50]);
+  assert.equal(result.score, 70);
+  assert.equal(result.maxScore, 100);
+  // The grade-6 subject: Class Score out of 45, Exam Score out of 40, subject out of 85, and they add up.
+  const g = run({ 1: 11, 2: 11, 3: 13, 4: 55 });
+  assert.equal(g.categories.class.max, 45);
+  assert.equal(g.categories.exams.max, 40);
+  assert.equal(r2(g.categories.class.score + g.categories.exams.score), r2(g.score));
+  // Which categories a card shows never changes the subject score.
+  const onlyClass = run({ 1: 11, 2: 11, 3: 13, 4: 55 }, GRADE6.slice(0, 3));
+  assert.notEqual(onlyClass.maxScore, g.maxScore);
+  assert.equal(g.score, run({ 1: 11, 2: 11, 3: 13, 4: 55 }).score);
+});
+
+test("perfect scores are the whole maximum and zeros are 0, never blank", () => {
   assert.equal(run({ 1: 20, 2: 20, 3: 20, 4: 100 }).percent, 100);
   const zero = run({ 1: 0, 2: 0, 3: 0, 4: 0 });
   assert.equal(zero.percent, 0);
   assert.equal(zero.hasScores, true);
 });
 
-test("a blank assessment is not graded yet: left out of the score and of the weights", () => {
+test("a blank assessment adds 0 and its weight stays in what the subject is out of", () => {
   const partial = run({ 1: 20, 2: 20, 3: 20 }); // midterm blank
-  assert.equal(partial.percent, 100);
-  assert.equal(partial.gradedShare, 52.94);
+  assert.equal(partial.score, 45);
+  assert.equal(partial.maxScore, 85);
+  assert.equal(partial.percent, 52.94);
   assert.equal(partial.ungradedCount, 1);
-  assert.match(subjectScore.basisNote(partial), /Based on 52\.9% of the term's assessments graded/);
-  // An explicit 0 counts as 0.
-  const withZero = run({ 1: 20, 2: 20, 3: 20, 4: 0 });
-  assert.equal(withZero.percent, 52.94);
-  assert.equal(subjectScore.basisNote(withZero), "");
+  assert.equal(partial.categories.exams.hasScores, false);
+  assert.equal(partial.categories.exams.max, 40);
+  // An explicit 0 is the same 0.
+  assert.equal(run({ 1: 20, 2: 20, 3: 20, 4: 0 }).score, 45);
   // "" and null are blank too.
-  assert.equal(run({ 1: "", 2: null, 3: "  ", 4: 50 }).percent, 50);
+  assert.equal(run({ 1: "", 2: null, 3: "  ", 4: 50 }).score, 20);
 });
 
-test("nothing graded means no score, never 0, NaN or Infinity", () => {
+test("nothing graded means no score, never 0, NaN or Infinity, but the maximum is known", () => {
   const none = run({});
   assert.equal(none.hasScores, false);
   assert.equal(none.percent, null);
-  assert.equal(none.gradedShare, 0);
+  assert.equal(none.maxScore, 85);
   assert.equal(subjectScore.compute({ assessments: [], scoreFor: () => 5 }).percent, null);
   assert.equal(run({ 1: 5 }, [{ assessment_id: 1, max_score: 0, weight: 1 }]).percent, null);
   assert.equal(run({ 1: "abc" }, [{ assessment_id: 1, max_score: 10, weight: 1 }]).percent, null);
 });
 
-test("weights are relative, and without weights each counts by its points", () => {
-  const scores = { 1: 10, 2: 10, 3: 10, 4: 100 };
-  const doubled = GRADE6.map((a) => ({ ...a, weight: a.weight * 2 }));
-  assert.equal(run(scores).percent, run(scores, doubled).percent);
+test("without weights each assessment counts by its points", () => {
   const unweighted = [
     { assessment_id: 1, max_score: 20, weight: 0 },
     { assessment_id: 2, max_score: 80, weight: 0 },
   ];
   assert.equal(run({ 1: 10, 2: 40 }, unweighted).percent, 50);
-  assert.equal(run({ 1: 20, 2: 0 }, unweighted).percent, 20);
+  assert.equal(run({ 1: 10, 2: 40 }, unweighted).maxScore, 100);
+  assert.equal(run({ 1: 20, 2: 0 }, unweighted).score, 20);
 });
 
-test("a score above full marks never lifts the subject above 100", () => {
-  assert.equal(run({ 1: 25, 2: 25, 3: 25, 4: 120 }).percent, 100);
-  assert.ok(run({ 1: 25, 2: 25, 3: 25, 4: 120 }).score <= 100);
+test("only a school's own 'Each subject out of N' writes a subject out of another number", () => {
+  const on100 = run({ 1: 11, 2: 11, 3: 13, 4: 55 }, GRADE6, 100);
+  assert.equal(on100.maxScore, 100);
+  assert.equal(on100.percent, run({ 1: 11, 2: 11, 3: 13, 4: 55 }).percent);
+  assert.equal(on100.categories.class.max + on100.categories.exams.max, 85, "categories keep their own total weights");
+  assert.throws(() => run({ 1: 1 }, GRADE6, 0), RangeError);
 });
 
 test("rounding is half up once, on the final percentage", () => {
@@ -91,11 +115,18 @@ test("rounding is half up once, on the final percentage", () => {
   assert.equal(run({ 1: 0.015 }, a).percent, 0.01);
 });
 
-test("the score on another base is the same percentage", () => {
-  const on100 = run({ 1: 11, 2: 11, 3: 13, 4: 55 });
-  const on50 = run({ 1: 11, 2: 11, 3: 13, 4: 55 }, GRADE6, 50);
-  assert.equal(on50.percent, on100.percent);
-  assert.equal(Number(on50.score.toFixed(2)), 28.38);
+test("the overall is every subject's score over every subject's maximum", () => {
+  // 15 subjects each out of 100: out of 1,500.
+  const fifteen = Array.from({ length: 15 }, () => ({ hasScores: true, score: 100, max: 100 }));
+  const all = subjectScore.overall(fifteen);
+  assert.equal(all.possible, 1500);
+  assert.equal(all.earned, 1500);
+  assert.equal(all.percent, 100);
+  // A subject with nothing entered adds its maximum to what it is out of; one with no assessments adds nothing.
+  const mixed = subjectScore.overall([{ hasScores: true, score: 85, max: 85 }, { hasScores: false, score: null, max: 100 }, { hasScores: false, score: null, max: 0 }]);
+  assert.equal(mixed.possible, 185);
+  assert.equal(mixed.percent, 45.95);
+  assert.equal(subjectScore.overall([]).percent, null);
 });
 
 test("property: any pattern of blanks, zeros and scores stays in range and finite", () => {
@@ -107,12 +138,9 @@ test("property: any pattern of blanks, zeros and scores stays in range and finit
     const scores = {};
     list.forEach((a) => { const r = rand(); if (r < 0.3) return; scores[a.assessment_id] = r < 0.4 ? 0 : Math.round(rand() * a.max_score * 1.2 * 100) / 100; });
     const result = subjectScore.compute({ assessments: list, scoreFor: (a) => (a.assessment_id in scores ? scores[a.assessment_id] : null) });
-    if (result.hasScores) {
-      assert.ok(Number.isFinite(result.percent) && result.percent >= 0 && result.percent <= 100, JSON.stringify({ list, scores, result }));
-      assert.ok(result.gradedShare > 0 && result.gradedShare <= 100);
-    } else {
-      assert.equal(result.percent, null);
-    }
+    assert.ok(Number.isFinite(result.maxScore) && Number.isFinite(result.score) && result.score <= result.maxScore + 1e-9, JSON.stringify({ list, scores, result }));
+    if (result.hasScores) assert.ok(Number.isFinite(result.percent) && result.percent >= 0 && result.percent <= 100, JSON.stringify({ list, scores, result }));
+    else assert.equal(result.percent, null);
   }
 });
 
@@ -157,12 +185,12 @@ test("a capture token works only for its own school, class and term", () => {
   assert.equal(reportSnapshots.captureFor(token, { organizationId: 1, classId: 2, termId: 3 }), null);
 });
 
-test("every assessment that feeds a total has a column, or says it is hidden", () => {
+test("the gradebook shows the school's own weight and what the subject is out of, with no rule text", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-  assert.match(read("public/js/gradebookFlow.js"), /gb-hidden-note/);
-  assert.match(read("views/partials/gradebookTools.ejs"), /id="gb-hidden-note"/);
+  assert.doesNotMatch(read("public/js/gradebookFlow.js"), /gb-hidden-note|still count/);
+  assert.doesNotMatch(read("views/partials/gradebookTools.ejs"), /gb-hidden-note/);
   const view = read("views/common/assessment.ejs");
-  assert.match(view, /Not graded · left out/);
-  assert.match(view, /Based on <%= Number\(_how\.gradedShare\.toFixed\(1\)\) %>% of the term graded/);
-  assert.match(view, /not in the total until saved/i);
+  assert.doesNotMatch(view, /Not graded · left out|of the term graded|graded only|gb-hidden-note|gb-basis/);
+  assert.match(view, /out of <%= Number\(\(locals\.subjectOutOf/);
+  assert.match(view, /Weight <%= Number\(assessment\.weight\) %>|'· Weight ' \+ Number\(assessment\.weight\)/);
 });

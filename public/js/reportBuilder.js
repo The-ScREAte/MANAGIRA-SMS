@@ -518,11 +518,11 @@
       return el("span", { className: "rb-date-range" }, [from, el("span", { className: "rb-muted", textContent: "to" }), to]);
     }
     if (criterion.type === "scale") {
-      // Raw scores, each class's Report Settings, or every subject out of a number the school picks.
+      // Out of the subject's own weights, each class's Report Settings, or every subject out of a number the school picks.
       const custom = value && value !== "settings";
       const select = el("select", { className: "rb-input", "aria-label": criterion.label });
       select.append(
-        el("option", { value: "", textContent: "Raw scores" }),
+        el("option", { value: "", textContent: "Out of its weights" }),
         el("option", { value: "settings", textContent: "As in Report Settings", selected: value === "settings" }),
         el("option", { value: "custom", textContent: "Each subject out of…", selected: Boolean(custom) }));
       const number = el("input", { className: "rb-input rb-scale-number", type: "number", min: "1", max: "1000", step: "any",

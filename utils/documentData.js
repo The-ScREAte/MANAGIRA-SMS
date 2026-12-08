@@ -246,7 +246,11 @@ async function buildData(db, { orgId, source, classIds, fields, termId }) {
   // results: one row per student, a column per subject.
   const roster = await loadRoster(db, orgId, term, classFilter);
   const { rows } = roster.length ? await db.query(`
-    SELECT p.student_id, sub.subject_name, p.total_subject_score, p.position
+    -- The subject score is the one formula's (utils/subjectScore.js), out of 100, kept with the scores.
+    SELECT p.student_id, sub.subject_name, p.position,
+           (SELECT MAX(ar.total_percentage) FROM assessment_results ar
+             WHERE ar.organization_id = p.organization_id AND ar.student_id = p.student_id
+               AND ar.subject_id = p.subject_id AND ar.term_id = p.term_id) AS total_subject_score
     FROM student_term_positions p JOIN subjects sub ON sub.subject_id = p.subject_id
     WHERE p.organization_id = $1 AND p.term_id = $2 AND p.student_id = ANY($3::int[])
   `, [orgId, term.term_id, roster.map((r) => r.student_id)]) : { rows: [] };
@@ -262,12 +266,12 @@ async function buildData(db, { orgId, source, classIds, fields, termId }) {
     if (k === 'name') { columns.push('Student'); getters.push((r) => fullName(r.first_name, r.last_name)); }
     else if (k === 'sid') { columns.push('Student ID'); getters.push((r) => r.custom_student_id || ''); }
     else if (k === 'class') { columns.push('Class'); getters.push((r) => r.class_name); }
-    else if (k === 'scores') subjects.forEach((s) => { columns.push(s); getters.push((r) => { const v = (res.get(r.student_id) || {})[s]; return v ? round1(v.total_subject_score) : ''; }); });
+    else if (k === 'scores') subjects.forEach((s) => { columns.push(s); getters.push((r) => { const v = (res.get(r.student_id) || {})[s]; return v && v.total_subject_score !== null ? round1(v.total_subject_score) : ''; }); });
     else if (k === 'positions') subjects.forEach((s) => { columns.push(s + ' position'); getters.push((r) => { const v = (res.get(r.student_id) || {})[s]; return v && v.position ? v.position : ''; }); });
     else if (k === 'average') {
       columns.push('Average');
       getters.push((r) => {
-        const vals = Object.values(res.get(r.student_id) || {}).map((v) => Number(v.total_subject_score)).filter((n) => !Number.isNaN(n));
+        const vals = Object.values(res.get(r.student_id) || {}).filter((v) => v.total_subject_score !== null).map((v) => Number(v.total_subject_score)).filter((n) => !Number.isNaN(n));
         return vals.length ? round1(vals.reduce((a2, b) => a2 + b, 0) / vals.length) : '';
       });
     }

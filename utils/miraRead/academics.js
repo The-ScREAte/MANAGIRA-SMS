@@ -280,11 +280,11 @@ const SUBJECT_TOTALS_SQL = `
              COUNT(*) FILTER (WHERE entered AND pending_since IS NOT NULL)::int AS waiting,
              SUM(score) FILTER (WHERE score IS NOT NULL) AS total,
              SUM(max_score) FILTER (WHERE score IS NOT NULL) AS max_total,
-             -- The one formula (utils/subjectScore.js): graded assessments only, each by its weight (its
-             -- points when the subject has no weights), none above its full marks.
+             -- The one formula (utils/subjectScore.js): earned / out of x the school's weight (its points when the
+             -- subject has no weights), out of the sum of all the subject's weights: a blank adds 0 and its weight stays.
              SUM(LEAST(1, GREATEST(0, score / NULLIF(max_score, 0))) * CASE WHEN weighted THEN weight ELSE max_score END)
                FILTER (WHERE score IS NOT NULL AND max_score > 0) AS weighted_sum,
-             SUM(CASE WHEN weighted THEN weight ELSE max_score END) FILTER (WHERE score IS NOT NULL AND max_score > 0) AS weighted_den
+             SUM(CASE WHEN weighted THEN weight ELSE max_score END) FILTER (WHERE max_score > 0) AS weighted_den
         FROM cells GROUP BY student_id, class_id, subject_id
     ),
     graded AS (

@@ -20,8 +20,9 @@ test("uniform subject scaling normalizes assessments to the configured subject m
 
   assert.equal(scaled.maxScore, 100);
   assert.equal(scaled.totalScore, 100);
-  assert.equal(scaled.categoryScores.class, 60 / 85 * 100);
-  assert.equal(scaled.categoryScores.exams, 25 / 85 * 100);
+  // A category's own score stays out of its own weight (60 and 25), whatever the subject is written out of.
+  assert.equal(scaled.categoryScores.class, 60);
+  assert.equal(scaled.categoryScores.exams, 25);
 });
 
 test("uniform subject scaling weights partial performance and caps scores at the base", () => {

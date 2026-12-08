@@ -1,6 +1,8 @@
 /* New assessment form (views/common/createTest.ejs), two small helpers that work with or without the simpler form:
-     - Weight starts at the usual number for the category (Class Assessment 15, Exams Assessment 40, Other 1, sent by the
-       server as #ctWeightDefaults). Changing the category changes the weight only until the teacher types their own.
+     - Weight starts at the weight the school itself used last for the category (sent by the server as
+       #ctWeightDefaults, only for categories the school has used) and stays empty when it has none: no number is ever
+       made up. Changing the category changes the weight only until the teacher types their own. An empty weight is
+       refused with a plain message and the field focused (opening More options when it is in there).
      - A test for several classes says how many classes and subjects it goes to ("Editing it later edits it everywhere"),
        and a test for every class asks once before it is saved. Nothing here blocks a deliberate whole-school test.
    Names are never put in as HTML. */
@@ -9,11 +11,11 @@
   if (window.__newTestDefaults) return;
   window.__newTestDefaults = true;
 
-  var defaults = { 'Class Assessment': 15, 'Exams Assessment': 40, Other: 1 };
+  var defaults = {};
   try {
     var data = JSON.parse(document.getElementById('ctWeightDefaults').textContent);
     if (data && typeof data === 'object') defaults = data;
-  } catch (e) { /* the numbers above stand */ }
+  } catch (e) { /* no earlier weights: the box stays empty */ }
 
   var scopeOn = false;
   try { scopeOn = document.getElementById('ctWeightDefaults').dataset.scope === '1'; } catch (e) { scopeOn = false; }
@@ -32,8 +34,22 @@
     var weight = card && card.querySelector('input[name="testWeight[]"]');
     if (!weight || weight.dataset.touched === '1') return;
     var next = defaults[t.value];
-    if (next !== undefined) weight.value = String(next);
+    weight.value = next !== undefined ? String(next) : '';
   });
+
+  /* ---- A missing weight says so, and the field is where the teacher lands ---- */
+  document.addEventListener('invalid', function (event) {
+    var t = event.target;
+    if (!t || !t.matches || !t.matches('input[name="testWeight[]"]')) return;
+    if (t.validity && t.validity.valueMissing) t.setCustomValidity('Enter a weight.');
+    var more = t.closest ? t.closest('details') : null;
+    if (more && !more.open) more.open = true;
+    setTimeout(function () { try { t.focus(); } catch (e) { /* optional */ } }, 0);
+  }, true);
+  document.addEventListener('input', function (event) {
+    var t = event.target;
+    if (t && t.matches && t.matches('input[name="testWeight[]"]')) t.setCustomValidity('');
+  }, true);
 
   /* ---- How many classes and subjects a test goes to ---- */
   function counts(card) {

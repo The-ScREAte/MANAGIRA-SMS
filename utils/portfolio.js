@@ -83,7 +83,7 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
   const choiceSql = staff ? "ar.choice_label" : assessmentApproval.visibleChoice("ar", flow);
   const [assessments, shared, reports] = await Promise.all([
     klass ? db.query(
-      `SELECT a.assessment_id, a.title, a.category, a.max_score, a.edit_window_end, s.subject_id, s.subject_name,
+      `SELECT a.assessment_id, a.title, a.category, a.max_score, a.weight, a.edit_window_end, s.subject_id, s.subject_name,
               ${scoreSql} AS score, ${choiceSql} AS choice, ${require("./assessmentEntry").bandedSql("a")},
               ${staff ? "(to_jsonb(ar)->>'pending_since') IS NOT NULL" : "FALSE"} AS pending,
               EXISTS (SELECT 1 FROM student_assessment_attempts saa
@@ -110,8 +110,6 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
   const subjects = new Map();
   let marked = 0;
   let documented = 0;
-  let pctSum = 0;
-  let pctCount = 0;
   assessments.rows.forEach((row) => {
     const score = row.score === null || row.score === undefined ? null : Number(row.score);
     const choice = row.choice || "";
@@ -119,7 +117,6 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
     if (done) marked += 1;
     if (done && row.online) documented += 1;
     const percent = score !== null ? pct(score, row.max_score) : null;
-    if (percent !== null) { pctSum += percent; pctCount += 1; }
     const test = testByAssessment.get(Number(row.assessment_id));
     const key = Number(row.subject_id);
     if (!subjects.has(key)) subjects.set(key, { name: row.subject_name, items: [] });
@@ -129,6 +126,7 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
       category: row.category || "",
       kind: kindOf(row.category, row.title),
       maxScore: Number(row.max_score || 0),
+      weight: row.weight,
       score,
       choice,
       banded: row.banded === true,
@@ -150,25 +148,35 @@ async function build(db, organizationId, studentId, termId, { staff = false } = 
     pending: row.pending === true,
   }));
   const report = reports.rows[0];
-  // Each subject's average and how consistent its marks are (for the student's own view).
+  // Each subject's percentage (the one formula, utils/subjectScore.js: the school's weights, graded work only,
+  // the same number as the gradebook and the report card) and how consistent its marks are (own view).
+  const subjectScoreFormula = require("./subjectScore");
   const subjectSummary = [...subjects.values()].map((subject) => {
     const percents = subject.items.map((item) => item.percent).filter((value) => value !== null);
     const marked = subject.items.filter((item) => item.score !== null || item.choice).length;
+    const counted = subjectScoreFormula.compute({
+      assessments: subject.items.map((item) => ({ assessment_id: item.id, max_score: item.maxScore, weight: item.weight })),
+      scoreFor: (assessment) => (subject.items.find((item) => item.id === assessment.assessment_id) || {}).score,
+    });
     return {
       name: subject.name,
-      average: percents.length ? Math.round((percents.reduce((a, b) => a + b, 0) / percents.length) * 10) / 10 : null,
+      average: counted.hasScores ? Math.round(counted.percent * 10) / 10 : null,
       marked,
       total: subject.items.length,
       consistency: consistencyOf(percents),
     };
   });
+  // Across subjects: every subject's score over every subject's maximum (each out of 100), so the plain
+  // average of the subjects that have a mark.
+  const scoredSubjects = subjectSummary.filter((subject) => subject.average !== null);
+  const overallAverage = scoredSubjects.length ? Math.round((scoredSubjects.reduce((sum, subject) => sum + subject.average, 0) / scoredSubjects.length) * 10) / 10 : null;
   const allPercents = [...subjects.values()].flatMap((subject) => subject.items.map((item) => item.percent).filter((value) => value !== null));
   return {
     className: klass ? klass.name : "",
     summary: {
       total: assessments.rows.length,
       marked,
-      average: pctCount ? Math.round((pctSum / pctCount) * 10) / 10 : null,
+      average: overallAverage,
       documents: documents.length + (report ? 1 : 0),
       documented,
       undocumented: marked - documented,

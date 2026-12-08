@@ -11683,11 +11683,11 @@ const commonController = {
         studentScores[result.student_id].states[result.assessment_id] = assessmentApproval.cellState(result);
         if (result.choice_label) studentScores[result.student_id].choices[result.assessment_id] = result.choice_label;
       });
-      // The one formula (utils/subjectScore.js), the same as the report card's and the stored totals':
-      // graded assessments only, each by its weight. A score that was never entered is "not graded yet"
-      // and is left out of the total and of the weights; a 0 that was entered counts.
+      // The one formula (utils/subjectScore.js), the same as the report card's and the stored totals': each assessment's
+      // earned / out of x the school's weight, out of the sum of the school's weights (a blank adds 0, its weight stays).
       const subjectScore = require("../utils/subjectScore");
-      const termWeightTotal = assessments.reduce((sum, a) => sum + (Number(a.max_score) > 0 && Number(a.weight) > 0 ? Number(a.weight) : 0), 0);
+      // What the subject is out of: the sum of the school's weights, graded yet or not.
+      const subjectOutOf = subjectScore.compute({ assessments, scoreFor: () => null }).maxScore;
       const gradedPerAssessment = new Map();
       for (const summary of Object.values(studentScores)) {
         const counted = subjectScore.compute({
@@ -11702,8 +11702,6 @@ const commonController = {
         });
       }
       assessments.forEach((row) => {
-        // Its share of the term grade, and whether anyone has a mark in it yet.
-        row.weight_percent = termWeightTotal > 0 && Number(row.max_score) > 0 && Number(row.weight) > 0 ? termTotals.round2((Number(row.weight) / termWeightTotal) * 100) : null;
         row.graded_count = gradedPerAssessment.get(Number(row.assessment_id)) || 0;
       });
       const resolveGradeLabel = await loadGradeLabelResolver(
@@ -11744,14 +11742,14 @@ const commonController = {
         student.grade = studentScores[student.student_id]
           ? studentScores[student.student_id].grade
           : "-";
-        // How the score was worked out, for the page ("Based on 85% of the term graded").
+        // The subject score and what it is out of (the sum of the school's weights), and the points, for the page.
         student.how = studentScores[student.student_id] && studentScores[student.student_id].counted ? {
-          gradedShare: studentScores[student.student_id].counted.gradedShare,
+          score: studentScores[student.student_id].counted.score,
+          maxScore: studentScores[student.student_id].counted.maxScore,
           gradedCount: studentScores[student.student_id].counted.gradedCount,
           eligibleCount: studentScores[student.student_id].counted.eligibleCount,
           rawEarned: studentScores[student.student_id].counted.rawEarned,
           rawMax: studentScores[student.student_id].counted.rawMax,
-          note: subjectScore.basisNote(studentScores[student.student_id].counted),
         } : null;
         student.position = studentScores[student.student_id]
           ? studentScores[student.student_id].position
@@ -11889,6 +11887,7 @@ const commonController = {
         noAssessmentsUrl,
         employees,
         scaleBase,
+        subjectOutOf,
         maxPossibleScore,
         hasQuestionSets,
         canShowQuestionSetControls,
@@ -16324,9 +16323,8 @@ NUMBERING:
       return res.status(400).json({ error: why });
     }
 
-    if (Number(weightValue) > assessmentCreate.MAX_WEIGHT) {
-      return res.status(400).json({ error: `The weight can be at most ${assessmentCreate.MAX_WEIGHT}.` });
-    }
+    // Any number is the school's own weight; one that isn't a number (NaN, Infinity, text) is never saved.
+    if (!Number.isFinite(Number(weightValue))) return res.status(400).json({ error: "Enter a weight above 0." });
 
     const normalizedClassIds = (Array.isArray(classes) ? classes : [classes])
       .map((value) => Number(value))
@@ -17146,7 +17144,8 @@ NUMBERING:
         prefillSubjectId,
         assessmentLibrary,
         title: "New assessment",
-        categoryWeights: assessmentCreate.CATEGORY_WEIGHTS,
+        // What this school itself last used for each category (none yet: the weight box stays empty).
+        categoryWeights: await assessmentCreate.lastWeights(db, organizationId).catch(() => ({})),
         scopeWarning: require("../utils/shards/features").isOn("assessment_scope_warning", { organizationId }),
         classes, // Only enrolled classes
         subjects,
@@ -17238,8 +17237,7 @@ NUMBERING:
       for (const test of tests || []) {
         test.entryMode = assessmentEntry.normalizeMode(test.entryMode);
         if (test.entryMode !== "choice") {
-          // No weight sent: the category's usual one (15 / 40 / 1); a weight that was sent is checked as typed.
-          if (assessmentCreate.weightMissing(test.testWeight)) test.testWeight = assessmentCreate.defaultWeight(test.category);
+          // The weight is the school's own: one that wasn't sent is refused (never filled in here), any number above 0 is kept as typed.
           const problem = assessmentCreate.scoreProblem({ weight: test.testWeight, outOf: test.maxScore }, test.testName);
           if (problem) return res.status(400).json({ error: problem });
         }

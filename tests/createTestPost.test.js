@@ -35,9 +35,13 @@ test("createTestPost refuses empty or incomplete tests with a clear message", { 
     const call = harness(pool);
     assert.match((await call([])).payload.error, /Add at least one test/);
     assert.match((await call([one({ testName: "  " })])).payload.error, /needs a name/);
-    // A blank weight takes the category's usual one (15 / 40 / 1); a weight that can't count is still refused.
+    // The weight is the school's own: a missing one is refused (never filled in), as are 0, a negative and text; any
+    // number above 0 is accepted as typed (tests/reportSettingsFixes.test.js).
+    assert.match((await call([one({ testWeight: "" })])).payload.error, /enter a weight/);
+    assert.match((await call([one({ testWeight: undefined })])).payload.error, /enter a weight/);
     assert.match((await call([one({ testWeight: "0" })])).payload.error, /weight above 0/);
-    assert.match((await call([one({ testWeight: "5000" })])).payload.error, /weight can be at most/);
+    assert.match((await call([one({ testWeight: "-3" })])).payload.error, /weight above 0/);
+    assert.match((await call([one({ testWeight: "abc" })])).payload.error, /weight above 0/);
     assert.match((await call([one({ maxScore: "" })])).payload.error, /out of/);
   } finally { await pool.end(); }
 });

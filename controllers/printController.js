@@ -1912,42 +1912,26 @@ const printController = (db) => ({
         },
       };
 
-      // --- Build enabled assessment ID sets per category (respects sub-item toggles) ---
+      // --- Categories and what counts on the card ---
+      // A category's switch (Class score, Exam score, Other score) decides only whether that category's own
+      // score prints. What counts in a subject's score is every assessment of the term by the school's own
+      // weights, except any assessment the school unticked under a category in Report Settings: hiding a
+      // category's column never changes the subject score (the gradebook shows the same number).
       const CLASS_CATS  = ['Class Assessment'];
       const EXAMS_CATS  = ['Exams Assessment', 'Exam Assessment'];
-      const OTHER_CATS  = ['Other', 'Other Assessment'];
-
-      function buildEnabledSet(masterOn, items, categories) {
-        if (!masterOn) return new Set();
-        const result = new Set();
-        for (const a of allAssessments) {
-          if (!categories.includes(a.category)) continue;
-          // items keyed by title; absent/null = default ON, explicit false = OFF
-          if ((items[a.title] ?? true) !== false) result.add(a.assessment_id);
-        }
-        return result;
-      }
-
-      const enabledClassIds = buildEnabledSet(displaySettings.columns.classScore, colVis.classScore_items || {}, CLASS_CATS);
-      const enabledExamsIds = buildEnabledSet(displaySettings.columns.examsScore, colVis.examsScore_items || {}, EXAMS_CATS);
-      const enabledOtherIds = buildEnabledSet(displaySettings.columns.otherScore, colVis.otherScore_items || {}, OTHER_CATS);
+      const categoryKeyOf = (assessment) => (CLASS_CATS.includes(assessment.category) ? "class" : EXAMS_CATS.includes(assessment.category) ? "exams" : "other");
+      const untickedTitles = {
+        class: colVis.classScore_items || {},
+        exams: colVis.examsScore_items || {},
+        other: colVis.otherScore_items || {},
+      };
+      // items keyed by title; absent/null = counts, explicit false = left out by the school
+      const countedIds = new Set(allAssessments
+        .filter((a) => (untickedTitles[categoryKeyOf(a)][a.title] ?? true) !== false)
+        .map((a) => a.assessment_id));
       // Other score is a column only for a class and term with an assessment in that category: otherwise every
       // card would print "-" under it. Decided here, at render, never saved (the school's tick stays as it is).
-      if (!allAssessments.some((assessment) => OTHER_CATS.includes(assessment.category))) displaySettings.columns.otherScore = false;
-
-      // This student's scores for a subject's enabled assessments, each with the maximum it is out of.
-      // A score that was never entered is null: it leaves the total and the maximum alike, the way the
-      // gradebook counts (utils/termTotals.js). A 0 that was entered counts.
-      function getScoredItems(studentId, subjectId, enabledIds) {
-        const items = [];
-        for (const a of allAssessments) {
-          if (a.subject_id !== subjectId) continue;
-          if (!enabledIds.has(a.assessment_id)) continue;
-          const key = `${studentId}_${a.assessment_id}`;
-          items.push({ score: Object.prototype.hasOwnProperty.call(indivScoresMap, key) ? indivScoresMap[key] : null, max: parseFloat(a.max_score || 0), category: a.category });
-        }
-        return items;
-      }
+      if (!allAssessments.some((assessment) => categoryKeyOf(assessment) === "other")) displaySettings.columns.otherScore = false;
 
       const students = studentsResult.rows.map((student) => ({
         ...student,
@@ -2179,10 +2163,6 @@ const printController = (db) => ({
           displaySettings.sections.paygiraBills?.manual?.totals || []
         );
 
-        let totalScoreSum = 0;
-        let totalMaxScoreSum = 0;
-        let totalPercentageSum = 0;
-        let subjectCount = 0;
         const gradePresentationSettings = normalizeGradePresentationConfig(displaySettings.sections?.gradePresentation);
 
         // ✅ NEW: Assign class position to student
@@ -2193,38 +2173,34 @@ const printController = (db) => ({
           : "-";
 
         student.subjects = allSubjects.map((subject) => {
-          const enabledAllIds = new Set([...enabledClassIds, ...enabledExamsIds, ...enabledOtherIds]);
-          // The one formula (utils/subjectScore.js), the same the gradebook and the stored totals use:
-          // graded assessments only, each by its weight, on the subject's base (the school's "Each subject
-          // out of" with Subject scaling, else the subject's own scale, 100 unless set). Class Score and
-          // Exam Score are what those categories contribute to that score, so they add up to it.
-          const scaleBaseForSubject = uniformSubjectScaling.enabled
-            ? uniformSubjectScaling.baseMaxScore
-            : (scaleBasesMap[subject.subject_id] || 100);
+          // The one formula (utils/subjectScore.js), the same the gradebook and the stored totals use: the sum of
+          // each assessment's earned / out of x the school's weight, out of the sum of the school's weights (a blank
+          // adds 0 and keeps its weight in the total). Only when the school chose "Each subject out of N" is a
+          // subject written out of N. Class Score, Exam Score and Other Score are each category's own score, out
+          // of that category's own total weight.
           const subjectAssessments = allAssessments.filter((assessment) =>
-            assessment.subject_id === subject.subject_id && enabledAllIds.has(assessment.assessment_id));
+            assessment.subject_id === subject.subject_id && countedIds.has(assessment.assessment_id));
           const scored = subjectScore.compute({
             assessments: subjectAssessments,
             scoreFor: (assessment) => {
               const key = `${student.student_id}_${assessment.assessment_id}`;
               return Object.prototype.hasOwnProperty.call(indivScoresMap, key) ? indivScoresMap[key] : null;
             },
-            base: scaleBaseForSubject,
-            categoryOf: (assessment) => CLASS_CATS.includes(assessment.category)
-              ? "class"
-              : EXAMS_CATS.includes(assessment.category)
-                ? "exams"
-                : "other",
+            base: uniformSubjectScaling.enabled ? uniformSubjectScaling.baseMaxScore : null,
+            categoryOf: categoryKeyOf,
           });
-          const classScore = scored.categoryScores.class || 0;
-          const examsScore = scored.categoryScores.exams || 0;
-          const otherScore = scored.categoryScores.other || 0;
           const totalScore = scored.score;
           const filteredMaxScore = scored.maxScore;
-          // What was scored: a "-" is a blank, not a zero.
-          const classEntered = "class" in scored.categoryScores;
-          const examsEntered = "exams" in scored.categoryScores;
-          const otherEntered = "other" in scored.categoryScores;
+          // A category prints "-" until something in it is scored (a blank is not a zero); else its score and its own total.
+          const categoryCell = (key) => {
+            const part = scored.categories[key];
+            return part && part.hasScores
+              ? { score: termTotals.round2(part.score).toFixed(2), max: Number(termTotals.round2(part.max)) }
+              : { score: "-", max: part ? Number(termTotals.round2(part.max)) : null };
+          };
+          const classCell = categoryCell("class");
+          const examsCell = categoryCell("exams");
+          const otherCell = categoryCell("other");
           const hasScores = scored.hasScores;
 
           // Recalculate percentage from enabled max scores
@@ -2245,18 +2221,10 @@ const printController = (db) => ({
           // Recalculate remarks column
           const remarks = hasScores ? (matchingRule ? matchingRule.remark : "-") : "-";
 
-          const scaleBase = scaleBaseForSubject;
+          // "Scaled score" keeps the school's own "Scaled to" number for the subject (100 unless set).
+          const scaleBase = scaleBasesMap[subject.subject_id] || 100;
           const scaledScore = hasScores
             ? `${(totalPercentage / 100 * scaleBase).toFixed(2)} / ${scaleBase}` : "-";
-
-          if (hasScores) {
-            totalPercentageSum += totalPercentage;
-            subjectCount++;
-          }
-          totalScoreSum += totalScore;
-          if (filteredMaxScore > 0) {
-            totalMaxScoreSum += filteredMaxScore;
-          }
 
           // Subject position (from DB — reflects official full-score ranking)
           const subjectPos = subjectPositionsMap[`${student.student_id}_${subject.subject_id}`];
@@ -2264,9 +2232,13 @@ const printController = (db) => ({
           return {
             subject_id: subject.subject_id,
             subject_name: subject.subject_name,
-            classAssessmentScore: classEntered ? classScore.toFixed(2) : "-",
-            examsAssessmentScore: examsEntered ? examsScore.toFixed(2) : "-",
-            otherAssessmentScore: otherEntered ? otherScore.toFixed(2) : "-",
+            classAssessmentScore: classCell.score,
+            examsAssessmentScore: examsCell.score,
+            otherAssessmentScore: otherCell.score,
+            // What each category is out of (the sum of its own weights), printed beside its score.
+            classAssessmentMax: classCell.max,
+            examsAssessmentMax: examsCell.max,
+            otherAssessmentMax: otherCell.max,
             totalScore: hasScores ? totalScore.toFixed(2) : "-",
             scaledScore,
             totalPercentage: hasScores ? `${totalPercentage.toFixed(2)} %` : "-",
@@ -2278,15 +2250,14 @@ const printController = (db) => ({
               ? `${subjectPos}${getOrdinalSuffix(subjectPos)}`
               : "-",
             scaledPercent: hasScores ? totalPercentage : null,
-            // How it was worked out, for the page ("Based on 85% of the term graded").
-            gradedShare: scored.gradedShare,
             gradedCount: scored.gradedCount,
             eligibleCount: scored.eligibleCount,
-            basisNote: subjectScore.basisNote(scored),
-            maxScore: hasScores && filteredMaxScore > 0 ? Number(filteredMaxScore).toFixed(2) : null,
-            // What the subject is out of once its assessments are scored (each subject's base with Subject
-            // scaling, else its scored assessments' maximums), known before anything is entered.
-            possibleMax: scored.eligibleCount > 0 ? Number(scaleBaseForSubject) || 0 : 0,
+            // What the subject is out of: the sum of the school's weights (or the school's chosen total), known
+            // before anything is entered.
+            maxScore: filteredMaxScore > 0 ? Number(filteredMaxScore.toFixed(2)).toString() : null,
+            // The subject's numbers as numbers, for the overall across subjects (utils/subjectScore.js `overall`).
+            scoreValue: hasScores ? totalScore : null,
+            maxValue: filteredMaxScore,
           };
         });
 
@@ -2341,33 +2312,21 @@ const printController = (db) => ({
           .filter((sub) => displaySettings.sections.choiceResults === false || !choiceOnlySubjects.has(Number(sub.subject_id)));
         
 
-        // The overall is out of every subject on the card (each out of 100 with "Each subject out of"), scored
-        // yet or not: a subject with nothing entered adds 0 to the total and its full maximum to what the
-        // overall is out of, so "0 / 1000" before any score and a missing subject costs what it's worth.
-        // A subject that is scored keeps the maximum of what was scored in it, as the subject's own % does.
-        // One line on the card about what the scores are based on: a blank assessment is not graded yet and
-        // is left out, never counted as 0 (utils/subjectScore.js).
-        {
-          const partial = student.subjects.filter((sub) => Number.isFinite(sub.gradedShare) && sub.gradedShare < 100 && sub.totalScore !== "-");
-          const anyScored = student.subjects.some((sub) => sub.totalScore !== "-");
-          student.gradingNote = !anyScored ? ""
-            : partial.length
-              ? `Based on the assessments graded so far (${partial.slice(0, 3).map((sub) => `${sub.subject_name} ${sub.gradedShare}%`).join(", ")}${partial.length > 3 ? ` and ${partial.length - 3} more` : ""} of the term's weight). Assessments not yet graded are left out, not counted as 0.`
-              : "Based on 100% of the term's assessments graded.";
-        }
-        student.overallPossible = Number(student.subjects.reduce((sum, sub) => sum + (Number(sub.possibleMax) || 0), 0).toFixed(2));
-        const everySubjectMax = student.subjects.reduce((sum, sub) => sum + (sub.maxScore !== null && sub.maxScore !== undefined ? Number(sub.maxScore) : (Number(sub.possibleMax) || 0)), 0);
-        if (everySubjectMax > 0) totalMaxScoreSum = everySubjectMax;
-        student.totalScoreSum = totalScoreSum;
-        student.totalMaxScoreSum = Number(totalMaxScoreSum.toFixed(2));
-        // The overall: every mark the student earned out of every mark possible, printed as that score
-        // and its percentage (one way for every class, so the two always agree). Class position and
-        // promotion follow it. Only a term with no maximums falls back to the average of the subjects.
-        student.overallMethod = totalMaxScoreSum > 0 ? 'marks' : 'average';
-        student.overallSubjectCount = subjectCount;
-        student.overallPercentage = student.overallMethod === 'marks'
-          ? (totalMaxScoreSum > 0 ? termTotals.round2((totalScoreSum / totalMaxScoreSum) * 100).toFixed(2) : "0.00")
-          : (subjectCount > 0 ? termTotals.round2(totalPercentageSum / subjectCount).toFixed(2) : "0.00");
+        // The overall across subjects (utils/subjectScore.js `overall`): every subject's score over every subject's
+        // maximum, scored yet or not (15 subjects each out of 100 make 1,500; other totals add up as they are). A
+        // subject with nothing entered adds 0 to the score and its full maximum to what the overall is out of
+        // ("0 / 1000" before any score). Class position and promotion follow it.
+        const overall = subjectScore.overall(student.subjects.map((sub) => ({
+          hasScores: sub.scoreValue !== null && sub.scoreValue !== undefined,
+          score: sub.scoreValue,
+          max: sub.maxValue,
+        })));
+        student.overallPossible = Number(overall.possible.toFixed(2));
+        student.totalScoreSum = overall.earned;
+        student.totalMaxScoreSum = Number(overall.possible.toFixed(2));
+        student.overallMethod = overall.possible > 0 ? 'marks' : 'average';
+        student.overallSubjectCount = overall.count;
+        student.overallPercentage = overall.percent === null ? "0.00" : overall.percent.toFixed(2);
         student.totalGradeNumericScore = Number(
           calculateTotalGradeNumericScore(
             student.subjects,
@@ -4390,32 +4349,85 @@ const printController = (db) => ({
   },
   
 
-  // Copies one class's promotion cut-off and basis to classes that have no rule yet (feature promotion_rules_copy).
-  // Same door as saving promotion settings (Report Settings); a teacher only between their own classes.
-  copyPromotionRules: async (req, res) => {
+  // Report Settings › What prints › Scores: a class's assessments for the term with the school's own weight and out of,
+  // so the page can show each weight beside its name, each category's total weight and the total the subject is out of.
+  // Read only; `edit` says whether the person may open that assessment's edit page (Manage Assessments, and for a
+  // teacher only the subjects they teach, the same as the page the pencil opens).
+  classAssessments: async (req, res) => {
     const organizationId = req.session.organizationId;
     try {
-      if (!require("../utils/shards/features").isOn("promotion_rules_copy", { organizationId })) {
-        return res.status(404).json({ success: false, message: "Not available." });
+      const classId = Number.parseInt(req.query.classId, 10);
+      const termId = Number.parseInt(req.query.termId, 10);
+      if (!(classId > 0) || !(termId > 0)) return res.status(400).json({ success: false, message: "Choose a class and term." });
+      const classScope = require("../utils/classScope");
+      const allowed = await classScope.listScope(db, req);
+      if (allowed && !allowed.has(classId)) return res.status(403).json({ success: false, message: "You can only open your own classes." });
+      const { rows } = await db.query(
+        `SELECT a.group_id, a.subject_id, s.subject_name, a.title, a.category, a.weight, a.max_score
+           FROM assessments a
+           JOIN classes c ON c.class_id = a.class_id AND c.organization_id = a.organization_id
+           LEFT JOIN subjects s ON s.subject_id = a.subject_id
+          WHERE a.class_id = $1 AND a.term_id = $2 AND a.organization_id = $3
+          ORDER BY a.category, a.assessment_id`,
+        [classId, termId, organizationId]
+      );
+      const { sessionActor, userHasPermission, PERMISSIONS } = require("../middleware/permissionMiddleware");
+      const mayManage = await userHasPermission(db, sessionActor(req), PERMISSIONS.MANAGE_ASSESSMENTS).catch(() => false);
+      const teacherOnly = mayManage ? await classScope.teacherScope(db, req) : null;
+      const editable = new Map();
+      for (const row of rows) {
+        const key = Number(row.subject_id);
+        if (editable.has(key)) continue;
+        editable.set(key, mayManage && (!teacherOnly || await classScope.withinScope(db, organizationId, teacherOnly, { classId, subjectId: key })));
       }
-      await ensureStatusSettingsPromotionBasisColumn(db);
-      const body = req.body && typeof req.body === "object" ? req.body : {};
+      return res.json({
+        success: true,
+        rows: rows.map((row) => ({
+          g: Number(row.group_id), s: Number(row.subject_id), sn: row.subject_name || "", t: row.title, c: row.category || "Other",
+          w: row.weight === null ? null : Number(row.weight), m: row.max_score === null ? null : Number(row.max_score),
+          e: editable.get(Number(row.subject_id)) === true,
+        })),
+      });
+    } catch (error) {
+      console.error("[classAssessments] error", error);
+      return res.status(500).json({ success: false, message: "The weights couldn't be loaded." });
+    }
+  },
+
+  // "Also use for other classes" in Report Settings: the picker's list of classes (with which already have the part)
+  // and the apply itself, for Promotion, Grade scale and What prints (utils/applyReportPart.js).
+  applyPartTargets: async (req, res) => {
+    const organizationId = req.session.organizationId;
+    try {
       const allowed = await require("../utils/classScope").listScope(db, req);
-      const result = await require("../utils/promotionSettings").copyRules(db, {
-        organizationId,
-        termId: body.termId,
-        sourceClassId: body.sourceClassId,
-        classIds: body.classIds,
-        allowed,
+      const result = await require("../utils/applyReportPart").targets(db, {
+        part: String(req.query.part || ""), organizationId, termId: req.query.termId, sourceClassId: req.query.classId, allowed,
       });
       if (result.error) return res.status(400).json({ success: false, message: result.error });
-      const message = result.copied.length
-        ? `Copied the cut-off to ${result.copied.length} ${result.copied.length === 1 ? "class" : "classes"}.${result.skipped ? ` ${result.skipped} already had a rule and were left as they are.` : ""} Choose the next class for each.`
-        : "Nothing was copied: every class chosen already has a rule.";
-      return res.json({ success: true, message, copied: result.copied, skipped: result.skipped });
+      return res.json({ success: true, classes: result.classes });
     } catch (error) {
-      console.error("[copyPromotionRules] error", error);
-      return res.status(500).json({ success: false, message: "The cut-off couldn't be copied. Try again." });
+      console.error("[applyPartTargets] error", error);
+      return res.status(500).json({ success: false, message: "The classes couldn't be loaded. Try again." });
+    }
+  },
+
+  applyPart: async (req, res) => {
+    const organizationId = req.session.organizationId;
+    try {
+      await ensureStatusSettingsPromotionBasisColumn(db);
+      await ensureScoreRemarkRuleLockTable(db);
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const applyReportPart = require("../utils/applyReportPart");
+      const allowed = await require("../utils/classScope").listScope(db, req);
+      const result = await applyReportPart.apply(db, {
+        part: String(body.part || ""), organizationId, termId: body.termId, sourceClassId: body.sourceClassId,
+        classIds: body.classIds, confirmed: body.confirmed, allowed,
+      });
+      if (result.error) return res.status(400).json({ success: false, message: result.error });
+      return res.json({ success: true, message: applyReportPart.message(result, String(body.part || "")), applied: result.applied, skipped: result.skipped });
+    } catch (error) {
+      console.error("[applyPart] error", error);
+      return res.status(500).json({ success: false, message: "It couldn't be applied. Try again." });
     }
   },
 

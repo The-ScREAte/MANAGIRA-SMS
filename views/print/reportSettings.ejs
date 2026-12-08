@@ -2389,19 +2389,6 @@
     .rs-cls-status { flex: none; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: 11px; font-weight: 600; }
     .rs-cls-status { white-space: normal; text-align: right; }
     .rs-cls-status.is-partial { background: #fef3c7; color: #92400e; }
-    .rs-promo-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; padding: 10px 14px; border: 1px solid #fde68a; border-radius: 12px; background: #fffbeb; color: #78350f; font-size: 0.88rem; }
-    .rs-promo-note[hidden] { display: none; }
-    .rs-promo-note__btn { width: auto !important; flex: none; margin: 0; padding: 4px 12px; border: 1px solid #d97706; border-radius: 8px; background: #fff; color: #92400e; font: inherit; font-weight: 600; cursor: pointer; }
-    .rs-promo-copy { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
-    .rs-promo-copy > summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: 0.88rem; }
-    .rs-promo-copy__body { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
-    .rs-promo-copy__from { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.88rem; }
-    .rs-promo-copy__from select { max-width: 260px; }
-    .rs-promo-copy__all { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 600; }
-    .rs-promo-copy__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 14px; max-height: 220px; overflow-y: auto; padding: 4px 2px; }
-    .rs-promo-copy__list label { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; padding: 3px 0; }
-    .rs-promo-copy__help { margin: 0; color: var(--muted); font-size: 0.8rem; }
-    .rs-promo-copy__foot { display: flex; align-items: center; gap: 12px; }
     .rs-cls-status.is-set { background: rgba(22,101,52,0.1); color: #166534; }
     .rs-psec { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
     .rs-psec__title { margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
@@ -2480,6 +2467,36 @@
     .card-collapse-arrow { margin-left: auto; }
     .rs-fold__head[aria-expanded="true"] .rs-fold__arrow { transform: rotate(180deg); }
     .rs-fold__body { padding: 16px; border-top: 1px solid var(--border); }
+    /* "Also use for other classes": one quiet action in the header row of each part, beside its summary and caret. */
+    .rs-fold__hrow, #advancedDsAccordion > .rs-fold__hrow { position: relative; display: flex; align-items: center; background: #f8fafc; }
+    .rs-fold__hrow > .rs-fold__head, .rs-fold__hrow > .rs-adv-toggle { flex: 1 1 auto; min-width: 0; width: auto; }
+    .rs-fold__hrow .rs-fold__sum { margin-right: 200px; }
+    .rs-fold__hrow > .rs-adv-toggle .rs-adv-toggle__text { margin-right: 200px; }
+    html body .rs-fold__hrow > .rs-also { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: auto; min-height: 0; margin: 0; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--primary); font: inherit; font-size: 0.8rem; font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap; }
+    html body .rs-fold__hrow > .rs-also:hover { background: #eef2f6; }
+    html body .rs-fold__hrow > .rs-also:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+    .rs-fold__hrow:hover { background: #f1f5f9; }
+    .rs-fold__hrow > .rs-fold__head:hover, .rs-fold__hrow > .rs-adv-toggle:hover { background: transparent; }
+    @media (max-width: 640px) {
+      .rs-fold__hrow { flex-wrap: wrap; }
+      .rs-fold__hrow > .rs-fold__head, .rs-fold__hrow > .rs-adv-toggle { flex: 1 1 100%; padding-right: 16px; padding-bottom: 4px; }
+      .rs-fold__hrow .rs-fold__sum, .rs-fold__hrow > .rs-adv-toggle .rs-adv-toggle__text { margin-right: 0; }
+      html body .rs-fold__hrow > .rs-also { position: static; transform: none; margin: 0 0 8px 8px; min-height: 36px; padding: 6px 8px; }
+    }
+    .rs-also__body { display: flex; flex-direction: column; gap: 10px; }
+    .rs-also__search { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 9px; font: inherit; font-size: 0.9rem; box-sizing: border-box; }
+    .rs-also__list { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; border-top: 1px solid var(--border, #e2e8f0); }
+    .rs-also__row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; font-size: 0.9rem; cursor: pointer; border-bottom: 1px solid var(--border, #eef1f4); margin: 0; }
+    .rs-also__row[hidden] { display: none; }
+    .rs-also__row input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); flex: none; }
+    .rs-also__all { font-weight: 700; border-bottom: 0; padding-bottom: 0; }
+    .rs-also__name { flex: 1 1 auto; min-width: 0; }
+    .rs-also__tag { flex: none; font-size: 0.74rem; color: var(--muted); background: #f1f5f9; border-radius: 999px; padding: 1px 8px; }
+    .rs-also__note, .rs-also__status { margin: 0; font-size: 0.82rem; color: var(--muted); }
+    .rs-also__done { margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
+    .rs-also__flash { margin: 0; font-size: 0.84rem; color: #166534; }
+    .rs-also__flash.is-bad { color: #b91c1c; }
+    html[data-appearance="dark"] .rs-fold__hrow { background: var(--ap-surface-2, #26313d); }
     .rs-fold__links { display: flex; justify-content: flex-end; margin: -4px 0 10px; font-size: 0.84rem; font-weight: 700; }
     .rs-fold__links a { color: var(--primary); text-decoration: none; }
     .rs-fold__links a:hover { text-decoration: underline; }
@@ -2726,6 +2743,81 @@
       #advancedDsAccordion #advancedDsPanel .paygira-adv-box { margin-left: 26px !important; margin-right: 0 !important; }
     }
     #advancedDsAccordion #advancedDsPanel .rs-opt--split:has(#ds-adv-turnOffAutoAttendance:not(:checked)) .rs-opt__aside { display: none; }
+
+    /* ---- What prints on report cards, one clean look ----
+       Every on / off setting is a tiny switch (still a checkbox, so names, ids, events and :has rules are unchanged);
+       a pick-several list of classes keeps its tick boxes. Rows are about 36px (44px on phones), label on the left, the
+       weight or total on the right. */
+    #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field) {
+      -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 28px; height: 16px; min-width: 28px; margin: 0; padding: 0;
+      border: 0; border-radius: 999px; background: #cbd5e1; cursor: pointer; vertical-align: middle; transition: background-color 120ms ease;
+    }
+    #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field)::before {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.3); transition: transform 120ms ease;
+    }
+    #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field):checked { background: var(--primary, #01535b); }
+    #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field):checked::before { transform: translateX(12px); }
+    #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field):indeterminate { background: #94a3b8; }
+    #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field):indeterminate::before { transform: translateX(6px); }
+    #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field):focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 2px; }
+    #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field):disabled { opacity: 0.45; cursor: default; }
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field) { background: #4b5563; }
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel input[type="checkbox"]:not(.ds-paygira-apply-class):not(.ds-paygira-apply-all):not(.ds-paygira-total-field):checked { background: var(--primary, #2dd4bf); }
+    @media (prefers-reduced-motion: reduce) {
+      #advancedDsAccordion #advancedDsPanel input[type="checkbox"], #advancedDsAccordion #advancedDsPanel input[type="checkbox"]::before { transition: none !important; }
+    }
+    #advancedDsAccordion #advancedDsPanel .rs-opt,
+    #advancedDsAccordion #advancedDsPanel .rs-cols .ds-adv-flat-lbl,
+    #advancedDsAccordion #advancedDsPanel .rs-cat__row,
+    #advancedDsAccordion #advancedDsPanel .rs-as,
+    #advancedDsAccordion #advancedDsPanel .ds-adv-cflist .ds-adv-sub-lbl { min-height: 36px; box-sizing: border-box; padding-top: 3px !important; padding-bottom: 3px !important; align-items: center; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt { align-items: center; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt__text small { display: none; }
+    #advancedDsAccordion #advancedDsPanel .rs-group__head { padding: 0 8px 6px !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-group__title { font-size: 0.7rem !important; letter-spacing: 0.08em; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat { margin: 0; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__row { cursor: pointer; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__lbl span { white-space: nowrap; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__lbl { flex: 1 1 auto; display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; cursor: pointer; font-size: 0.86rem; font-weight: 500; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__arrow { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; min-width: 28px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #64748b); font: inherit; cursor: pointer; box-shadow: none; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__arrow:hover { background: #eef2f6; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__arrow:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 1px; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__arrow .ds-arrow { display: block; font-size: 11px; transition: transform 120ms ease; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat.is-open .rs-cat__arrow .ds-arrow { transform: rotate(180deg); }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__sub { margin: 0 0 4px 22px !important; padding: 0 0 0 12px !important; border-left: 2px solid var(--border, #e2e8f0) !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-as { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.84rem !important; color: #334155; }
+    #advancedDsAccordion #advancedDsPanel .rs-as__lbl { flex: 1 1 auto; display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; cursor: pointer; }
+    #advancedDsAccordion #advancedDsPanel .rs-as__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #advancedDsAccordion #advancedDsPanel .rs-wt { flex: none; margin-left: auto; padding: 1px 9px; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: 0.74rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+    #advancedDsAccordion #advancedDsPanel .rs-cat__lbl + .rs-wt { margin-left: 8px; }
+    #advancedDsAccordion #advancedDsPanel .rs-as .rs-wt { padding: 0; background: transparent; font-weight: 500; }
+    #advancedDsAccordion #advancedDsPanel .rs-wt--total { background: #e6f1f2; color: var(--primary, #01535b); }
+    #advancedDsAccordion #advancedDsPanel .rs-tag { flex: none; margin-left: auto; color: var(--muted, #64748b); font-size: 0.76rem; font-weight: 500; }
+    #advancedDsAccordion #advancedDsPanel .rs-pencil { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; min-width: 28px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #64748b); cursor: pointer; box-shadow: none; }
+    #advancedDsAccordion #advancedDsPanel .rs-pencil:hover { background: #eef2f6; color: var(--primary, #01535b); }
+    #advancedDsAccordion #advancedDsPanel .rs-pencil:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 1px; }
+    #advancedDsAccordion #advancedDsPanel .rs-scores-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 6px; padding: 8px 8px 4px; border-top: 1px solid var(--border, #e2e8f0); font-size: 0.84rem; font-weight: 700; color: #0f172a; }
+    #advancedDsAccordion #advancedDsPanel .rs-scores-total .rs-wt { margin-left: 0; }
+    #advancedDsAccordion #advancedDsPanel .rs-cols { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border, #e2e8f0); gap: 0 8px; }
+    #advancedDsAccordion #advancedDsPanel .rs-overall-sub { margin-left: 24px; }
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-wt { background: rgba(255, 255, 255, 0.08); color: var(--ap-muted, #9aa5b1); }
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-wt--total { background: rgba(45, 212, 191, 0.14); color: var(--ap-text, #e5e7eb); }
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-as, html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-opt { color: var(--ap-text, #e5e7eb); }
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-scores-total { color: var(--ap-text, #f1f5f9); border-top-color: var(--ap-line, #3a424c); }
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-cat__arrow:hover, html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-pencil:hover { background: rgba(255, 255, 255, 0.08); }
+    @media (max-width: 430px) {
+      #advancedDsAccordion #advancedDsPanel .rs-cat__row .rs-wt__k { font-size: 0; }
+      #advancedDsAccordion #advancedDsPanel .rs-cat__row .rs-wt__k::before { content: "Total "; font-size: 0.74rem; }
+    }
+    @media (max-width: 640px) {
+      #advancedDsAccordion #advancedDsPanel .rs-opt, #advancedDsAccordion #advancedDsPanel .rs-cols .ds-adv-flat-lbl,
+      #advancedDsAccordion #advancedDsPanel .rs-cat__row, #advancedDsAccordion #advancedDsPanel .rs-as,
+      #advancedDsAccordion #advancedDsPanel .ds-adv-cflist .ds-adv-sub-lbl { min-height: 44px; }
+      #advancedDsAccordion #advancedDsPanel .rs-cols { grid-template-columns: 1fr; }
+      #advancedDsAccordion #advancedDsPanel .rs-cat__arrow, #advancedDsAccordion #advancedDsPanel .rs-pencil { width: 36px; height: 36px; }
+      #advancedDsAccordion #advancedDsPanel .rs-cat__sub { margin-left: 12px !important; }
+    }
     /* Teachers: who prints opens under it, and Add their phone beside it, only while it's ticked. */
     #advancedDsAccordion #advancedDsPanel .rs-teach__sub { margin: 0 0 4px 26px; }
     #advancedDsAccordion #advancedDsPanel .rs-teach:has(#ds-adv-teachers:not(:checked)) .rs-teach__sub,
@@ -2796,11 +2888,11 @@
         </div>
 
         <div class="class-panel">
-          <% if (_copyOn) { %>
-          <div class="rs-promo-note" id="rsPromoNote" role="status" hidden><span id="rsPromoNoteText"></span><button type="button" class="rs-promo-note__btn" id="rsPromoSetUp">Set up promotion</button></div>
-          <% } %>
           <section class="rs-fold" data-fold="promotion">
-            <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">Promotion</span><span class="rs-fold__sum" data-fold-sum="promotion"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
+            <div class="rs-fold__hrow">
+              <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">Promotion</span><span class="rs-fold__sum" data-fold-sum="promotion"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
+              <button type="button" class="rs-also" data-also="promotion" aria-haspopup="dialog">Also use for other classes</button>
+            </div>
             <div class="rs-fold__body" hidden>
           <div id="settingsFormContainer">
             <form id="statusSettingsForm" action="/print/savePromotionSettings" method="POST">
@@ -2959,24 +3051,15 @@
               <div id="currentSettingsDisplay" class="status-overview-grid"></div>
             </div>
           </div>
-          <% if (_copyOn) { %>
-          <details class="rs-promo-copy" id="rsPromoCopy">
-            <summary>Copy promotion rules to classes that have none</summary>
-            <div class="rs-promo-copy__body">
-              <label class="rs-promo-copy__from">Copy the cut-off from <select id="rsPromoCopyFrom"></select></label>
-              <label class="rs-promo-copy__all"><input type="checkbox" id="rsPromoCopyAll"> <span id="rsPromoCopyAllText">Select all</span></label>
-              <div class="rs-promo-copy__list" id="rsPromoCopyList"></div>
-              <p class="rs-promo-copy__help">Only the cut-off and how it is measured (percentage or overall score) are copied. Each class moves up to a different class, so the promoted and repeated class stay empty for you to choose. Classes that already have a rule are never changed.</p>
-              <div class="rs-promo-copy__foot"><button type="button" class="btn" id="rsPromoCopyGo" disabled>Copy</button><span id="rsPromoCopyMsg" role="status"></span></div>
-            </div>
-          </details>
-          <% } %>
             </div>
           </section>
 
 
           <section class="rs-fold" data-fold="grades">
-            <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">Grade scale</span><span class="rs-fold__sum" data-fold-sum="grades"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
+            <div class="rs-fold__hrow">
+              <button type="button" class="rs-fold__head" aria-expanded="false"><span class="rs-fold__title">Grade scale</span><span class="rs-fold__sum" data-fold-sum="grades"></span><span class="rs-fold__arrow" aria-hidden="true">▾</span></button>
+              <button type="button" class="rs-also" data-also="grades" aria-haspopup="dialog">Also use for other classes</button>
+            </div>
             <div class="rs-fold__body" hidden>
           <div class="rs-psec">
             <div class="rs-psec__head">
@@ -3151,13 +3234,16 @@
           </section>
           <!-- ── Advanced Display Settings Accordion ── -->
           <div id="advancedDsAccordion" class="rs-adv">
-            <button type="button" id="advancedDsToggleBtn" class="rs-adv-toggle" data-onclick="print-reportSettings.1" aria-controls="advancedDsPanel">
+            <div class="rs-fold__hrow">
+              <button type="button" id="advancedDsToggleBtn" class="rs-adv-toggle" data-onclick="print-reportSettings.1" aria-controls="advancedDsPanel">
               <span class="rs-adv-toggle__text">
                 <span class="rs-adv-toggle__title">What prints on report cards</span>
                 <span class="rs-adv-toggle__sub">Scores, promotion, attendance &amp; lunch, remarks, fees and GPA for this class</span>
               </span>
               <span id="advancedDsArrow" class="rs-adv-toggle__arrow" aria-hidden="true">▾</span>
             </button>
+              <button type="button" class="rs-also" data-also="prints" aria-haspopup="dialog">Also use for other classes</button>
+            </div>
             <div id="advancedDsPanel" class="rs-adv__panel" style="display:none;">
               <!-- Populated by renderAdvancedDs(classId) -->
             </div>
@@ -4155,6 +4241,25 @@
       </div>`;
     }
     const allAssessmentsByCategoryMap = <%- JSON.stringify(allAssessmentsByCategoryMap) %>;
+    const RS_TERM_ID = <%- JSON.stringify(String(termId || '')) %>;
+    const RS_ORG_ID = <%- JSON.stringify(String((locals.session && session.organizationId) || '')) %>;
+    const RS_CATS = [['classScore', 'Class score'], ['examsScore', 'Exam score'], ['otherScore', 'Other score']];
+    const RS_PENCIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+    const rsCatOpen = (() => { try { return new Set(JSON.parse(sessionStorage.getItem('rs-cat-open') || '[]')); } catch (_) { return new Set(); } })();
+    function rsRememberCat(cat, open) {
+      if (open) rsCatOpen.add(cat); else rsCatOpen.delete(cat);
+      try { sessionStorage.setItem('rs-cat-open', JSON.stringify([...rsCatOpen])); } catch (_) { /* optional */ }
+    }
+    const rsNum = (n) => String(Math.round(Number(n) * 100) / 100);
+    const rsRange = (values) => {
+      const set = [...new Set(values.map((v) => Math.round(v * 100) / 100))].sort((x, y) => x - y);
+      return set.length ? (set.length === 1 ? rsNum(set[0]) : rsNum(set[0]) + '–' + rsNum(set[set.length - 1])) : '';
+    };
+    const rsCatKey = (c) => (c === 'Class Assessment' ? 'classScore' : (c === 'Exams Assessment' || c === 'Exam Assessment') ? 'examsScore' : 'otherScore');
+
+    const rsWeights = {};
+    let rsDrawer = null;
+    let rsDrawerPending = null;
     const defaultsSuppressedMap = <%- JSON.stringify(defaultsSuppressedMap || {}) %>;
     const initialRuleLocksMap = <%- JSON.stringify(ruleLocksMap || { grade: {}, remark: {} }) %>;
     const ruleLocksMap = {
@@ -5343,7 +5448,6 @@
       applyGradePresentationStateToControls(gradeState);
 
       focusStatusRow(classId);
-      if (window.rsPromoNoteUpdate) window.rsPromoNoteUpdate(classId);
       classButtons.forEach((btn) => {
         const chosen = btn.dataset.classId === String(classId);
         btn.classList.toggle('active', chosen);
@@ -7725,36 +7829,6 @@
       };
     }
 
-    function buildUniformScalingApplyClassesHtml(currentClassId, selectedClassIds) {
-      const selected = new Set((Array.isArray(selectedClassIds) ? selectedClassIds : [])
-        .map((id) => parseInt(id, 10))
-        .filter((id) => Number.isFinite(id) && id > 0));
-      selected.add(parseInt(currentClassId, 10));
-      const allSelected = activeClassesForUniformScaling.length > 0
-        && activeClassesForUniformScaling.every((cls) => selected.has(Number(cls.class_id)));
-      const classOptions = activeClassesForUniformScaling
-        .slice()
-        .sort((a, b) => {
-          const aIndex = classOrderIndexById.get(Number(a.class_id));
-          const bIndex = classOrderIndexById.get(Number(b.class_id));
-          return Number.isFinite(aIndex) && Number.isFinite(bIndex) ? aIndex - bIndex : Number(a.class_id) - Number(b.class_id);
-        })
-        .map((cls) => {
-          const classIdNum = Number(cls.class_id);
-          const isCurrent = String(classIdNum) === String(currentClassId);
-          const checked = selected.has(classIdNum);
-          return `<label class="paygira-apply-class">
-            <input type="checkbox" class="ds-uniform-apply-class" value="${classIdNum}" style="accent-color:var(--primary);" ${checked ? 'checked' : ''} ${isCurrent ? 'disabled' : ''}>
-            <span>${dsEsc(cls.class_name)}${isCurrent ? ' (current)' : ''}</span>
-          </label>`;
-        })
-        .join('');
-      return `<label class="paygira-apply-class" style="font-weight:700;color:#0f172a;">
-          <input type="checkbox" class="ds-uniform-select-all" style="accent-color:var(--primary);" ${allSelected ? 'checked' : ''}>
-          <span>Select All</span>
-        </label>${classOptions}`;
-    }
-
     function buildPaygiraApplyClassesHtml(rowId, selectedClassIds, currentClassId) {
       const selected = new Set((Array.isArray(selectedClassIds) ? selectedClassIds : [])
         .map((id) => parseInt(id, 10))
@@ -7801,40 +7875,96 @@
     // switched off made the whole panel come up blank.
     function dsXIcon() { return '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'; }
 
-    function buildMasterGroupHtml(cat, label, items, masterOn, itemsState) {
-      if (items.length === 0) {
-        return `<div class="ds-adv-group"><div class="ds-adv-masterrow" style="border-radius:7px;cursor:default;">
-          <label class="ds-adv-lbl" data-onclick="print-reportSettings.10">
-            <input type="checkbox" class="ds-adv-master" data-cat="${cat}" style="accent-color:var(--primary);cursor:pointer;" ${masterOn ? 'checked' : ''}>
+    // ---- Scores: each category with its assessments, the school's own weight beside each, and the totals ----
+    // `items` are [{ title, weight (text, as the school typed it), group, edit }]; `total` is the category's total weight text.
+    // The switch beside a category decides only whether its own score prints; an assessment counts in the subject score
+    // unless it is switched off here, so hiding a category never changes a subject's score. The arrow opens and closes
+    // the category's assessments (remembered for this tab); the pencil opens that assessment's edit page.
+    // From the class's assessments (GET /print/classAssessments): each category's assessments with their weights, each
+    // category's total weight and the total weight of the subject, as the school set them. Weights that differ between
+    // subjects show as a range; nothing is checked or adjusted.
+    function rsFromRows(rows) {
+      const out = { items: { classScore: [], examsScore: [], otherScore: [] }, totals: {}, grand: '' };
+      const byTitle = {};
+      const perSubject = {};
+      rows.forEach((r) => {
+        const cat = rsCatKey(r.c);
+        const counts = Number(r.w) > 0 && Number(r.m) > 0;
+        const key = cat + '|' + r.t;
+        let item = byTitle[key];
+        if (!item) { item = byTitle[key] = { title: r.t, weights: [], group: 0, edit: false }; out.items[cat].push(item); }
+        if (counts) item.weights.push(Number(r.w));
+        if (r.e && !item.edit) { item.edit = true; item.group = r.g; }
+        if (counts) {
+          const subject = perSubject[r.s] || (perSubject[r.s] = { all: 0 });
+          subject[cat] = (subject[cat] || 0) + Number(r.w);
+          subject.all += Number(r.w);
+        }
+      });
+      Object.values(out.items).forEach((list) => list.forEach((item) => { item.weight = rsRange(item.weights); }));
+      const subjects = Object.values(perSubject);
+      RS_CATS.forEach(([cat]) => { out.totals[cat] = rsRange(subjects.filter((x) => x[cat] > 0).map((x) => x[cat])); });
+      out.grand = rsRange(subjects.filter((x) => x.all > 0).map((x) => x.all));
+      return out;
+    }
+
+    function buildMasterGroupHtml(cat, label, items, masterOn, itemsState, totalText) {
+      const toggle = `<label class="ds-adv-lbl rs-cat__lbl" data-onclick="print-reportSettings.10">
+            <input type="checkbox" class="ds-adv-master" data-cat="${cat}" ${masterOn ? 'checked' : ''}>
             <span>${dsEsc(label)}</span>
-            <small class="rs-cat-none">No assessments in this category this term, so it is left off report cards.</small>
-          </label>
+          </label>`;
+      if (items.length === 0) {
+        return `<div class="ds-adv-group rs-cat" data-cat="${cat}"><div class="ds-adv-masterrow rs-cat__row" style="cursor:default;">
+          ${toggle}<span class="rs-tag">No assessments</span>
         </div></div>`;
       }
-      const subOpen = !masterOn;
-      const banner = !masterOn
-        ? `<div class="ds-master-off-banner" style="display:flex;align-items:center;gap:5px;margin-bottom:5px;padding:4px 8px;font-size:11px;color:#b91c1c;font-weight:600;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;">${dsXIcon()} Column disabled — all excluded</div>`
-        : '';
-      const itemsHtml = items.map(a => {
-        const checked = masterOn && itemsState[a.title] !== false;
-        return `<label class="ds-adv-sub-lbl" style="${!masterOn ? 'opacity:0.42;pointer-events:none;' : ''}">
-          <input type="checkbox" class="ds-adv-item" data-cat="${cat}" data-id="${dsEsc(a.title)}" style="accent-color:var(--primary);" ${checked ? 'checked' : ''} ${!masterOn ? 'disabled' : ''}>
-          ${dsEsc(a.title)}
-        </label>`;
+      const open = rsCatOpen.has(cat);
+      const itemsHtml = items.map((a) => {
+        const checked = itemsState[a.title] !== false;
+        return `<div class="rs-as">
+          <label class="rs-as__lbl"><input type="checkbox" class="ds-adv-item" data-cat="${cat}" data-id="${dsEsc(a.title)}" ${checked ? 'checked' : ''}><span class="rs-as__name">${dsEsc(a.title)}</span></label>
+          ${a.weight ? `<span class="rs-wt" title="The weight your school gave it">Weight ${dsEsc(a.weight)}</span>` : ''}
+          ${a.edit ? `<button type="button" class="rs-pencil" data-group="${Number(a.group)}" aria-label="Edit ${dsEsc(a.title)}" title="Edit ${dsEsc(a.title)}">${RS_PENCIL}</button>` : ''}
+        </div>`;
       }).join('');
-      return `<div class="ds-adv-group" data-cat="${cat}">
-        <div class="ds-adv-masterrow" data-onclick="print-reportSettings.11" style="border-radius:${subOpen ? '7px 7px 0 0' : '7px'};">
-          <label class="ds-adv-lbl" data-onclick="print-reportSettings.10">
-            <input type="checkbox" class="ds-adv-master" data-cat="${cat}" style="accent-color:var(--primary);cursor:pointer;" ${masterOn ? 'checked' : ''}>
-            <span>${dsEsc(label)}</span>
-          </label>
-          <span class="ds-arrow" style="font-size:10px;color:var(--muted);transition:transform 0.2s;${subOpen ? 'transform:rotate(180deg)' : ''}">▾</span>
+      return `<div class="ds-adv-group rs-cat${open ? ' is-open' : ''}" data-cat="${cat}">
+        <div class="ds-adv-masterrow rs-cat__row" data-onclick="print-reportSettings.11">
+          ${toggle}
+          ${totalText ? `<span class="rs-wt rs-wt--total"><span class="rs-wt__k">Total weight </span>${dsEsc(totalText)}</span>` : ''}
+          <button type="button" class="rs-cat__arrow" aria-expanded="${open ? 'true' : 'false'}" aria-controls="rs-sub-${cat}" aria-label="${open ? 'Hide' : 'Show'} the ${dsEsc(label.toLowerCase())} assessments"><span class="ds-arrow" aria-hidden="true">▾</span></button>
         </div>
-        <div class="ds-adv-sub" style="display:${subOpen ? 'block' : 'none'};">
-          ${banner}${itemsHtml}
-        </div>
+        <div class="ds-adv-sub rs-cat__sub" id="rs-sub-${cat}" style="display:${open ? 'block' : 'none'};">${itemsHtml}</div>
       </div>`;
     }
+
+    // The three categories and the total under them. `state` is what the switches say now ({ cat: { on, items } }).
+    function rsCatsHtml(itemsByCat, totals, grand, state) {
+      return RS_CATS.map(([cat, label]) => buildMasterGroupHtml(cat, label, itemsByCat[cat] || [], (state[cat] || {}).on !== false, (state[cat] || {}).items || {}, (totals || {})[cat] || '')).join('')
+        + (grand ? `<div class="rs-scores-total"><span>Total weight</span><span class="rs-wt rs-wt--total" id="rsGrandTotal" title="What a subject is out of: the total of the weights your school gave its assessments">${dsEsc(grand)}</span></div>` : '');
+    }
+    function rsCatsState(panel) {
+      const state = {};
+      panel.querySelectorAll('.ds-adv-master').forEach((cb) => { state[cb.dataset.cat] = { on: cb.checked, items: {} }; });
+      panel.querySelectorAll('.ds-adv-item').forEach((cb) => { (state[cb.dataset.cat] || (state[cb.dataset.cat] = { on: true, items: {} })).items[cb.dataset.id] = cb.checked; });
+      return state;
+    }
+    // Fetches the class's weights and redraws only the Scores categories, keeping every switch as the person left it.
+    async function rsLoadWeights(classId, force) {
+      try {
+        if (force || !rsWeights[classId]) {
+          const response = await fetch('/print/classAssessments?classId=' + encodeURIComponent(classId) + '&termId=' + encodeURIComponent(RS_TERM_ID), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.success) return;
+          rsWeights[classId] = data.rows || [];
+        }
+        const panel = document.getElementById('advancedDsPanel');
+        const holder = panel && panel.querySelector('#rsCats');
+        if (!holder || String(panel.dataset.classId) !== String(classId)) return;
+        const from = rsFromRows(rsWeights[classId]);
+        holder.innerHTML = rsCatsHtml(from.items, from.totals, from.grand, rsCatsState(panel));
+      } catch (_) { /* the list stays as drawn, without weights */ }
+    }
+    window.rsReloadWeights = (classId) => rsLoadWeights(classId, true);
 
     function renderAdvancedDs(classId) {
       const panel = document.getElementById('advancedDsPanel');
@@ -7849,19 +7979,13 @@
       const uniformScalingHtml = `
           <label class="ds-adv-flat-lbl rs-opt">
             <input type="checkbox" id="ds-uniform-scaling-enabled" ${uniformScaling.enabled ? 'checked' : ''}>
-            <span class="rs-opt__text"><b>Use assessment weights</b></span>
+            <span class="rs-opt__text"><b>Score every subject out of the same total</b></span>
           </label>
           <div class="rs-sub">
             <label class="rs-field rs-field--inline">
               <span>Each subject out of</span>
               <input type="number" id="ds-uniform-scaling-base" min="0.01" step="any" value="${uniformScaling.baseMaxScore}" ${uniformScaling.enabled ? '' : 'disabled'}>
             </label>
-            <details id="ds-uniform-scaling-classes" class="rs-details">
-              <summary>Also use for other classes</summary>
-              <div class="paygira-apply-classes-grid rs-details__body">
-                ${buildUniformScalingApplyClassesHtml(classId, uniformScaling.applyToClasses)}
-              </div>
-            </details>
           </div>`;
 
       const flatCols = [['totalScore','Total score'],['scaledScore','Scaled score'],['totalPercentage','Subject %'],['grade','Grade'],['position','Position'],['remarksCol','Subject remark']];
@@ -8136,9 +8260,11 @@
           <div class="rs-group__body">${body}</div>
         </section>` : '');
       const scoresHtml = `
-        ${buildMasterGroupHtml('classScore','Class score',classItems,ds.columns.classScore,ds.columns.classScore_items)}
-        ${buildMasterGroupHtml('examsScore','Exam score',examsItems,ds.columns.examsScore,ds.columns.examsScore_items)}
-        ${buildMasterGroupHtml('otherScore','Other score',otherItems,ds.columns.otherScore,ds.columns.otherScore_items)}
+        <div id="rsCats" class="rs-cats">${rsCatsHtml({ classScore: classItems, examsScore: examsItems, otherScore: otherItems }, {}, '', {
+          classScore: { on: ds.columns.classScore, items: ds.columns.classScore_items || {} },
+          examsScore: { on: ds.columns.examsScore, items: ds.columns.examsScore_items || {} },
+          otherScore: { on: ds.columns.otherScore, items: ds.columns.otherScore_items || {} },
+        })}</div>
         <div class="rs-cols">${flatColsHtml}</div>
         <div class="rs-overall-opts">
           <label class="ds-adv-flat-lbl rs-opt">
@@ -8194,7 +8320,7 @@
       const onCardHtml = activatePromotionRow + secRow('promotion')
         + secRow('attendance') + secRow('lunch') + attendanceManualRow
         + remarksHtml
-        + secRow('gradeKey') + secRow('choiceResults') + secRow('gpa') + (gpaHtml ? '<p class="rs-gpa-pointer" data-gpa-pointer>GPA is off. Turn it on to set the Honors and AP / IB weights and each subject\'s credits.</p>' : '') + secRow('customSections') + cfSectionsHtml
+        + secRow('gradeKey') + secRow('choiceResults') + secRow('gpa') + (gpaHtml ? '<p class="rs-gpa-pointer" data-gpa-pointer>Turn GPA on to set Honors / AP weights and credits.</p>' : '') + secRow('customSections') + cfSectionsHtml
         + teachersHtml;
       panel.innerHTML = `
         <div class="rs-groups">
@@ -8230,6 +8356,8 @@
       gpaTick?.addEventListener('change', syncGpaFold);
       syncGpaFold();
       window.rsFoldSummaries && window.rsFoldSummaries();
+      // The weights beside each assessment come from the school's own assessments, fetched after the list is drawn.
+      rsLoadWeights(classId);
 
       // GPA weights save on their own (the school's bonuses, this class's subject levels).
       gpaRoot?.querySelector('#dsGpaSave')?.addEventListener('click', async () => {
@@ -8285,7 +8413,7 @@
         masterCb.addEventListener('change', function() {
           const group = this.closest('.ds-adv-group');
           if (!group) return;
-          this.checked ? dsAdvMasterOn(group) : dsAdvMasterOff(group, true);
+          this.checked ? dsAdvMasterOn(group) : dsAdvMasterOff(group);
         });
 
         const uniformScalingEnabled = document.getElementById('ds-uniform-scaling-enabled');
@@ -8298,18 +8426,6 @@
           }
         };
         uniformScalingEnabled?.addEventListener('change', uniformScalingSync);
-        panel.querySelector('.ds-uniform-select-all')?.addEventListener('change', function() {
-          panel.querySelectorAll('.ds-uniform-apply-class:not(:disabled)').forEach((checkbox) => {
-            checkbox.checked = this.checked;
-          });
-        });
-        panel.querySelectorAll('.ds-uniform-apply-class:not(:disabled)').forEach((checkbox) => {
-          checkbox.addEventListener('change', () => {
-            const selectable = Array.from(panel.querySelectorAll('.ds-uniform-apply-class:not(:disabled)'));
-            const selectAll = panel.querySelector('.ds-uniform-select-all');
-            if (selectAll) selectAll.checked = selectable.length > 0 && selectable.every((item) => item.checked);
-          });
-        });
       });
 
       // Sync "Activate Promotion" in Advanced to the hidden form checkbox
@@ -8818,56 +8934,63 @@
 
     function dsAdvToggleSub(group) {
       const sub = group.querySelector('.ds-adv-sub');
-      const row = group.querySelector('.ds-adv-masterrow');
-      const arrow = row?.querySelector('.ds-arrow');
+      const arrowBtn = group.querySelector('.rs-cat__arrow');
       if (!sub) return;
       const isOpen = sub.style.display !== 'none';
       sub.style.display = isOpen ? 'none' : 'block';
-      if (arrow) arrow.style.transform = isOpen ? '' : 'rotate(180deg)';
-      if (row) row.style.borderRadius = isOpen ? '7px' : '7px 7px 0 0';
+      group.classList.toggle('is-open', !isOpen);
+      if (arrowBtn) {
+        arrowBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+        const word = (group.querySelector('.rs-cat__lbl span')?.textContent || 'score').toLowerCase();
+        arrowBtn.setAttribute('aria-label', (isOpen ? 'Show' : 'Hide') + ' the ' + word + ' assessments');
+      }
+      if (group.dataset.cat) rsRememberCat(group.dataset.cat, !isOpen);
     }
     window.dsAdvToggleSub = dsAdvToggleSub;
 
-    function dsAdvMasterOff(group, saveState) {
-      const sub = group.querySelector('.ds-adv-sub');
-      if (!sub) return;
-      if (saveState) {
-        const snap = {};
-        sub.querySelectorAll('.ds-adv-item').forEach(cb => { snap[cb.dataset.id] = cb.checked; });
-        sub.dataset.savedState = JSON.stringify(snap);
-      }
-      // Force open
-      if (sub.style.display === 'none') {
-        const row = group.querySelector('.ds-adv-masterrow');
-        sub.style.display = 'block';
-        if (row) { row.style.borderRadius = '7px 7px 0 0'; const a = row.querySelector('.ds-arrow'); if (a) a.style.transform = 'rotate(180deg)'; }
-      }
-      // Disable items
-      sub.querySelectorAll('.ds-adv-item').forEach(cb => {
-        cb.checked = false; cb.disabled = true;
-        const lbl = cb.closest('label'); if (lbl) { lbl.style.opacity = '0.42'; lbl.style.pointerEvents = 'none'; }
-      });
-      // Banner
-      let banner = sub.querySelector('.ds-master-off-banner');
-      if (!banner) {
-        banner = document.createElement('div'); banner.className = 'ds-master-off-banner';
-        banner.style.cssText = 'display:flex;align-items:center;gap:5px;margin-bottom:5px;padding:4px 8px;font-size:11px;color:#b91c1c;font-weight:600;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;';
-        banner.innerHTML = dsXIcon() + ' Column disabled — all excluded';
-        sub.insertBefore(banner, sub.firstChild);
-      } else { banner.style.display = 'flex'; }
-    }
+    // The switch beside a category only decides whether its own score prints; its assessments keep counting unless
+    // switched off one by one, so there is nothing to redraw or say when it moves.
+    function dsAdvMasterOff() {}
+    function dsAdvMasterOn() {}
 
-    function dsAdvMasterOn(group) {
-      const sub = group.querySelector('.ds-adv-sub');
-      if (!sub) return;
-      let snap = {}; try { snap = JSON.parse(sub.dataset.savedState || '{}'); } catch(e) {}
-      sub.querySelectorAll('.ds-adv-item').forEach(cb => {
-        cb.checked = snap.hasOwnProperty(cb.dataset.id) ? snap[cb.dataset.id] : true;
-        cb.disabled = false;
-        const lbl = cb.closest('label'); if (lbl) { lbl.style.opacity = ''; lbl.style.pointerEvents = ''; }
-      });
-      const banner = sub.querySelector('.ds-master-off-banner'); if (banner) banner.style.display = 'none';
+    // The pencil beside an assessment opens its edit page (Modify assessment) in a side panel under the app header.
+    // When it is saved the panel closes and only the weights and totals above are fetched again: nothing else on
+    // this page is reloaded, so choices not yet saved stay as they are.
+    function rsEnsureDrawer(cb) {
+      if (window.ManagiraDrawer) return cb();
+      if (rsDrawerPending) { rsDrawerPending.push(cb); return; }
+      rsDrawerPending = [cb];
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/css/adminDrawer.css'; document.head.appendChild(css);
+      const js = document.createElement('script'); js.src = '/js/adminDrawer.js';
+      const done = (failed) => { const queue = rsDrawerPending; rsDrawerPending = null; queue.forEach((fn) => fn(failed)); };
+      js.onload = () => done(false); js.onerror = () => done(true);
+      document.head.appendChild(js);
     }
+    document.addEventListener('click', (event) => {
+      const pencil = event.target.closest ? event.target.closest('.rs-pencil') : null;
+      if (!pencil) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const classId = document.getElementById('advancedDsPanel')?.dataset.classId || '';
+      const src = '/common/modifyAssessment?groupId=' + encodeURIComponent(pencil.dataset.group) + '&organizationId=' + encodeURIComponent(RS_ORG_ID) + '&termId=' + encodeURIComponent(RS_TERM_ID) + '&embed=workspace';
+      rsEnsureDrawer((failed) => {
+        if (failed || !window.ManagiraDrawer) { window.open(src.replace('&embed=workspace', ''), '_blank', 'noopener'); return; }
+        if (!rsDrawer) {
+          rsDrawer = window.ManagiraDrawer.create({ id: 'rsAssessment', title: 'Edit assessment', exactWidth: true, width: 760, belowHeader: true, closeOnOutside: true });
+          // A save sends the frame to the assessments list: close the panel and fetch the weights again.
+          rsDrawer.iframe.addEventListener('load', () => {
+            let path = '';
+            try { path = rsDrawer.iframe.contentWindow.location.pathname; } catch (_) { /* other page */ }
+            if (path === '/common/manageAssessment') {
+              rsDrawer.close();
+              const current = document.getElementById('advancedDsPanel')?.dataset.classId;
+              if (current) rsLoadWeights(current, true);
+            }
+          });
+        }
+        rsDrawer.open(src, { forceReload: true });
+      });
+    });
 
     async function saveAdvancedDisplaySettings(classId, options = {}) {
       const panel = document.getElementById('advancedDsPanel');
@@ -8923,9 +9046,7 @@
         uniformScalingBaseInput?.focus();
         return false;
       }
-      const uniformScalingApplyToClasses = Array.from(panel.querySelectorAll('.ds-uniform-apply-class:checked'))
-        .map((checkbox) => parseInt(checkbox.value, 10))
-        .filter((id) => Number.isFinite(id) && id > 0);
+      const uniformScalingApplyToClasses = normalizeUniformSubjectScalingState((((allDisplaySettingsMap[String(classId)] || {}).sections) || {}).uniformSubjectScaling).applyToClasses.slice();
       const currentScalingClassId = parseInt(classId, 10);
       if (Number.isFinite(currentScalingClassId) && !uniformScalingApplyToClasses.includes(currentScalingClassId)) {
         uniformScalingApplyToClasses.unshift(currentScalingClassId);
@@ -9222,9 +9343,8 @@
         uniformSubjectScaling: (() => {
           const enabled = !!document.getElementById('ds-uniform-scaling-enabled')?.checked;
           const baseValue = Number(document.getElementById('ds-uniform-scaling-base')?.value);
-          const applyToClasses = Array.from(document.querySelectorAll('.ds-uniform-apply-class:checked'))
-            .map((checkbox) => parseInt(checkbox.value, 10))
-            .filter((id) => Number.isFinite(id) && id > 0);
+          // Which other classes share this choice is set from "Also use for other classes"; saving keeps what it was.
+          const applyToClasses = normalizeUniformSubjectScalingState((((allDisplaySettingsMap[String(classId)] || {}).sections) || {}).uniformSubjectScaling).applyToClasses.slice();
           const currentId = parseInt(classId, 10);
           if (Number.isFinite(currentId) && !applyToClasses.includes(currentId)) applyToClasses.unshift(currentId);
           return normalizeUniformSubjectScalingState({ enabled, baseMaxScore: baseValue, applyToClasses });
@@ -9624,7 +9744,7 @@
 
       // Parts inside a card
       const setFold = (fold, isOpen) => {
-        const head = fold.querySelector(':scope > .rs-fold__head');
+        const head = fold.querySelector('.rs-fold__head');
         const body = fold.querySelector(':scope > .rs-fold__body');
         if (!head || !body) return;
         head.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
@@ -9690,100 +9810,185 @@
 
   </script>
   <% } %>
-<% if (locals.promotionCopyOn === true && !locals.setupRequired) { %>
+<% if (!locals.setupRequired) { %>
 <script nonce="<%= locals.cspNonce || '' %>">
-// Promotion rules (feature promotion_rules_copy): which classes have no rule, a way into setting one up, and copying a
-// cut-off to classes that have none. What a class has is what the server drew; nothing is saved without a press.
+// "Also use for other classes" (the button in the header of Promotion, Grade scale and What prints on report cards):
+// one picker, one client function. It copies that part's settings of the open class to the classes ticked, through
+// GET /print/applyPart/targets and POST /print/applyPart (utils/applyReportPart.js). A class that already has the part
+// is tagged and only changed when it is ticked on purpose; nothing is saved without Apply.
 (function () {
-  var rules = <%- JSON.stringify((enrolledClasses || []).map(function (c) {
-    var row = (groupedStatusSettings || []).find(function (s) { return s.classes && s.classes.includes(c.class_id); }) || null;
-    var has = !!(row && (row.promoted_class || row.repeated_class || (row.cut_off_point !== null && row.cut_off_point !== undefined) || row.school_reopen_date));
-    return { id: String(c.class_id), name: c.class_name, has: has, cutOff: !!(row && row.cut_off_point !== null && row.cut_off_point !== undefined), next: !!(row && row.promoted_class) };
-  })) %>;
   var termId = <%- JSON.stringify(String(termId || '')) %>;
-  var byId = {}; rules.forEach(function (r) { byId[r.id] = r; });
-  var note = document.getElementById('rsPromoNote');
-  var noteText = document.getElementById('rsPromoNoteText');
-  var setUp = document.getElementById('rsPromoSetUp');
+  var TAGS = { promotion: 'has a rule', grades: 'has a scale', prints: 'has choices' };
+  var overlay = null;
+  var opener = null;
+  var reloadTo = '';
 
-  window.rsPromoNoteUpdate = function (classId) {
-    var r = byId[String(classId)];
-    if (!note || !r) return;
-    if (!r.has) { noteText.textContent = 'No promotion rule yet for ' + r.name + '.'; setUp.textContent = 'Set up promotion'; note.hidden = false; }
-    else if (!r.next) { noteText.textContent = r.name + ' has a rule but no class to move up to yet.'; setUp.textContent = 'Choose the next class'; note.hidden = false; }
-    else note.hidden = true;
-  };
-  setUp && setUp.addEventListener('click', function () {
-    var head = document.querySelector('.rs-fold[data-fold="promotion"] > .rs-fold__head');
-    if (head && head.getAttribute('aria-expanded') !== 'true') head.click();
-    var overview = document.getElementById('settingsOverviewContainer');
-    var edit = document.getElementById('bulkStatusSettingsBtn');
-    if (overview && overview.style.display !== 'none' && edit) edit.click();
-    setTimeout(function () {
-      var row = document.querySelector('.status-row-item.is-active');
-      var field = row && row.querySelector('select[name="statusRowPromotedClass[]"]');
-      if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      if (field) field.focus({ preventScroll: true });
-    }, 60);
-  });
-
-  // Copy a cut-off to classes that have none.
-  var from = document.getElementById('rsPromoCopyFrom');
-  var list = document.getElementById('rsPromoCopyList');
-  var all = document.getElementById('rsPromoCopyAll');
-  var allText = document.getElementById('rsPromoCopyAllText');
-  var go = document.getElementById('rsPromoCopyGo');
-  var msg = document.getElementById('rsPromoCopyMsg');
-  var targets = rules.filter(function (r) { return !r.has; });
-  var sources = rules.filter(function (r) { return r.cutOff; });
-  function el(tag, text) { var n = document.createElement(tag); if (text !== undefined) n.textContent = text; return n; }
-  function boxes() { return Array.prototype.slice.call(list.querySelectorAll('input[type=checkbox]')); }
-  function refresh() {
-    var n = boxes().filter(function (b) { return b.checked; }).length;
-    go.disabled = !n || !from.value;
-    go.textContent = n ? 'Copy to ' + n + (n === 1 ? ' class' : ' classes') : 'Copy';
-    all.checked = n > 0 && n === boxes().length;
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function currentClass() { var f = document.getElementById('statusClassId'); return f ? f.value : ''; }
+  function headerHeight() {
+    var h = document.getElementById('top-header');
+    return h && h.offsetParent !== null ? Math.max(0, Math.round(h.getBoundingClientRect().bottom)) : 0;
   }
-  if (from && list) {
-    if (!sources.length) {
-      from.parentNode.textContent = 'No class has a cut-off yet. Set one up first, then copy it here.';
-      all.parentNode.hidden = true;
-    } else if (!targets.length) {
-      from.parentNode.textContent = 'Every class already has a promotion rule.';
-      all.parentNode.hidden = true;
-    } else {
-      sources.forEach(function (r) { var o = el('option', r.name); o.value = r.id; from.appendChild(o); });
-      var active = document.getElementById('statusClassId');
-      if (active && byId[active.value] && byId[active.value].cutOff) from.value = active.value;
-      allText.textContent = 'Select all ' + targets.length + ' classes with no rule';
-      targets.forEach(function (r) {
-        var label = el('label'); var box = el('input'); box.type = 'checkbox'; box.value = r.id;
-        label.appendChild(box); label.appendChild(el('span', r.name)); list.appendChild(label);
+  function close() {
+    if (!overlay) return;
+    document.removeEventListener('keydown', onKey, true);
+    overlay.remove();
+    overlay = null;
+    // After an apply the page draws what is saved: back to this class, its parts as they were.
+    if (reloadTo) { var go = reloadTo; reloadTo = ''; location.href = go; return; }
+    if (opener && opener.focus) opener.focus();
+  }
+  function onKey(event) {
+    if (!overlay) return;
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); return; }
+    if (event.key !== 'Tab') return;
+    var items = Array.prototype.filter.call(overlay.querySelectorAll('button, input'), function (n) { return !n.disabled && n.offsetParent !== null; });
+    if (!items.length) return;
+    var first = items[0];
+    var last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  }
+
+  function open(part, button) {
+    if (overlay) close();
+    opener = button;
+    var classId = currentClass();
+    overlay = el('div', 'dlg-overlay');
+    overlay.style.top = headerHeight() + 'px';
+    overlay.style.bottom = '0';
+    var dialog = el('div', 'dlg dlg--sm');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'rsAlsoTitle');
+    var head = el('div', 'dlg-head');
+    var title = el('h2', 'dlg-title', 'Also use for other classes');
+    title.id = 'rsAlsoTitle';
+    var x = el('button', 'dlg-close', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', close);
+    head.append(title, x);
+    var body = el('div', 'dlg-body rs-also__body');
+    var status = el('p', 'rs-also__status', 'Loading…');
+    status.setAttribute('role', 'status');
+    body.append(status);
+    var foot = el('div', 'dlg-foot');
+    var cancel = el('button', 'btn-secondary', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', close);
+    var apply = el('button', 'btn-primary', 'Apply');
+    apply.type = 'button';
+    apply.disabled = true;
+    foot.append(cancel, apply);
+    dialog.append(head, body, foot);
+    overlay.append(dialog);
+    overlay.addEventListener('mousedown', function (event) { if (event.target === overlay) close(); });
+    document.body.append(overlay);
+    document.addEventListener('keydown', onKey, true);
+    cancel.focus();
+
+    fetch('/print/applyPart/targets?part=' + encodeURIComponent(part) + '&termId=' + encodeURIComponent(termId) + '&classId=' + encodeURIComponent(classId), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (data) {
+        if (!overlay) return;
+        if (!data.success) { status.textContent = data.message || 'The classes could not be loaded.'; return; }
+        draw(data.classes || []);
+      })
+      .catch(function () { if (overlay) status.textContent = 'The classes could not be loaded.'; });
+
+    function draw(classes) {
+      body.textContent = '';
+      if (!classes.length) { body.append(el('p', 'rs-also__status', 'There are no other classes.')); return; }
+      var search = el('input', 'rs-also__search');
+      search.type = 'search';
+      search.placeholder = 'Find a class';
+      search.setAttribute('aria-label', 'Find a class');
+      search.autocomplete = 'off';
+      var all = el('label', 'rs-also__row rs-also__all');
+      var allBox = el('input');
+      allBox.type = 'checkbox';
+      all.append(allBox, el('span', null, 'Select all'));
+      var list = el('div', 'rs-also__list');
+      var rows = classes.map(function (c) {
+        var row = el('label', 'rs-also__row');
+        var box = el('input');
+        box.type = 'checkbox';
+        box.value = String(c.id);
+        var name = el('span', 'rs-also__name', c.name);
+        row.append(box, name);
+        if (c.has) row.append(el('span', 'rs-also__tag', TAGS[part] || 'already set'));
+        list.append(row);
+        return { row: row, box: box, has: !!c.has, name: String(c.name || '').toLowerCase() };
       });
-      list.addEventListener('change', refresh);
-      from.addEventListener('change', refresh);
-      all.addEventListener('change', function () { boxes().forEach(function (b) { b.checked = all.checked; }); refresh(); });
-      go.addEventListener('click', async function () {
-        var ids = boxes().filter(function (b) { return b.checked; }).map(function (b) { return Number(b.value); });
-        go.disabled = true; msg.style.color = ''; msg.textContent = 'Copying…';
-        try {
-          var response = await fetch('/print/copyPromotionRules', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ termId: termId, sourceClassId: Number(from.value), classIds: ids }) });
-          var result = await response.json().catch(function () { return {}; });
-          if (!response.ok || !result.success) throw new Error(result.message || 'Not copied.');
-          msg.textContent = result.message;
-          // The page draws what is saved: come back to the class that was open, with the Promotion part open.
-          var next = new URL(location.href); var current = document.getElementById('statusClassId');
-          if (current && current.value) next.searchParams.set('classId', current.value);
-          next.searchParams.delete('remember');
-          setTimeout(function () { location.href = next.pathname + next.search; }, 1400);
-        } catch (error) { msg.style.color = '#b91c1c'; msg.textContent = error.message || 'Not copied.'; refresh(); }
+      body.append(search, all, list);
+      if (part === 'promotion') body.append(el('p', 'rs-also__note', 'The class each one moves up to stays as it is.'));
+      function visible() { return rows.filter(function (r) { return !r.row.hidden; }); }
+      function sync() {
+        var picked = rows.filter(function (r) { return r.box.checked; }).length;
+        apply.disabled = !picked;
+        apply.textContent = picked ? 'Apply to ' + picked + (picked === 1 ? ' class' : ' classes') : 'Apply';
+        var open = visible().filter(function (r) { return !r.has; });
+        allBox.checked = open.length > 0 && open.every(function (r) { return r.box.checked; });
+      }
+      allBox.addEventListener('change', function () {
+        visible().forEach(function (r) { if (!r.has) r.box.checked = allBox.checked; });
+        sync();
       });
-      refresh();
+      list.addEventListener('change', sync);
+      search.addEventListener('input', function () {
+        var q = search.value.trim().toLowerCase();
+        rows.forEach(function (r) { r.row.hidden = q !== '' && r.name.indexOf(q) === -1; });
+        sync();
+      });
+      search.focus();
+      apply.addEventListener('click', function () {
+        var chosen = rows.filter(function (r) { return r.box.checked; });
+        if (!chosen.length) return;
+        apply.disabled = true;
+        cancel.disabled = true;
+        fetch('/print/applyPart', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            part: part, termId: termId, sourceClassId: classId,
+            classIds: chosen.map(function (r) { return Number(r.box.value); }),
+            confirmed: chosen.filter(function (r) { return r.has; }).map(function (r) { return Number(r.box.value); }),
+          }),
+        }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (result) {
+          cancel.disabled = false;
+          if (!result.success) { apply.disabled = false; flash(result.message || 'It could not be applied.', true); return; }
+          body.textContent = '';
+          body.append(el('p', 'rs-also__done', result.message));
+          apply.remove();
+          cancel.textContent = 'Close';
+          cancel.focus();
+          if (result.applied && result.applied.length) {
+            var next = new URL(location.href);
+            if (classId) next.searchParams.set('classId', classId);
+            next.searchParams.delete('remember');
+            reloadTo = next.pathname + next.search;
+          }
+        }).catch(function () { apply.disabled = false; cancel.disabled = false; flash('It could not be applied.', true); });
+      });
+      function flash(text, bad) {
+        var note = body.querySelector('.rs-also__flash') || el('p', 'rs-also__flash');
+        note.textContent = text;
+        note.classList.toggle('is-bad', !!bad);
+        note.setAttribute('role', 'status');
+        body.append(note);
+      }
+      sync();
     }
   }
-  var start = document.getElementById('statusClassId');
-  if (start && start.value) window.rsPromoNoteUpdate(start.value);
+
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest ? event.target.closest('.rs-also') : null;
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    open(button.dataset.also, button);
+  });
 })();
 </script>
 <% } %>

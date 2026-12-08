@@ -306,7 +306,7 @@
 
   /* ---- Plain labels, and a small (i) that says what each choice does (worked out from what the code does with it) ---- */
   var HELP = [
-    { sel: 'input[name^="testWeight"]', label: 'Weight', tip: 'How much this test counts toward the subject total on a report card that scales subjects. A weight of 2 counts twice as much as 1.' },
+    { sel: 'input[name^="testWeight"]', label: 'Weight', tip: 'How much this assessment counts toward the subject score, next to the other assessments\' weights. A weight of 2 counts twice as much as 1; weights can add up to any number.' },
     { sel: 'input[name^="editWindowStart"]', label: 'Scores open from', tip: 'The first day scores can be entered. Before it, the test is closed.' },
     { sel: 'input[name^="editWindowEnd"]', label: 'Due date', tip: 'After this day scores can no longer be entered and students can no longer take its online test, unless Late until is set.' },
     { sel: 'input[name^="lateUntil"]', label: 'Late until', tip: 'An extra last day after the due date, for late work.' },
