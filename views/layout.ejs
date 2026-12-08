@@ -41,6 +41,8 @@
 <html lang="en" data-appearance="<%= _appearance %>"<%- locals.isPrintRender ? ' class="ap-ready"' : '' %>>
 <head>
     <%- include('partials/head', { title: (typeof title !== 'undefined' && title) ? title : 'Managira' }) %>
+    <%# Admin pages: one wide shell (public/css/adminShell.css, docs/ADMIN_SHELL.md), before any page stylesheet. %>
+    <% if (typeof currentPath !== 'undefined' && String(currentPath || '').startsWith('/admin')) { %><link rel="stylesheet" href="<%= assetUrl('/css/adminShell.css') %>" /><% } %>
     <style>
         html, body {
             min-height: 100%;
