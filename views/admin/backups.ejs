@@ -6,50 +6,58 @@
   const _last = runs.find((r) => r.status === 'ok');
   const _on = locals.enabled === true;
   const _ready = _on && keySet && !storeError;
+  const _fresh = Boolean(_last && Date.now() - new Date(_last.finished_at) < 36 * 3600000);
 %>
-<link rel="stylesheet" href="<%= assetUrl('/css/migration.css') %>" />
-<div class="mg">
+<link rel="stylesheet" href="<%= assetUrl('/css/adminPlatform.css') %>" />
+<div class="ad-page adp">
   <%- include('../partials/flash') %>
-  <header class="mg-head">
-    <h1>Backups</h1>
-    <p>The whole database, every night: encrypted on the server before it leaves, kept <%= keepDays %> days in Managira's own private storage (not Render). Restore with <code>scripts/restoreBackup.js</code> (docs/BACKUPS.md).</p>
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">Backups</h1>
+      <p class="ad-sub">The whole database, every night: encrypted on the server before it leaves, kept <%= keepDays %> days in Managira's own private storage (not Render). Restore with <code>scripts/restoreBackup.js</code> (docs/BACKUPS.md).</p>
+    </div>
+    <div class="ad-actions">
+      <form method="POST" action="/admin/backups/run" data-onsubmit="admin-backups.1"><button class="ad-btn ad-btn--primary" type="submit"<%= _ready ? '' : ' disabled' %>>Back up now</button></form>
+    </div>
   </header>
 
-  <% if (!_on) { %>
-    <p class="mg-notice" style="margin-top:16px">Backups are turned off: nothing runs, nothing is stored. To turn them on, set <code>BACKUPS_ENABLED=true</code> on the server, with the key and a private bucket below.</p>
-  <% } %>
-  <section class="mg-card" style="margin-top:16px">
-    <h2>Setup</h2>
-    <table class="mg-table"><tbody>
-      <tr><td>Encryption key (BACKUP_ENCRYPTION_KEY)</td><td><%= keySet ? 'Set, key ' + keyId : 'Not set' %></td><td><span class="mg-pill mg-pill--<%= keySet ? 'live' : 'sensitive' %>"><%= keySet ? 'Ready' : 'Needed' %></span></td></tr>
-      <tr><td>Backups</td><td><%= _on ? 'On (BACKUPS_ENABLED)' : 'Off' %></td><td><span class="mg-pill mg-pill--<%= _on ? 'live' : 'review' %>"><%= _on ? 'On' : 'Off' %></span></td></tr>
-      <tr><td>Storage</td><td><%= !_on ? 'Not checked while backups are off' : storeError || where %></td><td><span class="mg-pill mg-pill--<%= !_on ? 'review' : storeError ? 'sensitive' : 'live' %>"><%= !_on ? 'Off' : storeError ? 'Needed' : 'Ready' %></span></td></tr>
-      <tr><td>Last good backup</td><td><%= _last ? _when(_last.finished_at) + ' · ' + _mb(_last.bytes) : 'None yet' %></td><td><span class="mg-pill mg-pill--<%= _last && Date.now() - new Date(_last.finished_at) < 36 * 3600000 ? 'live' : 'review' %>"><%= _last && Date.now() - new Date(_last.finished_at) < 36 * 3600000 ? 'Up to date' : 'Not in the last day' %></span></td></tr>
-    </tbody></table>
-    <% if (!keySet) { %><p class="mg-hint" style="margin-top:10px">Make a key with <code>node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"</code>, set it as BACKUP_ENCRYPTION_KEY on the server, and keep a copy somewhere safe away from Managira (a password manager). Without it no backup can be read.</p><% } %>
-    <div class="mg-actions" style="margin-top:12px">
-      <form method="POST" action="/admin/backups/run" data-onsubmit="admin-backups.1"><button class="mg-btn mg-btn--primary" type="submit"<%= _ready ? '' : ' disabled' %>>Back up now</button></form>
-    </div>
-  </section>
-
-  <section class="mg-card" style="margin-top:16px">
-    <h2>Runs</h2>
-    <% if (!runs.length) { %><p class="mg-empty"><%= _on ? 'No backup has run yet. The first runs tonight at 3:20, or now with Back up now.' : 'No backup has run: backups are off.' %></p><% } else { %>
-    <div class="mg-scroll"><table class="mg-table"><thead><tr><th>Started</th><th>Status</th><th class="num">Size</th><th class="num">Tables</th><th class="num">Rows</th><th class="num">Took</th><th>By</th><th>Detail</th></tr></thead><tbody>
-      <% runs.forEach((r) => { %><tr class="<%= r.status === 'failed' ? 'mg-row--bad' : '' %>"><td><%= _when(r.started_at) %></td><td><span class="mg-pill mg-pill--<%= r.status === 'ok' ? 'live' : r.status === 'failed' ? 'sensitive' : 'review' %>"><%= r.status %></span></td>
-        <td class="num"><%= _mb(r.bytes) %></td><td class="num"><%= r.tables || '' %></td><td class="num"><%= r.row_count ? Number(r.row_count).toLocaleString('en-US') : '' %></td><td class="num"><%= _took(r) %></td><td><%= r.triggered_by %></td>
-        <td><%= r.status === 'failed' ? r.error : r.removed_old ? r.removed_old + ' old removed' : '' %></td></tr><% }) %>
-    </tbody></table></div>
+  <div class="ad-stack adp-stack">
+    <% if (!_on) { %>
+      <p class="ad-alert ad-alert--warn">Backups are turned off: nothing runs, nothing is stored. To turn them on, set <code>BACKUPS_ENABLED=true</code> on the server, with the key and a private bucket below.</p>
     <% } %>
-  </section>
 
-  <section class="mg-card" style="margin-top:16px">
-    <h2>In storage</h2>
-    <% if (!_on) { %><p class="mg-empty">Backups are off.</p><% } else if (storeError) { %><p class="mg-hint"><%= storeError %></p><% } else if (!stored.length) { %><p class="mg-empty">Nothing yet.</p><% } else { %>
-    <table class="mg-table"><thead><tr><th>Backup</th><th class="num">Size</th><th>Made</th></tr></thead><tbody>
-      <% stored.forEach((b) => { %><tr><td><code><%= b.name %></code></td><td class="num"><%= _mb(b.size) %></td><td><%= _when(b.at) %></td></tr><% }) %>
-    </tbody></table>
-    <% } %>
-  </section>
+    <section class="ad-card">
+      <div class="ad-card__head"><h2 class="ad-card__title">Setup</h2></div>
+      <div class="ad-table-wrap">
+        <table class="ad-table"><tbody>
+          <tr><td>Encryption key (BACKUP_ENCRYPTION_KEY)</td><td><%= keySet ? 'Set, key ' + keyId : 'Not set' %></td><td class="ad-actions-cell"><span class="ad-badge ad-badge--dot ad-badge--<%= keySet ? 'ok' : 'danger' %>"><%= keySet ? 'Ready' : 'Needed' %></span></td></tr>
+          <tr><td>Backups</td><td><%= _on ? 'On (BACKUPS_ENABLED)' : 'Off' %></td><td class="ad-actions-cell"><span class="ad-badge ad-badge--dot ad-badge--<%= _on ? 'ok' : 'warn' %>"><%= _on ? 'On' : 'Off' %></span></td></tr>
+          <tr><td>Storage</td><td><%= !_on ? 'Not checked while backups are off' : storeError || where %></td><td class="ad-actions-cell"><span class="ad-badge ad-badge--dot ad-badge--<%= !_on ? 'warn' : storeError ? 'danger' : 'ok' %>"><%= !_on ? 'Off' : storeError ? 'Needed' : 'Ready' %></span></td></tr>
+          <tr><td>Last good backup</td><td><%= _last ? _when(_last.finished_at) + ' · ' + _mb(_last.bytes) : 'None yet' %></td><td class="ad-actions-cell"><span class="ad-badge ad-badge--dot ad-badge--<%= _fresh ? 'ok' : 'warn' %>"><%= _fresh ? 'Up to date' : 'Not in the last day' %></span></td></tr>
+        </tbody></table>
+      </div>
+      <% if (!keySet) { %><div class="ad-card__foot"><p class="ad-hint">Make a key with <code>node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"</code>, set it as BACKUP_ENCRYPTION_KEY on the server, and keep a copy somewhere safe away from Managira (a password manager). Without it no backup can be read.</p></div><% } %>
+    </section>
+
+    <section class="ad-card">
+      <div class="ad-card__head"><h2 class="ad-card__title">Runs</h2></div>
+      <% if (!runs.length) { %><div class="ad-empty ad-empty--sm"><p><%= _on ? 'No backup has run yet. The first runs tonight at 3:20, or now with Back up now.' : 'No backup has run: backups are off.' %></p></div><% } else { %>
+      <div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Started</th><th>Status</th><th class="ad-num">Size</th><th class="ad-num">Tables</th><th class="ad-num">Rows</th><th class="ad-num">Took</th><th>By</th><th>Detail</th></tr></thead><tbody>
+        <% runs.forEach((r) => { %><tr class="<%= r.status === 'failed' ? 'adp-row--bad' : '' %>"><td><%= _when(r.started_at) %></td><td><span class="ad-badge ad-badge--dot ad-badge--<%= r.status === 'ok' ? 'ok' : r.status === 'failed' ? 'danger' : 'warn' %>"><%= r.status %></span></td>
+          <td class="ad-num"><%= _mb(r.bytes) %></td><td class="ad-num"><%= r.tables || '' %></td><td class="ad-num"><%= r.row_count ? Number(r.row_count).toLocaleString('en-US') : '' %></td><td class="ad-num"><%= _took(r) %></td><td><%= r.triggered_by %></td>
+          <td><%= r.status === 'failed' ? r.error : r.removed_old ? r.removed_old + ' old removed' : '' %></td></tr><% }) %>
+      </tbody></table></div>
+      <% } %>
+    </section>
+
+    <section class="ad-card">
+      <div class="ad-card__head"><h2 class="ad-card__title">In storage</h2></div>
+      <% if (!_on) { %><div class="ad-empty ad-empty--sm"><p>Backups are off.</p></div><% } else if (storeError) { %><div class="ad-card__body"><p class="ad-hint"><%= storeError %></p></div><% } else if (!stored.length) { %><div class="ad-empty ad-empty--sm"><p>Nothing yet.</p></div><% } else { %>
+      <div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Backup</th><th class="ad-num">Size</th><th>Made</th></tr></thead><tbody>
+        <% stored.forEach((b) => { %><tr><td><code><%= b.name %></code></td><td class="ad-num"><%= _mb(b.size) %></td><td><%= _when(b.at) %></td></tr><% }) %>
+      </tbody></table></div>
+      <% } %>
+    </section>
+  </div>
 </div>
 <script src="<%= locals.assetUrl ? assetUrl('/js/mgActions.js') : '/js/mgActions.js' %>"></script>

@@ -1,45 +1,49 @@
 <%
   const _time = (d) => d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-  const _status = { candidate: ['Testing', 'amber'], approved: ['Approved', 'green'] };
-  const _deploy = { deploying: ['Deploying', 'amber'], live: ['Live', 'green'], failed: ['Failed', 'red'] };
+  const _status = { candidate: ['Testing', 'warn'], approved: ['Approved', 'ok'] };
+  const _deploy = { deploying: ['Deploying', 'warn'], live: ['Live', 'ok'], failed: ['Failed', 'danger'] };
 %>
-<link rel="stylesheet" href="<%= assetUrl('/css/adminHubs.css') %>" />
 <link rel="stylesheet" href="<%= assetUrl('/css/adminShards.css') %>" />
 
-<div class="ah">
+<div class="ad-page">
   <%- include('../../partials/flash') %>
 
-  <nav class="ah-crumbs" aria-label="Breadcrumb">
-    <a href="/admin/shards" data-no-spa>Shards</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span>Releases</span>
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin/shards" data-no-spa>Shards</a><i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i><span aria-current="page">Releases</span>
   </nav>
 
-  <header class="ah-head">
-    <h1 class="ah-head__title">Releases</h1>
-    <div class="ah-head__actions">
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">Releases</h1>
+      <p class="ad-sub">What each shard runs, and which versions are tested, approved and sent out.</p>
+    </div>
+    <div class="ad-actions">
       <form method="post" action="/admin/shards/releases/candidate" data-no-spa>
-        <button type="submit" class="ah-btn ah-btn--primary"<%= testing.length ? '' : ' disabled' %>><i class="fa-solid fa-plus" aria-hidden="true"></i> Add from test shard</button>
+        <button type="submit" class="ad-btn ad-btn--primary"<%= testing.length ? '' : ' disabled' %>><i class="fa-solid fa-plus" aria-hidden="true"></i> Add from test shard</button>
       </form>
     </div>
   </header>
 
-  <% if (!testing.length) { %><p class="sh-note">No test shard yet.</p><% } %>
-  <% if (!renderReady) { %><p class="sh-note">Render isn't connected.</p><% } %>
+  <% if (!testing.length) { %><p class="ad-alert ad-alert--warn">No test shard yet.</p><% } %>
+  <% if (!renderReady) { %><p class="ad-alert ad-alert--warn">Render isn't connected.</p><% } %>
 
-  <section class="ah-card sh-section" aria-label="What each shard runs">
-    <div class="ah-scroll">
-      <table class="ah-table">
-        <thead><tr><th>Shard</th><th>Version</th><th>Schools</th></tr></thead>
+  <section class="ad-card" aria-label="What each shard runs">
+    <div class="ad-card__head"><h2 class="ad-card__title">Running now</h2></div>
+    <div class="ad-table-wrap">
+      <table class="ad-table">
+        <thead><tr><th>Shard</th><th>Version</th><th class="ad-num">Schools</th></tr></thead>
         <tbody>
           <% [...production, ...testing].forEach((shard) => { %>
-            <tr data-running="<%= shard.name %>"><td><%= shard.name %></td><td><code class="sh-code"><%= shard.stats && shard.stats.commit ? shard.stats.commit.slice(0, 7) : '—' %></code></td><td><%= shard.schools %></td></tr>
+            <tr data-running="<%= shard.name %>"><td><%= shard.name %></td><td><code class="sh-code"><%= shard.stats && shard.stats.commit ? shard.stats.commit.slice(0, 7) : '—' %></code></td><td class="ad-num"><%= shard.schools %></td></tr>
           <% }) %>
         </tbody>
       </table>
     </div>
   </section>
 
-  <section class="ah-card sh-section" aria-label="Releases">
-    <% if (!releases.length) { %><p class="ah-empty">No releases yet.</p><% } %>
+  <section class="ad-card sh-section" aria-label="Releases">
+    <div class="ad-card__head"><h2 class="ad-card__title">Releases</h2></div>
+    <% if (!releases.length) { %><div class="ad-empty ad-empty--sm"><p>No releases yet.</p></div><% } %>
     <% releases.forEach((release) => { const status = _status[release.status] || [release.status, 'muted']; %>
       <div class="sh-release" data-release="<%= release.release_id %>">
         <div class="sh-release__top">
@@ -47,31 +51,31 @@
             <h2 class="sh-release__title"><code class="sh-code"><%= release.commit_sha.slice(0, 7) %></code></h2>
             <p class="sh-release__sub"><%= release.approved_by ? release.approved_by + ' · ' + _time(release.approved_at) : (release.tested_on || '') %></p>
           </div>
-          <span class="sh-pill sh-pill--<%= status[1] %>"><%= status[0] %></span>
+          <span class="ad-badge ad-badge--dot ad-badge--<%= status[1] %>"><%= status[0] %></span>
         </div>
         <% if (release.status === 'candidate') { %>
-          <form method="post" action="/admin/shards/releases/<%= release.release_id %>/approve" data-no-spa style="margin-top:10px">
-            <button type="submit" class="ah-btn ah-btn--primary">Approve</button>
+          <form method="post" action="/admin/shards/releases/<%= release.release_id %>/approve" data-no-spa>
+            <button type="submit" class="ad-btn ad-btn--primary">Approve</button>
           </form>
         <% } else if (release.status === 'approved') { %>
           <form class="sh-rollout" method="post" action="/admin/shards/releases/<%= release.release_id %>/roll-out" data-no-spa>
             <% production.forEach((shard) => { %>
               <label class="sh-check"><input type="checkbox" name="shardIds" value="<%= shard.shard_id %>" /> <%= shard.name %></label>
             <% }) %>
-            <button type="submit" class="ah-btn ah-btn--primary">Send</button>
+            <button type="submit" class="ad-btn ad-btn--primary">Send</button>
           </form>
         <% } %>
         <% if (release.deployments.length) { %>
           <ul class="sh-deploys">
             <% release.deployments.forEach((deployment) => { const d = _deploy[deployment.status] || [deployment.status, 'muted']; %>
               <li>
-                <span class="sh-pill sh-pill--<%= d[1] %>"><%= d[0] %></span>
+                <span class="ad-badge ad-badge--dot ad-badge--<%= d[1] %>"><%= d[0] %></span>
                 <strong><%= deployment.shard_name %></strong>
-                <span class="ah-muted"><%= deployment.is_rollback ? 'Rolled back · ' : '' %><%= _time(deployment.started_at) %></span>
-                <% if (deployment.error) { %><span class="ah-sub--warn"><%= deployment.error %></span><% } %>
+                <span class="sh-muted"><%= deployment.is_rollback ? 'Rolled back · ' : '' %><%= _time(deployment.started_at) %></span>
+                <% if (deployment.error) { %><span class="sh-warn"><%= deployment.error %></span><% } %>
                 <% if (deployment.previous_commit && deployment.status !== 'deploying' && !deployment.is_rollback) { %>
-                  <form method="post" action="/admin/shards/deployments/<%= deployment.deployment_id %>/roll-back" data-no-spa style="display:inline">
-                    <button type="submit" class="ah-btn">Roll back</button>
+                  <form method="post" action="/admin/shards/deployments/<%= deployment.deployment_id %>/roll-back" data-no-spa>
+                    <button type="submit" class="ad-btn ad-btn--sm ad-btn--danger">Roll back</button>
                   </form>
                 <% } %>
               </li>

@@ -1,0 +1,88 @@
+/* Admin Backups and Migration queue on the shared admin shell (adminShell.css, docs/ADMIN_SHELL.md).
+   Only what the shell lacks. Scoped to Admin so the school-side migration pages, which share
+   migration.css, stay exactly as they were. Colours are shell tokens, so light and dark follow. */
+
+body.admin-area .adp-stack > * { margin: 0; }
+body.admin-area .adp-stack > .ad-card + .ad-card { margin-top: 0; }
+body.admin-area .adp .ad-sub code, body.admin-area .adp .ad-hint code, body.admin-area .adp .ad-alert code { padding: 1px 6px; border-radius: 5px; background: var(--ad-neutral-bg); color: var(--ad-ink); font-size: .85em; overflow-wrap: anywhere; }
+body.admin-area .adp .ad-alert code { background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; }
+body.admin-area .adp td code { overflow-wrap: anywhere; font-size: .9em; }
+body.admin-area .adp-stack > .ad-alert { margin: 0; }
+body.admin-area .adp .ad-actions form { margin: 0; }
+
+/* Status rows */
+.adp-row--bad > td:first-child { box-shadow: inset 3px 0 0 var(--ad-danger); }
+.adp-row--unsure > td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+.adp-bad { color: var(--ad-danger); }
+.adp-samples { margin: 8px 0 0; color: var(--ad-muted); font-size: var(--ad-fs-sm); overflow-wrap: anywhere; }
+
+/* Destructive cards: Roll back go-live, Start over. */
+body.admin-area .ad-card.adp-danger { border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)); }
+body.admin-area .adp-danger > .ad-card__head .ad-card__title { color: var(--ad-danger); }
+.adp-confirm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.adp-confirm .ad-field { margin: 0; flex: 1 1 280px; max-width: 420px; }
+
+/* Items inside a card: requests, roles, columns. */
+.adp-items, .adp-requests { display: grid; gap: var(--ad-gap); }
+.adp-requests { grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); align-items: start; }
+.adp-item { padding: 14px 16px; border: 1px solid var(--ad-line); border-radius: 10px; background: var(--ad-surface); min-width: 0; }
+.adp-item > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ad-ink); }
+.adp-item > header small { color: var(--ad-muted); font-size: var(--ad-fs-sm); }
+.adp-item > header strong { font-weight: 650; }
+.adp-notes { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 4px 12px; margin: 10px 0 0; font-size: var(--ad-fs); color: var(--ad-text); }
+.adp-notes dt { color: var(--ad-muted); }
+.adp-notes dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Request facts */
+.adp-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--ad-line-soft); }
+.adp-facts > div { min-width: 0; }
+.adp-facts .adp-wide { grid-column: 1 / -1; }
+.adp-facts dt { color: var(--ad-muted); font-size: var(--ad-fs-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.adp-facts dd { margin: 2px 0 0; color: var(--ad-ink); font-size: var(--ad-fs); overflow-wrap: anywhere; white-space: pre-line; }
+.adp-facts a { color: var(--ad-brand); font-weight: 600; }
+html[data-appearance="dark"] .adp-facts a { color: var(--ad-focus); }
+.adp-req__do { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 12px; }
+.adp-req__do form { margin: 0; }
+.adp-req__do details { flex: 1 1 280px; }
+.adp-req__do details > summary { list-style: none; }
+.adp-req__do details > summary::-webkit-details-marker { display: none; }
+.adp-req__do details[open] > summary { margin-bottom: 10px; }
+.adp-req__do details .ad-field { margin: 0 0 8px; }
+.adp-req__do details .ad-textarea { min-height: 64px; }
+
+/* Forms inside items */
+.adp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px var(--ad-gap); margin-top: 12px; }
+.adp-form .ad-field { margin: 0; }
+.adp-form .adp-wide { grid-column: 1 / -1; }
+.adp-form__foot { display: flex; justify-content: flex-end; }
+.adp-custom { margin: 0; padding: 12px 14px; border: 1px dashed var(--ad-line); border-radius: 10px; min-width: 0; }
+.adp-custom legend { padding: 0 6px; color: var(--ad-muted); font-size: var(--ad-fs-xs); font-weight: 600; }
+.adp-custom__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.adp-custom__row .ad-field { margin: 0; }
+.adp-perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 6px 14px; margin-top: 12px; }
+.adp-perms label { display: flex; align-items: center; gap: 6px; color: var(--ad-text); font-size: var(--ad-fs); font-weight: 500; }
+.adp-perms input { width: 16px; height: 16px; margin: 0; accent-color: var(--ad-brand); }
+
+/* Activity */
+.adp-log > summary { display: flex; align-items: center; gap: 8px; padding: 14px 18px; color: var(--ad-ink); font-size: var(--ad-fs-lg); font-weight: 650; cursor: pointer; list-style: none; }
+.adp-log > summary::-webkit-details-marker { display: none; }
+.adp-log > summary::before { content: ""; flex: none; width: 7px; height: 7px; border-right: 2px solid var(--ad-muted); border-bottom: 2px solid var(--ad-muted); transform: rotate(-45deg); transition: transform .12s ease; }
+.adp-log[open] > summary::before { transform: rotate(45deg); }
+.adp-log[open] > summary { border-bottom: 1px solid var(--ad-line-soft); }
+.adp-log > summary:focus-visible { outline: 2px solid var(--ad-focus); outline-offset: -2px; }
+.adp-log ul { margin: 0; padding: 12px 18px 16px; list-style: none; color: var(--ad-text); font-size: var(--ad-fs); }
+.adp-log li { padding: 4px 0; overflow-wrap: anywhere; }
+.adp-log li span { display: inline-block; min-width: 130px; color: var(--ad-muted); }
+
+@media (max-width: 700px) {
+  .adp-facts { grid-template-columns: minmax(0, 1fr); }
+  .adp-notes { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .adp-notes dd { margin-bottom: 8px; }
+  .adp-log li span { display: block; min-width: 0; }
+  .adp-confirm .ad-field { max-width: none; }
+  .adp-confirm .ad-btn { width: 100%; }
+}
+
+/* The shell paints every submit button neutral; a destructive submit keeps its red. */
+body.admin-area button[type="submit"].ad-btn.ad-btn--danger { color: var(--ad-danger) !important; border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)) !important; }
+body.admin-area button[type="submit"].ad-btn.ad-btn--danger:hover { background: var(--ad-danger-bg) !important; }
