@@ -328,9 +328,11 @@
       closeWorkspaceTab('schedule');
     }
 
+    var classScheduleNoticeTimer = null;
     function setClassScheduleNotice(message, type) {
       var notice = document.getElementById('classScheduleNotice');
       if (!notice) return;
+      window.clearTimeout(classScheduleNoticeTimer);
       if (!message) {
         notice.className = 'schedule-notice';
         notice.textContent = '';
@@ -338,6 +340,8 @@
       }
       notice.className = 'schedule-notice is-visible ' + (type ? ('is-' + type) : 'is-info');
       notice.textContent = message;
+      // Good news fades by itself; a problem stays until something changes.
+      if (type !== 'error') classScheduleNoticeTimer = window.setTimeout(function() { setClassScheduleNotice('', 'info'); }, 5000);
     }
 
     function scheduleFetch(url, options) {
@@ -381,7 +385,7 @@
       var container = document.getElementById('classScheduleContent');
       if (!container) return;
       setClassScheduleNotice('', 'info');
-      container.innerHTML = '<p style="color:#6b7280;font-size:13px;">Loading class schedule...</p>';
+      container.innerHTML = '<div class="tt-loading" role="status"><span class="tt-spin" aria-hidden="true"></span>Loading schedule…</div>';
       scheduleFetch('/common/classSchedule?classId=' + classScheduleContext.classId + '&termId=' + classScheduleContext.termId)
         .then(function(payload) {
           classScheduleState.payload = payload;
@@ -395,12 +399,14 @@
             renderClassSchedule();
             return;
           }
-          container.innerHTML = '<div class="schedule-empty"><h4>Unable to load class schedule</h4><p>' + esc(error.message || 'Please try again.') + '</p></div>';
+          container.innerHTML = '<div class="tt-empty"><h3 class="tt-empty__title">The schedule could not load</h3><div class="tt-empty__text">' + esc(error.message || 'Please try again.') + '</div><div class="tt-empty__actions"><button type="button" class="tt-btn is-primary" id="ttRetry"><span>Try again</span></button></div></div>';
+          var retry = document.getElementById('ttRetry');
+          if (retry) retry.addEventListener('click', loadClassSchedule);
         });
     }
 
     function refreshClassScheduleInBackground() {
-      if (!classScheduleState.isLoadedOnce) return;
+      if (!classScheduleState.isLoadedOnce || classScheduleState.isEditing) return;
       scheduleFetch('/common/classSchedule?classId=' + classScheduleContext.classId + '&termId=' + classScheduleContext.termId)
         .then(function(payload) {
           classScheduleState.payload = payload;
@@ -438,17 +444,6 @@
       }
     }
 
-    function buildScheduleButtonMarkup(label, onclick, options) {
-      var config = options || {};
-      var isLoading = Boolean(config.actionName) && isScheduleBusy(config.actionName);
-      var isDisabled = isScheduleBusy() && !isLoading;
-      var buttonLabel = isLoading ? (config.loadingLabel || (label + '...')) : label;
-      var classes = 'nav-link schedule-action-button' + (config.active ? ' active' : '') + (isLoading ? ' is-loading' : '');
-      var styleAttr = config.style ? ' style="' + config.style + '"' : '';
-      var disabledAttr = (isDisabled || isLoading) ? ' disabled' : '';
-      return '<button type="button" class="' + classes + '" data-onclick="cd.scheduleAction" data-mga0="' + String(onclick).replace(/\(\)\s*;?$/, '').replace(/[^\w$.]/g, '') + '"' + styleAttr + disabledAttr + '>' + esc(buttonLabel) + '</button>';
-    }
-
     function getScheduleWeekdays() {
       return Array.isArray(classScheduleContext.weekdays) && classScheduleContext.weekdays.length
         ? classScheduleContext.weekdays
@@ -476,8 +471,9 @@
       return String(startTime || '') + '__' + String(endTime || '');
     }
 
+    // A new schedule starts as a school week: Monday to Friday (Saturday and Sunday are one tap away under "Days in this schedule").
     function buildDraftRowsFromSlots(slots) {
-      var weekdays = getScheduleWeekdays();
+      var weekdays = getScheduleWeekdays().filter(function(day) { return Number(day.value) <= 5; });
       var safeSlots = Array.isArray(slots) && slots.length ? slots : getDefaultScheduleSlots();
       var rows = [];
 
@@ -527,16 +523,6 @@
       });
     }
 
-    function getMissingDraftWeekdays() {
-      var activeDayValues = new Set(getActiveDraftWeekdays().map(function(day) {
-        return Number(day.value);
-      }));
-
-      return getScheduleWeekdays().filter(function(day) {
-        return !activeDayValues.has(Number(day.value));
-      });
-    }
-
     function getCellDraftRow(dayOfWeek, slot) {
       var slotKey = buildSlotKey(slot.startTime, slot.endTime);
       return (classScheduleState.draftRows || []).find(function(row) {
@@ -544,233 +530,117 @@
       });
     }
 
-    function getSubjectOptionsMarkup(selectedValue) {
-      var subjects = (classScheduleState.payload && classScheduleState.payload.subjects) || [];
-      var sv = String(selectedValue || '');
-      var options = ['<option value="">Select subject</option>'];
-      options.push('<optgroup label="Subjects">');
-      subjects.forEach(function(subject) {
-        var selected = String(subject.subjectId) === sv ? ' selected' : '';
-        options.push('<option value="' + subject.subjectId + '"' + selected + '>' + esc(subject.subjectName) + '</option>');
-      });
-      options.push('</optgroup>');
-      var breakOptions = [
-        { value: 'custom:Break', label: 'Break' },
-        { value: 'custom:Lunch Break', label: 'Lunch Break' },
-        { value: 'custom:Free Period', label: 'Free Period' },
-        { value: 'custom:Assembly', label: 'Assembly' },
-      ];
-      options.push('<optgroup label="Breaks and Other">');
-      breakOptions.forEach(function(opt) {
-        var selected = sv === opt.value ? ' selected' : '';
-        options.push('<option value="' + esc(opt.value) + '"' + selected + '>' + esc(opt.label) + '</option>');
-      });
-      options.push('</optgroup>');
-      return options.join('');
+    function scheduleCellValue(dayOfWeek, slot) {
+      var row = getCellDraftRow(dayOfWeek, slot);
+      return row && row.subjectId !== null && row.subjectId !== undefined ? String(row.subjectId) : '';
     }
 
-    function getDayLabel(dayOfWeek) {
-      var weekdays = (classScheduleState.payload && classScheduleState.payload.weekdays) || getScheduleWeekdays();
-      var match = weekdays.find(function(day) { return Number(day.value) === Number(dayOfWeek); });
-      return match ? match.label : 'Day ' + dayOfWeek;
+    // What the draft holds, as one comparable line: the "unsaved changes" check.
+    function scheduleSignature() {
+      return (classScheduleState.draftRows || []).map(function(row) {
+        return [Number(row.dayOfWeek), String(row.startTime || '').slice(0, 5), String(row.endTime || '').slice(0, 5), String(row.subjectId || '')].join('|');
+      }).sort().join(';');
     }
 
-    function renderClassSchedule() {
-      var payload = classScheduleState.payload;
-      var container = document.getElementById('classScheduleContent');
-      var toolbar = document.getElementById('classScheduleToolbar');
-      if (!container || !payload) return;
+    function scheduleIsDirty() {
+      return Boolean(classScheduleState.isEditing) && classScheduleState.baseline !== undefined && classScheduleState.baseline !== scheduleSignature();
+    }
+    window.__ttIsDirty = scheduleIsDirty;
 
-      container.classList.toggle('with-watermark', Boolean(classScheduleContext.logoUrl));
-      if (classScheduleContext.logoUrl) {
-        container.style.setProperty('--schedule-watermark-image', 'url("' + String(classScheduleContext.logoUrl).replace(/"/g, '\\"') + '")');
+    // Leaving an edit that has changes asks first (the same window as the rest of the app).
+    function confirmDiscardSchedule() {
+      if (!scheduleIsDirty()) return Promise.resolve(true);
+      var message = 'Discard your changes to the schedule?';
+      if (typeof window.appConfirm === 'function') return Promise.resolve(window.appConfirm(message));
+      return Promise.resolve(window.confirm(message));
+    }
+    window.__ttConfirmLeave = confirmDiscardSchedule;
+    // Throws the draft away (the person chose to leave); what was saved is what shows next.
+    window.__ttDiscard = function() {
+      classScheduleState.isEditing = false;
+      classScheduleState.pendingAction = '';
+      if (classScheduleState.payload && classScheduleState.payload.schedule) {
+        syncDraftRowsFromPayload(classScheduleState.payload);
       } else {
-        container.style.removeProperty('--schedule-watermark-image');
+        classScheduleState.isCreating = false;
+        classScheduleState.draftRows = buildDraftRowsFromSlots(getDefaultScheduleSlots());
       }
+    };
 
-      toolbar.innerHTML = '';
-      var currentTerm = payload.currentTerm || {};
-      var schedule = payload.schedule;
-      var previous = payload.previousSchedule;
-      var canEdit = Boolean(payload.canEdit);
-      var isEditing = canEdit && classScheduleState.isEditing;
-
-      if (schedule) {
-        var toolbarButtons = buildScheduleButtonMarkup('Print', 'printClassSchedule()', {
-          style: 'border:1px solid var(--border);'
-        });
-        if (canEdit && !isEditing) {
-          toolbarButtons += buildScheduleButtonMarkup('Edit', 'enterClassScheduleEditMode()', {
-            active: true
-          });
-        }
-        if (canEdit && isEditing) {
-          toolbarButtons += buildScheduleButtonMarkup('Save', 'saveCurrentClassSchedule()', {
-            active: true,
-            actionName: 'save',
-            loadingLabel: 'Saving...'
-          });
-          toolbarButtons += buildScheduleButtonMarkup('Delete', 'deleteCurrentClassSchedule()', {
-            style: 'border:1px solid #fecaca;color:#b91c1c;',
-            actionName: 'delete',
-            loadingLabel: 'Deleting...'
-          });
-          toolbarButtons += buildScheduleButtonMarkup('Cancel', 'cancelClassScheduleEdit()', {
-            style: 'border:1px solid var(--border);'
-          });
-        }
-        toolbar.innerHTML = toolbarButtons;
-      } else if (canEdit && classScheduleState.isCreating) {
-        toolbar.innerHTML = buildScheduleButtonMarkup('Save', 'saveCurrentClassSchedule()', {
-          active: true,
-          actionName: 'save',
-          loadingLabel: 'Saving...'
-        }) + buildScheduleButtonMarkup('Cancel', 'cancelClassScheduleEdit()', {
-          style: 'border:1px solid var(--border);'
-        });
-      }
-
-      if (!schedule && previous && canEdit) {
-        container.innerHTML =
-          '<div class="schedule-prompt">' +
-            '<h4>Reuse existing schedule?</h4>' +
-            '<p>There is an existing timetable for ' + esc(previous.schoolYearLabel) + ' · ' + esc(previous.termName) + '. Would you like to use it again this semester?</p>' +
-            '<div class="schedule-prompt-actions">' +
-              buildScheduleButtonMarkup('Yes, use it again', 'reusePreviousClassSchedule()', { active: true, actionName: 'reuse', loadingLabel: 'Reusing...' }) +
-              buildScheduleButtonMarkup('No, start from scratch', 'startClassScheduleFromScratch()', { style: 'border:1px solid var(--border);' }) +
-            '</div>' +
-          '</div>';
-        return;
-      }
-
-      if (!schedule && canEdit && !classScheduleState.isCreating) {
-        container.innerHTML =
-          '<div class="schedule-empty">' +
-            '<h4>No class schedule yet</h4>' +
-            '<p>No timetable has been created for ' + esc(currentTerm.termName || classScheduleContext.termName) + ' yet. Create one now for this class.</p>' +
-            '<div class="schedule-editor-actions">' +
-              buildScheduleButtonMarkup('Create Schedule', 'startClassScheduleFromScratch()', { active: true }) +
-            '</div>' +
-          '</div>';
-        return;
-      }
-
-      if (!schedule && !canEdit) {
-        container.innerHTML = '<div class="schedule-empty"><h4>No class schedule yet</h4><p>The class teacher, supervisor, or manager has not created a schedule for ' + esc(currentTerm.termName || classScheduleContext.termName) + ' yet.</p></div>';
-        return;
-      }
-
-      renderScheduleEditor(schedule, canEdit, isEditing);
+    function askScheduleConfirm(message) {
+      if (typeof window.appConfirm === 'function') return Promise.resolve(window.appConfirm(message));
+      return Promise.resolve(window.confirm(message));
     }
 
-    function renderScheduleEditor(schedule, canEdit, isEditing) {
-      var container = document.getElementById('classScheduleContent');
+    window.addEventListener('beforeunload', function(event) {
+      if (!scheduleIsDirty()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
+
+    // What the schedule view needs, gathered once per drawing (public/js/classTimetable.js draws it).
+    function buildTimetableHost() {
+      var payload = classScheduleState.payload || {};
+      var subjects = payload.subjects || [];
+      var canEdit = Boolean(payload.canEdit);
+      var isEditing = canEdit && Boolean(classScheduleState.isEditing);
       var slots = getDraftSlots();
-      var isCompactScheduleViewport = window.matchMedia('(max-width: 640px)').matches;
       if (!slots.length) {
         classScheduleState.draftRows = buildDraftRowsFromSlots(getDefaultScheduleSlots());
         slots = getDraftSlots();
       }
+      var weekdays = getScheduleWeekdays();
+      var viewDays = weekdays.filter(function(day) {
+        return slots.some(function(slot) { return scheduleCellValue(day.value, slot) !== ''; });
+      });
+      var schedule = payload.schedule || null;
+      var stamp = schedule && (schedule.updatedAt || schedule.createdAt);
+      var yours = subjects.filter(function(subject) { return subject.assignedToCurrentTeacher; }).length;
+      var focusKey = classScheduleState.focusKey || '';
+      classScheduleState.focusKey = '';
+      return {
+        root: document.getElementById('classScheduleContent'),
+        schedule: schedule,
+        previous: payload.previousSchedule || null,
+        canEdit: canEdit,
+        isEditing: isEditing,
+        isCreating: Boolean(classScheduleState.isCreating),
+        busy: classScheduleState.pendingAction || '',
+        weekdays: weekdays,
+        activeDays: getActiveDraftWeekdays(),
+        viewDays: viewDays,
+        slots: slots,
+        subjects: subjects,
+        updatedText: stamp ? new Date(stamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '',
+        markYours: yours > 0 && yours < subjects.length,
+        focusKey: focusKey,
+        cellValue: function(day, slotIndex) { return scheduleCellValue(day, slots[slotIndex]); },
+        nameOf: resolveSubjectName,
+        isYours: isAssignedTeacherScheduleSubject,
+        act: {
+          edit: enterClassScheduleEditMode,
+          save: saveCurrentClassSchedule,
+          cancel: cancelClassScheduleEdit,
+          remove: deleteCurrentClassSchedule,
+          print: printClassSchedule,
+          create: startClassScheduleFromScratch,
+          reuse: reusePreviousClassSchedule,
+          addPeriod: addScheduleColumn,
+          removePeriod: removeScheduleColumn,
+          addDay: restoreScheduleDay,
+          removeDay: removeScheduleDay,
+          setTime: updateScheduleSlot,
+          setCell: updateScheduleCell,
+        },
+      };
+    }
 
-      var weekdays = isEditing ? getActiveDraftWeekdays() : getScheduleWeekdays();
-      var missingWeekdays = isEditing ? getMissingDraftWeekdays() : [];
-      // Year and term are already in the class header; only when it last changed is new here.
-      var summaryGrid = schedule && (schedule.updatedAt || schedule.createdAt)
-        ? '<p class="schedule-updated-note">Last updated ' + esc(new Date(schedule.updatedAt || schedule.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) + '</p>'
-        : '';
-
-      var headerCells = slots.map(function(slot, index) {
-        if (isEditing) {
-          return '' +
-            '<th class="schedule-slot-header">' +
-              '<div class="schedule-slot-header-inner">' +
-                '<div class="schedule-slot-period-row">' +
-                  '<div class="schedule-slot-period">Period ' + (index + 1) + '</div>' +
-                  (slots.length > 1 ? '<button type="button" class="schedule-slot-remove" data-onclick="cd.removeColumn" data-mga0="' + index + '" title="Remove column">&times;</button>' : '') +
-                '</div>' +
-                '<div class="schedule-slot-time-grid">' +
-                  '<input class="schedule-cell-input schedule-slot-time-input" type="time" value="' + esc(slot.startTime) + '" data-slot-index="' + index + '" data-slot-field="startTime" />' +
-                  '<input class="schedule-cell-input schedule-slot-time-input" type="time" value="' + esc(slot.endTime) + '" data-slot-index="' + index + '" data-slot-field="endTime" />' +
-                '</div>' +
-              '</div>' +
-            '</th>';
-        }
-
-        return '' +
-          '<th class="schedule-slot-header">' +
-            '<div class="schedule-slot-header-inner">' +
-              '<div class="schedule-slot-period">Period ' + (index + 1) + '</div>' +
-              '<div class="schedule-slot-time-display">' + esc(formatScheduleTime(slot.startTime)) + '<br />' + esc(formatScheduleTime(slot.endTime)) + '</div>' +
-            '</div>' +
-          '</th>';
-      }).join('');
-
-      var bodyRows = weekdays.filter(function(day) {
-        if (isEditing) return true;
-        return slots.some(function(slot) {
-          var row = getCellDraftRow(day.value, slot);
-          return row && (row.subjectId !== '' && row.subjectId !== null && row.subjectId !== undefined);
-        });
-      }).map(function(day) {
-        var cells = slots.map(function(slot, slotIndex) {
-          var row = getCellDraftRow(day.value, slot) || { subjectId: '', startTime: slot.startTime, endTime: slot.endTime };
-          var subjectName = resolveSubjectName(row.subjectId) || '';
-
-          if (isEditing) {
-            return '' +
-              '<td>' +
-                '<div class="schedule-cell-select-wrap">' +
-                  '<select class="schedule-cell-select" data-day-of-week="' + day.value + '" data-slot-index="' + slotIndex + '" data-cell-field="subjectId">' + getSubjectOptionsMarkup(row.subjectId) + '</select>' +
-                  '<span class="schedule-cell-arrow">▾</span>' +
-                '</div>' +
-              '</td>';
-          }
-
-          return '' +
-            '<td>' +
-              '<div class="schedule-readonly-cell' + (subjectName ? '' : ' is-empty') + (subjectName && isAssignedTeacherScheduleSubject(row.subjectId) ? ' is-assigned-teacher-subject' : '') + (subjectName && isCustomScheduleEntry(row.subjectId) ? ' is-custom-entry' : '') + '">' + esc(subjectName || 'Empty') + '</div>' +
-            '</td>';
-        }).join('');
-
-        return '<tr><th class="schedule-day-cell"><div class="schedule-day-label-row"><span class="schedule-day-label-text">' + esc(day.label) + '</span>' + (isEditing && weekdays.length > 1 ? '<button type="button" class="schedule-slot-remove" data-onclick="cd.removeDay" data-mga0="' + Number(day.value) + '" title="Remove day">&times;</button>' : '') + '</div></th>' + cells + '</tr>';
-      }).join('');
-
-      container.innerHTML =
-        summaryGrid +
-        '<div class="schedule-table-wrap">' +
-          '<table class="schedule-table">' +
-            '<thead><tr><th class="schedule-day-cell">Day</th>' + headerCells + '</tr></thead>' +
-            '<tbody>' + bodyRows + '</tbody>' +
-          '</table>' +
-        '</div>' +
-        (isEditing
-          ? '<div class="schedule-editor-actions">' +
-              buildScheduleButtonMarkup('Add time column', 'addScheduleColumn()', { style: 'border:1px solid var(--border);' }) +
-              (missingWeekdays.length
-                ? '<div class="schedule-day-restore-row"><span class="schedule-day-restore-label">Add day:</span>' + missingWeekdays.map(function(day) {
-                    return '<button type="button" class="schedule-day-chip" data-onclick="cd.restoreDay" data-mga0="' + Number(day.value) + '">' + esc(day.label) + '</button>';
-                  }).join('') + '</div>'
-                : '') +
-            '</div>'
-          : (!canEdit ? '<div class="schedule-inline-note">This schedule is view only for your role.</div>' : ''));
-
-      // Print and Edit sit at the far right of the "Last updated" line, in the same row.
+    function renderClassSchedule() {
+      var container = document.getElementById('classScheduleContent');
+      if (!container || !classScheduleState.payload) return;
       var toolbar = document.getElementById('classScheduleToolbar');
-      var pane = container.closest('[data-cc-pane="schedule"]');
-      if (pane) pane.classList.remove('has-meta-row');
-      if (schedule && toolbar && toolbar.innerHTML) {
-        var row = document.createElement('div');
-        row.className = 'schedule-meta-row';
-        var note = container.querySelector('.schedule-updated-note');
-        if (note) { note.parentNode.replaceChild(row, note); row.appendChild(note); } else container.insertBefore(row, container.firstChild);
-        var actions = document.createElement('div');
-        actions.className = 'schedule-meta-actions';
-        actions.innerHTML = toolbar.innerHTML;
-        row.appendChild(actions);
-        toolbar.innerHTML = '';
-        if (pane) pane.classList.add('has-meta-row');
-      }
-      bindScheduleEditorInputs();
+      if (toolbar) toolbar.innerHTML = '';
+      window.ManagiraTimetable.render(buildTimetableHost());
     }
 
     function resolveSubjectName(subjectId) {
@@ -791,37 +661,28 @@
       return Boolean(match && match.assignedToCurrentTeacher);
     }
 
-    function isCustomScheduleEntry(subjectId) {
-      return typeof subjectId === 'string' && subjectId.indexOf('custom:') === 0;
-    }
-
-    function bindScheduleEditorInputs() {
-      var container = document.getElementById('classScheduleContent');
-      if (!container) return;
-      Array.prototype.forEach.call(container.querySelectorAll('[data-slot-index][data-slot-field]'), function(input) {
-        input.addEventListener('change', function() {
-          updateScheduleSlot(Number(this.getAttribute('data-slot-index')), this.getAttribute('data-slot-field'), this.value);
-        });
-      });
-
-      Array.prototype.forEach.call(container.querySelectorAll('[data-day-of-week][data-slot-index][data-cell-field]'), function(input) {
-        input.addEventListener('change', function() {
-          updateScheduleCell(
-            Number(this.getAttribute('data-day-of-week')),
-            Number(this.getAttribute('data-slot-index')),
-            this.getAttribute('data-cell-field'),
-            this.value
-          );
-        });
-      });
-    }
-
+    // The times of one period (for every day). Two periods never share the same times.
     function updateScheduleSlot(slotIndex, field, value) {
       if (!classScheduleState.isEditing) return;
       var slots = getDraftSlots();
       var slot = slots[slotIndex];
       if (!slot) return;
       var oldKey = buildSlotKey(slot.startTime, slot.endTime);
+      if (!value) {
+        setClassScheduleNotice('Choose a time for the period.', 'error');
+        renderClassSchedule();
+        return;
+      }
+      var next = Object.assign({}, slot);
+      next[field] = value;
+      var nextKey = buildSlotKey(next.startTime, next.endTime);
+      if (nextKey !== oldKey && slots.some(function(other) { return buildSlotKey(other.startTime, other.endTime) === nextKey; })) {
+        setClassScheduleNotice('Another period already has those times.', 'error');
+        classScheduleState.focusKey = 'time-' + slotIndex + '-' + (field === 'startTime' ? 'start' : 'end');
+        renderClassSchedule();
+        return;
+      }
+      setClassScheduleNotice('', 'info');
 
       classScheduleState.draftRows = (classScheduleState.draftRows || []).map(function(row) {
         if (buildSlotKey(row.startTime, row.endTime) !== oldKey) return row;
@@ -829,10 +690,14 @@
         updatedRow[field] = value;
         return updatedRow;
       });
+      // Periods stay in time order, so the one just changed may move: keep the cursor on it.
+      var moved = getDraftSlots().findIndex(function(other) { return buildSlotKey(other.startTime, other.endTime) === nextKey; });
+      classScheduleState.focusKey = 'time-' + (moved < 0 ? slotIndex : moved) + '-' + (field === 'startTime' ? 'start' : 'end');
       renderClassSchedule();
     }
 
-    function updateScheduleCell(dayOfWeek, slotIndex, field, value) {
+    // One lesson cell; `everyDay` gives the same lesson to that period on every day of the schedule.
+    function updateScheduleCell(dayOfWeek, slotIndex, value, everyDay, focusKey) {
       if (!classScheduleState.isEditing) return;
       var slots = getDraftSlots();
       var slot = slots[slotIndex];
@@ -840,14 +705,14 @@
       var slotKey = buildSlotKey(slot.startTime, slot.endTime);
 
       classScheduleState.draftRows = (classScheduleState.draftRows || []).map(function(row) {
-        if (Number(row.dayOfWeek) !== Number(dayOfWeek) || buildSlotKey(row.startTime, row.endTime) !== slotKey) {
-          return row;
-        }
-
+        if (buildSlotKey(row.startTime, row.endTime) !== slotKey) return row;
+        if (!everyDay && Number(row.dayOfWeek) !== Number(dayOfWeek)) return row;
         var updatedRow = Object.assign({}, row);
-        updatedRow[field] = value;
+        updatedRow.subjectId = value;
         return updatedRow;
       });
+      classScheduleState.focusKey = focusKey || '';
+      renderClassSchedule();
     }
 
     function addScheduleColumn() {
@@ -856,6 +721,7 @@
       var lastSlot = slots[slots.length - 1] || { startTime: '08:00', endTime: '09:00' };
       var nextStartTime = lastSlot.endTime || '09:00';
       var nextEndTime = incrementTimeByHour(nextStartTime);
+      if (String(nextEndTime) <= String(nextStartTime).slice(0, 5)) nextEndTime = '23:59';
       var weekdays = getActiveDraftWeekdays();
 
       weekdays.forEach(function(day, index) {
@@ -868,21 +734,36 @@
         });
       });
 
+      classScheduleState.focusKey = 'time-' + slots.length + '-start';
       renderClassSchedule();
     }
 
-    function removeScheduleDay(dayOfWeek) {
+    function countScheduleLessons(rows) {
+      return rows.filter(function(row) { return row.subjectId !== '' && row.subjectId !== null && row.subjectId !== undefined; }).length;
+    }
+
+    function lessonsText(count) {
+      return count === 1 ? '1 lesson' : count + ' lessons';
+    }
+
+    // Taking a day out removes its lessons when the schedule is saved, so a day that has lessons asks first.
+    async function removeScheduleDay(dayOfWeek) {
       if (!classScheduleState.isEditing) return;
       var weekdays = getActiveDraftWeekdays();
       if (weekdays.length <= 1) {
         setClassScheduleNotice('Keep at least one day in the schedule.', 'error');
         return;
       }
+      var dayRows = (classScheduleState.draftRows || []).filter(function(row) { return Number(row.dayOfWeek) === Number(dayOfWeek); });
+      var lessons = countScheduleLessons(dayRows);
+      var label = (weekdays.find(function(day) { return Number(day.value) === Number(dayOfWeek); }) || {}).label || 'this day';
+      if (lessons && !await askScheduleConfirm('Take ' + label + ' out of the schedule? Its ' + lessonsText(lessons) + ' will be removed when you save.')) return;
 
       classScheduleState.draftRows = (classScheduleState.draftRows || []).filter(function(row) {
         return Number(row.dayOfWeek) !== Number(dayOfWeek);
       });
-
+      setClassScheduleNotice('', 'info');
+      classScheduleState.focusKey = 'daychip-' + Number(dayOfWeek);
       renderClassSchedule();
     }
 
@@ -913,15 +794,25 @@
         return String(left.endTime).localeCompare(String(right.endTime));
       });
 
+      classScheduleState.focusKey = 'daychip-' + Number(dayOfWeek);
       renderClassSchedule();
     }
 
-    function removeScheduleColumn(slotIndex) {
+    // A period belongs to every day, so removing one always asks.
+    async function removeScheduleColumn(slotIndex) {
       if (!classScheduleState.isEditing) return;
       var slots = getDraftSlots();
       var slot = slots[slotIndex];
       if (!slot) return;
+      if (slots.length <= 1) {
+        setClassScheduleNotice('Keep at least one period in the schedule.', 'error');
+        return;
+      }
       var slotKey = buildSlotKey(slot.startTime, slot.endTime);
+      var lessons = countScheduleLessons((classScheduleState.draftRows || []).filter(function(row) { return buildSlotKey(row.startTime, row.endTime) === slotKey; }));
+      var when = formatScheduleTime(slot.startTime) + ' – ' + formatScheduleTime(slot.endTime);
+      var message = 'Remove Period ' + (slotIndex + 1) + ' (' + when + ') from every day?' + (lessons ? ' Its ' + lessonsText(lessons) + ' will be removed when you save.' : '');
+      if (!await askScheduleConfirm(message)) return;
 
       classScheduleState.draftRows = (classScheduleState.draftRows || []).filter(function(row) {
         return buildSlotKey(row.startTime, row.endTime) !== slotKey;
@@ -931,6 +822,8 @@
         classScheduleState.draftRows = buildDraftRowsFromSlots(getDefaultScheduleSlots());
       }
 
+      setClassScheduleNotice('', 'info');
+      classScheduleState.focusKey = 'time-' + Math.max(0, slotIndex - 1) + '-start';
       renderClassSchedule();
     }
 
@@ -950,6 +843,7 @@
       classScheduleState.payload.schedule = null;
       classScheduleState.payload.previousSchedule = null;
       classScheduleState.draftRows = buildDraftRowsFromSlots(getDefaultScheduleSlots());
+      classScheduleState.baseline = scheduleSignature();
       setClassScheduleNotice('', 'info');
       renderClassSchedule();
     }
@@ -959,10 +853,13 @@
       if (classScheduleState.payload && classScheduleState.payload.schedule) {
         syncDraftRowsFromPayload(classScheduleState.payload);
       }
+      classScheduleState.baseline = scheduleSignature();
+      setClassScheduleNotice('', 'info');
       renderClassSchedule();
     }
 
-    function cancelClassScheduleEdit() {
+    async function cancelClassScheduleEdit() {
+      if (!await confirmDiscardSchedule()) return;
       classScheduleState.isEditing = false;
       classScheduleState.pendingAction = '';
       if (classScheduleState.payload && classScheduleState.payload.schedule) {
@@ -972,6 +869,7 @@
         classScheduleState.draftRows = buildDraftRowsFromSlots(getDefaultScheduleSlots());
       }
       setClassScheduleNotice('', 'info');
+      classScheduleState.focusKey = 'edit';
       renderClassSchedule();
     }
 
@@ -989,7 +887,14 @@
     }
 
     function saveCurrentClassSchedule() {
-      if (!classScheduleState.isEditing) return;
+      if (!classScheduleState.isEditing || isScheduleBusy()) return;
+      var badSlot = getDraftSlots().findIndex(function(slot) { return String(slot.endTime).slice(0, 5) <= String(slot.startTime).slice(0, 5); });
+      if (badSlot >= 0) {
+        setClassScheduleNotice('Period ' + (badSlot + 1) + ' must end after it starts.', 'error');
+        classScheduleState.focusKey = 'time-' + badSlot + '-end';
+        renderClassSchedule();
+        return;
+      }
       setClassScheduleNotice('', 'info');
       setSchedulePendingAction('save');
       scheduleFetch('/common/classSchedule/save', {
@@ -1008,6 +913,7 @@
           classScheduleState.isEditing = false;
           syncDraftRowsFromPayload(classScheduleState.payload);
           setClassScheduleNotice(payload.message || 'Class schedule saved.', 'success');
+          classScheduleState.focusKey = 'edit';
           setSchedulePendingAction('');
           renderClassSchedule();
         })
@@ -1019,7 +925,8 @@
 
     async function deleteCurrentClassSchedule() {
       if (!classScheduleState.isEditing) return;
-      if (!await window.appConfirm('Delete the class schedule for this term?')) return;
+      if (isScheduleBusy()) return;
+      if (!await askScheduleConfirm('Delete this class schedule? Every period and lesson for this term will be removed.')) return;
       setSchedulePendingAction('delete');
       scheduleFetch('/common/classSchedule/delete', {
         method: 'POST',

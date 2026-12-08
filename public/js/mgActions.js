@@ -291,17 +291,9 @@ var H={
 },
 "cd.deleteReply": function(event){ return deleteClassReply(Number(this.getAttribute('data-mga0')), Number(this.getAttribute('data-mga1')))
 },
-"cd.removeColumn": function(event){ removeScheduleColumn(Number(this.getAttribute('data-mga0')))
-},
-"cd.removeDay": function(event){ removeScheduleDay(Number(this.getAttribute('data-mga0')))
-},
 "cd.replyInput": function(event){ autoResizeStaffReplyInput(this)
 },
 "cd.replyKeydown": function(event){ handleStaffReplyKeydown(event, Number(this.getAttribute('data-mga0')))
-},
-"cd.restoreDay": function(event){ restoreScheduleDay(Number(this.getAttribute('data-mga0')))
-},
-"cd.scheduleAction": function(event){ var fn = window[this.getAttribute('data-mga0')]; if (typeof fn === 'function') fn();
 },
 "cd.submitReply": function(event){ submitStaffReply(Number(this.getAttribute('data-mga0')))
 },

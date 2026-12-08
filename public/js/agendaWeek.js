@@ -101,6 +101,8 @@
   function mount(options) {
     var root = options.root;
     var mode = options.mode || 'parent';
+    // layout 'week' (the classroom): the week as a list of days (a day strip on a phone), one obvious Add button, empty weeks say so once.
+    var weekLayout = options.layout === 'week';
     var KEY_HIDDEN = 'mg:ag:hidden2:' + (options.storageKey || mode);
     // Each day lists the planning first, then a compact Schedule (the class timetable's periods). Schedule is on until someone unticks it.
     var hidden = new Set();
@@ -114,10 +116,11 @@
 
     root.textContent = '';
     root.classList.add('ag');
+    if (weekLayout) root.classList.add('ag--week');
     var bar = el('div', 'ag-bar');
     var heading = el('div', 'ag-heading');
     var headLine = el('div', 'ag-heading__line');
-    if (options.title !== false) headLine.appendChild(el('h2', 'ag-heading__title', options.title || 'Agenda'));
+    if (options.title !== false && !weekLayout) headLine.appendChild(el('h2', 'ag-heading__title', options.title || 'Agenda'));
     var range = el('span', 'ag-heading__range');
     range.setAttribute('aria-live', 'polite');
     headLine.appendChild(range);
@@ -132,7 +135,7 @@
     var nav = el('div', 'ag-nav');
     var prev = iconButton('prev', 'Previous week');
     var next = iconButton('next', 'Next week');
-    var today = el('button', 'ag-today', 'Today');
+    var today = el('button', 'ag-today', weekLayout ? 'This week' : 'Today');
     today.type = 'button';
     nav.appendChild(prev); nav.appendChild(today); nav.appendChild(next);
     var tools = el('div', 'ag-tools');
@@ -200,7 +203,7 @@
     addBtn.setAttribute('aria-haspopup', 'true');
     addBtn.setAttribute('aria-expanded', 'false');
     addBtn.innerHTML = icon('plus', 16);
-    addBtn.appendChild(el('span', null, 'Add'));
+    addBtn.appendChild(el('span', null, weekLayout ? 'Add to agenda' : 'Add'));
     var addMenu = el('div', 'ag-menu');
     addMenu.hidden = true;
     addMenu.setAttribute('role', 'menu');
@@ -239,6 +242,7 @@
       b.type = 'button';
       b.innerHTML = icon(a.icon || 'notes', 16);
       b.appendChild(el('span', null, a.label));
+      b.title = a.label;
       b.addEventListener('click', function () { a.onClick(); });
       tools.appendChild(b);
       return { el: b, action: a };
@@ -253,12 +257,36 @@
     seg.hidden = true;
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', 'Child');
-    controls.appendChild(seg); controls.appendChild(nav); controls.appendChild(tools);
-    bar.appendChild(heading); bar.appendChild(controls);
+    var strip = el('div', 'ag-strip');
+    strip.setAttribute('role', 'group');
+    strip.setAttribute('aria-label', 'Day of the week');
+    if (weekLayout) {
+      // [<]  Dec 7 – 13, 2026  [>]  with "This week" and "3 due soon" under or beside it, then the tools.
+      var wn = el('div', 'ag-weeknav');
+      var mid = el('div', 'ag-weeknav__mid');
+      var sub = el('div', 'ag-weeknav__sub');
+      sub.appendChild(today); sub.appendChild(dueChip);
+      mid.appendChild(range); mid.appendChild(sub);
+      wn.appendChild(prev); wn.appendChild(mid); wn.appendChild(next);
+      bar.appendChild(wn); bar.appendChild(tools);
+    } else {
+      controls.appendChild(seg); controls.appendChild(nav); controls.appendChild(tools);
+      bar.appendChild(heading); bar.appendChild(controls);
+    }
     var status = el('p', 'ag-status');
     status.setAttribute('role', 'status');
     var days = el('div', 'ag-days');
-    root.appendChild(bar); root.appendChild(status); root.appendChild(days);
+    root.appendChild(bar);
+    if (weekLayout) root.appendChild(strip);
+    root.appendChild(status); root.appendChild(days);
+    // On a narrow panel the week is one day at a time (the strip picks it); the width the panel really has decides.
+    var picked = '';
+    var narrowRO = null;
+    if (weekLayout) {
+      var fitNarrow = function () { root.classList.toggle('ag--narrow', root.clientWidth < 640); };
+      fitNarrow();
+      if (window.ResizeObserver) { narrowRO = new ResizeObserver(fitNarrow); narrowRO.observe(root); }
+    }
 
     function paintSeg() {
       var kids = (state.meta && state.meta.children) || [];
@@ -491,13 +519,21 @@
 
     function render() {
       days.textContent = '';
+      days.classList.remove('is-empty');
       var last = addDays(state.week, 6);
       var a = parse(state.week);
       var b = parse(last);
       var sameMonth = a.getMonth() === b.getMonth();
       range.textContent = a.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' – ' + (sameMonth ? b.getDate() : b.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + ', ' + b.getFullYear();
       var todayKey = todayK();
+      var thisWeek = state.week === mondayOf(todayKey);
+      if (weekLayout) {
+        today.classList.toggle('is-current', thisWeek);
+        today.setAttribute('aria-disabled', thisWeek ? 'true' : 'false');
+        root.classList.toggle('is-thisweek', thisWeek);
+      }
       var shown = 0;
+      var models = [];
       for (var i = 0; i < 7; i++) {
         var dk = addDays(state.week, i);
         var all = itemsOn(dk);
@@ -507,8 +543,30 @@
         var periods = closed ? [] : all.filter(function (it) { return it.layer === 'lesson'; }).sort(function (a, b) { return String(a.startTime || '') < String(b.startTime || '') ? -1 : 1; });
         // Only school days, and a weekend day that has something on it.
         if (i >= 5 && !list.length) continue;
-        shown += list.length + periods.length;
+        var late = dk === todayKey ? lateBefore(state.week) : [];
+        shown += list.length + periods.length + late.length;
+        models.push({ dk: dk, list: list, periods: periods, late: late });
+      }
+      if (weekLayout && !shown) {
+        // A week with nothing in it says so once, with the one thing to do.
+        strip.hidden = true;
+        var none = el('div', 'ag-empty');
+        none.appendChild(el('div', 'ag-empty__title', dueOnly ? 'Nothing due this week' : 'Nothing planned this week'));
+        none.appendChild(el('div', 'ag-empty__text', state.shared === false ? 'Your school isn’t sharing the agenda yet.' : (dueOnly ? 'No to-do or test has a deadline in these days.' : 'To-dos, notes, tests, lesson plans and events for this class appear here. Use Add to agenda to put the first one on it.')));
+        days.classList.add('is-empty');
+        days.appendChild(none);
+        say('', false);
+        paintChip();
+        return;
+      }
+      strip.hidden = false;
+      models.forEach(function (m) {
+        var dk = m.dk;
+        var list = m.list;
+        var periods = m.periods;
+        var late = m.late;
         var card = el('section', 'ag-day' + (dk === todayKey ? ' is-today' : ''));
+        card.setAttribute('data-day', dk);
         var hid = 'ag-day-' + dk + '-' + Math.floor(Math.random() * 1e6);
         card.setAttribute('aria-labelledby', hid);
         var head = el('header', 'ag-day__head');
@@ -526,31 +584,64 @@
           head.appendChild(add);
         }
         card.appendChild(head);
-        var late = dk === todayKey ? lateBefore(state.week) : [];
-        if (late.length) shown += late.length;
+        // The classroom's week keeps each day's rows in a body of their own, beside the date.
+        var into = card;
+        if (weekLayout) { into = el('div', 'ag-day__body'); card.appendChild(into); }
         if (list.length || late.length) {
           var ul = el('ul', 'ag-list');
           var CAP = 5;
           var open = expanded.has(dk);
           var rows = late.map(function (it) { return { it: it, late: true }; }).concat(list.map(function (it) { return { it: it, late: false }; }));
           rows.forEach(function (x, i) { var r = row(x.it, dk, x.late); if (i >= CAP && !open) r.classList.add('is-extra'); ul.appendChild(r); });
-          card.appendChild(ul);
+          into.appendChild(ul);
           if (rows.length > CAP) {
             var more = el('button', 'ag-more', open ? 'Show fewer' : 'Show ' + (rows.length - CAP) + ' more');
             more.type = 'button';
             more.setAttribute('aria-expanded', open ? 'true' : 'false');
             more.addEventListener('click', (function (day) { return function () { if (expanded.has(day)) expanded.delete(day); else expanded.add(day); render(); }; })(dk));
-            card.appendChild(more);
+            into.appendChild(more);
           }
         } else if (!periods.length) {
-          card.appendChild(el('p', 'ag-day__empty', dueOnly ? 'Nothing due' : 'Nothing planned'));
+          into.appendChild(el('p', 'ag-day__empty', dueOnly ? 'Nothing due' : 'Nothing planned'));
         }
-        if (periods.length) card.appendChild(schedule(periods));
+        if (periods.length) into.appendChild(schedule(periods));
         days.appendChild(card);
-      }
+      });
+      if (weekLayout) paintStrip(models, todayKey);
       if (!shown) say(state.shared === false ? 'Your school isn’t sharing the agenda yet.' : (dueOnly ? 'Nothing due this week.' : (options.emptyText || 'Nothing on the agenda this week.')), false);
       else say('', false);
       paintChip();
+    }
+
+    // The day strip (a phone shows one day at a time): each day with how much is on it; the chosen one is the day shown.
+    function paintStrip(models, todayKey) {
+      var keys = models.map(function (m) { return m.dk; });
+      if (keys.indexOf(picked) === -1) picked = keys.indexOf(todayKey) !== -1 ? todayKey : keys[0];
+      strip.textContent = '';
+      models.forEach(function (m) {
+        var d = parse(m.dk);
+        var n = m.list.length + m.late.length;
+        var b = el('button', 'ag-strip__day' + (m.dk === todayKey ? ' is-today' : ''));
+        b.type = 'button';
+        b.setAttribute('aria-pressed', m.dk === picked ? 'true' : 'false');
+        b.setAttribute('aria-label', d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + (m.dk === todayKey ? ', today' : '') + ', ' + (n ? n + (n === 1 ? ' item' : ' items') : 'nothing planned'));
+        b.appendChild(el('span', 'ag-strip__dow', d.toLocaleDateString(undefined, { weekday: 'short' })));
+        b.appendChild(el('span', 'ag-strip__num', String(d.getDate())));
+        b.appendChild(el('span', 'ag-strip__n' + (n ? ' has' : ''), n ? String(n) : ''));
+        b.addEventListener('click', function () { picked = m.dk; paintPicked(); });
+        strip.appendChild(b);
+      });
+      paintPicked();
+    }
+    function paintPicked() {
+      Array.prototype.forEach.call(strip.querySelectorAll('.ag-strip__day'), function (b, i) { b.setAttribute('aria-pressed', 'false'); });
+      var cards = days.querySelectorAll('.ag-day');
+      Array.prototype.forEach.call(cards, function (c, i) {
+        var on = c.getAttribute('data-day') === picked;
+        c.classList.toggle('is-picked', on);
+        var b = strip.children[i];
+        if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
     }
 
     // ---- data: three weeks at a time, kept, refreshed quietly ----
@@ -622,7 +713,7 @@
         days.classList.remove('is-loading');
       });
     }
-    function go(week) { state.week = week; load(false); }
+    function go(weekKey) { state.week = weekKey; picked = ''; load(false); }
 
     prev.addEventListener('click', function () { go(addDays(state.week, -7)); });
     next.addEventListener('click', function () { go(addDays(state.week, 7)); });
@@ -720,6 +811,7 @@
       meta: function () { return state.meta; },
       go: go,
       destroy: function () {
+        if (narrowRO) narrowRO.disconnect();
         document.removeEventListener('click', onDocClick);
         document.removeEventListener('keydown', onDocKey);
         removeSheet();

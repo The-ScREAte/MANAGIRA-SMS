@@ -44,7 +44,17 @@
     if (tools) tools.hidden = state.view !== 'agenda' || !state.meta.canAdd;
   }
   function choose(view, remember) {
-    state.view = view === 'agenda' ? 'agenda' : 'schedule';
+    var next = view === 'agenda' ? 'agenda' : 'schedule';
+    // Leaving a schedule that has changes nobody saved asks first (public/js/classTimetable.js, classDashboard.part1.js).
+    if (next !== state.view && state.view === 'schedule' && window.ManagiraTimetable && window.ManagiraTimetable.isDirty() && typeof window.__ttConfirmLeave === 'function') {
+      window.__ttConfirmLeave().then(function (ok) {
+        if (!ok) return;
+        if (typeof window.__ttDiscard === 'function') window.__ttDiscard();
+        choose(view, remember);
+      });
+      return;
+    }
+    state.view = next;
     if (remember) write(KEY_VIEW, state.view);
     applyView();
     if (state.view === 'agenda') showAgenda();
@@ -94,8 +104,8 @@
     if (state.agenda) { state.agenda.activate(); return; }
     if (window.ManagiraLessonNotes) window.ManagiraLessonNotes.init({ classId: classId, className: className, onChange: function () { if (state.agenda) state.agenda.refresh(); } });
     state.agenda = window.ManagiraAgenda.mount({
-      root: mountEl, mode: 'staff', feedUrl: '/common/class-agenda/feed?classId=' + encodeURIComponent(classId),
-      storageKey: viewer, title: 'Agenda', printTitle: className + ' agenda', fileName: 'agenda-' + className.replace(/[^\w]+/g, '-').toLowerCase(),
+      root: mountEl, mode: 'staff', layout: 'week', title: false, feedUrl: '/common/class-agenda/feed?classId=' + encodeURIComponent(classId),
+      storageKey: viewer, printTitle: className + ' agenda', fileName: 'agenda-' + className.replace(/[^\w]+/g, '-').toLowerCase(),
       canAdd: function () { return state.meta.canAdd && state.meta.ready !== false; },
       onAdd: function (day) { openDialog({ date: day }); },
       hint: '',
