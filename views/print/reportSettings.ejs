@@ -2833,6 +2833,27 @@
     #advancedDsAccordion #advancedDsPanel .rs-overall-opts { margin-top: 2px; }
     #advancedDsAccordion #advancedDsPanel .rs-overall-sub { margin-left: 26px; }
     #advancedDsAccordion #advancedDsPanel .rs-overall-opts:has(#ds-adv-overall:not(:checked)) .rs-overall-sub { display: none; }
+    /* Rows with options under them: folded until the row's small arrow opens them (same arrow as the category rows). */
+    #advancedDsAccordion #advancedDsPanel .rs-sub-closed { display: none !important; }
+    #advancedDsAccordion #advancedDsPanel .rs-sub-sum { flex: none; margin-left: auto; color: var(--muted, #64748b); font-size: 0.76rem; font-weight: 500; white-space: nowrap; }
+    #advancedDsAccordion #advancedDsPanel .rs-opt--split .rs-sub-sum { margin-left: 0; }
+    #advancedDsAccordion #advancedDsPanel .rs-sub-arrow { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; min-width: 28px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #64748b); font: inherit; cursor: pointer; box-shadow: none; }
+    #advancedDsAccordion #advancedDsPanel .rs-sub-arrow:hover { background: #eef2f6; }
+    #advancedDsAccordion #advancedDsPanel .rs-sub-arrow:focus-visible { outline: 2px solid var(--primary, #01535b); outline-offset: 1px; }
+    #advancedDsAccordion #advancedDsPanel .rs-sub-arrow .ds-arrow { display: block; font-size: 11px; transition: transform 120ms ease; }
+    #advancedDsAccordion #advancedDsPanel .rs-sub-arrow[aria-expanded="true"] .ds-arrow { transform: rotate(180deg); }
+    html[data-appearance="dark"] #advancedDsAccordion #advancedDsPanel .rs-sub-arrow:hover { background: rgba(255, 255, 255, 0.08); }
+    /* Off means no options: the arrow and the count go with them. */
+    #advancedDsAccordion #advancedDsPanel .rs-opt:has(#ds-adv-overall:not(:checked)) .rs-sub-arrow,
+    #advancedDsAccordion #advancedDsPanel .rs-opt:has(#ds-adv-overall:not(:checked)) .rs-sub-sum,
+    #advancedDsAccordion #advancedDsPanel .rs-opt:has(#ds-uniform-scaling-enabled:not(:checked)) .rs-sub-arrow,
+    #advancedDsAccordion #advancedDsPanel .rs-opt:has(#ds-uniform-scaling-enabled:not(:checked)) .rs-sub-sum,
+    #advancedDsAccordion #advancedDsPanel .rs-opt:has(#ds-adv-activatePromotion:not(:checked)) .rs-sub-arrow,
+    #advancedDsAccordion #advancedDsPanel .rs-opt:has(#ds-adv-activatePromotion:not(:checked)) .rs-sub-sum,
+    #advancedDsAccordion #advancedDsPanel .rs-teach:has(#ds-adv-teachers:not(:checked)) .rs-sub-arrow,
+    #advancedDsAccordion #advancedDsPanel .rs-teach:has(#ds-adv-teachers:not(:checked)) .rs-sub-sum { display: none; }
+    @media (prefers-reduced-motion: reduce) { #advancedDsAccordion #advancedDsPanel .rs-sub-arrow .ds-arrow { transition: none; } }
+    @media (max-width: 640px) { #advancedDsAccordion #advancedDsPanel .rs-sub-arrow { width: 36px; height: 36px; } }
     #advancedDsAccordion #advancedDsPanel .rs-group__body:has(#ds-adv-activatePromotion:not(:checked)) .ds-adv-sec[data-key="promotion"] { display: none; }
     #advancedDsAccordion #advancedDsPanel .rs-group__body:has(#ds-adv-activatePromotion:not(:checked)) .rs-opt:has(.ds-adv-sec[data-key="promotion"]) { display: none !important; }
     #advancedDsAccordion #advancedDsPanel .rs-opt:has(.ds-adv-sec[data-key="promotion"]) { margin-left: 26px !important; }
@@ -4245,6 +4266,44 @@
     const RS_ORG_ID = <%- JSON.stringify(String((locals.session && session.organizationId) || '')) %>;
     const RS_CATS = [['classScore', 'Class score'], ['examsScore', 'Exam score'], ['otherScore', 'Other score']];
     const RS_PENCIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+    // Rows with options under them keep those options folded until the small arrow on the row opens them (the same arrow as
+    // the Class score / Exam score rows). Open or closed is remembered per row for this tab; a folded row shows how many of
+    // its options are on ("4 of 7") when that says something. The ticks themselves are never touched here.
+    const RS_SUB_KEY = 'rs-sub:v1';
+    const rsSubState = (() => { try { const v = JSON.parse(sessionStorage.getItem(RS_SUB_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } })();
+    const rsSubOpen = (key) => rsSubState[key] === true;
+    const rsSubClass = (key) => (rsSubOpen(key) ? '' : ' rs-sub-closed');
+    const rsSubArrow = (key, name) => `<span class="rs-sub-sum" data-sub-sum="${key}"></span><button type="button" class="rs-sub-arrow" data-sub="${key}" data-name="${dsEsc(name)}" aria-expanded="${rsSubOpen(key) ? 'true' : 'false'}" aria-controls="rs-subs-${key}" aria-label="${rsSubOpen(key) ? 'Hide' : 'Show'} the options under ${dsEsc(name)}"><span class="ds-arrow" aria-hidden="true">▾</span></button>`;
+    function rsSubSync(panel) {
+      panel.querySelectorAll('.rs-sub-arrow').forEach((btn) => {
+        const key = btn.dataset.sub;
+        const open = btn.getAttribute('aria-expanded') === 'true';
+        const sum = panel.querySelector('[data-sub-sum="' + key + '"]');
+        if (!sum) return;
+        const boxes = Array.from(panel.querySelectorAll('[data-sub-box="' + key + '"] input[type="checkbox"]:not(:disabled)'));
+        sum.textContent = (!open && boxes.length > 1) ? boxes.filter((cb) => cb.checked).length + ' of ' + boxes.length : '';
+      });
+    }
+    function rsSubWire(panel) {
+      if (panel.__rsSubWired) return;
+      panel.__rsSubWired = true;
+      panel.addEventListener('click', (event) => {
+        const btn = event.target.closest && event.target.closest('.rs-sub-arrow');
+        if (!btn || !panel.contains(btn)) return;
+        event.preventDefault();
+        const key = btn.dataset.sub;
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-label', (open ? 'Hide' : 'Show') + ' the options under ' + (btn.dataset.name || ''));
+        const box = panel.querySelector('[data-sub-box="' + key + '"]');
+        if (box) box.classList.toggle('rs-sub-closed', !open);
+        rsSubState[key] = open;
+        try { sessionStorage.setItem(RS_SUB_KEY, JSON.stringify(rsSubState)); } catch (_) { /* optional */ }
+        rsSubSync(panel);
+      });
+      panel.addEventListener('change', () => rsSubSync(panel));
+    }
+
     const rsCatOpen = (() => { try { return new Set(JSON.parse(sessionStorage.getItem('rs-cat-open') || '[]')); } catch (_) { return new Set(); } })();
     function rsRememberCat(cat, open) {
       if (open) rsCatOpen.add(cat); else rsCatOpen.delete(cat);
@@ -7980,8 +8039,9 @@
           <label class="ds-adv-flat-lbl rs-opt">
             <input type="checkbox" id="ds-uniform-scaling-enabled" ${uniformScaling.enabled ? 'checked' : ''}>
             <span class="rs-opt__text"><b>Score every subject out of the same total</b></span>
+            ${rsSubArrow('uniform', 'Score every subject out of the same total')}
           </label>
-          <div class="rs-sub">
+          <div class="rs-sub${rsSubClass('uniform')}" id="rs-subs-uniform" data-sub-box="uniform">
             <label class="rs-field rs-field--inline">
               <span>Each subject out of</span>
               <input type="number" id="ds-uniform-scaling-base" min="0.01" step="any" value="${uniformScaling.baseMaxScore}" ${uniformScaling.enabled ? '' : 'disabled'}>
@@ -8012,8 +8072,8 @@
         const cfAllOn = ds.sections.customSections !== false;
         const cfOn = (s) => cfAllOn && cfShown[String(s.id)] !== false;
         cfSectionsHtml = `<div class="ds-adv-cfgroup">
-          <label class="ds-adv-flat-lbl rs-opt"><input type="checkbox" class="ds-adv-cf-all" ${cfSections.every(cfOn) ? 'checked' : ''}> <span class="rs-opt__text"><b>Custom editor forms</b><small>Select all, or only the forms that should print.</small></span></label>
-          <div class="ds-adv-cflist">${cfSections.map((s) => {
+          <label class="ds-adv-flat-lbl rs-opt"><input type="checkbox" class="ds-adv-cf-all" ${cfSections.every(cfOn) ? 'checked' : ''}> <span class="rs-opt__text"><b>Custom editor forms</b><small>Select all, or only the forms that should print.</small></span>${rsSubArrow('forms', 'Custom editor forms')}</label>
+          <div class="ds-adv-cflist${rsSubClass('forms')}" id="rs-subs-forms" data-sub-box="forms">${cfSections.map((s) => {
             return `<label class="ds-adv-sub-lbl"${s.remarks.length ? ` title="${dsEsc('Remarks: ' + s.remarks.join(', '))}"` : ''}><input type="checkbox" class="ds-adv-cf-sec" data-section-id="${Number(s.id)}" style="accent-color:var(--primary);" ${cfOn(s) ? 'checked' : ''}> ${dsEsc(s.name)}</label>`;
           }).join('')}</div>
         </div>`;
@@ -8053,12 +8113,12 @@
       const SVC_WHY = (<%- JSON.stringify(locals.classServicesWhy || {}) %>)[String(classId)] || {};
       const svcHidden = (key) => (key === 'attendance' && !SCHOOL_SVC.attendance) || (key === 'lunch' && !SCHOOL_SVC.lunch);
       const svcNote = (key) => `<span class="rs-svc-note">${key === 'lunch' ? 'Lunch' : 'Attendance'} is off for this ${SVC_WHY[key] === 'school' ? 'school' : 'class'}.</span>`;
-      const secRow = (key) => {
+      const secRow = (key, asSub) => {
         if (!secKeys.has(key)) return '';
         const words = SECTION_WORDS[key] || [secRows.find((row) => row[0] === key)[2], ''];
         const off = svcHidden(key);
         return `
-        <label class="ds-adv-flat-lbl rs-opt${off ? ' rs-opt--off' : ''}">
+        <label class="ds-adv-flat-lbl rs-opt${off ? ' rs-opt--off' : ''}${asSub ? rsSubClass(asSub) : ''}"${asSub ? ` id="rs-subs-${asSub}" data-sub-box="${asSub}"` : ''}>
           <input type="checkbox" class="ds-adv-sec" data-key="${key}" ${off ? 'data-svc-off="1" disabled' : (ds.sections[key] ? 'checked' : '')}>
           <span class="rs-opt__text"><b>${words[0]}</b>${off ? svcNote(key) : (words[1] ? `<small>${words[1]}</small>` : '')}</span>
         </label>`;
@@ -8248,9 +8308,11 @@
       // Activate Promotion — stored in status_settings, synced to the hidden form checkbox
       const statusData = (typeof statusSettingsMap !== 'undefined') ? statusSettingsMap[String(classId)] : null;
       const activationOn = statusData ? !!statusData.activate_promotion : false;
+      const promotionSubRow = secRow('promotion', 'promotion');
       const activatePromotionRow = `<label class="ds-adv-flat-lbl rs-opt">
           <input type="checkbox" id="ds-adv-activatePromotion" ${activationOn ? 'checked' : ''}>
           <span class="rs-opt__text"><b>Promote students this term</b><small>Decide who moves up, using this class's promotion rules.</small></span>
+          ${promotionSubRow ? rsSubArrow('promotion', 'Promote students this term') : ''}
         </label>`;
 
       panel.dataset.classId = String(classId);
@@ -8270,8 +8332,9 @@
           <label class="ds-adv-flat-lbl rs-opt">
             <input type="checkbox" id="ds-adv-overall" ${ds.sections.overall !== false ? 'checked' : ''}>
             <span class="rs-opt__text"><b>Overall</b></span>
+            ${rsSubArrow('overall', 'Overall')}
           </label>
-          <div class="rs-overall-sub">
+          <div class="rs-overall-sub${rsSubClass('overall')}" id="rs-subs-overall" data-sub-box="overall">
             <label class="ds-adv-flat-lbl rs-opt">
               <input type="checkbox" id="ds-adv-overallScore" ${ds.sections.overallScore !== false ? 'checked' : ''}>
               <span class="rs-opt__text"><b>Score out of the total</b></span>
@@ -8299,8 +8362,9 @@
             <label class="rs-opt__aside rs-teach__phone">
               <input type="checkbox" id="ds-adv-teachersPhone" ${teachersSet.phone === true ? 'checked' : ''}> Add their phone
             </label>
+            ${rsSubArrow('teachers', 'Show teachers')}
           </div>
-          <div class="rs-teach__sub">
+          <div class="rs-teach__sub${rsSubClass('teachers')}" id="rs-subs-teachers" data-sub-box="teachers">
             <label class="ds-adv-sub-lbl"><input type="checkbox" id="ds-adv-teachersMain" ${teachersSet.main !== false ? 'checked' : ''}> Main teacher ${whoText(teachersInfo.main)}</label>
             <label class="ds-adv-sub-lbl"><input type="checkbox" id="ds-adv-teachersAssistants" ${teachersSet.assistants !== false ? 'checked' : ''}> Assistant teachers ${whoText(teachersInfo.assistants)}</label>
             ${teachersInfo.subjects.length ? `<div class="rs-teach__head">Subject teachers</div>
@@ -8313,11 +8377,11 @@
       const remarkKeys = ['teacherRemarks', 'conductRemarks', 'attitudeRemarks', 'interestRemarks'];
       const remarkRowsHtml = remarkKeys.map((key) => secRow(key)).join('') + customRows;
       const remarksHtml = remarkRowsHtml.trim() ? `<div class="ds-adv-cfgroup ds-adv-remarkgroup">
-          <label class="ds-adv-flat-lbl rs-opt"><input type="checkbox" class="ds-adv-remarks-all"> <span class="rs-opt__text"><b>Remarks</b><small>Select all, or only the remarks that should print.</small></span></label>
-          <div class="ds-adv-cflist">${remarkRowsHtml}</div>
+          <label class="ds-adv-flat-lbl rs-opt"><input type="checkbox" class="ds-adv-remarks-all"> <span class="rs-opt__text"><b>Remarks</b><small>Select all, or only the remarks that should print.</small></span>${rsSubArrow('remarks', 'Remarks')}</label>
+          <div class="ds-adv-cflist${rsSubClass('remarks')}" id="rs-subs-remarks" data-sub-box="remarks">${remarkRowsHtml}</div>
         </div>` : '';
       // One list for everything that prints besides the scores table (no second "also on the report card").
-      const onCardHtml = activatePromotionRow + secRow('promotion')
+      const onCardHtml = activatePromotionRow + promotionSubRow
         + secRow('attendance') + secRow('lunch') + attendanceManualRow
         + remarksHtml
         + secRow('gradeKey') + secRow('choiceResults') + secRow('gpa') + (gpaHtml ? '<p class="rs-gpa-pointer" data-gpa-pointer>Turn GPA on to set Honors / AP weights and credits.</p>' : '') + secRow('customSections') + cfSectionsHtml
@@ -8356,6 +8420,8 @@
       gpaTick?.addEventListener('change', syncGpaFold);
       syncGpaFold();
       window.rsFoldSummaries && window.rsFoldSummaries();
+      rsSubWire(panel);
+      rsSubSync(panel);
       // The weights beside each assessment come from the school's own assessments, fetched after the list is drawn.
       rsLoadWeights(classId);
 
