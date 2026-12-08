@@ -7,844 +7,191 @@
 <link rel="stylesheet" href="/css/admin.css" />
 
 <style>
-  .employment-container {
-    max-width: 1000px;
-    margin: 0 auto;
-    padding-bottom: 64px;
-  }
+  .pg-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 560px) { .pg-cols-2 { grid-template-columns: minmax(0, 1fr); } }
+  /* Admin › Employment. Frame, header, cards, forms and buttons come from the admin shell
+     (public/css/adminShell.css); this file keeps what the applicant list, its pop-ups and the job
+     cards need. Colours are the shell's tokens, so light and dark both work. */
+  body.admin-area button[type="submit"].ad-btn--danger { color: var(--ad-danger) !important; border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)) !important; }
+  .em-file-note { margin: 0 0 14px; font-size: var(--ad-fs-sm); color: var(--ad-muted); }
+  .em-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--ad-info-bg); color: var(--ad-info); font-size: var(--ad-fs-xs); font-weight: 700; text-align: center; }
 
-  .page-header {
-    text-align: center;
-    margin-bottom: 32px;
-  }
-
-  .page-header h1 {
-    color: var(--admin-text-primary, #111827);
-    font-size: 1.75rem;
-    font-weight: 700;
-    margin: 0;
-  }
-
-  .page-header-actions {
-    margin-top: 14px;
-    display: flex;
-    justify-content: center;
-  }
-
-  .applicants-toggle-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    border: 1px solid #d1d5db;
-    border-radius: 999px;
-    background: #ffffff;
-    color: #0f172a;
-    padding: 10px 16px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 10px rgba(2, 6, 23, 0.08);
-  }
-
-  .applicants-toggle-btn:hover {
-    box-shadow: 0 4px 12px rgba(2, 6, 23, 0.12);
-    transform: translateY(-1px);}
-
-  .applicants-count {
-    background: #dbeafe;
-    color: #1d4ed8;
-    border-radius: 999px;
-    min-width: 26px;
-    padding: 3px 8px;
-    font-size: 0.78rem;
-    text-align: center;
-  }
-
-  .applicants-panel {
-    /* Break out of the 1000px parent container so the list feels spacious */
-    position: relative;
-    width: 96vw;
-    max-width: 1600px;
-    left: 50%;
-    transform: translateX(-50%);
-    margin: 0 0 28px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 18px;
-    box-shadow: 0 24px 50px -24px rgba(15, 23, 42, 0.25), 0 10px 20px -10px rgba(15, 23, 42, 0.08);
-    overflow: hidden;
-  }
-
-  .applicants-panel[hidden] {
-    display: none;
-  }
-
-  .applicants-panel-header {
-    padding: 18px 22px;
-    border-bottom: 1px solid #e2e8f0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
-  }
-
-  .applicants-panel-title {
-    margin: 0;
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #0f172a;
-    letter-spacing: -0.01em;
-  }
-
-  .applicants-panel-subtitle {
-    margin: 4px 0 0;
-    font-size: 0.85rem;
-    color: #64748b;
-  }
-
-  .applicants-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: nowrap;
-    flex: 1 1 auto;
-    justify-content: flex-end;
-    min-width: 0;
-  }
-
-  .applicants-search {
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 0.9rem;
-    min-width: 0;
-    flex: 1 1 320px;
-    max-width: 460px;
-  }
-
-  .applicants-tool-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    line-height: 1;
-    border-radius: 50%;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #0f172a;
-    cursor: pointer;
-    transition: background 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
-    flex: 0 0 auto;
-  }
-  
-  .applicants-tool-btn:active { transform: translateY(1px); }
-  .applicants-tool-btn.primary {
-    background: #faf5ff;
-    border-color: #a855f7;
-    color: #6b21a8;
-  }
-  .applicants-tool-btn.primary:hover { box-shadow: 0 0 0 3px rgba(168,85,247,.15);}
-  .applicants-tool-btn[disabled] { opacity: 0.6; cursor: not-allowed; }
+  /* ---- Applicants panel (a card under the page header) ---- */
+  .applicants-panel { margin: 0 0 var(--ad-gap); background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: var(--ad-radius); box-shadow: var(--ad-shadow); overflow: hidden; }
+  .applicants-panel[hidden] { display: none; }
+  .applicants-panel-header { padding: 14px 18px; border-bottom: 1px solid var(--ad-line-soft); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .applicants-panel-title { margin: 0; font-size: var(--ad-fs-lg); font-weight: 650; color: var(--ad-ink); }
+  .applicants-panel-subtitle { margin: 3px 0 0; font-size: var(--ad-fs-sm); color: var(--ad-muted); }
+  .applicants-tools { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+  .applicants-search { height: var(--ad-control-h); padding: 0 12px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface); color: var(--ad-ink); font: inherit; font-size: var(--ad-fs); min-width: 0; flex: 1 1 320px; max-width: 460px; box-sizing: border-box; }
+  .applicants-search:focus { outline: 0; border-color: var(--ad-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ad-focus) 22%, transparent); }
+  .applicants-tool-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0; width: var(--ad-control-h); height: var(--ad-control-h); padding: 0; margin: 0; font-size: 1rem; line-height: 1; border-radius: var(--ad-radius-sm); border: 1px solid var(--ad-line); background: var(--ad-surface); color: var(--ad-ink); cursor: pointer; flex: 0 0 auto; }
+  .applicants-tool-btn:hover { background: var(--ad-hover); }
+  .applicants-tool-btn.primary { background: var(--ad-brand-soft); border-color: transparent; color: var(--ad-brand); }
+  .applicants-tool-btn[disabled] { opacity: .6; cursor: not-allowed; }
   .applicants-tool-btn .ico { font-size: 1rem; line-height: 1; }
   .applicants-tool-btn .label { display: none; }
 
-  .applicants-filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 10px;
-    padding: 14px 22px 16px;
-    border-bottom: 1px solid #e5e7eb;
-    margin-bottom: 0;
-    background: #fafbfc;
-  }
+  .applicants-tabs { display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; padding: 10px 18px 0; border-bottom: 1px solid var(--ad-line-soft); scrollbar-width: thin; }
+  .applicants-tab { position: relative; background: transparent !important; border: 0; border-bottom: 2px solid transparent; margin: 0; padding: 6px 10px 10px; font: inherit; font-size: var(--ad-fs); font-weight: 600; color: var(--ad-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: 0 0 auto; width: auto; min-width: 0; line-height: 1.2; }
+  .applicants-tab:hover { color: var(--ad-ink); }
+  .applicants-tab.is-active { color: var(--ad-brand); border-bottom-color: var(--ad-brand); }
+  .applicants-tab .tab-count { display: inline-block; min-width: 18px; padding: 0 6px; font-size: var(--ad-fs-xs); font-weight: 700; line-height: 1.6; border-radius: 999px; background: var(--ad-line); color: var(--ad-text); text-align: center; }
+  .applicants-tab.is-active .tab-count { background: var(--ad-brand); color: var(--ad-on-brand); }
+  .applicants-tab[data-tab="hired"].is-active { color: var(--ad-ok); border-bottom-color: var(--ad-ok); }
+  .applicants-tab[data-tab="hired"].is-active .tab-count { background: var(--ad-ok); color: var(--ad-ok-bg); }
+  .applicants-tab[data-tab="rejected"].is-active { color: var(--ad-danger); border-bottom-color: var(--ad-danger); }
+  .applicants-tab[data-tab="rejected"].is-active .tab-count { background: var(--ad-danger); color: var(--ad-danger-bg); }
 
-  .applicants-filter-row label {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 0.66rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-weight: 700;
-    color: #475569;
-    flex: 1 1 0;
-    min-width: 110px;
-  }
+  .applicants-filters-toggle { display: none; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 36px); margin: 10px 18px; height: var(--ad-control-h); padding: 0 12px; background: var(--ad-surface-2); border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); font: inherit; font-size: var(--ad-fs); font-weight: 600; color: var(--ad-ink); cursor: pointer; }
+  .applicants-filters-toggle .chev { transition: transform 180ms ease; }
+  .applicants-filters-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .applicants-filter-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 12px; padding: 12px 18px 14px; border-bottom: 1px solid var(--ad-line-soft); background: var(--ad-surface-2); }
+  .applicants-filter-row label { display: flex; flex-direction: column; gap: 4px; font-size: var(--ad-fs-xs); text-transform: uppercase; letter-spacing: .05em; font-weight: 650; color: var(--ad-muted); flex: 1 1 0; min-width: 130px; margin: 0; }
+  .applicants-filter-row select, .applicants-filter-row input { border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); padding: 0 10px; font: inherit; font-size: var(--ad-fs-sm); background: var(--ad-surface); color: var(--ad-ink); height: var(--ad-control-h); box-sizing: border-box; width: 100%; margin: 0; }
+  .applicants-filter-row .reset-filters { align-self: end; background: var(--ad-surface); border: 1px solid var(--ad-line); color: var(--ad-ink); border-radius: var(--ad-radius-sm); padding: 0 12px; margin: 0; font: inherit; font-size: var(--ad-fs-sm); font-weight: 600; cursor: pointer; height: var(--ad-control-h); white-space: nowrap; flex: 0 0 auto; width: auto; }
+  .applicants-filter-row .reset-filters:hover { background: var(--ad-hover); }
 
-  .applicants-filter-row select,
-  .applicants-filter-row input {
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    padding: 5px 8px;
-    font-size: 0.78rem;
-    background: #ffffff;
-    color: #111827;
-    height: 30px;
-    box-sizing: border-box;
-    width: 100%;
-  }
+  .applicants-panel-body { max-height: min(78vh, 820px); overflow: auto; }
+  .applicants-table-wrap { overflow-x: auto; }
+  .applicants-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--ad-fs); color: var(--ad-text); }
+  .applicants-table th, .applicants-table td { border: 0; border-bottom: 1px solid var(--ad-line-soft); padding: 12px 16px; text-align: left; vertical-align: top; background: transparent; }
+  .applicants-table th { background: var(--ad-surface-2); color: var(--ad-muted); font-size: var(--ad-fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .05em; position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--ad-line); white-space: nowrap; }
+  .applicants-table tbody tr:hover > td { background: var(--ad-hover); }
+  .applicants-table a { color: var(--ad-ink); }
+  .status-pill, .fit-chip, .stage-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: var(--ad-fs-xs); font-weight: 650; line-height: 1.6; text-transform: uppercase; letter-spacing: .02em; background: var(--ad-neutral-bg); color: var(--ad-neutral); }
+  .status-pill.pending, .status-pill.hired { background: var(--ad-ok-bg); color: var(--ad-ok); }
+  .status-pill.approved { background: var(--ad-info-bg); color: var(--ad-info); }
+  .status-pill.rejected { background: var(--ad-danger-bg); color: var(--ad-danger); }
+  .stage-chip { margin-top: 4px; }
+  .stage-chip.first { background: var(--ad-ok-bg); color: var(--ad-ok); }
+  .stage-chip.second, .stage-chip.final { background: var(--ad-info-bg); color: var(--ad-info); }
+  .fit-chip.qualified { background: var(--ad-ok-bg); color: var(--ad-ok); }
+  .fit-chip.review { background: var(--ad-warn-bg); color: var(--ad-warn); }
+  .fit-chip.not-qualified { background: var(--ad-danger-bg); color: var(--ad-danger); }
+  .fit-meta { font-size: var(--ad-fs-xs); color: var(--ad-muted); }
+  .applicants-empty, .applicants-error, .applicants-loading { margin: 0; padding: 32px 20px; color: var(--ad-muted); font-size: var(--ad-fs); text-align: center; }
+  .applicants-error { color: var(--ad-danger); }
 
-  .applicants-filter-row .reset-filters {
-    align-self: end;
-    background: #f1f5f9;
-    border: 1px solid #cbd5e1;
-    color: #0f172a;
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-size: 0.74rem;
-    font-weight: 600;
-    cursor: pointer;
-    height: 30px;
-    white-space: nowrap;
-    flex: 0 0 auto;
-  }
-
-  
-
-  .applicants-filters-toggle {
-    display: none;
-    align-items: center;
-    gap: 6px;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #0f172a;
-    cursor: pointer;
-    width: 100%;
-    justify-content: center;
-    margin-bottom: 10px;
-  }
-
-  .applicants-filters-toggle .chev {
-    transition: transform 180ms ease;
-  }
-
-  .applicants-filters-toggle[aria-expanded="true"] .chev {
-    transform: rotate(180deg);
-  }
-
-  .applicants-panel-body {
-    max-height: min(78vh, 820px);
-    overflow: auto;
-  }
-
-  .applicants-table-wrap {
-    overflow-x: auto;
-  }
-
-  .applicants-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.86rem;
-  }
-
-  .applicants-table th,
-  .applicants-table td {
-    border-bottom: 1px solid #f1f5f9;
-    padding: 12px 14px;
-    text-align: left;
-    vertical-align: top;
-  }
-
-  
-
-  .applicants-table th {
-    background: #f8fafc;
-    color: #475569;
-    font-size: 0.74rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    border-bottom: 1px solid #e2e8f0;
-  }
-
-  .status-pill {
-    display: inline-block;
-    padding: 3px 8px;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .status-pill.pending {
-    background: #dcfce7;
-    color: #166534;
-  }
-
-  .status-pill.approved {
-    background: #dbeafe;
-    color: #1e3a8a;
-  }
-
-  .status-pill.rejected {
-    background: #fee2e2;
-    color: #991b1b;
-  }
-
-  .status-pill.hired {
-    background: #dcfce7;
-    color: #166534;
-  }
-
-  .applicants-empty,
-  .applicants-error,
-  .applicants-loading {
-    margin: 0;
-    padding: 20px;
-    color: #64748b;
-    font-size: 0.9rem;
-  }
-
-  .overview-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    min-width: 170px;
-  }
+  .overview-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 170px; }
   .overview-actions .overview-action-btn { width: 100%; text-align: center; }
+  .overview-action-btn { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--ad-line); background: var(--ad-surface); color: var(--ad-ink); border-radius: var(--ad-radius-sm); font: inherit; font-size: var(--ad-fs-sm); font-weight: 600; padding: 0 10px; height: 30px; margin: 0; cursor: pointer; line-height: 1; text-decoration: none; white-space: nowrap; }
+  .overview-action-btn:hover:not(:disabled) { background: var(--ad-hover); }
+  .overview-action-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .overview-action-btn.approve, .overview-action-btn.second, .overview-action-btn.final { background: var(--ad-brand); border-color: var(--ad-brand); color: var(--ad-on-brand); }
+  .overview-action-btn.approve:hover:not(:disabled), .overview-action-btn.second:hover:not(:disabled), .overview-action-btn.final:hover:not(:disabled) { background: var(--ad-brand-hover); }
+  .overview-action-btn.reject, .overview-action-btn.stage-reject, .overview-action-btn.delete { color: var(--ad-danger); border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)); }
+  .overview-action-btn.reject:hover:not(:disabled), .overview-action-btn.stage-reject:hover:not(:disabled), .overview-action-btn.delete:hover:not(:disabled) { background: var(--ad-danger-bg); }
+  .overview-action-btn.reverse { color: var(--ad-info); border-color: color-mix(in srgb, var(--ad-info) 35%, var(--ad-line)); }
+  .overview-action-btn.analyze { color: var(--ad-brand); }
+  .docs-cell { display: flex; flex-direction: column; gap: 6px; min-width: 110px; }
+  .fit-cell { display: flex; flex-direction: row; align-items: center; gap: 6px; min-width: 130px; flex-wrap: nowrap; }
+  .icon-btn { width: 30px; padding: 0 !important; }
 
-  @keyframes stagePulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.0); }
-    50%      { box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.18); }
-  }
-  .overview-action-btn.second,
-  .overview-action-btn.final {
-    animation: stagePulse 2.4s ease-in-out infinite;
-  }
-  .overview-action-btn.final { animation-name: stagePulseIndigo; }
-  @keyframes stagePulseIndigo {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.0); }
-    50%      { box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.18); }
-  }
-
-  .overview-action-btn {
-    border: 1px solid #d1d5db;
-    background: #ffffff;
-    color: #0f172a;
-    border-radius: 8px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    padding: 6px 10px;
-    cursor: pointer;
-    line-height: 1.1;
-    transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
-  }
-
-  .overview-action-btn.approve {
-    background: #ecfdf5;
-    border-color: #34d399;
-    color: #065f46;
-  }
-
-  .overview-action-btn.reject {
-    background: #fef2f2;
-    border-color: #f87171;
-    color: #991b1b;
-  }
-
-  .overview-action-btn.reverse {
-    background: #eff6ff;
-    border-color: #60a5fa;
-    color: #1d4ed8;
-  }
-
-  .overview-action-btn.delete {
-    background: #fff7ed;
-    border-color: #fb923c;
-    color: #9a3412;
-  }
-
-  .overview-action-btn.second {
-    background: #ecfeff;
-    border-color: #06b6d4;
-    color: #155e75;
-  }
-
-  .overview-action-btn.final {
-    background: #eef2ff;
-    border-color: #6366f1;
-    color: #3730a3;
-  }
-
-  .overview-action-btn.view {
-    background: #f8fafc;
-    border-color: #94a3b8;
-    color: #1e293b;
-  }
-  a.overview-action-btn.view {
-    text-decoration: none;
-    text-align: center;
-    display: inline-block;
-  }
-  .overview-action-btn.analyze {
-    background: #faf5ff;
-    border-color: #a855f7;
-    color: #6b21a8;
-  }
-
-  .docs-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 110px;
-  }
-
-  .fit-cell {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-    min-width: 130px;
-    flex-wrap: nowrap;
-  }
-  .icon-btn {
-    width: 28px;
-    height: 28px;
-    padding: 0 !important;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.95rem;
-    line-height: 1;
-  }
-  .fit-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    border: 1px solid transparent;
-  }
-  .fit-chip.qualified { background: #dcfce7; color: #166534; border-color: #86efac; }
-  .fit-chip.review    { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
-  .fit-chip.not-qualified { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
-  .fit-chip.unknown   { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
-  .fit-meta { font-size: 0.7rem; color: #64748b; }
-
-  .fit-modal-backdrop {
-    position: fixed; inset: 0;
-    background: rgba(15, 23, 42, 0.55);
-    z-index: 9999;
-    display: flex; align-items: center; justify-content: center;
-    padding: 20px;
-  }
-  .fit-modal {
-    background: #fff; border-radius: 12px; max-width: 640px; width: 100%;
-    max-height: 80vh; overflow: auto; padding: 22px;
-    box-shadow: 0 20px 50px rgba(0,0,0,.25);
-  }
-  .fit-modal h3 { margin: 0 0 6px; }
+  /* ---- Pop-ups: fit-check details and the interview email editor ---- */
+  .fit-modal-backdrop, .email-editor-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, .55); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .email-editor-overlay[hidden] { display: none; }
+  .fit-modal { background: var(--ad-surface); color: var(--ad-text); border: 1px solid var(--ad-line); border-radius: var(--ad-radius); max-width: 640px; width: 100%; max-height: 80vh; overflow: auto; padding: 22px; box-shadow: var(--ad-shadow-pop); }
+  .fit-modal h3 { margin: 0 0 6px; color: var(--ad-ink); }
   .fit-modal .fit-section { margin-top: 14px; }
   .fit-modal .fit-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-  .fit-modal .fit-tag {
-    padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
-    background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;
-  }
-  .fit-modal .fit-tag.match { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; }
-  .fit-modal .fit-tag.miss  { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
-  .fit-modal-close {
-    margin-top: 18px; padding: 8px 14px; border: 1px solid #cbd5e1;
-    border-radius: 8px; background: #f8fafc; cursor: pointer; font-weight: 600;
-  }
+  .fit-modal .fit-tag { padding: 2px 10px; border-radius: 999px; font-size: var(--ad-fs-sm); font-weight: 600; background: var(--ad-neutral-bg); color: var(--ad-neutral); }
+  .fit-modal .fit-tag.match { background: var(--ad-ok-bg); color: var(--ad-ok); }
+  .fit-modal .fit-tag.miss { background: var(--ad-danger-bg); color: var(--ad-danger); }
+  .fit-modal-close { margin-top: 18px; height: var(--ad-control-h); padding: 0 14px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface); color: var(--ad-ink); font: inherit; font-size: var(--ad-fs); cursor: pointer; font-weight: 600; width: auto; }
+  .email-editor { width: min(720px, 100%); max-height: 92vh; background: var(--ad-surface); color: var(--ad-text); border: 1px solid var(--ad-line); border-radius: var(--ad-radius); box-shadow: var(--ad-shadow-pop); display: flex; flex-direction: column; overflow: hidden; }
+  .email-editor-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--ad-line-soft); }
+  .email-editor-step { margin: 0 0 4px; font-size: var(--ad-fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ad-brand); }
+  .email-editor-title { margin: 0; font-size: var(--ad-fs-lg); color: var(--ad-ink); font-weight: 650; }
+  .email-editor-sub { margin: 4px 0 0; font-size: var(--ad-fs-sm); color: var(--ad-muted); }
+  .email-editor-close { background: transparent; border: 0; font-size: 1.5rem; line-height: 1; color: var(--ad-muted); cursor: pointer; padding: 2px 8px; border-radius: var(--ad-radius-sm); margin: 0; width: auto; }
+  .email-editor-close:hover { background: var(--ad-hover); color: var(--ad-ink); }
+  .email-editor-body { padding: 16px 20px; overflow-y: auto; }
+  .email-editor-toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .email-editor-radio { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface-2); cursor: pointer; font-size: var(--ad-fs-sm); color: var(--ad-text); margin: 0; }
+  .email-editor-radio input { margin-top: 3px; }
+  .email-editor-radio small { color: var(--ad-muted); font-size: var(--ad-fs-sm); }
+  .email-editor-radio code { background: var(--ad-neutral-bg); padding: 1px 6px; border-radius: 4px; font-size: var(--ad-fs-sm); }
+  .email-editor-label { display: block; font-size: var(--ad-fs-sm); font-weight: 600; color: var(--ad-ink); margin: 8px 0 6px; }
+  .email-editor-textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); padding: 10px 12px; font-size: var(--ad-fs); line-height: 1.5; font-family: inherit; resize: vertical; background: var(--ad-surface); color: var(--ad-ink); }
+  .email-editor-textarea:focus { outline: 0; border-color: var(--ad-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ad-focus) 22%, transparent); }
+  .email-editor-meta { margin-top: 12px; padding: 12px; border: 1px dashed var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface-2); font-size: var(--ad-fs-sm); color: var(--ad-text); }
+  .email-editor-meta p { margin: 4px 0; }
+  .email-editor-meta a { color: var(--ad-brand); }
+  .email-editor-note { color: var(--ad-muted); font-size: var(--ad-fs-sm); }
+  .email-editor-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--ad-line-soft); background: var(--ad-surface-2); }
+  .email-editor-btn { height: var(--ad-control-h); border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); font: inherit; font-weight: 600; font-size: var(--ad-fs); padding: 0 14px; margin: 0; width: auto; cursor: pointer; background: var(--ad-surface); color: var(--ad-ink); }
+  .email-editor-btn.primary { background: var(--ad-brand); border-color: var(--ad-brand); color: var(--ad-on-brand); }
+  .email-editor-btn.primary:hover { background: var(--ad-brand-hover); }
+  .email-editor-btn:disabled { opacity: .55; cursor: not-allowed; }
 
-  .overview-action-btn.stage-reject {
-    background: #fef2f2;
-    border-color: #ef4444;
-    color: #7f1d1d;
-  }
-
-  .overview-action-btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 10px -4px rgba(15, 23, 42, 0.18);
-  }
-
-  .overview-action-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  .stage-chip {
-    display: inline-block;
-    margin-top: 4px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    background: #f1f5f9;
-    color: #334155;
-    border: 1px solid #e2e8f0;
-  }
-  .stage-chip.first  { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
-  .stage-chip.second { background: #ecfeff; color: #155e75; border-color: #a5f3fc; }
-  .stage-chip.final  { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
-
-  .job-form {
-    max-width: 600px;
-    margin: 0 auto 40px;
-    padding: 24px;
-    background-color: #fff;
-    border-radius: 12px;
-    border: 1px solid #e5e7eb;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-  }
-
-  .job-form input,
-  .job-form textarea {
-    width: 100%;
-    margin-bottom: 16px;
-    padding: 12px;
-    font-size: 0.9rem;
-    border-radius: 8px;
-    border: 1px solid #d1d5db;
-    font-family: inherit;
-    box-sizing: border-box;
-  }
-
-  .job-form input:focus,
-  .job-form textarea:focus {
-    outline: none;
-    border-color: var(--admin-primary, #2563eb);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-  }
-
-  .job-form textarea {
-    min-height: 100px;
-    resize: vertical;
-  }
-
-  .job-wrapper {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    padding: 0 0 40px;
-  }
-
-  .job-card {
-    width: 100%;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease;
-    overflow: hidden;
-  }
-
-  .job-card:hover {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);}
-
-  .job-summary {
-    list-style: none;
-    cursor: pointer;
-    padding: 18px 20px;
-    background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
-  }
-
-  .job-summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .job-card[open] .job-summary {
-    border-bottom: 1px solid #e5e7eb;
-    background: #f8fbff;
-  }
-
-  .job-body {
-    padding: 18px 20px 20px;
-    text-align: left;
-  }
-
-  .job-header-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 8px;
-  }
-
-  .expand-hint {
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: #4b5563;
-  }
-
-  .job-icon {
-    font-size: 2.5rem;
-    color: var(--admin-primary, #2563eb);
-    margin-bottom: 12px;
-  }
-
-  .job-card h3 {
-    font-size: 1.15rem;
-    margin: 0 0 8px;
-    color: var(--admin-text-primary, #111827);
-    font-weight: 600;
-  }
-
-  .job-card p {
-    font-size: 0.9rem;
-    color: var(--admin-text-secondary, #4b5563);
-    margin: 0 0 16px;
-    line-height: 1.5;
-  }
-
-  .job-description {
-    white-space: pre-line;
-  }
-
-  .job-link {
-    display: inline-block;
-    margin-bottom: 16px;
-    font-size: 0.9rem;
-    color: var(--admin-primary, #2563eb);
-    text-decoration: none;
-    font-weight: 500;
-  }
-
-  .job-link:hover {
-    text-decoration: underline;
-  }
-
-  .job-card form {
-    margin: 0;
-  }
-
-  .empty-state {
-    grid-column: 1 / -1;
-    text-align: center;
-    color: var(--admin-text-secondary, #4b5563);
-    padding: 40px 20px;
-    background: #f9fafb;
-    border-radius: 10px;
-  }
+  /* ---- Job cards: a collapsible card with a chevron ---- */
+  .job-card { background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: var(--ad-radius); box-shadow: var(--ad-shadow); overflow: hidden; }
+  .job-card + .job-card { margin-top: var(--ad-gap); }
+  .job-summary { list-style: none; cursor: pointer; padding: 14px 18px; display: block; }
+  .job-summary::-webkit-details-marker { display: none; }
+  .job-summary:hover { background: var(--ad-hover); }
+  .job-summary:focus-visible { outline: 2px solid var(--ad-focus); outline-offset: -2px; }
+  .job-card[open] > .job-summary { border-bottom: 1px solid var(--ad-line-soft); }
+  .job-header-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .job-header-row h3 { margin: 0; font-size: var(--ad-fs-lg); font-weight: 650; color: var(--ad-ink); text-align: left; }
+  .expand-hint { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ad-fs-sm); font-weight: 600; color: var(--ad-muted); }
+  .expand-hint::after { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .15s ease; }
+  .job-card[open] > .job-summary .expand-hint::after { transform: rotate(-135deg) translateY(-2px); }
+  .job-body { padding: 16px 18px 18px; text-align: left; }
+  .job-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 8px 0 0; font-size: var(--ad-fs); font-weight: 600; color: var(--ad-text); }
+  .job-description { white-space: pre-line; margin: 0 0 14px; font-size: var(--ad-fs); line-height: 1.55; color: var(--ad-text); }
+  .job-link { display: inline-block; margin-bottom: 14px; font-size: var(--ad-fs); color: var(--ad-brand); font-weight: 600; text-decoration: none; }
+  .job-link:hover { text-decoration: underline; }
+  .job-card form { margin: 0; }
+  .job-wrapper { display: flex; flex-direction: column; gap: var(--ad-gap); }
+  .job-wrapper > .job-card + .job-card { margin-top: 0; }
+  .em-inner { margin: 0 0 14px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface-2); overflow: hidden; }
+  .em-inner > summary { cursor: pointer; padding: 10px 14px; font-size: var(--ad-fs); font-weight: 600; color: var(--ad-ink); }
+  .em-inner > summary:hover { background: var(--ad-hover); }
+  .em-inner[open] > summary { border-bottom: 1px solid var(--ad-line); }
+  .em-inner__body { padding: 14px; }
+  .em-inner .em-inner { background: var(--ad-surface); margin: 10px 0 0; }
+  .em-application { font-size: var(--ad-fs); line-height: 1.55; color: var(--ad-text); }
+  .em-application p { margin: 4px 0; }
+  .em-application a { color: var(--ad-brand); }
+  .em-application pre { margin: 0 0 8px; white-space: pre-wrap; font: inherit; }
+  .em-actions { display: grid; gap: 10px; margin-top: 14px; }
+  .em-box { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--ad-line); border-radius: var(--ad-radius-sm); }
+  .em-box > label { font-size: var(--ad-fs-sm); font-weight: 600; color: var(--ad-ink); margin: 0; }
+  .em-check { display: flex; gap: 6px; align-items: center; font-size: var(--ad-fs-sm); color: var(--ad-text); }
+  .em-note { margin: 0; padding: 10px 12px; background: var(--ad-info-bg); color: var(--ad-info); border-radius: var(--ad-radius-sm); font-size: var(--ad-fs-sm); }
+  .em-actions .ad-textarea { min-height: 64px; }
 
   @media (max-width: 768px) {
-    .job-form {
-      margin: 0 10px 32px;
-      padding: 20px;
-    }
-
-    .applicants-panel-header {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .applicants-search {
-      min-width: 0;
-      width: 100%;
-    }
-
-    .applicants-filters-toggle {
-      display: inline-flex;
-    }
-
-    .applicants-filter-row {
-      flex-wrap: wrap;
-      overflow: visible;
-    }
-
-    .applicants-filter-row label {
-      flex: 1 1 calc(50% - 8px);
-      min-width: 0;
-    }
-
-    .applicants-filter-row[hidden] {
-      display: none;
-    }
+    .applicants-panel-header { flex-direction: column; align-items: stretch; }
+    .applicants-search { max-width: none; width: 100%; }
+    .applicants-filters-toggle { display: inline-flex; }
+    .applicants-filter-row label { flex: 1 1 calc(50% - 8px); min-width: 0; }
+    .applicants-filter-row[hidden] { display: none; }
   }
-
-  @media (max-width: 480px) {
-    .page-header h1 {
-      font-size: 1.4rem;
-    }
-
-    .job-card {
-      padding: 16px;
-    }
-  }
-
-  /* ===== Email Editor Modal (Step 2 / Step 3) ===== */
-  .email-editor-overlay {
-    position: fixed; inset: 0;
-    background: rgba(15, 23, 42, 0.55);
-    backdrop-filter: blur(3px);
-    display: flex; align-items: center; justify-content: center;
-    z-index: 9999;
-    padding: 20px;
-  }
-  .email-editor-overlay[hidden] { display: none; }
-  .email-editor {
-    width: min(720px, 100%);
-    max-height: 92vh;
-    background: #ffffff;
-    border-radius: 16px;
-    box-shadow: 0 30px 60px -20px rgba(15, 23, 42, 0.5);
-    display: flex; flex-direction: column;
-    overflow: hidden;
-    animation: emailEditorIn 220ms ease-out;
-  }
-  @keyframes emailEditorIn {
-    from { opacity: 0; transform: translateY(12px) scale(0.98); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  .email-editor-header {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 12px;
-    padding: 18px 22px;
-    border-bottom: 1px solid #e2e8f0;
-    background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
-  }
-  .email-editor-step {
-    margin: 0 0 4px;
-    font-size: 0.72rem; font-weight: 800; text-transform: uppercase;
-    letter-spacing: 0.08em; color: #0f766e;
-  }
-  .email-editor-title { margin: 0; font-size: 1.15rem; color: #0f172a; font-weight: 700; }
-  .email-editor-sub   { margin: 4px 0 0; font-size: 0.85rem; color: #64748b; }
-  .email-editor-close {
-    background: transparent; border: 0; font-size: 1.6rem; line-height: 1;
-    color: #64748b; cursor: pointer; padding: 4px 8px; border-radius: 8px;
-  }
-  
-  .email-editor-body { padding: 18px 22px; overflow-y: auto; }
-  .email-editor-toggle-row {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-    margin-bottom: 14px;
-  }
-  .email-editor-radio {
-    display: flex; gap: 10px; align-items: flex-start;
-    padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px;
-    background: #f8fafc; cursor: pointer; font-size: 0.85rem; color: #334155;
-    transition: border-color 140ms ease, background 140ms ease;
-  }
-  
-  .email-editor-radio input { margin-top: 3px; }
-  .email-editor-radio small { color: #64748b; font-size: 0.78rem; }
-  .email-editor-radio code { background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-size: 0.78rem; }
-  .email-editor-label {
-    display: block; font-size: 0.78rem; font-weight: 700;
-    color: #334155; text-transform: uppercase; letter-spacing: 0.05em;
-    margin: 8px 0 6px;
-  }
-  .email-editor-textarea {
-    width: 100%; box-sizing: border-box;
-    border: 1px solid #cbd5e1; border-radius: 10px;
-    padding: 12px; font-size: 0.9rem; line-height: 1.5;
-    font-family: inherit; resize: vertical;
-    background: #ffffff; color: #0f172a;
-  }
-  .email-editor-textarea:focus { outline: 0; border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18); }
-  .email-editor-meta {
-    margin-top: 12px; padding: 12px; border: 1px dashed #cbd5e1; border-radius: 10px;
-    background: #f8fafc; font-size: 0.85rem; color: #334155;
-  }
-  .email-editor-meta p { margin: 4px 0; }
-  .email-editor-meta a { color: #0f766e; }
-  .email-editor-note { color: #64748b; font-size: 0.78rem; }
-  .email-editor-footer {
-    display: flex; justify-content: flex-end; gap: 10px;
-    padding: 14px 22px;
-    border-top: 1px solid #e2e8f0;
-    background: #f8fafc;
-  }
-  .email-editor-btn {
-    border: 0; border-radius: 10px; font-weight: 700; font-size: 0.9rem;
-    padding: 10px 16px; cursor: pointer;
-    transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
-  }
-  .email-editor-btn.ghost { background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; }
-  
-  .email-editor-btn.primary { background: #0f766e; color: #ffffff; }
-  .email-editor-btn.primary:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -8px rgba(15, 118, 110, 0.6);}
-  .email-editor-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
   @media (max-width: 560px) {
     .email-editor-toggle-row { grid-template-columns: 1fr; }
   }
-
-  /* ===== Applicants Tabs ===== */
-  .applicants-tabs {
-    display: flex; gap: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 6px 12px 0;
-    border-bottom: 1px solid #e2e8f0;
-    background: #ffffff;
-    scrollbar-width: thin;
-  }
-  .applicants-tabs::-webkit-scrollbar { height: 4px; }
-  .applicants-tabs::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-  .applicants-tab {
-    position: relative;
-    background: transparent !important;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    margin: 0;
-    padding: 6px 9px 8px;
-    font-size: 0.75rem; font-weight: 600;
-    color: #64748b; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 5px;
-    white-space: nowrap;
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 0;
-    line-height: 1.2;
-    transition: color 140ms ease, border-color 140ms ease;
-  }
-  
-  .applicants-tab.is-active {
-    color: #0f766e;
-    border-bottom-color: #0f766e;
-  }
-  .applicants-tab .tab-count {
-    display: inline-block; min-width: 16px; padding: 0 5px;
-    font-size: 0.65rem; font-weight: 700; line-height: 1.5;
-    border-radius: 999px;
-    background: #f1f5f9; color: #475569;
-  }
-  .applicants-tab.is-active .tab-count {
-    background: #0f766e; color: #ffffff;
-  }
-  .applicants-tab[data-tab="hired"].is-active          { color: #166534; border-bottom-color: #166534; }
-  .applicants-tab[data-tab="hired"].is-active .tab-count { background: #166534; }
-  .applicants-tab[data-tab="rejected"].is-active        { color: #b91c1c; border-bottom-color: #b91c1c; }
-  .applicants-tab[data-tab="rejected"].is-active .tab-count { background: #b91c1c; }
-  @media (max-width: 600px) {
-    .applicants-tabs { padding: 10px 12px 0; gap: 2px; }
-    .applicants-tab { padding: 8px 10px 10px; font-size: 0.8rem; }
-  }
 </style>
 
-<div class="employment-container">
-  <div class="page-header">
-    <h1>Employment Management</h1>
-    <% const newApplicants = (applications || []).filter((a) => (a.status || '').toLowerCase() === 'pending').length; %>
-    <div class="page-header-actions">
-      <button type="button" id="applicantsToggleBtn" class="applicants-toggle-btn" aria-expanded="false" aria-controls="applicantsPanel">
-        <span aria-hidden="true">&#128101;</span>
-        <span>Applicants Overview</span>
-        <span class="applicants-count" id="applicantsCountBadge"><%= newApplicants %></span>
+<div class="ad-page">
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin">Admin</a><span aria-hidden="true">/</span><span aria-current="page">Employment</span>
+  </nav>
+
+  <% const newApplicants = (applications || []).filter((a) => (a.status || '').toLowerCase() === 'pending').length; %>
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">Employment</h1>
+      <p class="ad-sub">Post job openings and follow each applicant from first look to hired.</p>
+    </div>
+    <div class="ad-actions">
+      <button type="button" id="applicantsToggleBtn" class="ad-btn" aria-expanded="false" aria-controls="applicantsPanel">
+        <span>Applicants overview</span>
+        <span class="em-count" id="applicantsCountBadge"><%= newApplicants %></span>
       </button>
     </div>
-  </div>
+  </header>
 
   <%- include('../partials/flash') %>
 
@@ -971,48 +318,54 @@
   <details class="job-card admin-job">
     <summary class="job-summary">
       <div class="job-header-row">
-        <h3>Post a New Job Opening</h3>
-        <span class="expand-hint">Click to expand</span>
+        <h3>Post a new job opening</h3>
+        <span class="expand-hint">Expand</span>
       </div>
     </summary>
     <div class="job-body">
       <form method="POST" action="/admin/employment" class="job-form">
-        <input type="text" name="title" placeholder="Job Title" required />
-        <textarea name="description" placeholder="Job Description" required></textarea>
-
-        <label for="application_mode" style="display: block; margin-bottom: 8px; font-weight: 600; color: #1f2937;">Application Type</label>
-        <select id="application_mode" name="application_mode" style="width: 100%; margin-bottom: 16px; padding: 12px; font-size: 0.9rem; border-radius: 8px; border: 1px solid #d1d5db;">
-          <option value="external" selected>External Link</option>
-          <option value="in_app">In-App Application Form</option>
-        </select>
-
-        <div id="externalLinkWrapper">
-          <input id="external_link" type="url" name="external_link" placeholder="External Link (e.g., LinkedIn Job Posting)" required />
+        <div class="ad-form-grid pg-cols-2">
+          <div class="ad-field" style="grid-column:1/-1">
+            <label class="ad-label" for="jobTitle">Job title</label>
+            <input class="ad-input" id="jobTitle" type="text" name="title" placeholder="Job Title" required />
+          </div>
+          <div class="ad-field" style="grid-column:1/-1">
+            <label class="ad-label" for="jobDescription">Job description</label>
+            <textarea class="ad-textarea" id="jobDescription" name="description" placeholder="Job Description" required></textarea>
+          </div>
+          <div class="ad-field">
+            <label class="ad-label" for="application_mode">Application type</label>
+            <select class="ad-select" id="application_mode" name="application_mode">
+              <option value="external" selected>External Link</option>
+              <option value="in_app">In-App Application Form</option>
+            </select>
+          </div>
+          <div class="ad-field" id="externalLinkWrapper">
+            <label class="ad-label" for="external_link">External link</label>
+            <input class="ad-input" id="external_link" type="url" name="external_link" placeholder="External Link (e.g., LinkedIn Job Posting)" required />
+          </div>
         </div>
-
-        <p style="margin: -6px 0 16px; color: #6b7280; font-size: 0.85rem;">
-          In-app mode uses the built-in application form with resume upload, contact info, and cover letter.
-        </p>
-
-        <button type="submit" class="admin-btn admin-btn-primary admin-btn-lg">
-          Post Job Opening
-        </button>
+        <p class="em-file-note">In-app mode uses the built-in application form with resume upload, contact info, and cover letter.</p>
+        <div class="ad-form-actions" style="margin-top:0">
+          <button type="submit" class="ad-btn ad-btn--primary">Post job opening</button>
+        </div>
       </form>
     </div>
   </details>
 
-  <details class="job-card admin-job" style="margin-top: 16px;">
+  <details class="job-card admin-job">
     <summary class="job-summary">
       <div class="job-header-row">
-        <h3>Existing Job Postings (<%= (jobs || []).length %>)</h3>
-        <span class="expand-hint">Click to expand</span>
+        <h3>Existing job postings (<%= (jobs || []).length %>)</h3>
+        <span class="expand-hint">Expand</span>
       </div>
     </summary>
     <div class="job-body">
   <div class="job-wrapper">
     <% if (jobs.length === 0) { %>
-      <div class="empty-state">
-        <p>No job openings posted yet. Create one above!</p>
+      <div class="ad-empty ad-empty--sm">
+        <h3>No job openings yet</h3>
+        <p>Post one with the form above.</p>
       </div>
     <% } else { %>
       <% jobs.forEach(job => { %>
@@ -1020,13 +373,11 @@
           <summary class="job-summary">
             <div class="job-header-row">
               <h3><%= job.title %></h3>
-              <span class="expand-hint">Click to expand</span>
+              <span class="expand-hint">Expand</span>
             </div>
-            <p style="margin: 0; font-weight: 600; color: #111827;">
-              Apply via: <%= job.application_mode === 'in_app' ? 'In-App Form' : 'External Link' %>
-            </p>
-            <p style="margin: 8px 0 0;">
-              <span style="display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; background: <%= job.is_active ? '#dcfce7' : '#fee2e2' %>; color: <%= job.is_active ? '#166534' : '#991b1b' %>;"><%= job.is_active ? 'Active' : 'Inactive' %></span>
+            <p class="job-meta">
+              <span>Apply via: <%= job.application_mode === 'in_app' ? 'In-App Form' : 'External Link' %></span>
+              <span class="ad-badge <%= job.is_active ? 'ad-badge--ok' : 'ad-badge--danger' %>"><%= job.is_active ? 'Active' : 'Inactive' %></span>
             </p>
           </summary>
 
@@ -1034,31 +385,36 @@
             <p class="job-description"><%= job.description %></p>
 
             <form action="/admin/employment/toggle-status/<%= job.id %>" method="POST" style="margin: 0 0 14px;">
-              <button type="submit" class="admin-btn admin-btn-sm" style="background: <%= job.is_active ? '#b91c1c' : '#0f766e' %>; color: #fff; border: 1px solid <%= job.is_active ? '#991b1b' : '#115e59' %>;">
+              <button type="submit" class="ad-btn ad-btn--sm <%= job.is_active ? 'ad-btn--danger' : 'ad-btn--primary' %>">
                 <%= job.is_active ? 'Set Inactive (Hide from Job Posting)' : 'Set Active (Show on Job Posting)' %>
               </button>
             </form>
 
-            <details style="margin-bottom: 16px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; background: #f9fafb;">
-              <summary style="cursor: pointer; font-weight: 600; color: #1f2937;">Edit Job</summary>
-              <form method="POST" action="/admin/employment/update/<%= job.id %>" style="margin-top: 10px;">
-                <input type="text" name="title" value="<%= job.title %>" required style="width: 100%; margin-bottom: 12px; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box;" />
-
-                <textarea name="description" required style="width: 100%; min-height: 110px; margin-bottom: 12px; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box; resize: vertical;"><%= job.description %></textarea>
-
-                <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #1f2937;">Application Type</label>
-                <select class="edit-mode-select" name="application_mode" style="width: 100%; margin-bottom: 12px; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box;">
-                  <option value="external" <%= job.application_mode === 'external' ? 'selected' : '' %>>External Link</option>
-                  <option value="in_app" <%= job.application_mode === 'in_app' ? 'selected' : '' %>>In-App Application Form</option>
-                </select>
-
-                <div class="edit-external-link-wrap" style="margin-bottom: 12px;">
-                  <input class="edit-external-link" type="url" name="external_link" value="<%= job.external_link || '' %>" placeholder="External Link (required for external mode)" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box;" />
+            <details class="em-inner">
+              <summary>Edit job</summary>
+              <form method="POST" action="/admin/employment/update/<%= job.id %>" class="em-inner__body">
+                <div class="ad-field">
+                  <label class="ad-label">Job title</label>
+                  <input class="ad-input" type="text" name="title" value="<%= job.title %>" required />
                 </div>
-
-                <button type="submit" class="admin-btn admin-btn-primary admin-btn-sm">
-                  Save Changes
-                </button>
+                <div class="ad-field">
+                  <label class="ad-label">Job description</label>
+                  <textarea class="ad-textarea" name="description" required><%= job.description %></textarea>
+                </div>
+                <div class="ad-field">
+                  <label class="ad-label">Application type</label>
+                  <select class="ad-select edit-mode-select" name="application_mode">
+                    <option value="external" <%= job.application_mode === 'external' ? 'selected' : '' %>>External Link</option>
+                    <option value="in_app" <%= job.application_mode === 'in_app' ? 'selected' : '' %>>In-App Application Form</option>
+                  </select>
+                </div>
+                <div class="ad-field edit-external-link-wrap">
+                  <label class="ad-label">External link</label>
+                  <input class="ad-input edit-external-link" type="url" name="external_link" value="<%= job.external_link || '' %>" placeholder="External Link (required for external mode)" />
+                </div>
+                <div class="ad-form-actions" style="margin-top:0">
+                  <button type="submit" class="ad-btn ad-btn--primary ad-btn--sm">Save changes</button>
+                </div>
               </form>
             </details>
 
@@ -1068,127 +424,101 @@
 
             <% const jobApplications = (applications || []).filter(app => app.employment_id === job.id); %>
             <% if (job.application_mode === 'in_app') { %>
-              <details style="margin-bottom: 16px; text-align: left; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px;">
-                <summary style="cursor: pointer; font-weight: 600; color: #1f2937;">
-                  Applications (<%= jobApplications.length %>)
-                </summary>
-                <div style="margin-top: 12px;">
+              <details class="em-inner">
+                <summary>Applications (<%= jobApplications.length %>)</summary>
+                <div class="em-inner__body">
                   <% if (jobApplications.length === 0) { %>
-                    <p style="margin: 0; color: #6b7280; font-size: 0.9rem;">No applications yet.</p>
+                    <p class="em-file-note" style="margin:0">No applications yet.</p>
                   <% } else { %>
                     <% jobApplications.forEach(application => { %>
-                      <details style="margin-bottom: 10px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; background: #f9fafb;">
-                        <summary style="cursor: pointer; font-weight: 600; color: #111827;">
-                          <%= application.first_name %> <%= application.last_name %> - <%= new Date(application.created_at).toLocaleDateString() %>
-                        </summary>
-                        <div style="font-size: 0.88rem; color: #374151; line-height: 1.5; margin-top: 10px;">
-                          <p style="margin: 4px 0;">
+                      <details class="em-inner">
+                        <summary><%= application.first_name %> <%= application.last_name %> - <%= new Date(application.created_at).toLocaleDateString() %></summary>
+                        <div class="em-inner__body em-application">
+                          <p>
                             <strong>Status:</strong>
-                            <span style="display: inline-block; margin-left: 6px; padding: 3px 8px; border-radius: 999px; background: <%= application.status === 'rejected' ? '#fee2e2' : (application.status === 'approved' ? '#dbeafe' : '#dcfce7') %>; color: <%= application.status === 'rejected' ? '#991b1b' : (application.status === 'approved' ? '#1e3a8a' : '#166534') %>; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;">
-                              <%= application.status || 'pending' %>
-                            </span>
+                            <span class="ad-badge <%= application.status === 'rejected' ? 'ad-badge--danger' : (application.status === 'approved' ? 'ad-badge--info' : 'ad-badge--ok') %>" style="margin-left:6px;text-transform:uppercase"><%= application.status || 'pending' %></span>
                           </p>
-                          <p style="margin: 4px 0;"><strong>Email:</strong> <a href="mailto:<%= application.email %>"><%= application.email %></a></p>
-                          <p style="margin: 4px 0;"><strong>Phone:</strong> <a href="tel:<%= application.phone %>"><%= application.phone %></a></p>
-                          <p style="margin: 4px 0;"><strong>Location:</strong> <%= application.location || 'Not provided' %></p>
-                          <p style="margin: 4px 0;"><strong>Worked with institution (current/past):</strong> <%= application.has_institution_experience ? 'Yes' : 'No' %></p>
+                          <p><strong>Email:</strong> <a href="mailto:<%= application.email %>"><%= application.email %></a></p>
+                          <p><strong>Phone:</strong> <a href="tel:<%= application.phone %>"><%= application.phone %></a></p>
+                          <p><strong>Location:</strong> <%= application.location || 'Not provided' %></p>
+                          <p><strong>Worked with institution (current/past):</strong> <%= application.has_institution_experience ? 'Yes' : 'No' %></p>
                           <% if (application.has_institution_experience && application.institution_experience_name) { %>
-                            <p style="margin: 4px 0;"><strong>Institution Name:</strong> <%= application.institution_experience_name %></p>
+                            <p><strong>Institution Name:</strong> <%= application.institution_experience_name %></p>
                           <% } %>
                           <% if (application.whatsapp_number) { %>
-                            <p style="margin: 4px 0;"><strong>WhatsApp:</strong> <a href="https://wa.me/<%= application.whatsapp_number.replace(/[^\d]/g, '') %>" target="_blank"><%= application.whatsapp_number %></a></p>
+                            <p><strong>WhatsApp:</strong> <a href="https://wa.me/<%= application.whatsapp_number.replace(/[^\d]/g, '') %>" target="_blank"><%= application.whatsapp_number %></a></p>
                           <% } %>
-                          <p style="margin: 4px 0;"><strong>Contact Preference:</strong>
+                          <p><strong>Contact Preference:</strong>
                             <%= application.contact_via_text ? 'Text' : '' %><%= application.contact_via_text && application.contact_via_email ? ' & ' : '' %><%= application.contact_via_email ? 'Email' : '' %>
                           </p>
-                          <p style="margin: 8px 0 4px;"><strong>Cover Letter Note:</strong></p>
-                          <p style="margin: 0 0 8px; white-space: pre-wrap;"><%= application.cover_letter %></p>
+                          <p style="margin-top:8px"><strong>Cover Letter Note:</strong></p>
+                          <pre><%= application.cover_letter %></pre>
                           <% if (application.cover_letter_url) { %>
-                            <p style="margin: 0 0 8px;"><a href="/admin/employment/applications/<%= application.id %>/cover-letter" target="_blank" rel="noopener noreferrer" data-no-spa>Download Cover Letter</a></p>
+                            <p><a href="/admin/employment/applications/<%= application.id %>/cover-letter" target="_blank" rel="noopener noreferrer" data-no-spa>Download Cover Letter</a></p>
                           <% } %>
                           <% if (application.rejection_reason) { %>
-                            <p style="margin: 8px 0 4px;"><strong>Rejection Reason:</strong></p>
-                            <p style="margin: 0 0 8px; white-space: pre-wrap;"><%= application.rejection_reason %></p>
+                            <p style="margin-top:8px"><strong>Rejection Reason:</strong></p>
+                            <pre><%= application.rejection_reason %></pre>
                           <% } %>
-                          <p style="margin: 0;"><a href="/admin/employment/applications/<%= application.id %>/resume" target="_blank" rel="noopener noreferrer" data-no-spa>Download Resume</a></p>
+                          <p><a href="/admin/employment/applications/<%= application.id %>/resume" target="_blank" rel="noopener noreferrer" data-no-spa>Download Resume</a></p>
 
-                          <div style="display: grid; gap: 8px; margin-top: 12px;">
-                            <form method="POST" action="/admin/employment/applications/<%= application.id %>/approve" data-onsubmit="admin-manageEmployment.1" style="margin: 0;">
-                              <button
-                                type="submit"
-                                class="admin-btn admin-btn-sm"
-                                style="background: #0f766e; color: #fff; border: 1px solid #115e59;"
-                                <%= application.status !== 'pending' ? 'disabled' : '' %>
-                              >
+                          <div class="em-actions">
+                            <form method="POST" action="/admin/employment/applications/<%= application.id %>/approve" data-onsubmit="admin-manageEmployment.1">
+                              <button type="submit" class="ad-btn ad-btn--sm ad-btn--primary" <%= application.status !== 'pending' ? 'disabled' : '' %>>
                                 <%= application.status === 'approved' ? 'Already Approved' : (application.status === 'rejected' ? 'Approve Disabled Until Reversed' : 'Approve and Send Email') %>
                               </button>
                             </form>
 
-                            <form method="POST" action="/admin/employment/applications/<%= application.id %>/reject" data-onsubmit="admin-manageEmployment.2" style="margin: 0;">
-                              <textarea
-                                name="rejection_reason"
-                                placeholder="Optional rejection reason to include in email"
-                                style="width: 100%; min-height: 70px; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px; font-family: inherit; font-size: 0.85rem; margin-bottom: 8px; box-sizing: border-box;"
-                              ></textarea>
-                              <button
-                                type="submit"
-                                class="admin-btn admin-btn-sm"
-                                style="background: #b91c1c; color: #fff; border: 1px solid #991b1b;"
-                                <%= application.status !== 'pending' ? 'disabled' : '' %>
-                              >
-                                <%= application.status === 'rejected' ? 'Already Rejected' : (application.status === 'approved' ? 'Reject Disabled After Approval' : 'Reject and Send Email') %>
-                              </button>
+                            <form method="POST" action="/admin/employment/applications/<%= application.id %>/reject" data-onsubmit="admin-manageEmployment.2" class="ad-stack" style="gap:8px">
+                              <textarea class="ad-textarea" name="rejection_reason" placeholder="Optional rejection reason to include in email"></textarea>
+                              <div>
+                                <button type="submit" class="ad-btn ad-btn--sm ad-btn--danger" <%= application.status !== 'pending' ? 'disabled' : '' %>>
+                                  <%= application.status === 'rejected' ? 'Already Rejected' : (application.status === 'approved' ? 'Reject Disabled After Approval' : 'Reject and Send Email') %>
+                                </button>
+                              </div>
                             </form>
 
                             <% if (application.status === 'approved' && (application.interview_stage === 'first')) { %>
-                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/second-interview" data-onsubmit="admin-manageEmployment.3" style="margin: 0; display: grid; gap: 6px; padding: 8px; border: 1px dashed #0f766e; border-radius: 8px;">
-                                <label style="font-size: 0.8rem; font-weight: 600; color: #0f766e;">2nd Interview Message (leave empty or check Use Template)</label>
-                                <textarea name="custom_message" placeholder="Optional custom message" style="width:100%; min-height:60px; border:1px solid #d1d5db; border-radius:6px; padding:6px; font-size:0.82rem; box-sizing:border-box;"></textarea>
-                                <label style="display:flex; gap:6px; align-items:center; font-size:0.8rem;"><input type="checkbox" name="use_template" value="true" checked /> Use template (proposal request to <%= careersEmail %>)</label>
-                                <button type="submit" class="admin-btn admin-btn-sm" style="justify-self:start; background:#0f766e; color:#fff; border:1px solid #115e59;">Send 2nd Interview Invite</button>
+                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/second-interview" data-onsubmit="admin-manageEmployment.3" class="em-box">
+                                <label>2nd Interview Message (leave empty or check Use Template)</label>
+                                <textarea class="ad-textarea" name="custom_message" placeholder="Optional custom message"></textarea>
+                                <label class="em-check"><input type="checkbox" name="use_template" value="true" checked /> Use template (proposal request to <%= careersEmail %>)</label>
+                                <div><button type="submit" class="ad-btn ad-btn--sm ad-btn--primary">Send 2nd Interview Invite</button></div>
                               </form>
-                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/stage-reject" data-onsubmit="admin-manageEmployment.4" style="margin: 0;">
-                                <input type="text" name="rejection_reason" placeholder="Optional reason" style="width:100%; border:1px solid #d1d5db; border-radius:6px; padding:6px; font-size:0.82rem; box-sizing:border-box; margin-bottom:6px;" />
-                                <button type="submit" class="admin-btn admin-btn-sm" style="background:#b91c1c; color:#fff; border:1px solid #991b1b;">Reject After 1st Interview</button>
+                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/stage-reject" data-onsubmit="admin-manageEmployment.4" class="ad-stack" style="gap:8px">
+                                <input class="ad-input" type="text" name="rejection_reason" placeholder="Optional reason" />
+                                <div><button type="submit" class="ad-btn ad-btn--sm ad-btn--danger">Reject After 1st Interview</button></div>
                               </form>
                             <% } %>
 
                             <% if (application.status === 'approved' && application.interview_stage === 'second') { %>
-                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/final-interview" data-onsubmit="admin-manageEmployment.5" style="margin: 0; display:grid; gap:6px; padding:8px; border:1px dashed #1d4ed8; border-radius:8px;">
-                                <label style="font-size:0.8rem; font-weight:600; color:#1d4ed8;">Last Interview With Team (optional message)</label>
-                                <textarea name="custom_message" placeholder="Optional custom message" style="width:100%; min-height:60px; border:1px solid #d1d5db; border-radius:6px; padding:6px; font-size:0.82rem; box-sizing:border-box;"></textarea>
-                                <button type="submit" class="admin-btn admin-btn-sm" style="justify-self:start; background:#1d4ed8; color:#fff; border:1px solid #1e40af;">Send Last Interview Invite</button>
+                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/final-interview" data-onsubmit="admin-manageEmployment.5" class="em-box">
+                                <label>Last Interview With Team (optional message)</label>
+                                <textarea class="ad-textarea" name="custom_message" placeholder="Optional custom message"></textarea>
+                                <div><button type="submit" class="ad-btn ad-btn--sm ad-btn--primary">Send Last Interview Invite</button></div>
                               </form>
-                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/stage-reject" data-onsubmit="admin-manageEmployment.6" style="margin: 0;">
-                                <input type="text" name="rejection_reason" placeholder="Optional reason" style="width:100%; border:1px solid #d1d5db; border-radius:6px; padding:6px; font-size:0.82rem; box-sizing:border-box; margin-bottom:6px;" />
-                                <button type="submit" class="admin-btn admin-btn-sm" style="background:#b91c1c; color:#fff; border:1px solid #991b1b;">Reject After 2nd Interview</button>
+                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/stage-reject" data-onsubmit="admin-manageEmployment.6" class="ad-stack" style="gap:8px">
+                                <input class="ad-input" type="text" name="rejection_reason" placeholder="Optional reason" />
+                                <div><button type="submit" class="ad-btn ad-btn--sm ad-btn--danger">Reject After 2nd Interview</button></div>
                               </form>
                             <% } %>
 
                             <% if (application.status === 'approved' && application.interview_stage === 'final') { %>
-                              <p style="margin:6px 0; padding:8px; background:#ecfeff; border-left:3px solid #0891b2; font-size:0.82rem; color:#0e7490;">Final interview invitation has been sent. Awaiting completion.</p>
-                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/stage-reject" data-onsubmit="admin-manageEmployment.7" style="margin: 0;">
-                                <input type="text" name="rejection_reason" placeholder="Optional reason" style="width:100%; border:1px solid #d1d5db; border-radius:6px; padding:6px; font-size:0.82rem; box-sizing:border-box; margin-bottom:6px;" />
-                                <button type="submit" class="admin-btn admin-btn-sm" style="background:#b91c1c; color:#fff; border:1px solid #991b1b;">Reject After Final Interview</button>
+                              <p class="em-note">Final interview invitation has been sent. Awaiting completion.</p>
+                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/stage-reject" data-onsubmit="admin-manageEmployment.7" class="ad-stack" style="gap:8px">
+                                <input class="ad-input" type="text" name="rejection_reason" placeholder="Optional reason" />
+                                <div><button type="submit" class="ad-btn ad-btn--sm ad-btn--danger">Reject After Final Interview</button></div>
                               </form>
                             <% } %>
 
                             <% if (application.status === 'rejected') { %>
-                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/reverse-rejection" data-onsubmit="admin-manageEmployment.8" style="margin: 0;">
-                                <button
-                                  type="submit"
-                                  class="admin-btn admin-btn-sm"
-                                  style="background: #1d4ed8; color: #fff; border: 1px solid #1e40af;"
-                               >
-                                  Reverse Rejection and Notify
-                                </button>
+                              <form method="POST" action="/admin/employment/applications/<%= application.id %>/reverse-rejection" data-onsubmit="admin-manageEmployment.8">
+                                <button type="submit" class="ad-btn ad-btn--sm">Reverse Rejection and Notify</button>
                               </form>
                             <% } %>
 
-                            <form method="POST" action="/admin/employment/applications/<%= application.id %>/delete" data-onsubmit="admin-manageEmployment.9" style="margin: 0;">
-                              <button type="submit" class="admin-btn admin-btn-delete admin-btn-sm">
-                                Delete Application
-                              </button>
+                            <form method="POST" action="/admin/employment/applications/<%= application.id %>/delete" data-onsubmit="admin-manageEmployment.9">
+                              <button type="submit" class="ad-btn ad-btn--sm ad-btn--danger">Delete Application</button>
                             </form>
                           </div>
                         </div>
@@ -1200,9 +530,7 @@
             <% } %>
 
             <form action="/admin/employment/delete/<%= job.id %>" method="POST">
-              <button type="submit" class="admin-btn admin-btn-delete admin-btn-sm" data-onclick="admin-manageEmployment.10">
-                Delete Job
-              </button>
+              <button type="submit" class="ad-btn ad-btn--sm ad-btn--danger" data-onclick="admin-manageEmployment.10">Delete Job</button>
             </form>
           </div>
         </details>
@@ -1672,10 +1000,10 @@
       if (mode === 'template') {
         emailEditorTextarea.value = emailEditorTemplateText;
         emailEditorTextarea.readOnly = true;
-        emailEditorTextarea.style.background = '#f8fafc';
+        emailEditorTextarea.style.background = 'var(--ad-surface-2)';
       } else {
         emailEditorTextarea.readOnly = false;
-        emailEditorTextarea.style.background = '#ffffff';
+        emailEditorTextarea.style.background = 'var(--ad-surface)';
         if (!emailEditorTextarea.value || emailEditorTextarea.value === emailEditorTemplateText) {
           // keep current text as starting point so editor sees the template
         }
@@ -1885,7 +1213,7 @@
       const text = (item && item.cover_letter) || '';
       openFitModal(`
         <h3>Cover Letter Note</h3>
-        <pre style="white-space: pre-wrap; font-family: inherit; margin: 10px 0 0; color:#1f2937;">${escapeHtml(text || 'No cover letter text on file.')}</pre>
+        <pre style="white-space: pre-wrap; font-family: inherit; margin: 10px 0 0; color:var(--ad-text);">${escapeHtml(text || 'No cover letter text on file.')}</pre>
       `);
     }
 
@@ -1922,11 +1250,11 @@
       const b = data.breakdown || {};
       const bar = (label, val) => `
         <div style="display:flex;align-items:center;gap:8px;margin:4px 0;">
-          <span style="flex:0 0 110px;font-size:.78rem;color:#475569;">${label}</span>
-          <div style="flex:1;height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+          <span style="flex:0 0 110px;font-size:.78rem;color:var(--ad-text);">${label}</span>
+          <div style="flex:1;height:8px;background:var(--ad-line);border-radius:999px;overflow:hidden;">
             <div style="height:100%;width:${Math.max(0, Math.min(100, val || 0))}%;background:${val >= 65 ? '#10b981' : (val >= 40 ? '#f59e0b' : '#ef4444')};"></div>
           </div>
-          <span style="flex:0 0 36px;text-align:right;font-size:.78rem;font-weight:700;color:#0f172a;">${val || 0}%</span>
+          <span style="flex:0 0 36px;text-align:right;font-size:.78rem;font-weight:700;color:var(--ad-ink);">${val || 0}%</span>
         </div>`;
 
       const exp = data.experience || {};
@@ -1955,11 +1283,11 @@
 
       openFitModal(`
         <h3>Fit analysis</h3>
-        <p style="margin:0;color:#475569;font-size:.9rem;">
+        <p style="margin:0;color:var(--ad-text);font-size:.9rem;">
           Overall: <strong>${data.score}%</strong> · <strong>${escapeHtml(recLabel)}</strong>
           ${data.cached ? '<span class="fit-meta"> (cached)</span>' : ''}
         </p>
-        <p style="margin:6px 0 0;color:#64748b;font-size:.78rem;">
+        <p style="margin:6px 0 0;color:var(--ad-muted);font-size:.78rem;">
           Heuristic across skills, experience, education, soft skills, and cover-letter motivation. Always review manually.
         </p>
 
@@ -1977,7 +1305,7 @@
         ${insights.length ? `
           <div class="fit-section">
             <strong>Insights</strong>
-            <ul style="margin:6px 0 0;padding-left:18px;color:#1f2937;font-size:.85rem;line-height:1.5;">
+            <ul style="margin:6px 0 0;padding-left:18px;color:var(--ad-text);font-size:.85rem;line-height:1.5;">
               ${insights.map((i) => `<li>${i}</li>`).join('')}
             </ul>
           </div>` : ''}
@@ -2058,7 +1386,7 @@
           if (!data.success) throw new Error(data.message || 'Bulk analysis failed.');
           openFitModal(`
             <h3>Bulk fit check complete</h3>
-            <p style="margin:6px 0 0;color:#475569;">
+            <p style="margin:6px 0 0;color:var(--ad-text);">
               Processed <strong>${data.total}</strong> applicants \u2014
               analyzed <strong>${data.analyzed}</strong>,
               failed <strong>${data.failed}</strong>${data.skipped_existing ? ' (skipped already-analyzed)' : ''}.
@@ -2143,7 +1471,7 @@
 
     function syncApplicationMode() {
       const isExternal = modeSelect.value === 'external';
-      externalLinkWrapper.style.display = isExternal ? 'block' : 'none';
+      externalLinkWrapper.style.display = isExternal ? 'grid' : 'none';
       externalLinkInput.required = isExternal;
       if (!isExternal) {
         externalLinkInput.value = '';
@@ -2196,7 +1524,7 @@
 
       const syncEditMode = () => {
         const isExternal = modeSelect.value === 'external';
-        externalWrap.style.display = isExternal ? 'block' : 'none';
+        externalWrap.style.display = isExternal ? 'grid' : 'none';
         externalInput.required = isExternal;
         if (!isExternal) {
           externalInput.value = '';

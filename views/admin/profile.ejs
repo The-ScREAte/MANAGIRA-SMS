@@ -1,252 +1,159 @@
+<%# Admin › My profile: details, email notifications and appearance. %>
 <style>
-  .profile-page {
-    max-width: 720px;
-    margin: 32px auto;
-    padding: 0 16px;
+  .pg-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 560px) { .pg-cols-2 { grid-template-columns: minmax(0, 1fr); } }
+  .pf-id { display: flex; align-items: center; gap: 16px; }
+  .pf-avatar {
+    width: 64px; height: 64px; flex: none; border-radius: 50%; overflow: hidden;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--ad-brand); color: var(--ad-on-brand); font-size: 1.4rem; font-weight: 700;
   }
-  .profile-card {
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 14px;
-    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.06);
-    overflow: hidden;
-  }
-  .profile-card__header {
-    padding: 22px 26px;
-    border-bottom: 1px solid #e5e7eb;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-  .profile-avatar-lg {
-    width: 72px;
-    height: 72px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #01535b, #047a85);
-    color: #fff;
-    font-weight: 700;
-    font-size: 1.5rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 4px 14px rgba(1, 83, 91, 0.3);
-    overflow: hidden;
-    flex-shrink: 0;
-  }
-  .profile-avatar-lg img { width: 100%; height: 100%; object-fit: cover; }
-  .profile-card__title { margin: 0; font-size: 1.3rem; color: #0f172a; }
-  .profile-card__role { margin: 2px 0 0; font-size: 0.88rem; color: #64748b; }
-  .profile-card__body { padding: 22px 26px; }
-
-  .flash-stack { margin: 0 0 14px; padding: 0; list-style: none; }
-  .flash-stack li {
-    padding: 10px 14px;
-    border-radius: 8px;
-    margin-bottom: 8px;
-    font-size: 0.9rem;
-  }
-  .flash-stack .flash-success { background: #dcfce7; color: #166534; }
-  .flash-stack .flash-error   { background: #fee2e2; color: #991b1b; }
-
-  .profile-form {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-  }
-  .profile-form label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: #64748b;
-  }
-  .profile-form input,
-  .profile-form textarea {
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    padding: 10px 12px;
-    font-size: 0.95rem;
-    color: #0f172a;
-    font-family: inherit;
-  }
-  .profile-form textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
-  .profile-form input[type="file"] { padding: 8px; background: #f9fafb; }
-  .profile-form input:disabled { background: #f3f4f6; color: #6b7280; }
-  .profile-form .full { grid-column: 1 / -1; }
-  .profile-form .actions {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    margin-top: 6px;
-  }
-  .btn-save {
-    background: #01535b;
-    color: #fff;
-    border: 0;
-    border-radius: 8px;
-    padding: 10px 20px;
-    font-weight: 700;
-    font-size: 0.95rem;
-    cursor: pointer;
-  }
-  
-  .btn-back {
-    color: #475569;
-    text-decoration: none;
-    font-size: 0.9rem;
-    font-weight: 600;
-  }
-  
-  @media (max-width: 600px) {
-    .profile-form { grid-template-columns: 1fr; }
-  }
-
-  /* Notifications */
-  .notif-card { margin-top: 18px; }
-  .notif-card .profile-card__header h2 { margin: 0; font-size: 1.1rem; color: #0f172a; }
-  .notif-list { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
-  .notif-item {
-    display: flex; align-items: flex-start; gap: 12px;
-    padding: 12px 14px; border: 1px solid #e5e7eb; border-radius: 10px;
-    background: #f9fafb; transition: background .15s, border-color .15s;
-  }
-  
-  .notif-item input[type="checkbox"] {
-    margin-top: 4px;
-    width: 18px; height: 18px;
-    accent-color: #01535b; flex-shrink: 0; cursor: pointer;
-  }
-  .notif-text { flex: 1; }
-  .notif-label { font-weight: 600; color: #0f172a; font-size: 0.93rem; display: block; }
-  .notif-desc { font-size: 0.83rem; color: #64748b; margin-top: 2px; line-height: 1.4; }
-  .notif-empty {
-    padding: 14px; border: 1px dashed #d1d5db; border-radius: 10px;
-    color: #64748b; font-size: 0.9rem; text-align: center; background: #fafafa;
-  }
+  .pf-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .pf-id h2 { margin: 0; font-size: var(--ad-fs-lg); font-weight: 650; color: var(--ad-ink); }
+  .pf-id p { margin: 2px 0 0; font-size: var(--ad-fs); color: var(--ad-muted); overflow-wrap: anywhere; }
+  .pf-full { grid-column: 1 / -1; }
+  .pf-file { height: auto !important; padding: 7px 10px !important; }
+  .pf-form .phone-combo { width: 100%; }
+  .pf-notif { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .pf-notif li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface-2); }
+  .pf-notif input[type="checkbox"] { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--ad-brand); flex: none; cursor: pointer; }
+  .pf-notif label { flex: 1; cursor: pointer; }
+  .pf-notif__name { display: block; font-size: var(--ad-fs); font-weight: 600; color: var(--ad-ink); }
+  .pf-notif__desc { display: block; margin-top: 2px; font-size: var(--ad-fs-sm); color: var(--ad-muted); line-height: 1.4; }
 </style>
 
 <%
   const _initial = (profile && profile.first_name) ? profile.first_name.charAt(0).toUpperCase() : '?';
   const _avatarUrl = profile && profile.profile_image_url ? profile.profile_image_url : '';
   const _bio = profile && profile.org_role_description ? profile.org_role_description : '';
+  const _prefs = (typeof notificationPrefs !== 'undefined' && Array.isArray(notificationPrefs)) ? notificationPrefs : [];
+  const _saved = (typeof savedPrefs !== 'undefined' && savedPrefs) ? savedPrefs : {};
+  const _isPlatform = (typeof isPlatformAdmin !== 'undefined') ? !!isPlatformAdmin : true;
 %>
 
-<div class="profile-page">
-  <div class="profile-card">
-    <div class="profile-card__header">
-      <div class="profile-avatar-lg">
-        <% if (_avatarUrl) { %>
-          <img src="<%= publicImageUrl(_avatarUrl) %>" alt="<%= profile.first_name %> <%= profile.last_name %>">
-        <% } else { %><%= _initial %><% } %>
-      </div>
-      <div>
-        <h1 class="profile-card__title"><%= profile.first_name %> <%= profile.last_name %></h1>
-        <p class="profile-card__role"><%= profile.email %></p>
-      </div>
+<div class="ad-page">
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin">Admin</a><span aria-hidden="true">/</span><span aria-current="page">My profile</span>
+  </nav>
+
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">My profile</h1>
+      <p class="ad-sub">Your details, the emails you get and how Managira looks for you.</p>
     </div>
+  </header>
 
-    <div class="profile-card__body">
-      <% if (messages && (messages.success || messages.error)) { %>
-        <ul class="flash-stack">
-          <% if (messages.success) { (Array.isArray(messages.success) ? messages.success : [messages.success]).forEach(function(m){ %>
-            <li class="flash-success"><%= m %></li>
-          <% }); } %>
-          <% if (messages.error) { (Array.isArray(messages.error) ? messages.error : [messages.error]).forEach(function(m){ %>
-            <li class="flash-error"><%= m %></li>
-          <% }); } %>
-        </ul>
-      <% } %>
+  <% if (messages && (messages.success || messages.error)) { %>
+    <% if (messages.success) { (Array.isArray(messages.success) ? messages.success : [messages.success]).forEach(function(m){ %>
+      <div class="ad-alert ad-alert--ok" role="status"><%= m %></div>
+    <% }); } %>
+    <% if (messages.error) { (Array.isArray(messages.error) ? messages.error : [messages.error]).forEach(function(m){ %>
+      <div class="ad-alert ad-alert--error" role="alert"><%= m %></div>
+    <% }); } %>
+  <% } %>
 
-      <form action="/admin/profile" method="POST" class="profile-form" autocomplete="off" enctype="multipart/form-data" data-onsubmit="admin-profile.1">
-        <label>
-          First name
-          <input type="text" name="firstName" value="<%= profile.first_name || '' %>" required maxlength="255" />
-        </label>
-        <label>
-          Last name
-          <input type="text" name="lastName" value="<%= profile.last_name || '' %>" required maxlength="255" />
-        </label>
-        <label class="full">
-          Phone number
-          <div class="phone-combo" data-default-iso2="US">
-            <select class="phone-dial-select" aria-label="Country code"></select>
-            <input type="tel" class="phone-local-input" name="phoneNumber" value="<%= profile.phone_number || '' %>" maxlength="50" />
+  <div class="ad-grid ad-grid--sidebar">
+    <section class="ad-card" aria-labelledby="pfDetails">
+      <div class="ad-card__head">
+        <div class="pf-id">
+          <div class="pf-avatar">
+            <% if (_avatarUrl) { %>
+              <img src="<%= publicImageUrl(_avatarUrl) %>" alt="<%= profile.first_name %> <%= profile.last_name %>">
+            <% } else { %><%= _initial %><% } %>
           </div>
-        </label>
-        <label class="full">
-          Email (read-only)
-          <input type="email" value="<%= profile.email || '' %>" disabled />
-        </label>
-        <label class="full">
-          Profile picture
-          <input type="file" name="profileImage" accept="image/*" />
-        </label>
-        <label class="full">
-          Bio (shown on the team org chart)
-          <textarea name="bio" maxlength="600" placeholder="A short description about yourself, your role, and what you do…"><%= _bio %></textarea>
-        </label>
-        <div class="actions">
-          <a href="/admin" class="btn-back">← Back to dashboard</a>
-          <button type="submit" class="btn-save">💾 Save changes</button>
+          <div>
+            <h2 id="pfDetails"><%= profile.first_name %> <%= profile.last_name %></h2>
+            <p><%= profile.email %></p>
+          </div>
+        </div>
+      </div>
+      <form action="/admin/profile" method="POST" class="pf-form" autocomplete="off" enctype="multipart/form-data" data-onsubmit="admin-profile.1">
+        <div class="ad-card__body">
+          <div class="ad-form-grid pg-cols-2">
+            <div class="ad-field">
+              <label class="ad-label" for="pfFirst">First name</label>
+              <input class="ad-input" id="pfFirst" type="text" name="firstName" value="<%= profile.first_name || '' %>" required maxlength="255" />
+            </div>
+            <div class="ad-field">
+              <label class="ad-label" for="pfLast">Last name</label>
+              <input class="ad-input" id="pfLast" type="text" name="lastName" value="<%= profile.last_name || '' %>" required maxlength="255" />
+            </div>
+            <div class="ad-field">
+              <label class="ad-label" for="pfPhone">Phone number</label>
+              <div class="phone-combo" data-default-iso2="US">
+                <select class="phone-dial-select" aria-label="Country code"></select>
+                <input type="tel" class="phone-local-input" id="pfPhone" name="phoneNumber" value="<%= profile.phone_number || '' %>" maxlength="50" />
+              </div>
+            </div>
+            <div class="ad-field">
+              <label class="ad-label" for="pfEmail">Email (read-only)</label>
+              <input class="ad-input" id="pfEmail" type="email" value="<%= profile.email || '' %>" disabled />
+            </div>
+            <div class="ad-field pf-full">
+              <label class="ad-label" for="pfImage">Profile picture</label>
+              <input class="ad-input pf-file" id="pfImage" type="file" name="profileImage" accept="image/*" />
+            </div>
+            <div class="ad-field pf-full" style="margin-bottom:0">
+              <label class="ad-label" for="pfBio">Bio (shown on the team org chart)</label>
+              <textarea class="ad-textarea" id="pfBio" name="bio" maxlength="600" placeholder="A short description about yourself, your role, and what you do…"><%= _bio %></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="ad-card__foot">
+          <a href="/admin" class="ad-btn ad-btn--quiet">Back to dashboard</a>
+          <button type="submit" class="ad-btn ad-btn--primary">Save changes</button>
         </div>
       </form>
-    </div>
-  </div>
+    </section>
 
-  <%
-    const _prefs = (typeof notificationPrefs !== 'undefined' && Array.isArray(notificationPrefs)) ? notificationPrefs : [];
-    const _saved = (typeof savedPrefs !== 'undefined' && savedPrefs) ? savedPrefs : {};
-    const _isPlatform = (typeof isPlatformAdmin !== 'undefined') ? !!isPlatformAdmin : true;
-  %>
-  <div class="profile-card notif-card">
-    <div class="profile-card__header">
-      <div>
-        <h2>📬 Email notifications</h2>
-        <p class="profile-card__role" style="margin-top:4px;">Choose which non-essential emails you want to receive. Security, billing, and other transactional emails are always sent.</p>
-      </div>
-    </div>
-    <div class="profile-card__body">
-      <% if (_isPlatform || _prefs.length === 0) { %>
-        <div class="notif-empty">
-          No optional email preferences are available for platform admin accounts. All emails sent to platform staff are operational and required.
-        </div>
-      <% } else { %>
-        <form action="/admin/profile/notifications" method="POST" autocomplete="off">
-          <ul class="notif-list">
-            <% _prefs.forEach(function(p) {
-                 const checked = (p.key in _saved) ? !!_saved[p.key] : true; %>
-              <li class="notif-item">
-                <input type="checkbox" name="preferences" id="pref-<%= p.key %>" value="<%= p.key %>" <%= checked ? 'checked' : '' %> />
-                <label class="notif-text" for="pref-<%= p.key %>">
-                  <span class="notif-label"><%= p.label %></span>
-                  <% if (p.description) { %><span class="notif-desc"><%= p.description %></span><% } %>
-                </label>
-              </li>
-            <% }); %>
-          </ul>
-          <div style="display:flex;justify-content:flex-end;">
-            <button type="submit" class="btn-save">💾 Save preferences</button>
+    <div class="ad-stack">
+      <section class="ad-card" aria-labelledby="pfNotif">
+        <div class="ad-card__head">
+          <div>
+            <h2 class="ad-card__title" id="pfNotif">Email notifications</h2>
+            <p class="ad-card__sub">Choose which non-essential emails you want. Security, billing and other transactional emails are always sent.</p>
           </div>
-        </form>
+        </div>
+        <% if (_isPlatform || _prefs.length === 0) { %>
+          <div class="ad-empty ad-empty--sm">
+            <p style="margin:0">No optional email preferences are available for platform admin accounts. All emails sent to platform staff are operational and required.</p>
+          </div>
+        <% } else { %>
+          <form action="/admin/profile/notifications" method="POST" autocomplete="off">
+            <div class="ad-card__body">
+              <ul class="pf-notif">
+                <% _prefs.forEach(function(p) {
+                     const checked = (p.key in _saved) ? !!_saved[p.key] : true; %>
+                  <li>
+                    <input type="checkbox" name="preferences" id="pref-<%= p.key %>" value="<%= p.key %>" <%= checked ? 'checked' : '' %> />
+                    <label for="pref-<%= p.key %>">
+                      <span class="pf-notif__name"><%= p.label %></span>
+                      <% if (p.description) { %><span class="pf-notif__desc"><%= p.description %></span><% } %>
+                    </label>
+                  </li>
+                <% }); %>
+              </ul>
+            </div>
+            <div class="ad-card__foot">
+              <span></span>
+              <button type="submit" class="ad-btn ad-btn--primary">Save preferences</button>
+            </div>
+          </form>
+        <% } %>
+      </section>
+
+      <% if (locals.appearanceOwner) { %>
+      <section class="ad-card" aria-labelledby="pfLook">
+        <div class="ad-card__head">
+          <div>
+            <h2 class="ad-card__title" id="pfLook">Appearance</h2>
+            <p class="ad-card__sub">How Managira looks for you on every page.</p>
+          </div>
+        </div>
+        <div class="ad-card__body"><%- include('../partials/appearancePicker') %></div>
+      </section>
       <% } %>
     </div>
   </div>
-  <% if (locals.appearanceOwner) { %>
-  <div class="profile-card notif-card">
-    <div class="profile-card__header">
-      <div>
-        <h2>Appearance</h2>
-        <p class="profile-card__role" style="margin-top:4px;">How Managira looks for you on every page.</p>
-      </div>
-    </div>
-    <div class="profile-card__body"><%- include('../partials/appearancePicker') %></div>
-  </div>
-  <% } %>
 </div>
 
 <script src="<%= assetUrl('/js/dialCodes.js') %>"></script>

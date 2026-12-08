@@ -1,21 +1,22 @@
 <style>
+  /* Admin › App demo editor. Frame, header and colours come from the admin shell
+     (public/css/adminShell.css); the --a-* names below are this editor's own, mapped onto the shell tokens. */
   .ade {
-    --a-ink: #0b1b2b;
-    --a-text: #3b4a5c;
-    --a-muted: #6b7a8c;
-    --a-line: #e4e9ef;
-    --a-line-strong: #d3dbe4;
-    --a-soft: #f6f8fa;
-    --a-brand: #01535b;
-    --a-brand-hover: #013f45;
-    --a-brand-soft: #e7f1f1;
-    --a-danger: #b42318;
-    --a-danger-soft: #fef3f2;
-    --a-shadow-sm: 0 1px 2px rgba(11, 27, 43, 0.06);
-    --a-shadow: 0 1px 2px rgba(11, 27, 43, 0.04), 0 12px 32px -12px rgba(11, 27, 43, 0.14);
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 28px 24px 64px;
+    --a-ink: var(--ad-ink);
+    --a-text: var(--ad-text);
+    --a-muted: var(--ad-muted);
+    --a-line: var(--ad-line-soft);
+    --a-line-strong: var(--ad-line);
+    --a-soft: var(--ad-surface-2);
+    --a-brand: var(--ad-brand);
+    --a-brand-hover: var(--ad-brand-hover);
+    --a-brand-soft: var(--ad-brand-soft);
+    --a-danger: var(--ad-danger);
+    --a-danger-soft: var(--ad-danger-bg);
+    --a-ok: var(--ad-ok);
+    --a-ok-bg: var(--ad-ok-bg);
+    --a-shadow-sm: var(--ad-shadow);
+    --a-shadow: var(--ad-shadow-pop);
     color: var(--a-text);
     font-family: var(--font-family, "Inter", system-ui, sans-serif);
     font-size: 13.5px;
@@ -32,15 +33,15 @@
 
   .ade-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    height: 36px; padding: 0 13px; border-radius: 9px; border: 1px solid transparent;
+    height: 36px; padding: 0 13px; border-radius: var(--ad-radius-sm); border: 1px solid transparent;
     font: inherit; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap;
     text-decoration: none; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s;
   }
-  .ade-btn--primary { background: var(--a-brand); color: #fff; }
+  .ade-btn--primary { background: var(--a-brand); color: var(--ad-on-brand); }
   
-  .ade-btn--ghost { background: #fff; color: var(--a-ink); border-color: var(--a-line-strong); box-shadow: var(--a-shadow-sm); }
+  .ade-btn--ghost { background: var(--ad-surface); color: var(--a-ink); border-color: var(--a-line-strong); box-shadow: var(--a-shadow-sm); }
   
-  .ade-btn--danger { background: #fff; color: var(--a-danger); border-color: #f4c7c3; }
+  .ade-btn--danger { background: var(--ad-surface); color: var(--a-danger); border-color: color-mix(in srgb, var(--a-danger) 35%, var(--ad-line)); }
   
   .ade-btn--sm { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
   .ade-btn:disabled { opacity: .5; cursor: default; }
@@ -55,18 +56,11 @@
   .ade-icon:disabled { opacity: .3; cursor: default; background: transparent; }
   
 
-  /* Header */
-  .ade-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 18px; }
-  .ade-head h1 { color: var(--a-ink); font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
-  .ade-head p.ade-sub { margin-top: 3px; color: var(--a-muted); font-size: 12.5px; }
-  .ade-head p.ade-sub a { color: var(--a-brand); font-weight: 600; text-decoration: none; }
-  .ade-head__actions { display: flex; gap: 8px; flex-wrap: wrap; }
-
-  .ade-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 22px; align-items: start; }
-  .ade-card { background: #fff; border: 1px solid var(--a-line); border-radius: 14px; box-shadow: var(--a-shadow-sm); }
+  .ade-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: var(--ad-gap); align-items: start; }
+  .ade-card { background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: var(--ad-radius); box-shadow: var(--a-shadow-sm); }
 
   /* Sections and features */
-  .ade-list { position: sticky; top: 84px; max-height: calc(100vh - 110px); display: flex; flex-direction: column; overflow: hidden; }
+  .ade-list { position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden; }
   .ade-list__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--a-line); }
   .ade-list__head h2 { color: var(--a-ink); font-size: 14px; font-weight: 650; }
   .ade-list__head span { color: var(--a-muted); font-size: 12px; font-weight: 500; margin-left: 6px; }
@@ -94,7 +88,7 @@
   .ade-row.is-dragging { opacity: .4; }
   .ade-row.is-drop-before { box-shadow: inset 0 2px 0 var(--a-brand); }
   .ade-row.is-drop-after { box-shadow: inset 0 -2px 0 var(--a-brand); }
-  .ade-grip { color: #a6b2bf; cursor: grab; display: grid; place-items: center; }
+  .ade-grip { color: var(--a-muted); cursor: grab; display: grid; place-items: center; }
   .ade-grip svg { width: 13px; height: 13px; }
   .ade-thumb {
     width: 52px; height: 33px; border-radius: 5px; overflow: hidden; background: var(--a-soft);
@@ -105,9 +99,9 @@
   .ade-row__text strong { display: block; color: var(--a-ink); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ade-row__text span { display: block; margin-top: 1px; color: var(--a-muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ade-pill { padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; }
-  .ade-pill--live { background: #e6f6ee; color: #067647; }
-  .ade-pill--hidden { background: #f1f3f5; color: var(--a-muted); }
-  .ade-pill--empty { background: #fff6e6; color: #b54708; }
+  .ade-pill--live { background: var(--ad-ok-bg); color: var(--ad-ok); }
+  .ade-pill--hidden { background: var(--ad-neutral-bg); color: var(--a-muted); }
+  .ade-pill--empty { background: var(--ad-warn-bg); color: var(--ad-warn); }
   .ade-rows__empty { padding: 8px 10px 10px 30px; color: var(--a-muted); font-size: 12px; }
 
   /* Editor */
@@ -128,7 +122,7 @@
   .ade-field label { color: var(--a-ink); font-size: 12.5px; font-weight: 600; }
   .ade-field small { color: var(--a-muted); font-size: 11.5px; }
   .ade-input, .ade-textarea, .ade-select {
-    width: 100%; border: 1px solid var(--a-line-strong); border-radius: 9px; background: #fff;
+    width: 100%; border: 1px solid var(--a-line-strong); border-radius: var(--ad-radius-sm); background: var(--ad-surface);
     color: var(--a-ink); font: inherit; font-size: 13.5px; padding: 8px 11px; transition: border-color .15s, box-shadow .15s;
   }
   .ade-input, .ade-select { height: 38px; margin: 0; }
@@ -138,7 +132,7 @@
   .ade-field__foot { display: flex; justify-content: space-between; gap: 8px; }
   .ade-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; }
   .ade-status { color: var(--a-muted); font-size: 12.5px; }
-  .ade-status.is-ok { color: #067647; }
+  .ade-status.is-ok { color: var(--a-ok); }
 
   .ade-switch { position: relative; display: inline-flex; align-items: center; gap: 9px; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--a-ink); }
   .ade-switch input { position: absolute; opacity: 0; pointer-events: none; }
@@ -150,19 +144,19 @@
 
   /* Steps */
   .ade-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-  .ade-step { display: grid; gap: 10px; padding: 12px 12px 14px; border: 1px solid var(--a-line); border-radius: 12px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+  .ade-step { display: grid; gap: 10px; padding: 12px 12px 14px; border: 1px solid var(--a-line-strong); border-radius: 12px; background: var(--ad-surface); transition: border-color .15s, box-shadow .15s; }
   
   .ade-step.is-dragging { opacity: .4; }
   .ade-step.is-drop-before { box-shadow: 0 -3px 0 var(--a-brand); }
   .ade-step.is-drop-after { box-shadow: 0 3px 0 var(--a-brand); }
   .ade-step__head { display: grid; grid-template-columns: 16px 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-  .ade-step__num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--a-ink); color: #fff; font-size: 11.5px; font-weight: 700; }
+  .ade-step__num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--a-ink); color: var(--ad-surface); font-size: 11.5px; font-weight: 700; }
   .ade-step__head .ade-input { font-weight: 600; height: 34px; }
   .ade-step__tools { display: flex; gap: 1px; }
   .ade-step__body { display: grid; gap: 10px; padding-left: 48px; }
   .ade-step__body .ade-textarea { min-height: 56px; font-size: 13px; }
   .ade-step__save { min-height: 14px; color: var(--a-muted); font-size: 11.5px; }
-  .ade-step__save.is-ok { color: #067647; }
+  .ade-step__save.is-ok { color: var(--a-ok); }
   .ade-step__save:empty { display: none; }
 
   .ade-versions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -178,7 +172,7 @@
   .ade-version__first { position: absolute; left: 6px; top: 6px; padding: 2px 6px; border-radius: 999px; background: rgba(11, 27, 43, .8); color: #fff; font-size: 10px; font-weight: 600; pointer-events: none; }
   .ade-version__tools {
     position: absolute; right: 5px; top: 5px; display: flex; gap: 2px; padding: 2px; border-radius: 8px;
-    background: rgba(255, 255, 255, .95); box-shadow: var(--a-shadow-sm); opacity: 0; transition: opacity .15s;
+    background: var(--ad-surface); box-shadow: var(--a-shadow-sm); opacity: 0; transition: opacity .15s;
   }
   .ade-version:hover .ade-version__tools, .ade-version:focus-within .ade-version__tools { opacity: 1; }
   .ade-version__tools .ade-icon { width: 24px; height: 24px; }
@@ -198,7 +192,7 @@
   }
   .ade-drop.is-over { border-color: var(--a-brand); background: var(--a-brand-soft); }
   .ade-drop strong { color: var(--a-ink); font-size: 13.5px; }
-  .ade-drop__icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: #fff; border: 1px solid var(--a-line); color: var(--a-brand); }
+  .ade-drop__icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--ad-surface); border: 1px solid var(--a-line-strong); color: var(--a-brand); }
   .ade-progress { flex-basis: 100%; max-width: 320px; width: 100%; height: 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); overflow: hidden; }
   .ade-progress i { display: block; height: 100%; width: 0; background: var(--a-brand); transition: width .2s; }
 
@@ -212,7 +206,7 @@
   .ade-link-danger:focus-visible { outline: 2px solid var(--a-danger); outline-offset: 1px; }
 
   .ade-modal { position: fixed; inset: 0; z-index: 9998; display: grid; place-items: center; padding: 16px; background: rgba(8, 18, 28, .5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
-  .ade-modal__card { width: min(560px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; border-radius: 16px; background: #fff; box-shadow: 0 40px 100px -20px rgba(0,0,0,.45); }
+  .ade-modal__card { width: min(560px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; border-radius: var(--ad-radius); background: var(--ad-surface); border: 1px solid var(--ad-line); box-shadow: var(--ad-shadow-pop); }
   .ade-modal__head { padding: 20px 22px 6px; }
   .ade-modal__head h2 { color: var(--a-ink); font-size: 16.5px; font-weight: 650; }
   .ade-modal__head p { margin-top: 4px; color: var(--a-muted); font-size: 12.5px; line-height: 1.5; }
@@ -223,6 +217,7 @@
   .ade-switch--block .ade-switch__track { margin-top: 1px; }
   .ade-switch--block b { display: block; font-size: 13px; font-weight: 600; color: var(--a-ink); }
   .ade-switch--block small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; line-height: 1.45; color: var(--a-muted); }
+  .ade fieldset, .ade fieldset small, .ade fieldset legend, .ade-audience-options, .ade-audience-options label { background: transparent !important; box-shadow: none; }
   .ade-audience-options { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 7px; }
   .ade-audience-options label { display: inline-flex; align-items: center; gap: 6px; color: var(--a-text); font-size: 12.5px; font-weight: 500; }
   .ade-audience-options input { accent-color: var(--a-brand); }
@@ -237,7 +232,7 @@
   .ade-guide .ade-textarea { min-height: 54px; font-size: 13px; }
   .ade-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ade-sw { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); cursor: pointer; }
-  .ade-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+  .ade-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ad-surface), 0 0 0 4px var(--c); }
   .ade-sw-custom { position: relative; display: inline-flex; align-items: center; height: 28px; padding: 0 10px 0 32px; border-radius: 999px; background: var(--a-soft); font-size: 12px; font-weight: 600; color: var(--a-text); cursor: pointer; }
   .ade-sw-custom input { position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
   .ade-sw-custom input::-webkit-color-swatch-wrapper { padding: 0; }
@@ -245,23 +240,23 @@
 
   .ade-toast {
     position: fixed; right: 24px; bottom: 24px; z-index: 9999; max-width: 380px; padding: 11px 15px;
-    border-radius: 11px; background: var(--a-ink); color: #fff; font-size: 13px; box-shadow: var(--a-shadow);
+    border-radius: 11px; background: var(--a-ink); color: var(--ad-surface); font-size: 13px; box-shadow: var(--a-shadow);
     transform: translateY(16px); opacity: 0; transition: transform .2s, opacity .2s; pointer-events: none;
   }
   .ade-toast.is-on { transform: none; opacity: 1; }
   .ade-toast.is-error { background: var(--a-danger); }
 
   /* Interactive capture */
-  .ade-capture { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; margin-bottom: 18px; }
+  .ade-capture { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; margin-bottom: var(--ad-gap); }
   .ade-capture__icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--a-brand-soft); color: var(--a-brand); }
   .ade-capture__icon svg { width: 16px; height: 16px; }
-  .ade-capture.is-on .ade-capture__icon { background: #fef3f2; color: #d92d20; }
+  .ade-capture.is-on .ade-capture__icon { background: var(--ad-danger-bg); color: var(--ad-danger); }
   .ade-capture__text { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
   .ade-capture__text strong { color: var(--a-ink); font-size: 13.5px; font-weight: 650; }
   .ade-capture__text > span:not(.ade-live) { color: var(--a-muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ade-capture__controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .ade-capture__controls .ade-select { width: 220px; height: 34px; font-size: 13px; }
-  .ade-live { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: #fef3f2; color: #b42318; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ade-live { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: var(--ad-danger-bg); color: var(--ad-danger); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .ade-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #f04438; animation: ade-blink 1.2s ease-in-out infinite; }
   @keyframes ade-blink { 50% { opacity: .3; } }
   .ade-version__badge { position: absolute; left: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: #14b8a6; color: #04201d; font-size: 10px; font-weight: 700; pointer-events: none; }
@@ -271,7 +266,6 @@
   @media (max-width: 980px) {
     .ade-capture { grid-template-columns: auto minmax(0, 1fr); }
     .ade-capture__controls { grid-column: 1 / -1; justify-content: flex-start; }
-    .ade { padding: 20px 16px 48px; }
     .ade-layout { grid-template-columns: minmax(0, 1fr); }
     .ade-list { position: static; max-height: 420px; }
     .ade-fields { grid-template-columns: minmax(0, 1fr); }
@@ -285,18 +279,22 @@
 </style>
 
 <div class="ade" id="adeRoot">
-  <header class="ade-head">
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin">Admin</a><span aria-hidden="true">/</span><span aria-current="page">App demo</span>
+  </nav>
+
+  <header class="ad-head">
     <div>
-      <h1>App Demo</h1>
-      <p class="ade-sub">The product tour at <a href="/legal/app-demo" target="_blank" rel="noopener">/legal/app-demo</a> · changes are live</p>
+      <h1 class="ad-title">App demo</h1>
+      <p class="ad-sub">The product tour at <a class="ad-link" href="/legal/app-demo" target="_blank" rel="noopener">/legal/app-demo</a>. Changes are live.</p>
     </div>
-    <div class="ade-head__actions">
-      <a class="ade-btn ade-btn--ghost" href="/legal/app-demo" target="_blank" rel="noopener">
+    <div class="ad-actions">
+      <a class="ad-btn" href="/legal/app-demo" target="_blank" rel="noopener">
         View live page
-        <svg viewBox="0 0 20 20"><path d="M8 4H4v12h12v-4M11 4h5v5M16 4l-7 7" /></svg>
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v12h12v-4M11 4h5v5M16 4l-7 7" /></svg>
       </a>
-      <button type="button" class="ade-btn ade-btn--primary" data-ade-new>
-        <svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></svg>
+      <button type="button" class="ad-btn ad-btn--primary" data-ade-new>
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
         New feature
       </button>
     </div>

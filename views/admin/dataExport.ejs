@@ -1,26 +1,43 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <link rel="stylesheet" href="/css/globalScale.css">
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="<%= locals.viewportContent || 'width=device-width, initial-scale=1.0' %>" />
-    <title>Data Export</title>
-<% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
-  </head>
-  <body>
-    <h1>Data Export</h1>
-    <%- include('../partials/flash') %>
+<%# Admin › Data Export: one school's data as CSV or PDF. Rendered inside the layout like every admin page. %>
+<div class="ad-page">
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin">Admin</a><span aria-hidden="true">/</span><span aria-current="page">Data export</span>
+  </nav>
 
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">Data export</h1>
+      <p class="ad-sub">Download one school's records as a CSV or PDF file.</p>
+    </div>
+  </header>
+
+  <%- include('../partials/flash') %>
+
+  <section class="ad-card" aria-labelledby="deTitle">
+    <div class="ad-card__head">
+      <div>
+        <h2 class="ad-card__title" id="deTitle">Choose a school</h2>
+        <p class="ad-card__sub">The file is made when you press a button and is never stored.</p>
+      </div>
+    </div>
     <form action="/admin/generate-organization-csv" method="POST">
-      <select name="organizationId" required>
-        <% organizations.forEach(org => { %>
-        <option value="<%= org.organization_id %>">
-          <%= org.organization_name %>
-        </option>
-        <% }) %>
-      </select>
-      <button type="submit" name="format" value="csv">Download CSV</button>
-      <button type="submit" name="format" value="pdf">Download PDF</button>
+      <div class="ad-card__body">
+        <div class="ad-field" style="max-width:480px;margin-bottom:0">
+          <label class="ad-label" for="deOrg">School</label>
+          <select class="ad-select" id="deOrg" name="organizationId" required>
+            <% organizations.forEach(org => { %>
+            <option value="<%= org.organization_id %>"><%= org.organization_name %></option>
+            <% }) %>
+          </select>
+        </div>
+      </div>
+      <div class="ad-card__foot">
+        <span class="ad-hint">Pick a format to download.</span>
+        <div class="ad-row">
+          <button type="submit" name="format" value="pdf" class="ad-btn">Download PDF</button>
+          <button type="submit" name="format" value="csv" class="ad-btn ad-btn--primary">Download CSV</button>
+        </div>
+      </div>
     </form>
-  </body>
-</html>
+  </section>
+</div>

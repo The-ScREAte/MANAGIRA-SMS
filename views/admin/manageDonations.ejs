@@ -4,191 +4,96 @@
     var messages = { success: [], error: [], info: [] };
   }
 %>
-<link rel="stylesheet" href="/css/admin.css" />
-
 <style>
-  .donations-container {
-    max-width: 1000px;
-    margin: 0 auto;
-  }
-
-  .page-header {
-    text-align: center;
-    margin-bottom: 32px;
-  }
-
-  .page-header h1 {
-    color: var(--admin-text-primary, #111827);
-    font-size: 1.75rem;
-    font-weight: 700;
-    margin: 0;
-  }
-
-  .donation-form {
-    max-width: 600px;
-    margin: 0 auto 40px;
-    padding: 24px;
-    background-color: #fff;
-    border-radius: 12px;
-    border: 1px solid #e5e7eb;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-  }
-
-  .donation-form input,
-  .donation-form textarea {
-    width: 100%;
-    margin-bottom: 16px;
-    padding: 12px;
-    font-size: 0.9rem;
-    border-radius: 8px;
-    border: 1px solid #d1d5db;
-    font-family: inherit;
-    box-sizing: border-box;
-  }
-
-  .donation-form input:focus,
-  .donation-form textarea:focus {
-    outline: none;
-    border-color: var(--admin-success, #059669);
-    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.1);
-  }
-
-  .donation-form textarea {
-    min-height: 100px;
-    resize: vertical;
-  }
-
-  .donation-wrapper {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 24px;
-    padding: 0 0 40px;
-  }
-
-  .donation-card {
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    padding: 20px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .donation-card:hover {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);}
-
-  .donation-card img.donation-image {
-    width: 100%;
-    height: 180px;
-    object-fit: cover;
-    border-radius: 8px;
-    margin-bottom: 16px;
-  }
-
-  .donation-card h3 {
-    font-size: 1.15rem;
-    margin: 0 0 8px;
-    color: var(--admin-text-primary, #111827);
-    font-weight: 600;
-  }
-
-  .donation-card p {
-    font-size: 0.9rem;
-    color: var(--admin-text-secondary, #4b5563);
-    margin: 0 0 16px;
-    line-height: 1.5;
-    flex: 1;
-  }
-
-  .donation-link {
-    display: inline-block;
-    margin-bottom: 16px;
-    font-size: 0.9rem;
-    color: var(--admin-primary, #2563eb);
-    text-decoration: none;
-    font-weight: 500;
-  }
-
-  .donation-link:hover {
-    text-decoration: underline;
-  }
-
-  .donation-card form {
-    margin: 0;
-  }
-
-  .empty-state {
-    grid-column: 1 / -1;
-    text-align: center;
-    color: var(--admin-text-secondary, #4b5563);
-    padding: 40px 20px;
-    background: #f9fafb;
-    border-radius: 10px;
-  }
-
-  @media (max-width: 768px) {
-    .donation-wrapper {
-      grid-template-columns: 1fr;
-    }
-
-    .donation-form {
-      margin: 0 10px 32px;
-      padding: 20px;
-    }
-  }
-
-  @media (max-width: 480px) {
-    .page-header h1 {
-      font-size: 1.4rem;
-    }
-
-    .donation-card {
-      padding: 16px;
-    }
-  }
+  .dn-grid { display: grid; gap: var(--ad-gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .dn-card { display: flex; flex-direction: column; }
+  .dn-card img { display: block; width: 100%; height: 180px; object-fit: cover; border-bottom: 1px solid var(--ad-line-soft); }
+  .dn-card .ad-card__body { flex: 1; }
+  .dn-card h3 { margin: 0 0 6px; font-size: var(--ad-fs-lg); font-weight: 650; color: var(--ad-ink); }
+  .dn-card p { margin: 0; font-size: var(--ad-fs); line-height: 1.5; color: var(--ad-text); overflow-wrap: anywhere; }
+  .dn-card form { margin: 0; }
+    body.admin-area button[type="submit"].ad-btn--danger { color: var(--ad-danger) !important; border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)) !important; }
+  .dn-file { height: auto !important; padding: 7px 10px !important; }
 </style>
 
-<div class="donations-container">
-  <div class="page-header">
-    <h1>💝 Donation Management</h1>
-  </div>
+<div class="ad-page">
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin">Admin</a><span aria-hidden="true">/</span><span aria-current="page">Donations</span>
+  </nav>
+
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">Donation campaigns</h1>
+      <p class="ad-sub">Campaigns shown to visitors, each with a picture and a link to where people give.</p>
+    </div>
+  </header>
 
   <%- include('../partials/flash') %>
 
-  <form method="POST" action="/admin/donations" enctype="multipart/form-data" class="donation-form">
-    <input type="text" name="title" placeholder="Campaign Title" required />
-    <textarea name="description" placeholder="Campaign Description" required></textarea>
-    <input type="url" name="external_link" placeholder="External Donation Link (e.g., GoFundMe)" required />
-    <input type="file" name="image" accept="image/*" required />
-    <button type="submit" class="admin-btn admin-btn-success admin-btn-lg">
-      + Add Donation Campaign
-    </button>
-  </form>
-
-  <div class="donation-wrapper">
-    <% if (donations.length === 0) { %>
-      <div class="empty-state">
-        <p>No donation campaigns yet. Create one above!</p>
-      </div>
-    <% } else { %>
-      <% donations.forEach(d => { %>
-        <div class="donation-card">
-          <% if (d.image_url) { %>
-            <img src="<%= publicImageUrl(d.image_url) %>" alt="<%= d.title %>" class="donation-image" />
-          <% } %>
-          <h3><%= d.title %></h3>
-          <p><%= d.description %></p>
-          <a href="<%= d.external_link %>" class="donation-link" target="_blank">🔗 View Donation Link</a>
-          <form action="/admin/donations/delete/<%= d.id %>?imageKey=<%= d.s3_key %>" method="POST">
-            <button type="submit" class="admin-btn admin-btn-delete admin-btn-sm" data-onclick="admin-manageDonations.1">
-              🗑 Delete Campaign
-            </button>
-          </form>
+  <div class="ad-grid ad-grid--sidebar">
+    <div class="ad-stack">
+      <% if (donations.length === 0) { %>
+        <div class="ad-card">
+          <div class="ad-empty">
+            <h3>No donation campaigns yet</h3>
+            <p>Add the first one with the form.</p>
+          </div>
         </div>
-      <% }) %>
-    <% } %>
+      <% } else { %>
+        <div class="dn-grid">
+          <% donations.forEach(d => { %>
+            <article class="ad-card dn-card">
+              <% if (d.image_url) { %>
+                <img src="<%= publicImageUrl(d.image_url) %>" alt="<%= d.title %>" />
+              <% } %>
+              <div class="ad-card__body">
+                <h3><%= d.title %></h3>
+                <p><%= d.description %></p>
+              </div>
+              <div class="ad-card__foot">
+                <a href="<%= d.external_link %>" class="ad-btn ad-btn--sm" target="_blank">View donation link</a>
+                <form action="/admin/donations/delete/<%= d.id %>?imageKey=<%= d.s3_key %>" method="POST">
+                  <button type="submit" class="ad-btn ad-btn--sm ad-btn--danger" data-onclick="admin-manageDonations.1">Delete campaign</button>
+                </form>
+              </div>
+            </article>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+
+    <section class="ad-card" aria-labelledby="dnNew">
+      <div class="ad-card__head">
+        <div>
+          <h2 class="ad-card__title" id="dnNew">New campaign</h2>
+          <p class="ad-card__sub">Every field is required.</p>
+        </div>
+      </div>
+      <form method="POST" action="/admin/donations" enctype="multipart/form-data">
+        <div class="ad-card__body">
+          <div class="ad-field">
+            <label class="ad-label" for="dnTitle">Campaign title</label>
+            <input class="ad-input" id="dnTitle" type="text" name="title" placeholder="Campaign title" required />
+          </div>
+          <div class="ad-field">
+            <label class="ad-label" for="dnDesc">Description</label>
+            <textarea class="ad-textarea" id="dnDesc" name="description" placeholder="Campaign description" required></textarea>
+          </div>
+          <div class="ad-field">
+            <label class="ad-label" for="dnLink">Donation link</label>
+            <input class="ad-input" id="dnLink" type="url" name="external_link" placeholder="External donation link (e.g., GoFundMe)" required />
+          </div>
+          <div class="ad-field" style="margin-bottom:0">
+            <label class="ad-label" for="dnImage">Picture</label>
+            <input class="ad-input dn-file" id="dnImage" type="file" name="image" accept="image/*" required />
+          </div>
+        </div>
+        <div class="ad-card__foot">
+          <span></span>
+          <button type="submit" class="ad-btn ad-btn--primary">Add campaign</button>
+        </div>
+      </form>
+    </section>
   </div>
 </div>
 <script src="<%= locals.assetUrl ? assetUrl('/js/mgActions.js') : '/js/mgActions.js' %>"></script>

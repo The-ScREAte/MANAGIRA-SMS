@@ -1,193 +1,106 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <link rel="stylesheet" href="/css/globalScale.css">
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="<%= locals.viewportContent || 'width=device-width, initial-scale=1.0' %>" />
-    <title>Super Admin Dashboard</title>
-    <link rel="stylesheet" href="/css/admin.css" />
-    <style>
-      :root {
-        --font-family: "<%= (session && session.fontStyle ? String(session.fontStyle).trim() : 'Inter') %>", sans-serif;
-      }
+<%# Admin › Super Admin settings: create admin credentials, list and hold admin users. Rendered inside the layout. %>
+<style>.pg-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 560px) { .pg-cols-2 { grid-template-columns: minmax(0, 1fr); } } .ss-grid > .ad-card + .ad-card { margin-top: 0; }</style>
+<div class="ad-page">
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin">Admin</a><span aria-hidden="true">/</span><span aria-current="page">Super Admin settings</span>
+  </nav>
 
-      body {
-        font-family: var(--font-family);
-        background-color: #f3f4f6;
-        margin: 0;
-        color: #333;
-      }
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">Super Admin settings</h1>
+      <p class="ad-sub">Create admin users and hold or resume them.</p>
+    </div>
+  </header>
 
-      .content-container {
-        max-width: 1100px;
-        margin: 40px auto;
-        padding: 24px;
-        background-color: #fff;
-        border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-      }
+  <%- include('../partials/flash') %>
 
-      h1, h2 {
-        text-align: center;
-        color: var(--admin-text-primary, #111827);
-      }
+  <div class="ad-grid ad-grid--sidebar ss-grid">
+    <section class="ad-card" aria-labelledby="ssList">
+      <div class="ad-card__head">
+        <div>
+          <h2 class="ad-card__title" id="ssList">Admin users</h2>
+          <p class="ad-card__sub"><%= admins.length %> in total</p>
+        </div>
+      </div>
+      <% if (admins.length > 0) { %>
+      <div class="ad-table-wrap">
+        <table class="ad-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th class="ad-actions-cell">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% admins.forEach(admin => { %>
+            <tr>
+              <td><%= admin.first_name %> <%= admin.last_name %></td>
+              <td style="overflow-wrap:anywhere"><%= admin.email %></td>
+              <td>
+                <span class="ad-badge <%= admin.account_type === 'Admin' ? 'ad-badge--info' : 'ad-badge--muted' %>"><%= admin.account_type %></span>
+              </td>
+              <td>
+                <span class="ad-badge ad-badge--dot <%= admin.on_hold ? 'ad-badge--warn' : 'ad-badge--ok' %>"><%= admin.on_hold ? 'On Hold' : 'Active' %></span>
+              </td>
+              <td class="ad-actions-cell">
+                <div class="ad-row" style="justify-content:flex-end;flex-wrap:nowrap">
+                  <a href="/admin/editAdminUser/<%= admin.user_id %>" class="ad-btn ad-btn--sm">Edit</a>
+                  <form action="/admin/toggleAdminHoldStatus" method="POST" style="margin:0">
+                    <input type="hidden" name="userId" value="<%= admin.user_id %>" />
+                    <button type="submit" class="ad-btn ad-btn--sm"><%= admin.on_hold ? 'Resume' : 'Hold' %></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <% } else { %>
+      <div class="ad-empty">
+        <h3>No admin users found</h3>
+        <p>Create the first one with the form.</p>
+      </div>
+      <% } %>
+    </section>
 
-      h1 {
-        font-size: 1.75rem;
-        margin-bottom: 24px;
-      }
-
-      h2 {
-        font-size: 1.25rem;
-        margin-bottom: 20px;
-      }
-
-      .link-to-next-back {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 24px;
-      }
-
-      .credentials-form-container,
-      .created-credentials-container {
-        margin-top: 24px;
-        background-color: #f9fafb;
-        border-radius: 10px;
-        padding: 24px;
-        border: 1px solid #e5e7eb;
-      }
-
-      .form-group {
-        margin-bottom: 16px;
-      }
-
-      label {
-        font-size: 0.875rem;
-        font-weight: 600;
-        color: var(--admin-text-primary, #111827);
-        margin-bottom: 6px;
-        display: block;
-      }
-
-      input[type="text"],
-      input[type="email"],
-      select {
-        width: 100%;
-        padding: 10px 12px;
-        font-size: 0.875rem;
-        border: 1px solid #d1d5db;
-        border-radius: 8px;
-        background: white;
-        transition: border-color 0.2s, box-shadow 0.2s;
-      }
-
-      input[type="text"]:focus,
-      input[type="email"]:focus,
-      select:focus {
-        outline: none;
-        border-color: var(--admin-primary, #2563eb);
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-      }
-
-      .credentials-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 20px;
-        background: white;
-        border-radius: 10px;
-        overflow: hidden;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-      }
-
-      .credentials-table th,
-      .credentials-table td {
-        padding: 14px 16px;
-        text-align: left;
-        font-size: 0.875rem;
-      }
-
-      .credentials-table th {
-        background-color: #f9fafb;
-        color: var(--admin-text-secondary, #4b5563);
-        font-weight: 600;
-        text-transform: uppercase;
-        font-size: 0.75rem;
-        letter-spacing: 0.05em;
-        border-bottom: 2px solid #e5e7eb;
-      }
-
-      .credentials-table td {
-        border-bottom: 1px solid #e5e7eb;
-        color: var(--admin-text-primary, #111827);
-      }
-
-      
-
-      .actions-column {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        flex-wrap: wrap;
-      }
-
-      .inline-form {
-        display: inline;
-        margin: 0;
-      }
-
-      @media (max-width: 768px) {
-        .content-container {
-          margin: 20px 10px;
-          padding: 16px;
-        }
-        
-        .credentials-table {
-          display: block;
-          overflow-x: auto;
-        }
-        
-        .actions-column {
-          flex-direction: column;
-          gap: 6px;
-        }
-      }
-    </style>
-<% if (!locals.isPrintRender) { %><script src="<%= assetUrl('/js/appAlert.js') %>"></script><% } %>
-  </head>
-  <body>
-    <div class="content-container">
-      <h1>Super Admin Settings</h1>
-
-      <%- include('../partials/flash') %>
-
-      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-      
-      <div class="credentials-form-container">
-        <h2>Create Admin Credentials</h2>
-        <form id="createAdminForm" action="/admin/createAdmin" method="post">
-          <div class="form-group">
-            <label for="firstName">First Name:</label>
-            <input type="text" id="firstName" name="firstName" required />
+    <section class="ad-card" aria-labelledby="ssCreate">
+      <div class="ad-card__head">
+        <div>
+          <h2 class="ad-card__title" id="ssCreate">Create admin credentials</h2>
+          <p class="ad-card__sub">They get an email to set a password.</p>
+        </div>
+      </div>
+      <form id="createAdminForm" action="/admin/createAdmin" method="post">
+        <div class="ad-card__body">
+          <div class="ad-form-grid pg-cols-2">
+            <div class="ad-field">
+              <label class="ad-label" for="firstName">First name</label>
+              <input class="ad-input" type="text" id="firstName" name="firstName" required />
+            </div>
+            <div class="ad-field">
+              <label class="ad-label" for="lastName">Last name</label>
+              <input class="ad-input" type="text" id="lastName" name="lastName" required />
+            </div>
           </div>
-          <div class="form-group">
-            <label for="lastName">Last Name:</label>
-            <input type="text" id="lastName" name="lastName" required />
+          <div class="ad-field">
+            <label class="ad-label" for="adminEmail">Email</label>
+            <input class="ad-input" type="email" id="adminEmail" name="adminEmail" required />
           </div>
-          <div class="form-group">
-            <label for="adminEmail">Email:</label>
-            <input type="email" id="adminEmail" name="adminEmail" required />
-          </div>
-          <div class="form-group">
-            <label for="adminRole">Role:</label>
-            <select id="adminRole" name="adminRole" required>
+          <div class="ad-field">
+            <label class="ad-label" for="adminRole">Role</label>
+            <select class="ad-select" id="adminRole" name="adminRole" required>
               <option value="Mini Admin">Admin</option>
               <option value="Admin">Super Admin</option>
               <option value="Internal Worker">Internal Worker</option>
             </select>
           </div>
-          <div class="form-group">
-            <label for="supervisorUserId">Reports to (supervisor):</label>
-            <select id="supervisorUserId" name="supervisorUserId">
+          <div class="ad-field" style="margin-bottom:0">
+            <label class="ad-label" for="supervisorUserId">Reports to (supervisor)</label>
+            <select class="ad-select" id="supervisorUserId" name="supervisorUserId">
               <option value="">— No supervisor (top-level) —</option>
               <% (admins || []).forEach(function(s){ %>
                 <option value="<%= s.user_id %>">
@@ -195,75 +108,14 @@
                 </option>
               <% }); %>
             </select>
-            <small style="display:block; margin-top:4px; color:#64748b; font-size:0.8rem;">
-              The new user will appear directly under this person on the Team Org Chart.
-            </small>
+            <p class="ad-hint">The new user will appear directly under this person on the Team Org Chart.</p>
           </div>
-          <button type="submit" class="admin-btn admin-btn-primary admin-btn-lg" style="margin-top: 8px;">
-            + Create Admin User
-          </button>
-        </form>
-      </div>
-
-      <div class="created-credentials-container">
-        <h2>Created Credentials</h2>
-        <% if (admins.length > 0) { %>
-        <table class="credentials-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% admins.forEach(admin => { %>
-            <tr>
-              <td><%= admin.first_name %> <%= admin.last_name %></td>
-              <td><%= admin.email %></td>
-              <td>
-                <span class="admin-badge <%= admin.account_type === 'Admin' ? 'admin-badge-info' : 'admin-badge-neutral' %>">
-                  <%= admin.account_type %>
-                </span>
-              </td>
-              <td>
-                <span class="admin-badge <%= admin.on_hold ? 'admin-badge-warning' : 'admin-badge-success' %>">
-                  <%= admin.on_hold ? 'On Hold' : 'Active' %>
-                </span>
-              </td>
-              <td class="actions-column">
-                <a
-                  href="/admin/editAdminUser/<%= admin.user_id %>"
-                  class="admin-btn admin-btn-sm admin-btn-edit"
-                >✏️ Edit</a>
-                <form
-                  action="/admin/toggleAdminHoldStatus"
-                  method="POST"
-                  class="inline-form"
-                >
-                  <input
-                    type="hidden"
-                    name="userId"
-                    value="<%= admin.user_id %>"
-                  />
-                  <button
-                    type="submit"
-                    class="admin-btn admin-btn-sm <%= admin.on_hold ? 'admin-btn-resume' : 'admin-btn-hold' %>"
-                  >
-                    <%= admin.on_hold ? '▶ Resume' : '⏸ Hold' %>
-                  </button>
-                </form>
-              </td>
-            </tr>
-            <% }); %>
-          </tbody>
-        </table>
-        <% } else { %>
-        <p style="text-align: center; color: var(--admin-text-secondary, #4b5563); padding: 24px 0;">No admin users found.</p>
-        <% } %>
-      </div>
-    </div>
-  </body>
-</html>
+        </div>
+        <div class="ad-card__foot">
+          <span></span>
+          <button type="submit" class="ad-btn ad-btn--primary">Create admin user</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
