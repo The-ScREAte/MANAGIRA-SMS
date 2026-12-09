@@ -3955,12 +3955,17 @@
             }
 
             setDownloadingState(true);
+            // The tray shows it from the start ("Preparing"), so the person can move to another page meanwhile.
+            const tray = window.ManagiraTray && window.ManagiraTray.add
+                ? window.ManagiraTray.add({ kind: 'download', title: 'Report cards (PDF)', detail: 'Preparing the PDF...' })
+                : null;
             try {
                 const response = await fetch(`/print/downloadReports?classId=<%= classId %>&termId=<%= termId %>`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/pdf, application/json',
+                        'X-Managira-Tray': 'off',
                     },
                     body: JSON.stringify({ studentIds: selectedStudentIds }),
                 });
@@ -4010,8 +4015,10 @@
                 link.click();
                 document.body.removeChild(link);
                 window.URL.revokeObjectURL(blobUrl);
+                if (tray) tray.done('Downloaded ' + fileName);
             } catch (error) {
-                alert(error?.message || 'Failed to download report PDF.');
+                if (tray) tray.fail(error?.message || 'Failed to download report PDF.');
+                else alert(error?.message || 'Failed to download report PDF.');
             } finally {
                 setDownloadingState(false);
             }
@@ -6196,7 +6203,21 @@ function updateClass(studentId) {
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
                 body: JSON.stringify({ ...sendReportContext, channels, password, message, post, resend, emailOverrides, phoneOverrides, ...(protectShown ? { protect, codeMode, accessCode: codeMode === 'own' ? ownCode : '', includeCode } : {}) }),
             });
-            const data = await res.json().catch(() => ({}));
+            let data = await res.json().catch(() => ({}));
+            // A big send carries on in the background: the answer is a job id, and its progress is shown until it ends.
+            if (res.status === 202 && data.queued && data.jobId) {
+                // The activity tray (bottom left) follows it, so the person can close this and carry on.
+                const tray = window.ManagiraTray;
+                if (tray && tray.watch) {
+                    tray.watch({ kind: 'report-send', title: 'Sending report cards', detail: data.total > 0 ? `Making report cards 0 of ${data.total}` : 'Preparing...', url: '/account/messaging/send-status?jobId=' + encodeURIComponent(data.jobId) });
+                    statusEl.style.color = '#166534';
+                    statusEl.textContent = 'Sending in the background. You can keep working: follow it at the bottom left.';
+                    setTimeout(closeSendReportModal, 1400);
+                    return;
+                }
+                data = await followSendJob(data, statusEl);
+                if (data.gone) { statusEl.textContent = data.message; statusEl.style.color = '#b91c1c'; return; }
+            }
             // A send that got as far as trying shows what happened to each way, line by line, and stays open until read.
             if (Array.isArray(data.lines) && data.lines.length) {
                 statusEl.textContent = '';
@@ -6217,6 +6238,37 @@ function updateClass(studentId) {
         } finally {
             sendBtn.disabled = false;
             sendBtn.textContent = previousLabel || 'Send';
+        }
+    }
+
+    // Asks for the progress of a send that became a job until it is finished: "Making report cards 12 of 50", then
+    // "Sending messages". A network blip is waited out; a server that no longer knows the job says so plainly.
+    async function followSendJob(first, statusEl) {
+        const started = Date.now();
+        let misses = 0;
+        const show = (text) => { statusEl.style.color = ''; statusEl.textContent = text; };
+        show(first.total > 0 ? `Making report cards 0 of ${first.total}...` : 'Preparing...');
+        for (;;) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            let reply;
+            try {
+                const r = await fetch('/account/messaging/send-status?jobId=' + encodeURIComponent(first.jobId), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                if (r.status === 404) return { gone: true, message: 'This send is no longer being tracked (the server restarted). Open Report history to see what went out.' };
+                reply = await r.json();
+                misses = 0;
+            } catch (error) {
+                misses += 1;
+                if (misses > 40) return { gone: true, message: 'Lost contact with the server. Open Report history to see what went out.' };
+                continue;
+            }
+            if (reply.state === 'done') {
+                const body = reply.result || {};
+                return Object.assign({ success: false }, body, { ok: reply.status < 400 });
+            }
+            const seconds = Math.round((Date.now() - started) / 1000);
+            if (reply.stage === 'sending') show('Sending messages... (' + seconds + 's)');
+            else if (reply.total > 0) show(`Making report cards ${reply.made} of ${reply.total}... (${seconds}s)`);
+            else show('Preparing... (' + seconds + 's)');
         }
     }
 

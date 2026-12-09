@@ -668,6 +668,12 @@
     <script nonce="<%= locals.cspNonce || '' %>">
         let updateFormSubmitting = false;
 
+        // A big file goes up in the activity tray: the saving state steps aside so the person can carry on.
+        document.addEventListener('managira:bg-upload', function (event) {
+          if (!event.detail) return;
+          if (event.detail.phase === 'started') setUpdateStudentSavingState(false);
+          if (event.detail.phase === 'failed') updateFormSubmitting = false;
+        });
         function setUpdateStudentSavingState(isSaving) {
           const button = document.getElementById('esUpdateStudentBtn');
           if (!button) return;
@@ -999,7 +1005,7 @@
     }
   %>
 
-  <form action="/common/editStudent/<%= student.student_id %>" method="POST" enctype="multipart/form-data" data-onsubmit="common-editStudent.1">
+  <form data-bg-upload action="/common/editStudent/<%= student.student_id %>" method="POST" enctype="multipart/form-data" data-onsubmit="common-editStudent.1">
     <input type="hidden" name="keepExistingSubjectsOnClassChange" id="esKeepExistingSubjectsOnClassChange" value="">
     <input type="hidden" name="returnClassId" value="<%= (typeof returnClassId !== 'undefined' && returnClassId) ? returnClassId : '' %>">
     <input type="hidden" name="returnTermId" value="<%= (typeof returnTermId !== 'undefined' && returnTermId) ? returnTermId : '' %>">

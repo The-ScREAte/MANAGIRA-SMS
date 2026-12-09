@@ -278,6 +278,7 @@
         current = xhr;
         xhr.open("POST", form.getAttribute("action"));
         xhr.setRequestHeader("Accept", "application/json");
+        xhr.setRequestHeader("X-Managira-Tray", "off"); // this page shows its own progress
         xhr.timeout = 300000;
         xhr.upload.onprogress = function (ev) {
           var sent = doneBytes + (ev.lengthComputable ? ev.loaded : 0);

@@ -981,6 +981,7 @@ app.use(require("./utils/privateByDefault").privateByDefault);
 
 // Flash messages middleware
 app.use(flash());
+app.use(require("./middleware/backgroundForms")); // a big file sent in the background by the activity tray answers in JSON
 app.use(require("./utils/navHints").quietFlash); // a page fetched ahead neither reads nor leaves a message
 app.use(require("./utils/errorScrub").flashScrub); // no raw database error text in a flashed message (production)
 // A school being moved to another shard waits on a short page; everyone else is untouched.

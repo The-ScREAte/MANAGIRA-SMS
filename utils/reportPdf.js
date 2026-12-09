@@ -169,6 +169,9 @@ async function ensureReportPdfLinks(dbClient, req, { classId, termId, students }
     return { urls, failed };
   }
   const layoutTitle = await layoutTitleFor(dbClient, organizationId, classId);
+  const sendJobs = require("./sendJobs");
+  const job = req && req._sendJob;
+  sendJobs.setTotal(job, wanted.length);
   const stored = [];
   const baseUrl = `${String(req.protocol || "https").trim()}://${String(req.get("host") || "").trim()}`;
 
@@ -199,6 +202,7 @@ async function ensureReportPdfLinks(dbClient, req, { classId, termId, students }
               urls.set(studentId, pdfUrl);
               stored.push(studentId);
               madeIds.push(studentId);
+              sendJobs.cardDone(job, studentId);
             } catch (error) {
               problems.set(studentId, error);
             }
@@ -227,6 +231,7 @@ async function ensureReportPdfLinks(dbClient, req, { classId, termId, students }
       }
     }
     problems.forEach((error, id) => {
+      sendJobs.cardDone(job, id);
       // The real cause stays in the server log; the person reads a plain sentence.
       console.error(`[reportPdf] class ${classId} term ${termId} student ${id}:`, error && (error.stack || error.message || error));
       failed.set(id, plainPdfReason(error));

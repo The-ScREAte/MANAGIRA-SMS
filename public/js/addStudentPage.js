@@ -594,6 +594,11 @@
         form.submit();
       }
 
+      // A big file goes up in the activity tray: the busy screen steps aside so the person can carry on.
+      document.addEventListener('managira:bg-upload', (event) => {
+        if (event.detail && event.detail.phase === 'started') hideSaveBusyOverlay();
+      });
+
       window.addEventListener('pageshow', () => {
         hideSaveBusyOverlay();
       });

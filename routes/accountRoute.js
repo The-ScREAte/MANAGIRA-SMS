@@ -578,6 +578,11 @@ router.post(
   messagingGate(db, "context"),
   guardianMessagingController.broadcast
 );
+router.get(
+  "/messaging/send-status",
+  isAuthenticated,
+  guardianMessagingController.sendStatus
+);
 router.post(
   "/messaging/sentStatus",
   isAuthenticated,

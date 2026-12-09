@@ -227,6 +227,14 @@
             const submit = document.getElementById('contentUploadSubmit');
             if (submit) { submit.disabled = true; submit.textContent = hasVideo ? 'Uploading and optimizing video… this can take a minute' : 'Uploading…'; }
           });
+          // The files go up in the activity tray: if they are refused, the button is ready to try again.
+          const submitLabel = (document.getElementById('contentUploadSubmit') || {}).textContent;
+          contentUploadForm.addEventListener('managira:bg-upload', function (event) {
+            const submit = document.getElementById('contentUploadSubmit');
+            if (!submit || !event.detail) return;
+            if (event.detail.phase === 'started') { submit.textContent = 'Uploading in the background…'; }
+            if (event.detail.phase === 'failed') { submit.disabled = false; submit.textContent = submitLabel || 'Upload'; }
+          });
         }
         });
 

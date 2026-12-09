@@ -37,7 +37,9 @@ const LEAN_ARGS = [
   "--disable-features=site-per-process,Translate,BackForwardCache",
 ];
 // Chrome uses a lot of memory, so it closes soon after the last PDF.
-const BROWSER_IDLE_CLOSE_MS = Number(process.env.PDF_BROWSER_IDLE_CLOSE_MS) || 60 * 1000;
+// Starting Chrome is the slowest part of a first PDF on a small server (several seconds), so it stays open for a
+// few minutes after the last one; memory pressure still closes it at once (utils/memoryRelief.js).
+const BROWSER_IDLE_CLOSE_MS = Number(process.env.PDF_BROWSER_IDLE_CLOSE_MS) || 4 * 60 * 1000;
 // At most this many PDF pages render at once; more requests wait their turn
 // (a whole class of report cards no longer opens dozens of tabs together).
 const MAX_CONCURRENT_PAGES = Math.max(1, Number(process.env.PDF_MAX_CONCURRENT_PAGES) || 2);
@@ -160,6 +162,16 @@ function releasePageSlot() {
     pageSlotsInUse += 1;
     pageWaiters.shift()();
   }
+}
+
+// Starts Chrome in the background (no page) so the next PDF doesn't wait for it: called when someone opens a
+// dialog that is likely to make one. Does nothing when it is already running or memory is tight.
+function prewarm() {
+  if (browserPromise || activePageCount > 0) return;
+  try {
+    if (require("./memoryGuard").currentLevel() !== "ok") return;
+  } catch (_) {}
+  getBrowser().then(() => { if (activePageCount === 0) scheduleIdleClose(); }).catch(() => {});
 }
 
 // Whether Chrome is running (for the memory log).
@@ -436,8 +448,11 @@ async function renderReportCardsPerStudent(
   { baseUrl, sessionCookie, classId, termId, studentIds, freeze },
   { onReport, onError }
 ) {
+  const startedAt = Date.now();
   return withPage(async (page) => {
+    const readyAt = Date.now();
     const reports = await loadReportCards(page, { baseUrl, sessionCookie, classId, termId, studentIds, freeze });
+    const loadedAt = Date.now();
     const renderedIds = new Set();
 
     for (const report of reports) {
@@ -463,6 +478,8 @@ async function renderReportCardsPerStudent(
       }
     }
 
+    // One line per job, so a slow send can be told apart: starting the browser, loading the cards, drawing the PDFs.
+    console.log(`[pdfTiming] ${renderedIds.size} card(s): browser ${readyAt - startedAt} ms, page ${loadedAt - readyAt} ms, PDFs ${Date.now() - loadedAt} ms`);
     const requested = Array.isArray(studentIds) ? studentIds.map(Number) : [];
     for (const studentId of requested) {
       if (!renderedIds.has(studentId) && onError) {
@@ -775,6 +792,7 @@ module.exports = {
   withPage,
   closeIdleBrowser,
   browserOpen,
+  prewarm,
   renderReportCardsPdf,
   renderReportCardsPerStudent,
   renderTranscriptPdf,

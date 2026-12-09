@@ -549,6 +549,8 @@ async function resolveContext(dbClient, req, body, { generatePdf = true } = {}) 
     const classId = Number(body.classId || 0);
     const termId = Number(body.termId || 0);
     if (!studentIds.length || !classId || !termId) throw new Error("Missing report selection.");
+    // Opening the Send dialog is the moment to start the PDF browser, so the Send itself doesn't wait for it.
+    if (!generatePdf) { try { require("../utils/pdfService").prewarm(); } catch (_) {} }
     const numericStudentIds = studentIds.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0);
 
     const recipients = await getGuardiansForSelectedStudents(dbClient, organizationId, studentIds, classId, termId);
@@ -615,6 +617,7 @@ async function resolveContext(dbClient, req, body, { generatePdf = true } = {}) 
         batch.urls.forEach((url, id) => pdfUrlByStudentId.set(id, url));
         batch.failed.forEach((reason, id) => { pdfFailureReasons[id] = reason; });
       }
+      require("../utils/sendJobs").setStage(req._sendJob, "sending");
     }
     const shortLinkByPdfUrl = new Map();
     for (const recipient of recipients) {
@@ -1915,6 +1918,10 @@ module.exports = {
 // parent twice, because each send checks "already sent" before the other has recorded it. One send
 // at a time per school, class and term.
 const sendReports = module.exports.broadcast;
+// A send that isn't finished in a few seconds carries on as a job (`utils/sendJobs.js`): the page gets an id and
+// shows progress, so 50 report cards never mean a minute of silence or a request held open. A quick send, an
+// error (wrong password, nothing selected) or one student answers at once, exactly as before.
+const QUICK_SEND_MS = Math.max(0, Number(process.env.REPORT_SEND_QUICK_MS) || 4000);
 module.exports.broadcast = async (req, res) => {
   const body = req.body || {};
   if (String(body.context || "").toLowerCase() !== "report") return sendReports(req, res);
@@ -1923,9 +1930,46 @@ module.exports.broadcast = async (req, res) => {
     return res.status(409).json({ success: false, message: "This class's report cards are already being sent. Wait for it to finish." });
   }
   reportSendsRunning.add(key);
-  try {
-    return await sendReports(req, res);
-  } finally {
-    reportSendsRunning.delete(key);
-  }
+  const sendJobs = require("../utils/sendJobs");
+  const job = sendJobs.start({ organizationId: req.session && req.session.organizationId, userId: req.session && (req.session.userId || (req.session.user && req.session.user.user_id)) });
+  req._sendJob = job;
+  const out = { status: 200, body: null };
+  const capture = {
+    headersSent: false,
+    locals: {},
+    status(code) { out.status = Number(code) || 200; return capture; },
+    json(payload) { out.body = payload; capture.headersSent = true; return capture; },
+    setHeader() { return capture; },
+    set() { return capture; },
+  };
+  const running = Promise.resolve()
+    .then(() => sendReports(req, capture))
+    .catch((error) => {
+      console.error("[reportSend] failed:", error && (error.stack || error.message));
+      out.status = 500;
+      out.body = { success: false, message: "The send could not be finished. Check Report history to see what went out." };
+    })
+    .finally(() => {
+      if (!out.body) { out.status = 500; out.body = { success: false, message: "The send could not be finished. Check Report history to see what went out." }; }
+      reportSendsRunning.delete(key);
+      sendJobs.finish(job, out);
+    });
+  let timer;
+  const quick = await Promise.race([
+    running.then(() => true),
+    new Promise((resolve) => { timer = setTimeout(() => resolve(false), QUICK_SEND_MS); }),
+  ]);
+  clearTimeout(timer);
+  if (quick) return res.status(out.status).json(out.body);
+  return res.status(202).json({ success: true, queued: true, jobId: job.id, total: job.total, stage: job.stage });
+};
+
+// Progress of a send that became a job: only for the person who started it.
+module.exports.sendStatus = async (req, res) => {
+  const orgId = req.session && req.session.organizationId;
+  const userId = req.session && (req.session.userId || (req.session.user && req.session.user.user_id));
+  if (!orgId || !userId) return res.status(401).json({ success: false, message: "Not authenticated." });
+  const job = require("../utils/sendJobs").get(req.query.jobId, { organizationId: orgId, userId });
+  if (!job) return res.status(404).json({ success: false, gone: true, message: "This send is no longer being tracked. Open Report history to see what went out." });
+  return res.json(require("../utils/sendJobs").view(job));
 };

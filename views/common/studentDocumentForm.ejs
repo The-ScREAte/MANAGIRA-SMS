@@ -51,7 +51,7 @@
 </style>
 <div class="sdf">
   <%- include('../partials/flash') %>
-  <form id="sdfForm" method="post" action="<%= _action %>" <%- _isNew ? 'enctype="multipart/form-data"' : '' %>>
+  <form id="sdfForm" data-bg-upload method="post" action="<%= _action %>" <%- _isNew ? 'enctype="multipart/form-data"' : '' %>>
     <input type="hidden" name="drawerId" value="<%= drawerId %>">
     <% if (_isNew) { %>
     <div class="sdf__field">
@@ -127,6 +127,13 @@
       var save = document.getElementById('sdfSave');
       save.disabled = true;
       save.textContent = <%- JSON.stringify(_isNew ? 'Uploading…' : 'Saving…') %>;
+    });
+    // A big file goes up in the activity tray; if it is refused the form is ready to try again.
+    form.addEventListener('managira:bg-upload', function (event) {
+      if (!event.detail || event.detail.phase !== 'failed') return;
+      var save = document.getElementById('sdfSave');
+      save.disabled = false;
+      save.textContent = <%- JSON.stringify(_isNew ? 'Upload' : 'Save') %>;
     });
     // A medical or legal type starts private; sharing follows the type until chosen by hand.
     var type = document.getElementById('sdfType');

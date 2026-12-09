@@ -3279,7 +3279,7 @@
                 <small>Square image, at least 200 × 200 px.</small>
               </div>
               <div class="cz-body">
-                <form action="/account/personalization/logo" method="POST" enctype="multipart/form-data">
+                <form data-bg-upload action="/account/personalization/logo" method="POST" enctype="multipart/form-data">
                   <input type="hidden" name="redirectTo" value="/account/settings" />
                   <div class="cz-logo">
                     <div class="cz-logo__img" data-cz-logo>
@@ -3754,7 +3754,7 @@
             <h4>Your details</h4>
             <small>Your photo and name as the school sees them.</small>
             <div class="me-card__body">
-              <form class="me-card__photo" action="/account/settings/profile-image" method="POST" enctype="multipart/form-data">
+              <form data-bg-upload class="me-card__photo" action="/account/settings/profile-image" method="POST" enctype="multipart/form-data">
                 <input type="hidden" name="redirectTo" value="/account/settings?section=profile" />
                 <div class="avatar me-card__avatar" data-me-avatar>
                   <% if (_hasPhoto) { %>

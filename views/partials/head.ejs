@@ -304,6 +304,8 @@
   <%# Not deferred: it must catch a Log out click from the page's first moment. %>
   <script src="<%= assetUrl('/js/logoutConfirm.js') %>"></script>
   <script src="<%= assetUrl('/js/sessionWatch.js') %>" data-idle-left="<%= locals.sessionClock ? locals.sessionClock.idleLeftMs : '' %>" data-ends-in="<%= locals.sessionClock && locals.sessionClock.endsInMs !== null ? locals.sessionClock.endsInMs : '' %>"></script>
+  <%# Uploads, downloads and background jobs in one small tray at the bottom left (public/js/activityTray.js). %>
+  <% if (locals.featureOn && featureOn('activity_tray')) { %><script src="<%= assetUrl('/js/activityTray.js') %>" defer></script><% } %>
   <% } %>
   <script src="<%= assetUrl('/js/turbo-init.js') %>"></script>
   <script src="<%= assetUrl('/js/pageLoading.js') %>" defer></script>

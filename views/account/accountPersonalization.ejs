@@ -284,7 +284,7 @@
                 <p class="mt-1 text-sm text-slate-600">Upload a square image for best results.</p>
             </div>
 
-            <form action="/account/personalization/logo" method="POST" enctype="multipart/form-data" class="space-y-4">
+            <form data-bg-upload action="/account/personalization/logo" method="POST" enctype="multipart/form-data" class="space-y-4">
                 <div class="flex flex-col items-center gap-3">
                     <% if (orgDetails.logo) { %>
                         <img src="<%= publicImageUrl(orgDetails.logo, { public: true }) %>" alt="Current Logo" class="h-20 w-20 rounded-full border border-slate-200 object-cover" />
