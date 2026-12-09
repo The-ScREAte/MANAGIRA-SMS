@@ -10,7 +10,10 @@
   const _gridPlans = plans.filter((p) => p.is_active || regions.some((r) => r.prices.some((x) => Number(x.plan_id) === Number(p.id) && Number(x.base_price_usd) > 0)));
   const _tabs = [['schools', 'Schools', 'fa-school'], ['hubs', 'Hubs', 'fa-network-wired'], ['terms', 'Terms & discounts', 'fa-percent'], ['payments', 'Payment settings', 'fa-credit-card']];
   const _defaultList = regions.find((r) => r.is_default) || null;
-  const _priced = (key) => regions.filter((r) => (regionPrices[String(r.id)] || {})[key]).length;
+  // The United States (the default list) is the main price: only the other lists can differ from it.
+  const _priced = (key) => otherLists.filter((r) => (regionPrices[String(r.id)] || {})[key]).length;
+  const _mainText = (price) => Number(price) > 0 ? _money(price) : 'Free';
+  const _mainTip = `The main price, in US dollars a month. Countries without their own price pay this${mainName === 'United States' ? '' : ' (' + mainName + ' is the default list)'}. Open a product to give another country a different price. Empty is free.`;
   const _date = (d) => d ? new Date(d).toISOString().slice(0, 10) : '';
   // A small (i) after a product's name: what it is and who counts as a seat, in the product's own words.
   const _tip = (i) => {
@@ -140,7 +143,7 @@
       <div class="ad-card__head">
         <div>
           <h2 class="ad-card__title" id="apAddons">Products</h2>
-          <p class="ad-card__sub">A month's price for each product a school switches on, in US dollars. Empty is free. Open a product to give a country list its own price.</p>
+          <p class="ad-card__sub">A month's price for each product a school switches on, in US dollars. The price here is the <strong><%= mainName %></strong> price, the main one: every country without its own price pays it. Open a product to give another country a different price. Empty is free.</p>
         </div>
         <span class="ad-badge ad-badge--dot ad-badge--info"><%= !use.total ? 'No single schools yet' : 'Charged to every school' %></span>
       </div>
@@ -148,22 +151,22 @@
         <input type="hidden" name="part" value="schools" />
         <div class="ad-table-wrap">
           <table class="ad-table ap-products ap-products--open">
-            <thead><tr><th>Product</th><th>Price a month</th><th>Charged per</th><th>Free in plans</th><th class="ad-num">Schools using it</th></tr></thead>
+            <thead><tr><th>Product</th><th>Price a month (<%= mainName %>) <span class="ap-tip" tabindex="0" role="note" title="<%= _mainTip %>" aria-label="<%= _mainTip %>">i</span></th><th>Charged per</th><th>Free in plans</th><th class="ad-num">Schools using it</th></tr></thead>
             <tbody>
               <% integrations.forEach((i) => { const sp = schoolPrices[i.key]; const u = use[i.key] || {}; const n = _priced(i.key); %>
                 <tr class="ap-prow" data-ap-product="<%= i.key %>">
                   <td>
                     <button type="button" class="ap-prod" aria-expanded="false" aria-controls="ap-sub-<%= i.key %>" data-ap-toggle><i class="fa-solid fa-chevron-right ap-prod__chev" aria-hidden="true"></i><strong><%= i.label %></strong><span class="sr-only"> prices by country</span></button><%- _tip(i) %>
-                    <% if (n) { %><span class="ap-count" title="<%= n %> price list<%= n === 1 ? '' : 's' %> with their own price"><%= n %> by country</span><% } %>
+                    <% if (n) { %><span class="ap-count" title="<%= n %> other country list<%= n === 1 ? '' : 's' %> with their own price for <%= i.label %>"><%= n %> by country</span><% } %>
                   </td>
-                  <td><span class="ap-money"><span>$</span><input type="text" inputmode="decimal" name="school[<%= i.key %>][price]" class="ad-input" value="<%= sp ? _fmt(sp.price) : '' %>" placeholder="Free" aria-label="<%= i.label %>: price a month" /></span></td>
+                  <td><span class="ap-money"><span>$</span><input type="text" inputmode="decimal" name="school[<%= i.key %>][price]" class="ad-input" value="<%= sp ? _fmt(sp.price) : '' %>" placeholder="Free" data-ap-main-input="<%= i.key %>" aria-label="<%= i.label %>: price a month, <%= mainName %> (main price)" /></span></td>
                   <td><%- _unitPick(`school[${i.key}][unit]`, i.key, sp && sp.unit) %></td>
                   <td><% if (includedIn[i.key]) { %><span class="ad-badge ad-badge--dot ad-badge--ok"><%= includedIn[i.key] === planTiers[0] ? 'Every plan' : `${includedIn[i.key]} and up` %></span><% } else { %><span class="ap-note">&mdash;</span><% } %></td>
                   <td class="ad-num"><%= u.schools || 0 %><% if (u.schools && perSeat(i.key, sp && sp.unit)) { %><span class="ad-cell-sub"><%= seatCount(i.key, u.seats || 0) %></span><% } %></td>
                 </tr>
                 <tr class="ap-srow">
                   <td colspan="5"><div class="ap-sub" id="ap-sub-<%= i.key %>" data-ap-sub><div class="ap-sub__in" inert><div class="ap-sub__pad">
-                    <%- include('partials/billingRulesCountries', { pkey: i.key, plabel: i.label, regions, regionPrices, standardText: sp ? `${_money(sp.price)} a month` : 'free' }) %>
+                    <%- include('partials/billingRulesCountries', { pkey: i.key, plabel: i.label, otherLists, mainName, defaultList: _defaultList, regionPrices, mainText: _mainText(sp && sp.price) }) %>
                   </div></div></div></td>
                 </tr>
               <% }) %>
@@ -171,23 +174,23 @@
               <tr class="ap-prow" data-ap-product="api_allowance">
                 <td>
                   <button type="button" class="ap-prod" aria-expanded="false" aria-controls="ap-sub-api_allowance" data-ap-toggle><i class="fa-solid fa-chevron-right ap-prod__chev" aria-hidden="true"></i><strong>Bigger API allowance</strong><span class="sr-only"> prices by country</span></button><span class="ap-tip" tabindex="0" role="note" title="For schools that ask for more calls to the Managira API. This is the price a grant starts from; you can change it for one school when you approve its request in API requests." aria-label="For schools that ask for more calls to the Managira API. This is the price a grant starts from; you can change it for one school when you approve its request in API requests.">i</span>
-                  <% if (_apiN) { %><span class="ap-count" title="<%= _apiN %> price list<%= _apiN === 1 ? '' : 's' %> with their own price"><%= _apiN %> by country</span><% } %>
+                  <% if (_apiN) { %><span class="ap-count" title="<%= _apiN %> other country list<%= _apiN === 1 ? '' : 's' %> with their own price"><%= _apiN %> by country</span><% } %>
                 </td>
-                <td><span class="ap-money"><span>$</span><input type="text" inputmode="decimal" name="apiPrice" class="ad-input" value="<%= apiPrice > 0 ? _fmt(apiPrice) : '' %>" placeholder="Free" aria-label="Bigger API allowance: standard price a month" /></span></td>
+                <td><span class="ap-money"><span>$</span><input type="text" inputmode="decimal" name="apiPrice" class="ad-input" value="<%= apiPrice > 0 ? _fmt(apiPrice) : '' %>" placeholder="Free" data-ap-main-input="api_allowance" aria-label="Bigger API allowance: price a month, <%= mainName %> (main price)" /></span></td>
                 <td><span class="ap-unit">Per school</span></td>
                 <td><span class="ap-note">&mdash;</span></td>
                 <td class="ad-num"><%= apiPriced.schools || 0 %><% if (apiPriced.schools) { %><span class="ad-cell-sub"><%= _money(apiPriced.total) %> a month in all</span><% } %></td>
               </tr>
               <tr class="ap-srow">
                 <td colspan="5"><div class="ap-sub" id="ap-sub-api_allowance" data-ap-sub><div class="ap-sub__in" inert><div class="ap-sub__pad">
-                  <%- include('partials/billingRulesCountries', { pkey: 'api_allowance', plabel: 'Bigger API allowance', regions, regionPrices, standardText: apiPrice > 0 ? `${_money(apiPrice)} a month` : 'free' }) %>
+                  <%- include('partials/billingRulesCountries', { pkey: 'api_allowance', plabel: 'Bigger API allowance', otherLists, mainName, defaultList: _defaultList, regionPrices, mainText: _mainText(apiPrice) }) %>
                   <p class="ap-note">Each grant has its own price, set when you approve a school's request in <a href="/admin/api-requests">API requests</a>. These prices are only where a grant starts.</p>
                 </div></div></div></td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div class="ad-card__foot"><span class="ap-note">Where a plan includes a product, schools on that plan pay nothing for it. A school's own price (Organizations) beats a country's, and a country's beats the standard.</span><button type="submit" class="ad-btn ad-btn--primary"><i class="fa-solid fa-check" aria-hidden="true"></i> Save prices</button></div>
+        <div class="ad-card__foot"><span class="ap-note">Where a plan includes a product, schools on that plan pay nothing for it. A school's own price (Organizations) beats its country's, and its country's beats the <%= mainName %> price.</span><button type="submit" class="ad-btn ad-btn--primary"><i class="fa-solid fa-check" aria-hidden="true"></i> Save prices</button></div>
       </form>
     </section>
   </div>
@@ -198,7 +201,7 @@
       <div class="ad-card__head">
         <div>
           <h2 class="ad-card__title" id="apHubAddons">Products</h2>
-          <p class="ad-card__sub">What a new hub starts with, a month's price each. Empty is free.</p>
+          <p class="ad-card__sub">What a new hub starts with, a month's price each, in US dollars. Hubs are never priced by country: one price for every hub, unless a hub's own contract says otherwise. Empty is free.</p>
         </div>
       </div>
       <form action="/admin/pricing/addons" method="POST" data-ah-ajax>

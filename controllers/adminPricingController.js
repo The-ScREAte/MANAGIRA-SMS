@@ -92,7 +92,7 @@ async function loadPlans() {
 async function loadRegions() {
   try {
     const [regions, countries, prices, months, schools] = await Promise.all([
-      db.query("SELECT * FROM pricing_regions ORDER BY is_default DESC, sort_order, name"),
+      db.query("SELECT * FROM pricing_regions ORDER BY is_default DESC, LOWER(name), sort_order"),
       db.query("SELECT region_id, country_code, country_name FROM pricing_region_countries ORDER BY country_name"),
       db.query("SELECT * FROM plan_region_prices"),
       db.query("SELECT key, value FROM app_settings WHERE key LIKE 'dynamic_region_term_months_%' OR key IN ('dynamic_term_months')"),
@@ -197,6 +197,12 @@ async function pricingGet(req, res) {
       ];
       return [mode, { checks, ready: checks.every((c) => c.ok || c.needed === false) }];
     }));
+    // The United States is the main price: the standard price IS the default list's (the United
+    // States). Its row is the main input; every other list is an optional override, US first then A-Z.
+    const defaultList = regions.find((r) => r.is_default) || null;
+    const main = orgPricing.mainPrices({ standard: schoolPrices, byRegion: regionPrices, defaultRegionId: defaultList && defaultList.id, apiStandard: apiPrice });
+    const mainName = defaultList && !defaultList.countries.some((c) => String(c.country_code).toUpperCase() === "US") ? defaultList.name : "United States";
+    const otherLists = regions.filter((r) => !r.is_default).sort((x, y) => String(x.name).localeCompare(String(y.name), "en", { sensitivity: "base" }));
     res.render("admin/billingRules", {
       title: "Billing rules",
       tab: TABS.includes(req.query.tab) ? req.query.tab : (TAB_ALIASES[req.query.tab] || "schools"),
@@ -210,7 +216,11 @@ async function pricingGet(req, res) {
       includedIn: planCatalog.addonTiers(),
       planTiers: planCatalog.TIERS,
       apiPriced,
-      apiPrice,
+      apiPrice: main.api,
+      mainPrices: main.products,
+      mainName,
+      defaultList,
+      otherLists,
       regionPrices,
       promoCodes,
       unitsFor: hubBilling.unitsFor,
@@ -219,7 +229,7 @@ async function pricingGet(req, res) {
       seatCount: hubBilling.seatCount,
       seatWho: hubBilling.seatWho,
       perSeat: hubBilling.perSeat,
-      schoolPrices,
+      schoolPrices: main.products,
       hubPrices,
       use,
       hubOwnPrices: hubBilling.INTEGRATIONS.reduce((m, { key }) => {
@@ -261,12 +271,25 @@ async function addonsPost(req, res) {
       if (result.errors.length) req.flash("error", result.errors.join(" "));
       else req.flash("success", "Hub add-on prices saved. New hubs start with these; each hub keeps its own.");
     } else {
-      const regions = (await db.query("SELECT id, name FROM pricing_regions").catch(() => ({ rows: [] }))).rows;
+      const regions = (await db.query("SELECT id, name, is_default FROM pricing_regions").catch(() => ({ rows: [] }))).rows;
       const standard = orgPricing.parseStandardAddonPrices(req.body.school || {});
       const extra = orgPricing.parseRegionAndApiPrices({ byCountry: req.body.byCountry, api: req.body.apiPrice }, regions);
       const errors = [...standard.errors, ...extra.errors];
       if (errors.length) req.flash("error", errors.join(" "));
       else {
+        // A price the United States list used to carry for itself becomes the main price (this save);
+        // lists that were paying the old standard price keep it, so no bill moves.
+        const defaultList = regions.find((r) => r.is_default);
+        if (defaultList) {
+          extra.byRegion = orgPricing.pinLegacyDefault({
+            oldByRegion: await orgPricing.loadRegionAddonPrices(db),
+            defaultRegionId: defaultList.id,
+            standard: await orgPricing.standardAddonPrices(db),
+            apiStandard: await orgPricing.apiAllowanceStandardPrice(db),
+            byRegion: extra.byRegion,
+            otherRegionIds: regions.filter((r) => !r.is_default).map((r) => r.id),
+          });
+        }
         const client = await db.connect();
         try {
           await client.query("BEGIN");
@@ -285,7 +308,10 @@ async function addonsPost(req, res) {
     }
   } catch (error) {
     console.error("[Admin billing rules] add-ons:", error.message);
-    req.flash("error", "Could not save the product prices.");
+    // Until 2027-03-09_app_settings_value_text.sql has run, a setting holds 255 characters: a few prices fill it.
+    req.flash("error", error.code === "22001"
+      ? "There are too many prices to save yet. The 2027-03-09 database update (it makes room for them) needs to run first. Nothing was changed."
+      : "Could not save the product prices.");
   }
   res.redirect(`${PRICING}?tab=${forHubs ? "hubs" : "schools"}`);
 }

@@ -11,6 +11,8 @@ const hubBilling = require("../utils/hubBilling");
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8");
 const local = /127\.0\.0\.1|localhost/.test(process.env.DB_CONNECTION_STRING || "") && /:55432/.test(process.env.DB_CONNECTION_STRING || "");
+// The real-school tests share one connection pool, closed once after the last of them.
+test.after(async () => { if (local) await require("../config/db").end().catch(() => {}); });
 
 // A database that answers only the settings and tables a bill reads.
 function stubDb({ settings = {}, country = "GH", regions = [{ id: 1, name: "Ghana" }, { id: 12, name: "United States", is_default: true }], codes = { GH: 1 } } = {}) {
@@ -109,6 +111,108 @@ test("the API allowance starts from the standard price, or its country's", async
   assert.ok(!hubBilling.INTEGRATION_BY_KEY.api_allowance);
 });
 
+// ---------------------------------------------------------------- the United States is the main price
+
+// The United States (id 12) is the default list; Ghana (1) and Kenya (2) have lists of their own.
+const US_LISTS = { regions: [{ id: 1, name: "Ghana" }, { id: 2, name: "Kenya" }, { id: 12, name: "United States", is_default: true }], codes: { GH: 1, KE: 2, US: 12 } };
+const WA = (price) => JSON.stringify({ schools: { whatsapp: { price, unit: "school" } } });
+const whatsappFor = async (country, settings, overrides = NONE) => (await orgPricing.schoolBill(stubDb({ ...US_LISTS, country, settings }), 1, 100, { overrides, usage: usage(["whatsapp"]) })).addons[0];
+
+test("the standard price is the United States price: a US school, an unlisted country and a list with no price of its own all pay it", async () => {
+  const settings = { addon_prices: WA(10), addon_prices_by_region: JSON.stringify({ 1: { whatsapp: { price: 4 } } }) };
+  assert.equal((await whatsappFor("US", settings)).unitPrice, 10, "the United States");
+  assert.equal((await whatsappFor("KE", settings)).unitPrice, 10, "a country with a list but no price for it");
+  assert.equal((await whatsappFor("FR", settings)).unitPrice, 10, "a country in no list");
+  assert.equal((await whatsappFor(null, settings)).unitPrice, 10, "a school with no country");
+  const ghana = await whatsappFor("GH", settings);
+  assert.equal(ghana.unitPrice, 4, "a listed country with its own price");
+  assert.equal(ghana.regional, true);
+  assert.ok(!(await whatsappFor("US", settings)).regional && !(await whatsappFor("FR", settings)).regional);
+  // Free there (0) is its own price; the school's own beats everything.
+  assert.equal((await whatsappFor("GH", { ...settings, addon_prices_by_region: JSON.stringify({ 1: { whatsapp: { price: 0 } } }) })).amount, 0);
+  const own = orgPricing.normalizeOverrides({ custom_addon_prices: { whatsapp: 6 } });
+  for (const country of ["US", "GH", "FR"]) assert.equal((await whatsappFor(country, settings, own)).unitPrice, 6, `${country}: its own price`);
+  // The main price changing moves every country that has no price of its own, and only those.
+  const moved = { ...settings, addon_prices: WA(12) };
+  assert.deepEqual([await whatsappFor("US", moved), await whatsappFor("KE", moved), await whatsappFor("FR", moved), await whatsappFor("GH", moved)].map((l) => l.unitPrice), [12, 12, 12, 4]);
+});
+
+test("hubs are priced by their own list, never by country or the school's United States price", async () => {
+  const hubSettings = { addon_prices: JSON.stringify({ schools: { whatsapp: { price: 10, unit: "school" } }, hubs: { whatsapp: { price: 7, mode: "auto", unit: "school" } } }) };
+  const withCountry = { ...hubSettings, addon_prices_by_region: JSON.stringify({ 1: { whatsapp: { price: 1 } }, 12: { whatsapp: { price: 2 } } }) };
+  assert.deepEqual(await hubBilling.loadIntegrationPrices(stubDb({ settings: hubSettings })), await hubBilling.loadIntegrationPrices(stubDb({ settings: withCountry })));
+  assert.equal((await hubBilling.loadIntegrationPrices(stubDb({ settings: withCountry }))).whatsapp.price, 7);
+  const bill = hubBilling.computeBill({ billing_cycle: "month", meters: {}, integration_fees: { whatsapp: { on: true, price: 7, mode: "auto" } }, base_fee: 0, discount_type: "none", discount_value: 0, discount_duration: "forever", currency: "usd" }, { integrations: { whatsapp: 3 } }, []);
+  assert.equal(bill.total, 21);
+});
+
+test("the main price shown is the one bills use, and a price the default list kept for itself is folded without moving any bill", async () => {
+  const standard = { whatsapp: { price: 10, unit: "school" }, sms: { price: 2, unit: "school" } };
+  assert.deepEqual(orgPricing.mainPrices({ standard, byRegion: {}, defaultRegionId: 12, apiStandard: 25 }), { products: standard, api: 25 });
+  // A list of its own is never the main price; the default list's own entry (saved before it was one price) is.
+  const legacy = { 12: { whatsapp: { price: 9 }, sms: { price: 0 }, api_allowance: { price: 30 } }, 1: { whatsapp: { price: 4 } } };
+  assert.deepEqual(orgPricing.mainPrices({ standard, byRegion: legacy, defaultRegionId: 12, apiStandard: 25 }), { products: { whatsapp: { price: 9, unit: "school" } }, api: 30 }, "9 beats 10, free beats 2");
+  assert.deepEqual(orgPricing.mainPrices({ standard, byRegion: legacy, defaultRegionId: null, apiStandard: 0 }), { products: standard, api: 0 });
+  // Fold it the way the save does, and every country pays what it paid.
+  const before = { addon_prices: JSON.stringify({ schools: { ...standard } }), addon_prices_by_region: JSON.stringify(legacy), api_allowance_price: "25" };
+  const read = (settings) => ({ standard: JSON.parse(settings.addon_prices).schools, byRegion: JSON.parse(settings.addon_prices_by_region) });
+  const main = orgPricing.mainPrices({ standard, byRegion: legacy, defaultRegionId: 12, apiStandard: 25 });
+  const posted = { 1: legacy[1] };
+  const byRegion = orgPricing.pinLegacyDefault({ oldByRegion: legacy, defaultRegionId: 12, standard, apiStandard: 25, byRegion: posted, otherRegionIds: [1, 2] });
+  const after = { addon_prices: JSON.stringify({ schools: main.products }), addon_prices_by_region: JSON.stringify(byRegion), api_allowance_price: String(main.api) };
+  assert.equal(read(after).byRegion[12], undefined, "the default list keeps no price of its own");
+  for (const country of ["US", "GH", "KE", "FR"]) {
+    const a = await orgPricing.schoolBill(stubDb({ ...US_LISTS, country, settings: before }), 1, 100, { overrides: NONE, usage: usage(["whatsapp", "sms"]) });
+    const b = await orgPricing.schoolBill(stubDb({ ...US_LISTS, country, settings: after }), 1, 100, { overrides: NONE, usage: usage(["whatsapp", "sms"]) });
+    assert.deepEqual(b.addons.map((l) => [l.key, l.unitPrice, l.amount]), a.addons.map((l) => [l.key, l.unitPrice, l.amount]), `${country}: same bill after the fold`);
+    assert.equal((await orgPricing.apiAllowanceStartingPrice(stubDb({ ...US_LISTS, country, settings: before }), 1)).price, (await orgPricing.apiAllowanceStartingPrice(stubDb({ ...US_LISTS, country, settings: after }), 1)).price, `${country}: same API start`);
+  }
+  // Nothing legacy (the usual case): nothing is added.
+  const clean = { 1: { whatsapp: { price: 4 } } };
+  assert.equal(orgPricing.pinLegacyDefault({ oldByRegion: clean, defaultRegionId: 12, standard, apiStandard: 0, byRegion: clean, otherRegionIds: [1, 2] }), clean);
+  assert.deepEqual(orgPricing.pinLegacyDefault({ oldByRegion: { 12: { whatsapp: { price: 10 } } }, defaultRegionId: 12, standard, apiStandard: 0, byRegion: clean, otherRegionIds: [1, 2] }), clean, "same as the standard price: nothing to pin");
+});
+
+test("saving never keeps a price for the default (United States) list: its price is the main one", () => {
+  const regions = [{ id: 1, name: "Ghana" }, { id: 12, name: "United States", is_default: true }];
+  const result = orgPricing.parseRegionAndApiPrices({ byCountry: { region_1: { whatsapp: "4" }, region_12: { whatsapp: "9" } }, api: "" }, regions);
+  assert.deepEqual(result.byRegion, { 1: { whatsapp: { price: 4 } } });
+  const bad = orgPricing.parseRegionAndApiPrices({ byCountry: { region_1: { whatsapp: "x" } }, api: "x" }, regions);
+  assert.match(bad.errors[0], /Ghana › WhatsApp messages: enter a price like 5\.00, or leave it empty to use the United States price\./);
+  assert.match(bad.errors[1], /Bigger API allowance \(United States\)/);
+  assert.match(orgPricing.parseStandardAddonPrices({ whatsapp: { price: "x" } }).errors[0], /WhatsApp messages \(United States\): enter a price like 5\.00/);
+});
+
+test("the Products row says United States is the main price, lists it first, then the other countries A to Z with what each covers", async () => {
+  const ejs = require("ejs");
+  const country = (name, code) => ({ country_name: name, country_code: code });
+  const us = { id: 12, name: "United States", is_default: true, is_active: true, countries: [country("United States", "US")] };
+  const others = [
+    { id: 1, name: "Ghana", is_default: false, is_active: true, countries: [country("Ghana", "GH")] },
+    { id: 9, name: "East Africa", is_default: false, is_active: true, countries: [country("Kenya", "KE"), country("Tanzania", "TZ")] },
+    { id: 10, name: "Nigeria", is_default: false, is_active: false, countries: [] },
+  ];
+  const html = await ejs.renderFile(path.join(__dirname, "..", "views", "admin", "partials", "billingRulesCountries.ejs"), {
+    pkey: "whatsapp", plabel: "WhatsApp messages", otherLists: others, mainName: "United States", defaultList: us, regionPrices: { 1: { whatsapp: { price: 4 } } }, mainText: "$10.00",
+  });
+  const at = (text) => html.indexOf(text);
+  assert.ok(at("United States") < at("Ghana") && at("Main") > -1 && at("Used by every country without its own price") > -1);
+  assert.match(html, /3 other countries/, "Ghana, Kenya and Tanzania");
+  assert.match(html, /Kenya \(KE\), Tanzania \(TZ\)/, "what each list covers");
+  assert.match(html, /<td>[^]*?Ghana<\/strong>[^]*?GH<\/span>/);
+  assert.match(html, /placeholder="US \$10\.00"/);
+  assert.match(html, /value="4\.00"/);
+  assert.match(html, /Countries without a price list use the United States price\./);
+  assert.match(html, /data-ap-mirror="whatsapp">\$10\.00</);
+  assert.ok(!/name="byCountry\[region_12\]/.test(html), "the United States has no price input of its own here");
+  assert.ok(/Off<\/span>/.test(html) && /its countries pay the main price while it is off/.test(html));
+  const view = read("views", "admin", "billingRules.ejs");
+  assert.match(view, /Price a month \(<%= mainName %>\)/);
+  assert.match(view, /data-ap-main-input="<%= i\.key %>"/);
+  // The saving needs room for them: a setting used to hold 255 characters.
+  assert.match(read("database", "migrations", "2027-03-09_app_settings_value_text.sql"), /ALTER COLUMN value TYPE TEXT/);
+});
+
 // ---------------------------------------------------------------- the routes and the menu
 
 function adminRouter() {
@@ -186,9 +290,9 @@ test("a real school's bill changes only when its country has a price for a produ
     `SELECT * FROM organizations WHERE deleted = false AND plan_id IS NOT NULL
         AND (hub_id IS NULL OR COALESCE(is_hub_member, false) = false) ORDER BY organization_id LIMIT 1`
   )).rows[0];
-  if (!org) { await db.end().catch(() => {}); return t.skip("no single school in this database"); }
+  if (!org) return t.skip("no single school in this database");
   const ghana = (await db.query("SELECT r.id FROM pricing_regions r JOIN pricing_region_countries c ON c.region_id = r.id WHERE c.country_code = 'GH'")).rows[0];
-  if (!ghana) { await db.end().catch(() => {}); return t.skip("no Ghana price list in this database"); }
+  if (!ghana) return t.skip("no Ghana price list in this database");
   const flags = (await db.query("SELECT organization_country, whatsapp_activated FROM organizations WHERE organization_id = $1", [org.organization_id])).rows[0];
   const { schoolChargeUsd } = require("../jobs/recurringStripeBilling")._internal;
   const put = (key, value) => db.query("INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [key, value]);
@@ -236,6 +340,59 @@ test("a real school's bill changes only when its country has a price for a produ
     await db.query("DELETE FROM app_settings WHERE key = ANY($1)", [keys]);
     for (const [key, value] of Object.entries(savedSettings)) await put(key, value);
     await db.query("UPDATE organizations SET organization_country = $2, whatsapp_activated = $3 WHERE organization_id = $1", [org.organization_id, flags.organization_country, flags.whatsapp_activated]);
-    await db.end().catch(() => {});
+  }
+});
+
+test("a real school: the United States price, a country's own price, an unlisted country, its own price and a product its plan includes", async (t) => {
+  if (!local) return t.skip("needs the local database (:55432)");
+  const db = require("../config/db");
+  const keys = ["addon_prices", "addon_prices_by_region", "api_allowance_price"];
+  const savedSettings = Object.fromEntries((await db.query("SELECT key, value FROM app_settings WHERE key = ANY($1)", [keys])).rows.map((r) => [r.key, r.value]));
+  const org = (await db.query(
+    `SELECT * FROM organizations WHERE deleted = false AND plan_id IS NOT NULL
+        AND (hub_id IS NULL OR COALESCE(is_hub_member, false) = false) ORDER BY organization_id LIMIT 1`
+  )).rows[0];
+  const lists = (await db.query(
+    `SELECT r.id, r.is_default, c.country_code FROM pricing_regions r JOIN pricing_region_countries c ON c.region_id = r.id WHERE r.is_active`
+  )).rows;
+  const us = lists.find((l) => l.is_default);
+  const ghana = lists.find((l) => l.country_code === "GH" && !l.is_default);
+  if (!org || !us || !ghana) return t.skip("needs a single school, a default (United States) list and a Ghana list");
+  const saved = (await db.query("SELECT organization_country, whatsapp_activated, student_portal_activated, custom_addon_prices FROM organizations WHERE organization_id = $1", [org.organization_id])).rows[0];
+  const { schoolChargeUsd } = require("../jobs/recurringStripeBilling")._internal;
+  const put = (key, value) => db.query("INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [key, value]);
+  const setSchool = (country, own = null) => db.query("UPDATE organizations SET organization_country = $2, whatsapp_activated = true, student_portal_activated = true, custom_addon_prices = $3 WHERE organization_id = $1", [org.organization_id, country, own ? JSON.stringify(own) : null]);
+  const bill = async () => (await schoolChargeUsd((await db.query("SELECT * FROM organizations WHERE organization_id = $1", [org.organization_id])).rows[0])).bill;
+  const line = (b, key) => b.addons.find((l) => l.key === key);
+  try {
+    await db.query("DELETE FROM app_settings WHERE key = ANY($1)", [keys]);
+    await put("addon_prices", JSON.stringify({ schools: { whatsapp: { price: 10, unit: "school" }, student_portal: { price: 5, unit: "school" } } }));
+    await put("addon_prices_by_region", JSON.stringify({ [ghana.id]: { whatsapp: { price: 4 }, student_portal: { price: 3 } } }));
+    await put("api_allowance_price", "25");
+    await setSchool("US");
+    assert.equal(line(await bill(), "whatsapp").unitPrice, 10, "a school in the United States pays the main price");
+    assert.equal(line(await bill(), "student_portal").unitPrice, 0, "a product its plan includes is free, whatever the price");
+    assert.ok(line(await bill(), "student_portal").included);
+    await setSchool("GH");
+    assert.equal(line(await bill(), "whatsapp").unitPrice, 4, "a country with its own price");
+    assert.equal(line(await bill(), "student_portal").unitPrice, 0, "still free in the plan");
+    await setSchool("FR");
+    assert.equal(line(await bill(), "whatsapp").unitPrice, 10, "a country in no list pays the United States price");
+    await setSchool("GH", { whatsapp: 6 });
+    assert.equal(line(await bill(), "whatsapp").unitPrice, 6, "the school's own price beats its country's");
+    await setSchool("GH");
+    await db.query("DELETE FROM app_settings WHERE key = 'addon_prices_by_region'");
+    assert.equal(line(await bill(), "whatsapp").unitPrice, 10, "no country price: the main price again");
+    // The API allowance grant starts from the main price, or its country's.
+    assert.deepEqual(await orgPricing.apiAllowanceStartingPrice(db, org.organization_id), { price: 25, source: "standard", region: null });
+    await put("addon_prices_by_region", JSON.stringify({ [ghana.id]: { api_allowance: { price: 20 } } }));
+    assert.equal((await orgPricing.apiAllowanceStartingPrice(db, org.organization_id)).price, 20);
+    await setSchool("US");
+    assert.equal((await orgPricing.apiAllowanceStartingPrice(db, org.organization_id)).price, 25);
+  } finally {
+    await db.query("DELETE FROM app_settings WHERE key = ANY($1)", [keys]);
+    for (const [key, value] of Object.entries(savedSettings)) await put(key, value);
+    await db.query("UPDATE organizations SET organization_country = $2, whatsapp_activated = $3, student_portal_activated = $4, custom_addon_prices = $5 WHERE organization_id = $1",
+      [org.organization_id, saved.organization_country, saved.whatsapp_activated, saved.student_portal_activated, saved.custom_addon_prices ? JSON.stringify(saved.custom_addon_prices) : null]);
   }
 });

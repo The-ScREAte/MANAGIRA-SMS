@@ -60,7 +60,7 @@ function parseStandardAddonPrices(input = {}) {
   INTEGRATIONS.forEach(({ key, label }) => {
     const entry = input[key] && typeof input[key] === "object" ? input[key] : { price: input[key] };
     const price = parsePrice(entry.price);
-    if (Number.isNaN(price)) errors.push(`${label}: enter a price, or leave it empty to keep it free.`);
+    if (Number.isNaN(price)) errors.push(`${label} (United States): enter a price like 5.00, or leave it empty to make it free.`);
     else if (price > 0) prices[key] = { price, unit: unitOf(key, entry.unit) };
   });
   return { errors, prices };
@@ -78,7 +78,8 @@ async function saveStandardAddonPrices(db, input = {}) {
 // A product can cost something different in a country's price list (Billing rules › Products ›
 // open a product › By country). Saved in one app setting, next to `addon_prices`:
 //   addon_prices_by_region = { "<price list id>": { "<product key>": { price } } }
-// A price list with no entry for a product uses the standard price; an entry of 0 is free there.
+// The standard price IS the United States price (see mainPrices): a price list with no entry for a
+// product uses it; an entry of 0 is free there.
 // The unit (per school or per seat) is always the standard price's. Prices are US dollars a month,
 // the same unit as the price lists' plan prices. Hubs are never priced by country.
 // "api_allowance" is not a product a school switches on: its standard price (and a country's) is
@@ -178,29 +179,74 @@ async function apiAllowanceStartingPrice(db, organizationId) {
   return { price: standard, source: standard > 0 ? "standard" : "none", region: null };
 }
 
+// The United States is the main price. The standard price IS the United States price: the default
+// price list (the United States) is where a country with no list of its own lands, so every
+// country without its own price pays it, and every other country list is only an override on
+// top of it. This gives what the main price is now, for the Products table:
+//   { products: { key: { price, unit } }, api: price }
+// A price the default list used to carry for itself (saved before this was one price) still
+// applies to bills (regionAddonOverrides), so it is what the main price shows; saving the page
+// folds it into the standard price and drops it, which changes no bill.
+function mainPrices({ standard, byRegion, defaultRegionId, apiStandard }) {
+  const mine = (defaultRegionId != null && (byRegion || {})[String(defaultRegionId)]) || {};
+  const products = {};
+  INTEGRATIONS.forEach(({ key }) => {
+    const entry = mine[key];
+    const price = entry ? round2(entry.price) : standard[key] ? standard[key].price : 0;
+    if (price > 0) products[key] = { price, unit: unitOf(key, standard[key] && standard[key].unit) };
+  });
+  const api = mine[API_ALLOWANCE] ? round2(mine[API_ALLOWANCE].price) : round2(apiStandard);
+  return { products, api: api > 0 ? api : 0 };
+}
+
+// Folding a legacy default-list price into the main price must change nobody's bill. Before, a
+// country with a list of its own but no price for a product paid the STANDARD price while the
+// default list could carry a different one for itself. Once that price becomes the main (standard)
+// price, such a country would silently follow it, so each of those lists keeps what it paid by an
+// explicit entry (the old standard price). Returns the new byRegion; nothing to do (the usual case)
+// returns it unchanged.
+function pinLegacyDefault({ oldByRegion, defaultRegionId, standard, apiStandard, byRegion, otherRegionIds }) {
+  const legacy = (defaultRegionId != null && (oldByRegion || {})[String(defaultRegionId)]) || null;
+  if (!legacy) return byRegion;
+  const out = {};
+  Object.keys(byRegion || {}).forEach((id) => { out[id] = { ...byRegion[id] }; });
+  Object.keys(legacy).forEach((key) => {
+    const was = key === API_ALLOWANCE ? round2(apiStandard) : (standard[key] ? standard[key].price : 0);
+    if (round2(legacy[key].price) === round2(was)) return;
+    (otherRegionIds || []).forEach((id) => {
+      out[String(id)] = out[String(id)] || {};
+      if (!out[String(id)][key]) out[String(id)][key] = { price: was };
+    });
+  });
+  Object.keys(out).forEach((id) => { if (!Object.keys(out[id]).length) delete out[id]; });
+  return out;
+}
+
 // Checks what Billing rules › Products posts for the prices by country and the API allowance:
 // byCountry = { region_<id>: { <key>: "5.00" | "" } }, api = "20.00" | "". Nothing is read from
-// the request unchecked: only price lists in `regions` and known products are kept.
+// the request unchecked: only price lists in `regions` and known products are kept. The default
+// list (the United States) has no row of its own: its price is the main price.
 function parseRegionAndApiPrices({ byCountry, api }, regions) {
   const errors = [];
   const labelOf = Object.fromEntries(INTEGRATIONS.map((i) => [i.key, i.label]));
   labelOf[API_ALLOWANCE] = "Bigger API allowance";
   const value = {};
   const body = byCountry && typeof byCountry === "object" && !Array.isArray(byCountry) ? byCountry : {};
-  (regions || []).forEach(({ id, name }) => {
+  (regions || []).forEach(({ id, name, is_default: isDefault }) => {
+    if (isDefault) return;
     const row = body[`region_${id}`];
     if (!row || typeof row !== "object") return;
     const entries = {};
     productKeys().forEach((key) => {
       const price = parsePrice(row[key]);
       if (price == null) return;
-      if (Number.isNaN(price)) errors.push(`${name} › ${labelOf[key]}: enter a price, or leave it empty to use the standard price.`);
+      if (Number.isNaN(price)) errors.push(`${name} › ${labelOf[key]}: enter a price like 5.00, or leave it empty to use the United States price.`);
       else entries[key] = { price };
     });
     if (Object.keys(entries).length) value[String(id)] = entries;
   });
   const apiPrice = parsePrice(api);
-  if (Number.isNaN(apiPrice)) errors.push("Bigger API allowance: enter a price, or leave it empty.");
+  if (Number.isNaN(apiPrice)) errors.push("Bigger API allowance (United States): enter a price like 20.00, or leave it empty.");
   return { errors, byRegion: value, apiPrice: apiPrice == null ? 0 : apiPrice };
 }
 
@@ -564,6 +610,8 @@ module.exports = {
   apiAllowanceStandardPrice,
   apiAllowanceStartingPrice,
   parseRegionAndApiPrices,
+  mainPrices,
+  pinLegacyDefault,
   saveProductPrices,
   forgetRegionPrices,
   schoolOverrides,

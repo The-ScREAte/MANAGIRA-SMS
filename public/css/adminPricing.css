@@ -191,8 +191,17 @@ table.ad-table.ap-products tr.ap-srow:has(.ap-sub.is-open):hover > td { backgrou
 .ap-sub__title { color: var(--ad-ink); font-size: var(--ad-fs-sm); font-weight: 650; }
 .ap-sub .ad-table-wrap { border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface); overflow: hidden; }
 table.ad-table.ap-sub__table { min-width: 0; }
-table.ad-table.ap-sub__table td:last-child, table.ad-table.ap-sub__table th:last-child { width: 190px; }
+table.ad-table.ap-products table.ap-sub__table td:first-child { white-space: normal; }
+table.ad-table.ap-sub__table td:last-child, table.ad-table.ap-sub__table th:last-child { width: 230px; }
 table.ad-table.ap-sub__table tbody tr:hover > td { background: transparent; }
+table.ad-table.ap-sub__table tr.ap-sub__mainrow > td { background: var(--ad-brand-soft); }
+table.ad-table.ap-sub__table tbody.ap-sub__main tr:hover > td { background: var(--ad-brand-soft); }
+.ap-mirror { display: block; font-size: var(--ad-fs); font-weight: 700; color: var(--ad-ink); }
+table.ad-table.ap-sub__table tr.ap-sub__group > th { padding: 10px 14px 8px; background: var(--ad-surface-2); color: var(--ad-ink); font-size: var(--ad-fs-sm); font-weight: 650; text-align: left; text-transform: none; letter-spacing: 0; }
+table.ad-table.ap-sub__table tr.ap-sub__group .ap-note { font-weight: 400; }
+table.ad-table.ap-sub__table tr.ap-row-off > td strong { color: var(--ad-muted); }
+.ap-sub .ap-money { width: 100%; max-width: 190px; }
+.ap-sub .ap-money .ad-input::placeholder { color: var(--ad-muted); opacity: 1; }
 
 @media (max-width: 900px) {
   .ap-two { grid-template-columns: minmax(0, 1fr); }
@@ -203,9 +212,13 @@ table.ad-table.ap-sub__table tbody tr:hover > td { background: transparent; }
   .ap-promo-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ap-promo-form .ad-btn { grid-column: 1 / -1; justify-self: start; }
 }
+@media (max-width: 760px) {
+  /* The products table scrolls sideways inside its card; an open product stays as wide as the card, never off to the right. */
+  .ap-sub__pad { position: sticky; left: 0; box-sizing: border-box; width: calc(100vw - 36px); max-width: none; }
+}
 @media (max-width: 560px) {
   .ap-sub__pad { padding: 4px 12px 14px; }
-  table.ad-table.ap-sub__table td:last-child, table.ad-table.ap-sub__table th:last-child { width: 140px; }
+  table.ad-table.ap-sub__table td:last-child, table.ad-table.ap-sub__table th:last-child { width: 150px; }
   .ap-promo-form { grid-template-columns: minmax(0, 1fr); }
   .ap-savebar { flex-direction: column; align-items: stretch; bottom: 8px; }
   .ap-savebar .ad-btn { justify-content: center; }

@@ -67,7 +67,33 @@ migration, read through `to_jsonb` or `schemaHas` so the code runs before it, an
 
 ## Prices by country (Billing rules)
 
-Open a product's row in Billing rules › Schools › Products to give a country's price list its own price for it
-(`addon_prices_by_region`; see AGENTS.md). Precedence for a single school: its own price, then its country's list
-(else the default list), then the standard price; a plan that includes the product still makes it free, and hubs
-are never priced by country. All figures are US dollars a month, the unit the price lists already use.
+The United States is the main price. In Billing rules › Schools › Products the "Price a month (United States)"
+input is the standard price (`addon_prices.schools`), and it is what every school pays unless its own country has
+a price of its own: that includes a school in a country with a price list that has no price for the product, a
+school in a country with no list at all (the default list is the United States, where `getRegionForCountry` falls),
+and a school with no country. Opening a product shows "Price in each country": the United States first as a
+read-only "Main" line that follows the input above, then the other price lists A to Z with how many countries they
+cover and which ones. Their price is optional (`addon_prices_by_region`; see AGENTS.md): empty uses the United
+States price (the placeholder shows it, "US $10.00"), 0 makes the product free there.
+
+Precedence for a single school: its own price (Admin › Organizations › Pricing), then its country's list price,
+then the United States (standard) price. A plan that includes the product still makes it free, and hubs are never
+priced by country (a hub's price is its own contract, starting from the Hubs tab).
+
+Currency and units: every price in the app is US dollars, a month (plan prices are per term or per month as the
+list says, add-ons are always a month). There is no per-country currency field; a country's price list only
+changes the dollar amount. How a product is charged (per school or per seat) is the standard row's.
+
+The default list has no price input of its own. A price it carried for itself before the United States became the
+main price still applies until the page is saved, when it becomes the main price and lists that were paying the
+old standard price keep it, so no bill moves (`orgPricing.mainPrices`, `pinLegacyDefault`).
+
+A single save writes the main prices, the other countries' prices and the API allowance price together or not at
+all. Before `2027-03-09_app_settings_value_text.sql` has run, a setting holds 255 characters and a few country
+prices overflow it (the page then says so and saves nothing).
+
+Where else the standard price is read: the school's Billing card and its renewal charge (`schoolBill`,
+`schoolChargeUsd`), the school price panel in Admin › Organizations (shows "Standard" with "(country list)" where a
+list has its own price) and the starting price of an API allowance grant (`apiAllowanceStartingPrice`: its country's
+price, else the main one) all go through the country-aware helpers; hubs read `loadIntegrationPrices` and never
+a country.

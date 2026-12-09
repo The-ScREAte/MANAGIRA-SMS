@@ -70,6 +70,30 @@
   }
   restoreOpen();
 
+  // ---------- Products: the United States price (the product row's input) is the main price. The
+  // line in the open row and the placeholders of the other countries follow it as it is typed.
+  function mainText(input) {
+    const text = String(input.value || '').replace(/[$,\s]/g, '');
+    if (!text) return 'Free';
+    const n = Number(text);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return n > 0 ? money(n) : 'Free';
+  }
+  function followMain(input) {
+    const key = input.getAttribute('data-ap-main-input');
+    const text = mainText(input);
+    if (text == null) return;
+    document.querySelectorAll('[data-ap-mirror="' + key + '"]').forEach((el) => { el.textContent = text; });
+    document.querySelectorAll('[data-ap-override="' + key + '"]').forEach((el) => {
+      const short = el.getAttribute('data-ap-short') || 'US';
+      el.setAttribute('placeholder', text === 'Free' ? short + ': free' : short + ' ' + text);
+    });
+  }
+  document.addEventListener('input', (e) => {
+    const input = e.target.closest('[data-ap-main-input]');
+    if (input) followMain(input);
+  });
+
   // ---------- tabs
   document.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-ap-tab]');

@@ -1,23 +1,51 @@
-<%# Billing rules › Products › a product's "By country" part, shown when its row is open: one
-    optional price for each price list. Empty uses the standard price, 0 makes it free there.
-    Locals: pkey (the product's key), plabel (its name), regions, regionPrices, standardText. %>
-<div class="ap-sub__title">Price in each country list</div>
-<% if (regions.length) { %>
-  <div class="ad-table-wrap"><table class="ad-table ap-sub__table">
-    <thead><tr><th scope="col">Price list</th><th scope="col">Price a month <span class="ap-tip" tabindex="0" role="note" title="US dollars a month, the same unit as the price lists above. Empty uses the standard price (<%= standardText %>). Enter 0 to make it free in that list. How it is charged (per school or per seat) stays as set in the standard row." aria-label="US dollars a month, the same unit as the price lists above. Empty uses the standard price (<%= standardText %>). Enter 0 to make it free in that list. How it is charged (per school or per seat) stays as set in the standard row.">i</span></th></tr></thead>
-    <tbody>
-      <% regions.forEach((region) => { const entry = (regionPrices[String(region.id)] || {})[pkey]; %>
-        <tr>
+<%# Billing rules › Products › a product's "Price in each country" part, shown when its row is open.
+    The United States is the main price (the product row's own price input above): it comes first, as a
+    read-only line that follows that input, and every country without its own price pays it. The other
+    lists are optional overrides: empty uses the United States price, 0 makes it free there.
+    Locals: pkey, plabel, otherLists (price lists other than the default, A-Z), mainName, defaultList,
+    regionPrices, mainText ("$5.00" or "Free"). %>
+<%
+  const _codes = (region) => {
+    const names = region.countries.map((c) => `${c.country_name} (${c.country_code})`);
+    const same = region.countries.length === 1 && String(region.countries[0].country_name).trim().toLowerCase() === String(region.name).trim().toLowerCase();
+    if (!names.length) return { text: 'No countries yet', full: '' };
+    if (same) return { text: region.countries[0].country_code, full: names.join(', ') };
+    return { text: names.slice(0, 5).join(', ') + (names.length > 5 ? ` +${names.length - 5} more` : ''), full: names.join(', ') };
+  };
+  const _short = mainName === 'United States' ? 'US' : mainName;
+  const _hint = (text) => text === 'Free' ? `${_short}: free` : `${_short} ${text}`;
+  const _otherCountries = otherLists.reduce((n, r) => n + r.countries.length, 0);
+  const _mainCountries = defaultList ? _codes(defaultList) : { text: '', full: '' };
+  const _tipText = `US dollars a month, the same unit as the price lists above. The ${mainName} price is the main one: every country without its own price pays it. Give another country a price to override it; enter 0 to make the product free there. How it is charged (per school or per seat) stays as set in the product's row.`;
+%>
+<div class="ap-sub__title">Price in each country <span class="ap-tip" tabindex="0" role="note" title="<%= _tipText %>" aria-label="<%= _tipText %>">i</span></div>
+<div class="ad-table-wrap"><table class="ad-table ap-sub__table">
+  <thead><tr><th scope="col">Country list</th><th scope="col">Price a month (US dollars)</th></tr></thead>
+  <tbody class="ap-sub__main">
+    <tr class="ap-sub__mainrow">
+      <td>
+        <strong><%= mainName %></strong> <span class="ad-badge ad-badge--info">Main</span>
+        <span class="ad-cell-sub" title="<%= _mainCountries.full %>">Used by every country without its own price<%= defaultList && defaultList.name !== mainName ? ` · ${defaultList.name} list` : '' %></span>
+      </td>
+      <td><span class="ap-mirror" data-ap-mirror="<%= pkey %>"><%= mainText %></span><span class="ad-cell-sub">Set in the row above</span></td>
+    </tr>
+  </tbody>
+  <% if (otherLists.length) { %>
+    <tbody class="ap-sub__others">
+      <tr class="ap-sub__group"><th scope="colgroup" colspan="2"><%= _otherCountries %> other countr<%= _otherCountries === 1 ? 'y' : 'ies' %> <span class="ap-note">&middot; empty uses the <%= mainName %> price</span></th></tr>
+      <% otherLists.forEach((region) => { const entry = (regionPrices[String(region.id)] || {})[pkey]; const c = _codes(region); %>
+        <tr class="<%= region.is_active ? '' : 'ap-row-off' %>">
           <td>
-            <strong><%= region.name %></strong><% if (region.is_default) { %> <span class="ad-badge ad-badge--info">Default list</span><% } %><% if (!region.is_active) { %> <span class="ad-badge ad-badge--muted">Off</span><% } %>
-            <% const _names = region.countries.map((c) => c.country_name); const _same = _names.length === 1 && _names[0] === region.name; %>
-            <% if (!_same) { %><span class="ad-cell-sub"><%= _names.length ? _names.slice(0, 4).join(', ') + (_names.length > 4 ? ` +${_names.length - 4}` : '') : 'No countries' %></span><% } %>
+            <strong><%= region.name %></strong><% if (!region.is_active) { %> <span class="ad-badge ad-badge--muted">Off</span><% } %>
+            <span class="ad-cell-sub" title="<%= c.full %>"><%= c.text %><%= region.is_active ? '' : ' · its countries pay the main price while it is off' %></span>
           </td>
-          <td><span class="ap-money"><span>$</span><input type="text" inputmode="decimal" name="byCountry[region_<%= region.id %>][<%= pkey %>]" class="ad-input" value="<%= entry ? Number(entry.price).toFixed(2) : '' %>" placeholder="Standard" aria-label="<%= plabel %> in <%= region.name %>: price a month" /></span></td>
+          <td><span class="ap-money"><span>$</span><input type="text" inputmode="decimal" name="byCountry[region_<%= region.id %>][<%= pkey %>]" class="ad-input" value="<%= entry ? Number(entry.price).toFixed(2) : '' %>" placeholder="<%= _hint(mainText) %>" data-ap-override="<%= pkey %>" data-ap-short="<%= _short %>" aria-label="<%= plabel %> in <%= region.name %>: price a month, empty uses the <%= mainName %> price" /></span></td>
         </tr>
       <% }) %>
     </tbody>
-  </table></div>
-<% } else { %>
-  <p class="ap-note">Add a price list above first; each list can then have its own price for this product.</p>
+  <% } %>
+</table></div>
+<% if (!otherLists.length) { %>
+  <p class="ap-note">No other country has its own price list yet. Add one under Price lists by country above; it can then have its own price for this product.</p>
 <% } %>
+<p class="ap-note">Countries without a price list use the <%= mainName %> price.</p>
