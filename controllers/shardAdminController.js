@@ -46,7 +46,7 @@ const shardAdmin = {
     try {
       const [shards, activity] = await Promise.all([
         shardsWithFacts(),
-        registry.controlDb().query("SELECT * FROM shard_audit ORDER BY created_at DESC LIMIT 25").then(({ rows }) => rows).catch(() => []),
+        registry.controlDb().query("SELECT * FROM shard_audit WHERE action NOT LIKE 'admin.%' ORDER BY created_at DESC LIMIT 25").then(({ rows }) => rows).catch(() => []),
       ]);
       res.render("admin/shards/index", {
         title: "Shards",
@@ -154,7 +154,8 @@ const shardAdmin = {
       const problems = [];
       if (countries.some((code) => !/^[A-Z]{2}$/.test(code))) problems.push("Countries are two-letter codes, like GH, NG.");
       if (!Number.isInteger(capacitySchools) || capacitySchools < 1 || !Number.isInteger(capacityUsers) || capacityUsers < 1) problems.push("Capacity must be a whole number.");
-      if (appUrl && !/^https?:\/\//.test(appUrl)) problems.push("The server address starts with https://.");
+      // Visitors are sent to this address, so it is a secure web address (plain http only for a server on this computer).
+      if (appUrl && !/^https:\/\/[a-z0-9.-]+(:\d+)?(\/.*)?$/i.test(appUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(appUrl)) problems.push("The server address starts with https://.");
       if (problems.length) {
         req.flash("error", problems.join(" "));
         return res.redirect(back);

@@ -7,7 +7,7 @@ const { adminCodeGate } = require("../controllers/dataMigrationController");
 const backups = require("../utils/backups");
 
 const router = express.Router();
-router.use(requireSuperAdmin, requireFreshPassword, adminCodeGate);
+router.use(requireSuperAdmin, require("../middleware/adminGate").standalone("backups"), requireFreshPassword, adminCodeGate);
 router.get("/", async (req, res) => {
   try {
     res.render("admin/backups", { title: "Backups", ...(await backups.overview(db)), messages: req.flash() });

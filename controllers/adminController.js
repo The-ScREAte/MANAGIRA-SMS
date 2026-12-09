@@ -10,6 +10,7 @@ const cacheManager = require("../utils/cacheManager");
 const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
 const { pingSearchEngines } = require("../utils/sitemapPing");
 const { activeStudentSql } = require("../utils/activeStudents");
+const adminAccounts = require("../utils/adminAccounts");
 const {
   getPaystackSettings,
   upsertPaystackSettings,
@@ -343,6 +344,10 @@ async function createOrUpdateAdminEmailCampaign({ payload, campaignId, actorUser
   await ensureAdminEmailCampaignSchema(db);
 
   const normalized = normalizeCampaignInput(payload);
+  // A scheduled email is a standing instruction to email people on a repeat: keep it a staff note, not a mailing.
+  if (normalized.subject.length > 200) throw new Error("The subject is too long (200 characters at most).");
+  if (normalized.content.length > 20000) throw new Error("The email is too long (20,000 characters at most).");
+  if (normalized.manualEmails.length + normalized.targetUserIds.length > 200) throw new Error("Choose at most 200 recipients.");
   const targetUsers = await resolveTargetUsers(normalized.targetUserIds);
   const validTargetUserIds = targetUsers.map((user) => Number(user.user_id));
 
@@ -428,7 +433,7 @@ function buildUserFullName(user) {
 
 async function buildConstraintErrorMessage(error, referenceId, fallbackMessage, entityLabel) {
   if (error?.code !== "23503" || !error?.constraint) {
-    return error?.message ? `${fallbackMessage} ${error.message}` : fallbackMessage;
+    return fallbackMessage;
   }
 
   try {
@@ -493,6 +498,14 @@ async function deleteUserWithDependencies({ userId, actorUserId }) {
     const selfDeleteError = new Error("You cannot delete your own account from this page.");
     selfDeleteError.statusCode = 400;
     throw selfDeleteError;
+  }
+
+  // The last full Admin can't be deleted: nobody would be left to run Managira.
+  if (await adminAccounts.isLastAdmin(db, user)) {
+    const lastAdminError = new Error("This is the last full Admin who can sign in. Add another Admin before deleting this one.");
+    lastAdminError.statusCode = 409;
+    lastAdminError.userFacing = true;
+    throw lastAdminError;
   }
 
   try {
@@ -715,12 +728,12 @@ const adminController = {
         return res.redirect("/admin");
       }
 
-      const contactName = String(req.body.contact_name || "").trim();
-      const orgName = String(req.body.organization_name || "").trim();
+      const contactName = adminAccounts.cleanText(req.body.contact_name, 200);
+      const orgName = adminAccounts.cleanText(req.body.organization_name, 200);
       const apptSetRaw = String(req.body.appointment_set || "").toLowerCase();
       const appointmentSet = apptSetRaw === "yes" || apptSetRaw === "true" || apptSetRaw === "on" || apptSetRaw === "1";
       const apptAtRaw = String(req.body.appointment_at || "").trim();
-      const notes = String(req.body.notes || "").trim();
+      const notes = String(req.body.notes || "").trim().slice(0, 5000);
 
       if (!contactName) {
         req.flash("error", "Contact name is required.");
@@ -1473,17 +1486,25 @@ const adminController = {
       return res.redirect('/admin/hubs');
     }
 
-    const { orgId } = req.body;
+    const orgId = adminAccounts.idOf(req.body.orgId);
     try {
+      if (!orgId) {
+        req.flash("error", "Choose a school.");
+        return res.redirect("/admin/hubs");
+      }
       // Update on_hold to true and record Admin in hold_by
       const result = await db.query(
         `UPDATE organizations 
                  SET on_hold = true, hold_by = 'Admin' 
-                 WHERE organization_id = $1 
+                 WHERE organization_id = $1 AND deleted = false
                  RETURNING email, first_name, last_name`,
         [orgId]
       );
       const organization = result.rows[0];
+      if (!organization) {
+        req.flash("error", "That school wasn't found.");
+        return res.redirect("/admin/hubs");
+      }
 
       // Invalidate cache after update
       cacheManager.invalidate('admin', 'organizations:list');
@@ -1511,17 +1532,25 @@ const adminController = {
       return res.redirect('/admin/hubs');
     }
 
-    const { orgId } = req.body;
+    const orgId = adminAccounts.idOf(req.body.orgId);
     try {
+      if (!orgId) {
+        req.flash("error", "Choose a school.");
+        return res.redirect("/admin/hubs");
+      }
       // An end date already passed is cleared too, or the nightly hold job would put it straight back.
       const result = await db.query(
         `UPDATE organizations
             SET on_hold = false, on_hold_at = NULL, hold_reminder_count = 0,
                 scheduled_hold_date = CASE WHEN scheduled_hold_date <= NOW() THEN NULL ELSE scheduled_hold_date END
-          WHERE organization_id = $1 RETURNING email, first_name, last_name`,
+          WHERE organization_id = $1 AND deleted = false RETURNING email, first_name, last_name`,
         [orgId]
       );
       const organization = result.rows[0];
+      if (!organization) {
+        req.flash("error", "That school wasn't found.");
+        return res.redirect("/admin/hubs");
+      }
 
       // Invalidate cache after update
       cacheManager.invalidate('admin', 'organizations:list');
@@ -1554,8 +1583,12 @@ const adminController = {
       return res.redirect('/admin/hubs');
     }
 
-    const { orgId } = req.body;
+    const orgId = adminAccounts.idOf(req.body.orgId);
     try {
+      if (!orgId) {
+        req.flash("error", "Choose a school.");
+        return res.redirect("/admin/hubs");
+      }
       txClient = await db.connect();
       await txClient.query("BEGIN");
       const result = await txClient.query(
@@ -1957,10 +1990,10 @@ const adminController = {
       ? req.body.contactAccessMode
       : 'own';
     const extraWorkerIds = Array.isArray(req.body.extraWorkerIds)
-      ? req.body.extraWorkerIds.map((id) => parseOptionalInteger(id)).filter((id) => id !== null && id !== userId)
+      ? req.body.extraWorkerIds.slice(0, 500).map((id) => adminAccounts.idOf(id)).filter((id) => id !== null && id !== userId)
       : [];
     const extraOrganizationIds = Array.isArray(req.body.extraOrganizationIds)
-      ? req.body.extraOrganizationIds.map((id) => parseOptionalInteger(id)).filter((id) => id !== null)
+      ? req.body.extraOrganizationIds.slice(0, 500).map((id) => adminAccounts.idOf(id)).filter((id) => id !== null)
       : [];
     const canViewOrgChart = !!req.body.canViewOrgChart;
     const canViewBilling = !!req.body.canViewBilling;
@@ -2228,16 +2261,22 @@ const adminController = {
   },
 
   deleteAdminUser: async (req, res) => {
-    const { userId } = req.params; // Ensure the userId is fetched correctly
+    const userId = adminAccounts.idOf(req.params.userId);
 
     try {
-      // Delete the user from the database
-      await db.query(`DELETE FROM users WHERE user_id = $1`, [userId]);
+      // Only Managira's own accounts are deleted from this page, never a school's staff, never yourself,
+      // and never the last full Admin (deleteUserWithDependencies checks all three and anything attached).
+      const target = userId ? await adminAccounts.platformUser(db, userId) : null;
+      if (!target) {
+        req.flash("error", "Admin user not found.");
+        return res.redirect("/admin/superSettings");
+      }
+      await deleteUserWithDependencies({ userId: target.user_id, actorUserId: req.session?.userId });
 
       req.flash("success", "Admin user deleted successfully.");
-      res.redirect("/admin/superSettings"); // Redirect back to the settings page
+      res.redirect("/admin/superSettings");
     } catch (error) {
-            req.flash("error", "Failed to delete admin user.");
+      req.flash("error", error?.userFacing || error?.statusCode === 400 ? error.message : "Failed to delete admin user.");
       res.redirect("/admin/superSettings");
     }
   },
@@ -2278,16 +2317,31 @@ const adminController = {
   },
 
   toggleAdminHoldStatus: async (req, res) => {
-    const { userId } = req.body;
+    const userId = adminAccounts.idOf(req.body.userId);
 
     try {
+      // Only Managira's own accounts, never yourself, and never the last full Admin who can sign in.
+      const target = userId ? await adminAccounts.platformUser(db, userId) : null;
+      if (!target) {
+        req.flash("error", "Admin user not found.");
+        return res.redirect("/admin/superSettings");
+      }
+      if (Number(req.session?.userId) === target.user_id) {
+        req.flash("error", "You can't put your own account on hold.");
+        return res.redirect("/admin/superSettings");
+      }
+      if (!target.on_hold && await adminAccounts.isLastAdmin(db, target)) {
+        req.flash("error", "This is the last full Admin who can sign in. Add another Admin first.");
+        return res.redirect("/admin/superSettings");
+      }
+
       // Toggle the hold status of the user
       const result = await db.query(
         `UPDATE users
-                     SET on_hold = NOT on_hold
+                     SET on_hold = NOT COALESCE(on_hold, FALSE), updated_at = NOW()
                      WHERE user_id = $1
                      RETURNING on_hold`,
-        [userId]
+        [target.user_id]
       );
 
       const status = result.rows[0].on_hold ? "on hold" : "active";
@@ -2300,15 +2354,15 @@ const adminController = {
   },
 
   editAdminUserGet: async (req, res) => {
-    const { userId } = req.params;
+    const userId = adminAccounts.idOf(req.params.userId) || 0;
 
     try {
-      // Fetch user details by userId
+      // Fetch user details by userId (Managira's own accounts only)
       const result = await db.query(
         `SELECT user_id, first_name, last_name, email, account_type
                      FROM users
-                     WHERE user_id = $1`,
-        [userId]
+                     WHERE user_id = $1 AND organization_id IS NULL AND account_type::text = ANY($2::text[])`,
+        [userId, adminAccounts.PLATFORM_TYPES]
       );
 
       if (result.rows.length === 0) {
@@ -2329,44 +2383,59 @@ const adminController = {
   },
 
   editAdminUserPost: async (req, res) => {
-    const { userId } = req.params;
-    const { firstName, lastName, email, accountType } = req.body;
+    const userId = adminAccounts.idOf(req.params.userId);
+    const firstName = adminAccounts.cleanText(req.body.firstName, 100);
+    const lastName = adminAccounts.cleanText(req.body.lastName, 100);
+    const email = adminAccounts.normalizeEmail(req.body.email);
+    const accountType = String(req.body.accountType || "").trim();
+    const back = `/admin/editAdminUser/${userId || 0}`;
 
     try {
       await ensureInternalWorkerSchema(db);
       const ALLOWED_ROLES = ['Admin', 'Mini Admin', 'Internal Worker'];
       if (!ALLOWED_ROLES.includes(accountType)) {
         req.flash('error', 'Invalid role selected.');
-        return res.redirect(`/admin/editAdminUser/${userId}`);
+        return res.redirect(back);
+      }
+      if (!firstName || !lastName || !adminAccounts.validEmail(email)) {
+        req.flash('error', 'Enter a first name, a last name and a valid email address.');
+        return res.redirect(back);
       }
 
-      const currentUserResult = await db.query(
-        `SELECT email FROM users WHERE user_id = $1`,
-        [userId]
-      );
-
-      if (currentUserResult.rows.length === 0) {
+      // Managira's own accounts only: a school's staff are never changed here.
+      const target = userId ? await adminAccounts.platformUser(db, userId) : null;
+      if (!target) {
         req.flash("error", "Admin user not found.");
         return res.redirect("/admin/superSettings");
       }
 
-      const currentEmail = currentUserResult.rows[0].email;
+      // Nobody changes their own role (an Admin can't demote themselves into a lockout), and the last
+      // full Admin who can sign in always stays a full Admin.
+      if (accountType !== target.account_type) {
+        if (Number(req.session?.userId) === target.user_id) {
+          req.flash('error', "You can't change your own role. Ask another Admin.");
+          return res.redirect(back);
+        }
+        if (target.account_type === 'Admin' && await adminAccounts.isLastAdmin(db, target)) {
+          req.flash('error', 'This is the last full Admin who can sign in. Add another Admin first.');
+          return res.redirect(back);
+        }
+      }
 
-      if (email !== currentEmail) {
-        // 🔍 Check email in users table
+      if (email !== normalizeEmailAddress(target.email)) {
+        // Is the address already a sign-in? (Addresses are compared without capital letters, as sign-in does.)
         const userCheck = await db.query(
-          `SELECT user_id FROM users WHERE email = $1 LIMIT 1`,
-          [email]
+          `SELECT user_id FROM users WHERE LOWER(email) = $1 AND user_id <> $2 LIMIT 1`,
+          [email, target.user_id]
         );
 
         if (userCheck.rows.length > 0) {
           req.flash("error", "This email is already in use by another user.");
-          return res.redirect(`/admin/editAdminUser/${userId}`);
+          return res.redirect(back);
         }
 
-        // 🔍 Check email in organizations table
         const orgCheck = await db.query(
-          `SELECT organization_id FROM organizations WHERE email = $1 LIMIT 1`,
+          `SELECT organization_id FROM organizations WHERE LOWER(email) = $1 LIMIT 1`,
           [email]
         );
 
@@ -2375,38 +2444,34 @@ const adminController = {
             "error",
             "This email is already in use by an organization."
           );
-          return res.redirect(`/admin/editAdminUser/${userId}`);
+          return res.redirect(back);
         }
       }
 
       await db.query(
         `UPDATE users
                  SET first_name = $1, last_name = $2, email = $3, account_type = $4, updated_at = NOW()
-                 WHERE user_id = $5`,
-        [firstName, lastName, email, accountType, userId]
+                 WHERE user_id = $5 AND organization_id IS NULL`,
+        [firstName, lastName, email, accountType, target.user_id]
       );
 
       req.flash("success", "Admin user details updated successfully.");
       res.redirect("/admin/superSettings");
     } catch (error) {
             req.flash("error", "Failed to update admin user details.");
-      res.redirect(`/admin/editAdminUser/${userId}`);
+      res.redirect(back);
     }
   },
 
   resendAdminInvite: async (req, res) => {
-    const { userId } = req.params;
+    const userId = adminAccounts.idOf(req.params.userId) || 0;
     try {
-      const result = await db.query(
-        `SELECT user_id, first_name, last_name, email
-         FROM users WHERE user_id = $1`,
-        [userId]
-      );
-      if (!result.rows.length) {
+      // Only Managira's own accounts: a school's staff set their own password through their school.
+      const user = await adminAccounts.platformUser(db, userId);
+      if (!user) {
         req.flash("error", "Admin user not found.");
         return res.redirect("/admin/superSettings");
       }
-      const user = result.rows[0];
 
       // Generate a new token (24h)
       const token = crypto.randomBytes(32).toString("hex");
@@ -2425,7 +2490,7 @@ const adminController = {
         [hashedToken, tokenExpiration, userId]
       );
 
-      const baseUrl = req.protocol + "://" + req.get("host");
+      const baseUrl = adminAccounts.siteBase(req);
       const setPasswordUrl = `${baseUrl}/common/set-password?token=${token}`;
 
       await sendAdminInviteEmail(
@@ -2447,12 +2512,20 @@ const adminController = {
   },
 
   createAdminUser: async (req, res) => {
-    const { firstName, lastName, adminUsername, adminEmail, adminRole, supervisorUserId } =
-      req.body;
+    const { adminRole, supervisorUserId } = req.body;
+    const firstName = adminAccounts.cleanText(req.body.firstName, 100);
+    const lastName = adminAccounts.cleanText(req.body.lastName, 100);
+    const adminUsername = adminAccounts.cleanText(req.body.adminUsername, 60);
+    const adminEmail = adminAccounts.normalizeEmail(req.body.adminEmail);
 
     try {
       // Make sure the Internal Worker enum value exists before insert
       await ensureInternalWorkerSchema(db);
+
+      if (!firstName || !lastName || !adminAccounts.validEmail(adminEmail)) {
+        req.flash('error', 'Enter a first name, a last name and a valid email address.');
+        return res.redirect('/admin/superSettings');
+      }
 
       // Validate role to one of the allowed admin-side roles
       const ALLOWED_ROLES = ['Admin', 'Mini Admin', 'Internal Worker'];
@@ -2479,9 +2552,9 @@ const adminController = {
       // ✅ Check if the email exists in either users or organizations
       const emailCheckResult = await db.query(
         `
-                  SELECT user_id FROM users WHERE email = $1
+                  SELECT user_id FROM users WHERE LOWER(email) = $1
                   UNION
-                  SELECT organization_id FROM organizations WHERE email = $1
+                  SELECT organization_id FROM organizations WHERE LOWER(email) = $1
                 `,
         [adminEmail]
       );
@@ -2519,7 +2592,7 @@ const adminController = {
       );
 
       // ✅ Generate the password setup link
-      const baseUrl = req.protocol + "://" + req.get("host");
+      const baseUrl = adminAccounts.siteBase(req);
       const setPasswordUrl = `${baseUrl}/common/set-password?token=${token}`;
 
       // ✅ Send the invite email
@@ -2545,8 +2618,12 @@ const adminController = {
     // Dedicated connection: BEGIN/COMMIT on the pool can run on different
     // connections and strand writes in an open transaction.
     let txClient = null;
-    const { orgId } = req.body;
+    const orgId = adminAccounts.idOf(req.body.orgId);
     try {
+      if (!orgId) {
+        req.flash("error", "Choose a school.");
+        return res.redirect("/admin/superDashboard");
+      }
       txClient = await db.connect();
       await txClient.query("BEGIN");
       const result = await txClient.query(
@@ -2913,10 +2990,12 @@ const adminController = {
   },
 
   deleteThread: async (req, res) => {
-    const { threadId } = req.body;
+    const threadId = adminAccounts.idOf(req.body.threadId);
 
     try {
-      await db.query(`DELETE FROM help_threads WHERE id = $1`, [threadId]);
+      // From Help History: a ticket that was resolved. Anything else goes to review first.
+      if (!threadId) throw new Error("no ticket");
+      await db.query(`DELETE FROM help_threads WHERE id = $1 AND is_resolved = true AND is_deleted = false`, [threadId]);
       req.flash("success", "Thread deleted successfully.");
       res.redirect("/admin/helpHistory");
     } catch (error) {
@@ -2926,9 +3005,10 @@ const adminController = {
   },
 
   restoreMessage: async (req, res) => {
-    const { threadId } = req.body;
+    const threadId = adminAccounts.idOf(req.body.threadId);
 
     try {
+      if (!threadId) throw new Error("no ticket");
       await db.query(
         `UPDATE help_threads SET is_deleted = false, is_resolved = false WHERE id = $1`,
         [threadId]
@@ -2942,10 +3022,11 @@ const adminController = {
   },
 
   permanentDeleteMessage: async (req, res) => {
-    const { threadId } = req.body;
+    const threadId = adminAccounts.idOf(req.body.threadId);
 
     try {
-      await db.query(`DELETE FROM help_threads WHERE id = $1`, [threadId]);
+      if (!threadId) throw new Error("no ticket");
+      await db.query(`DELETE FROM help_threads WHERE id = $1 AND is_deleted = true`, [threadId]);
       req.flash("success", "Thread permanently deleted.");
       res.redirect("/admin/superDashboard");
     } catch (error) {
@@ -3125,10 +3206,23 @@ const adminController = {
     // Dedicated connection: BEGIN/COMMIT on the pool can run on different
     // connections and strand writes in an open transaction.
     let txClient = null;
-    const { orgId } = req.body;
+    const orgId = adminAccounts.idOf(req.body.orgId);
     try {
+      if (!orgId) {
+        req.flash("error", "Choose a school.");
+        return res.redirect("/admin/superDashboard");
+      }
       txClient = await db.connect();
       await txClient.query("BEGIN");
+
+      // Only a school that was already deleted (it is in the Super Admin list of deleted schools) can be
+      // removed for good: a live school is never one request away from being gone.
+      const gone = await txClient.query("SELECT deleted FROM organizations WHERE organization_id = $1 FOR UPDATE", [orgId]);
+      if (!gone.rows.length || gone.rows[0].deleted !== true) {
+        await txClient.query("ROLLBACK").catch(() => {});
+        req.flash("error", gone.rows.length ? "Delete the school first. Only a deleted school can be removed for good." : "Organization not found or already deleted.");
+        return res.redirect("/admin/superDashboard");
+      }
 
       await txClient.query(
         `DELETE FROM user_subjects
@@ -3232,8 +3326,6 @@ const adminController = {
           }
         } catch (fkLookupError) {
         }
-      } else if (error?.message) {
-        detailedMessage = `Failed to permanently delete organization: ${error.message}`;
       }
 
       req.flash("error", detailedMessage);
@@ -3496,10 +3588,15 @@ const adminController = {
 
     const { title, description, external_link, application_mode } = req.body;
     const normalizedMode = application_mode === "in_app" ? "in_app" : "external";
-    const normalizedExternalLink = external_link ? external_link.trim() : "";
+    const normalizedExternalLink = external_link ? String(external_link).trim() : "";
 
     if (!title || !description) {
       req.flash("error", "All fields are required.");
+      return res.redirect("/admin/employment");
+    }
+    // The link is shown to visitors on the careers page: only a web address.
+    if (normalizedExternalLink && !adminAccounts.webLink(normalizedExternalLink)) {
+      req.flash("error", "Enter the application link as a web address starting with https://.");
       return res.redirect("/admin/employment");
     }
 
@@ -3532,10 +3629,14 @@ const adminController = {
     const employmentId = Number.parseInt(req.params.id, 10);
     const { title, description, external_link, application_mode } = req.body;
     const normalizedMode = application_mode === "in_app" ? "in_app" : "external";
-    const normalizedExternalLink = external_link ? external_link.trim() : "";
+    const normalizedExternalLink = external_link ? String(external_link).trim() : "";
 
     if (!Number.isInteger(employmentId)) {
       req.flash("error", "Invalid job selected.");
+      return res.redirect("/admin/employment");
+    }
+    if (normalizedExternalLink && !adminAccounts.webLink(normalizedExternalLink)) {
+      req.flash("error", "Enter the application link as a web address starting with https://.");
       return res.redirect("/admin/employment");
     }
 
@@ -4128,11 +4229,18 @@ const adminController = {
   },
 
   postDonation: async (req, res) => {
-    const { title, description, external_link } = req.body;
+    const title = adminAccounts.cleanText(req.body.title, 200);
+    const description = String(req.body.description || "").trim().slice(0, 2000);
+    const link = adminAccounts.webLink(req.body.external_link);
     const file = req.file;
 
-    if (!title || !description || !external_link || !file) {
+    if (!title || !description || !req.body.external_link || !file) {
       req.flash("error", "All fields including an image are required.");
+      return res.redirect("/admin/donations");
+    }
+    // The link is shown to visitors: only a web address (http or https), never javascript: or the like.
+    if (!link) {
+      req.flash("error", "Enter the donation link as a web address starting with https://.");
       return res.redirect("/admin/donations");
     }
 
@@ -4143,7 +4251,7 @@ const adminController = {
         [
           title,
           description,
-          external_link,
+          link,
           uploadResult.Location,
           uploadResult.Key,
         ]
@@ -4157,12 +4265,17 @@ const adminController = {
   },
 
   deleteDonation: async (req, res) => {
-    const { id } = req.params;
-    const { imageKey } = req.query;
+    const id = adminAccounts.idOf(req.params.id);
 
     try {
-      await deleteFromS3(imageKey);
+      // The picture to remove is the one saved with this donation, never a name sent in the request.
+      const saved = id ? await db.query(`SELECT s3_key FROM donations WHERE id = $1`, [id]) : { rows: [] };
+      if (!saved.rows.length) {
+        req.flash("error", "Donation not found.");
+        return res.redirect("/admin/donations");
+      }
       await db.query(`DELETE FROM donations WHERE id = $1`, [id]);
+      if (saved.rows[0].s3_key) await deleteFromS3(saved.rows[0].s3_key).catch(() => {});
       req.flash("success", "Donation deleted.");
     } catch (err) {
             req.flash("error", "Error deleting donation.");
@@ -4502,7 +4615,8 @@ const adminController = {
 
   generateOrganizationCSV: async (req, res) => {
     try {
-      const { organizationId, format } = req.body;
+      const { format } = req.body;
+      const organizationId = adminAccounts.idOf(req.body.organizationId);
       if (!organizationId) {
         req.flash("error", "Invalid organization selected.");
         return res.redirect("/admin/data-export");
@@ -4684,6 +4798,9 @@ const adminController = {
 
       if (format === "csv") {
         const json2csvParser = new Parser({ header: true });
+        // A cell that starts like a formula (= + - @) is made plain text, so a spreadsheet never runs what a school typed.
+        const { csvSafe } = require("../utils/studentImportFields");
+        const plain = (rows) => rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, csvSafe(value)])));
 
         let csvContent = `### ${organization.organization_name}\n`;
         csvContent += `Comprehensive Data Report From Managira\nGenerated on: ${new Date().toLocaleString()}\n\n`;
@@ -4691,13 +4808,13 @@ const adminController = {
         for (const [sectionTitle, data] of Object.entries(dataSections)) {
           csvContent += `### ${sectionTitle}\n`;
           csvContent += data.length
-            ? json2csvParser.parse(data) + "\n\n"
+            ? json2csvParser.parse(plain(data)) + "\n\n"
             : "No data available.\n\n";
         }
 
         res.setHeader(
           "Content-Disposition",
-          `attachment; filename="${organization.organization_name}_Data.csv"`
+          `attachment; filename="${adminAccounts.downloadName(organization.organization_name + "_Data", ".csv")}"`
         );
         res.setHeader("Content-Type", "text/csv");
         res.send(csvContent);
@@ -4706,7 +4823,7 @@ const adminController = {
         const doc = new PDFDocument({ margin: 30 });
         res.setHeader(
           "Content-Disposition",
-          `attachment; filename="${organization.organization_name}_Data.pdf"`
+          `attachment; filename="${adminAccounts.downloadName(organization.organization_name + "_Data", ".pdf")}"`
         );
         res.setHeader("Content-Type", "application/pdf");
         doc.pipe(res);
@@ -4873,6 +4990,11 @@ adminController.hubCreatePost = async (req, res) => {
       req.flash('error', 'All required fields must be filled.');
       return res.redirect('/admin/hubs/create');
     }
+    // The nickname becomes part of the hub's web address: lower-case letters and numbers only.
+    if (!/^[a-z0-9]{3,20}$/.test(String(hubNickname)) || !adminAccounts.validEmail(hubEmail)) {
+      req.flash('error', 'Use 3 to 20 lower-case letters or numbers for the nickname, and a valid email address.');
+      return res.redirect('/admin/hubs/create');
+    }
 
     // Check if nickname is already taken
     const nicknameCheck = await db.query(
@@ -5031,9 +5153,18 @@ adminController.hubEditPost = async (req, res) => {
   try {
     await require("../utils/licenses").ensureLicenseSchema(db);
     const existingHubResult = await db.query(
-      'SELECT plan_id FROM managira_hubs WHERE hub_id = $1',
+      'SELECT plan_id, hub_nickname FROM managira_hubs WHERE hub_id = $1',
       [hubId]
     );
+    if (!existingHubResult.rows.length) {
+      req.flash('error', 'Hub not found.');
+      return res.redirect('/admin/hubs');
+    }
+    // The nickname is part of the hub's web address: a changed one is lower-case letters and numbers only.
+    if (hubNickname !== existingHubResult.rows[0].hub_nickname && !/^[a-z0-9]{3,20}$/.test(String(hubNickname || ''))) {
+      req.flash('error', 'Use 3 to 20 lower-case letters or numbers for the nickname.');
+      return res.redirect(`/admin/hubs/${hubId}/edit`);
+    }
 
     // Check if nickname is taken by another hub
     const nicknameCheck = await db.query(
@@ -5238,9 +5369,19 @@ adminController.permanentlyDeleteHub = async (req, res) => {
   // Dedicated connection: BEGIN/COMMIT on the pool can run on different
   // connections and strand writes in an open transaction.
   let txClient = null;
-  const { hubId } = req.body;
+  const hubId = adminAccounts.idOf(req.body.hubId);
 
   try {
+    if (!hubId) {
+      req.flash('error', 'Choose a hub.');
+      return res.redirect('/admin/superDashboard');
+    }
+    // Only a hub that was already deleted can be removed for good.
+    const gone = await db.query('SELECT deleted FROM managira_hubs WHERE hub_id = $1', [hubId]);
+    if (!gone.rows.length || gone.rows[0].deleted !== true) {
+      req.flash('error', gone.rows.length ? 'Delete the hub first. Only a deleted hub can be removed for good.' : 'Hub not found.');
+      return res.redirect('/admin/superDashboard');
+    }
     // Stop charging the hub's card first.
     await require("../utils/hubBilling").cancelForDeletedHub(db, hubId);
     txClient = await db.connect();
@@ -5257,7 +5398,7 @@ adminController.permanentlyDeleteHub = async (req, res) => {
       [hubId]
     );
 
-    await txClient.query('DELETE FROM managira_hubs WHERE hub_id = $1', [hubId]);
+    await txClient.query('DELETE FROM managira_hubs WHERE hub_id = $1 AND deleted = true', [hubId]);
 
     await txClient.query('COMMIT');
     req.flash('success', 'Hub permanently deleted successfully.');
@@ -5277,8 +5418,8 @@ adminController.bulkPermanentlyDeleteOrganizations = async (req, res) => {
     let ids = req.body.orgIds;
     if (!ids) { req.flash('error', 'No applications selected.'); return res.redirect('/admin/superDashboard'); }
     if (!Array.isArray(ids)) ids = [ids];
-    const intIds = ids.map(x => parseInt(x, 10)).filter(Number.isFinite);
-    if (!intIds.length) { req.flash('error', 'Invalid selection.'); return res.redirect('/admin/superDashboard'); }
+    const intIds = adminAccounts.idsOf(ids);
+    if (!intIds || !intIds.length) { req.flash('error', 'Invalid selection.'); return res.redirect('/admin/superDashboard'); }
 
     let deleted = 0;
     const failures = [];
@@ -5288,6 +5429,13 @@ adminController.bulkPermanentlyDeleteOrganizations = async (req, res) => {
       const txClient = await db.connect();
       try {
         await txClient.query('BEGIN');
+        // Only schools already deleted can be removed for good.
+        const alreadyDeleted = await txClient.query('SELECT 1 FROM organizations WHERE organization_id = $1 AND deleted = true FOR UPDATE', [orgId]);
+        if (!alreadyDeleted.rows.length) {
+          await txClient.query('ROLLBACK').catch(() => {});
+          failures.push(orgId);
+          continue;
+        }
         await txClient.query(
           `DELETE FROM user_subjects
            WHERE user_id IN (SELECT user_id FROM users WHERE organization_id = $1)
@@ -5295,7 +5443,7 @@ adminController.bulkPermanentlyDeleteOrganizations = async (req, res) => {
           [orgId]
         );
         await txClient.query(`DELETE FROM organization_texts WHERE organization_id = $1`, [orgId]);
-        const r = await txClient.query('DELETE FROM organizations WHERE organization_id = $1', [orgId]);
+        const r = await txClient.query('DELETE FROM organizations WHERE organization_id = $1 AND deleted = true', [orgId]);
         await txClient.query('COMMIT');
         if (r.rowCount > 0) { deleted += 1; require("../utils/schoolFiles").removeSchool(orgId); } else failures.push(orgId);
       } catch (err) {
@@ -5321,12 +5469,15 @@ adminController.bulkPermanentlyDeleteHubs = async (req, res) => {
     let ids = req.body.hubIds;
     if (!ids) { req.flash('error', 'No hubs selected.'); return res.redirect('/admin/superDashboard'); }
     if (!Array.isArray(ids)) ids = [ids];
-    const intIds = ids.map(x => parseInt(x, 10)).filter(Number.isFinite);
-    if (!intIds.length) { req.flash('error', 'Invalid selection.'); return res.redirect('/admin/superDashboard'); }
+    const intIds = adminAccounts.idsOf(ids);
+    if (!intIds || !intIds.length) { req.flash('error', 'Invalid selection.'); return res.redirect('/admin/superDashboard'); }
 
     let deleted = 0;
     const failures = [];
     for (const hubId of intIds) {
+      // Only hubs already deleted can be removed for good.
+      const gone = await db.query('SELECT 1 FROM managira_hubs WHERE hub_id = $1 AND deleted = true', [hubId]);
+      if (!gone.rows.length) { failures.push(hubId); continue; }
       await require("../utils/hubBilling").cancelForDeletedHub(db, hubId);
       // One dedicated connection per transaction (BEGIN/COMMIT on the pool
       // can run on different connections).
@@ -5342,7 +5493,7 @@ adminController.bulkPermanentlyDeleteHubs = async (req, res) => {
            WHERE hub_id = $1`,
           [hubId]
         );
-        const r = await txClient.query('DELETE FROM managira_hubs WHERE hub_id = $1', [hubId]);
+        const r = await txClient.query('DELETE FROM managira_hubs WHERE hub_id = $1 AND deleted = true', [hubId]);
         await txClient.query('COMMIT');
         if (r.rowCount > 0) deleted += 1; else failures.push(hubId);
       } catch (err) {
@@ -5368,11 +5519,12 @@ adminController.bulkPermanentDeleteMessages = async (req, res) => {
     let ids = req.body.threadIds;
     if (!ids) { req.flash('error', 'No tickets selected.'); return res.redirect('/admin/superDashboard'); }
     if (!Array.isArray(ids)) ids = [ids];
-    const intIds = ids.map(x => parseInt(x, 10)).filter(Number.isFinite);
-    if (!intIds.length) { req.flash('error', 'Invalid selection.'); return res.redirect('/admin/superDashboard'); }
+    const intIds = adminAccounts.idsOf(ids);
+    if (!intIds || !intIds.length) { req.flash('error', 'Invalid selection.'); return res.redirect('/admin/superDashboard'); }
 
     try {
-      const r = await db.query(`DELETE FROM help_threads WHERE id = ANY($1::int[])`, [intIds]);
+      // Only tickets already in the Super Admin review list (moved there by a delete) are removed for good.
+      const r = await db.query(`DELETE FROM help_threads WHERE id = ANY($1::int[]) AND is_deleted = true`, [intIds]);
       req.flash('success', `${r.rowCount || 0} ticket(s) permanently deleted.`);
     } catch (err) {
       req.flash('error', 'Bulk delete failed.');

@@ -79,11 +79,13 @@ function parseCtaLinks(raw) {
     }
   }
   if (!Array.isArray(links)) return [];
+  // A button's address is a web link or a page of this site: never javascript:, data: and the like.
+  const { sanitizeLinkUrl } = require("../utils/loginAds");
   return links
-    .filter((l) => l && safeString(l.label) && safeString(l.url))
+    .filter((l) => l && safeString(l.label) && sanitizeLinkUrl(safeString(l.url)))
     .map((l) => ({
       label: safeString(l.label).slice(0, 120),
-      url: safeString(l.url).slice(0, 2000),
+      url: sanitizeLinkUrl(safeString(l.url)),
       style: safeString(l.style) || "primary",
       ack_required: !!l.ack_required,
     }));

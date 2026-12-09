@@ -19,7 +19,8 @@ module.exports = (db) => {
     canPublish,
     announcementController.createAnnouncement
   );
-  router.post("/global", isAuthenticated, ensureAdmin, announcementController.createGlobalAnnouncement);
+  // A platform-wide announcement reaches every school's people: full Admin only, from the Admin page, and audited.
+  router.post("/global", isAuthenticated, require("../middleware/adminGate").single("POST /announcements/global", { who: "admin", audit: "announcement.global" }), ensureAdmin, announcementController.createGlobalAnnouncement);
   router.put(
     "/:id",
     isAuthenticated,

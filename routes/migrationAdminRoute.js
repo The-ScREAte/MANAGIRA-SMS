@@ -7,7 +7,7 @@ const { requireSuperAdmin, requireFreshPassword } = require("../middleware/shard
 const migration = require("../controllers/dataMigrationController");
 
 const router = express.Router();
-router.use(requireSuperAdmin, requireFreshPassword);
+router.use(requireSuperAdmin, require("../middleware/adminGate").standalone("migrations"), requireFreshPassword);
 router.get("/code", (req, res) => migration.adminCodePage(req, res, db));
 router.post("/code", (req, res) => migration.adminCodePost(req, res, db));
 router.use(migration.adminCodeGate);
