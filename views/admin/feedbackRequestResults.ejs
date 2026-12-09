@@ -6,7 +6,6 @@
   const isCurrent = periodParam !== 'all' && Number(periodParam) === currentPeriod;
   const periodLabel = (p) => request.frequency === 'once' ? 'All responses' : `Period ${p + 1}${p === currentPeriod ? ' (current)' : ''}`;
 %>
-<link rel="stylesheet" href="/css/admin.css" />
 <style>
   /* Page-only rules: what the admin shell does not already provide. */
   .frr { --star: var(--ad-warn); }

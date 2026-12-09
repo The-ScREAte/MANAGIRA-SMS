@@ -52,7 +52,6 @@ const shardAdmin = {
         title: "Shards",
         activity,
         shards: shards.map((shard) => ({ ...shard, health: statusOf(shard) })),
-        renderReady: render.isConfigured(),
         secretReady: Boolean(process.env.SHARD_SECRET),
       });
     } catch (error) {

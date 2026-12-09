@@ -144,7 +144,3 @@ body.admin-area .ad-page.sh-confirm { max-width: calc(460px + 2 * var(--ad-gutte
 
 /* Cards of the shard list sit one per grid cell; a wide window shows as many as fit. */
 .sh-grid { display: grid; gap: var(--ad-gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); margin-bottom: var(--ad-gap-lg); }
-
-/* The shell paints every submit button neutral; a destructive submit keeps its red. */
-body.admin-area button[type="submit"].ad-btn.ad-btn--danger { color: var(--ad-danger) !important; border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)) !important; }
-body.admin-area button[type="submit"].ad-btn.ad-btn--danger:hover { background: var(--ad-danger-bg) !important; }

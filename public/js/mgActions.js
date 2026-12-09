@@ -165,8 +165,6 @@ var H={
 },
 "admin-backups.1": function(event){ this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Backing up…';
 },
-"admin-createPromo.1": function(event){ return confirm('Delete this promo code?');
-},
 "admin-editAdminUser.1": function(event){ return confirm('Send a new password setup email to this admin? The previous link will be invalidated.');
 },
 "admin-emailSuppressions.remove": function(event){ return confirm('Remove suppression for ' + this.getAttribute('data-mga0') + '?');
@@ -883,7 +881,6 @@ var C={
 "account-finance.33": function(){ return 'Delete this saved report?'; },
 "account-settings.5": function(){ return 'Remove your profile photo?'; },
 "account-settings.7": function(){ return 'Change who covers the service fee? This applies to every online payment from now on.'; },
-"admin-createPromo.1": function(){ return 'Delete this promo code?'; },
 "admin-editAdminUser.1": function(){ return 'Send a new password setup email to this admin? The previous link will be invalidated.'; },
 "admin-emailSuppressions.remove": function(){ return 'Remove suppression for ' + this.getAttribute('data-mga0') + '?'; },
 "admin-manageDonations.1": function(){ return 'Delete this donation campaign and its image?'; },

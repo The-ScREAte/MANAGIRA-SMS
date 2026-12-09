@@ -1,12 +1,11 @@
 const db = require("../config/db");
-const nodemailer = require("nodemailer");
 const bcrypt = require("../utils/passwordHashing");
 const { Parser } = require("json2csv");
 const crypto = require("crypto");
-const fs = require("fs");
 const PDFDocument = require("pdfkit");
 const { uploadToS3, deleteFromS3 } = require("../config/s3");
 const cacheManager = require("../utils/cacheManager");
+const { adminName } = require("../utils/adminPanel");
 const { sendEmailInBackground, renderCleanEmail, escapeHtml } = require("../utils/emailHelper");
 const { pingSearchEngines } = require("../utils/sitemapPing");
 const { activeStudentSql } = require("../utils/activeStudents");
@@ -54,8 +53,6 @@ const {
   normalizeFeedbackStatus,
 } = require("../utils/userFeedback");
 const { ensureEmailSuppressionSchema, unsuppressEmail } = require("../utils/emailSuppression");
-// Dynamic Pricing v2 (Beta) — parallel system, not used by any legacy pricing code path
-
 const { BOOKING_URL: EMPLOYMENT_INTERVIEW_INVITE_URL, CAREERS_EMAIL } = require("../utils/bookingLink");
 
 // Email helpers: links to the public site, one-line subjects, greetings, and typed text
@@ -88,15 +85,6 @@ function employmentDecisionHtml({ application, rejectionReason = "", stageLabel 
     ],
     signoff: "The Managira team",
   });
-}
-
-function computeTierMonthlyPrice(planBasePrice, tier) {
-  const basePrice = Number(planBasePrice || 0);
-  const adjustmentPercent = Number(tier?.adjustment_percentage);
-  if (Number.isFinite(adjustmentPercent)) {
-    return Math.max(0, basePrice * (1 + adjustmentPercent / 100));
-  }
-  return Number(tier?.price_usd || 0);
 }
 
 function parseOptionalInteger(value) {
@@ -546,8 +534,6 @@ async function deleteUserWithDependencies({ userId, actorUserId }) {
 }
 
 
-// Standard billing cycle keys and their length in months.
-const STANDARD_CYCLE_MONTHS = { monthly: 1, '3_months': 3, '6_months': 6, yearly: 12, '2_years': 24 };
 const adminController = {
   adminDashboard: async (req, res) => {
     try {
@@ -689,8 +675,6 @@ const adminController = {
         canAssignContacts,
         feedbackSummary,
         messages: req.flash(),
-        nodeEnv: process.env.NODE_ENV,
-        baseDomain: "managira.com",
         showFooterTopSection: true
       });
     } catch (error) {
@@ -711,8 +695,6 @@ const adminController = {
           averageRating: 0,
         },
         messages: req.flash(),
-        nodeEnv: process.env.NODE_ENV,
-        baseDomain: "managira.com",
         showFooterTopSection: true
       });
     }
@@ -1405,19 +1387,6 @@ const adminController = {
     } catch (error) {
       req.flash("error", "Failed to save notification preferences.");
       return res.redirect("/admin/profile");
-    }
-  },
-
-  ensureAdmin: async (req, res, next) => {
-    try {
-      if (req.session.accountType !== "Admin") {
-        req.flash("error", "You do not have permission to access this page.");
-        return res.redirect("/admin");
-      }
-      next();
-    } catch (error) {
-            req.flash("error", "An error occurred during authorization.");
-      res.redirect("/admin");
     }
   },
 
@@ -2293,14 +2262,9 @@ const adminController = {
                      ORDER BY account_type, last_name, first_name`
       );
 
-      // Build a quick id->user map for rendering supervisor names in the table
-      const adminsById = {};
-      adminsResult.rows.forEach((u) => { adminsById[u.user_id] = u; });
-
       res.render("admin/superSettings", {
         title: "Super Admin Settings",
         admins: adminsResult.rows,
-        adminsById,
         messages: req.flash(),
         showFooterTopSection: true
       });
@@ -2309,7 +2273,6 @@ const adminController = {
       res.render("admin/superSettings", {
         title: "Super Admin Settings",
         admins: [],
-        adminsById: {},
         messages: req.flash(),
         showFooterTopSection: true
       });
@@ -4881,32 +4844,6 @@ const adminController = {
       res.redirect("/admin/data-export");
     }
   },
-
-  // ============================================================
-  // Dynamic Pricing v2 (Beta)
-  // Parallel system. None of these methods touch the legacy
-  // plan_student_tiers / billing_periods / live pricing logic.
-  // ============================================================
-
-
-  // --- Regions ---------------------------------------------------------
-
-
-
-
-  // --- Plan x Region prices -------------------------------------------
-
-
-  // --- Dynamic billing cycles -----------------------------------------
-  // A cycle's key is what schools' payments store, so a standard key must keep
-  // its length (on 2026-09-22 "monthly" was edited to 3 months by mistake).
-
-
-
-
-
-  // --- Customer preview simulator -------------------------------------
-
 };
 
 // A short account notice from Managira to a school's or hub's owner. `text` is plain text,
@@ -5059,7 +4996,7 @@ adminController.hubCreatePost = async (req, res) => {
     );
 
     const hubId = result.rows[0].hub_id;
-    const by = [req.session.firstName, req.session.lastName].filter(Boolean).join(' ') || 'Managira';
+    const by = adminName(req);
     // Plans the hub can give its schools.
     const hubPlans = require("../utils/hubPlans");
     await hubPlans.ensureHubPlanSchema(db);
@@ -5234,7 +5171,7 @@ adminController.hubHoldPost = async (req, res) => {
 
   try {
     // Also pauses the hub's Stripe billing (no bills while on hold).
-    await require("../utils/hubBilling").holdNow(db, hubId, { by: [req.session.firstName, req.session.lastName].filter(Boolean).join(' ') || 'Managira' });
+    await require("../utils/hubBilling").holdNow(db, hubId, { by: adminName(req) });
 
     req.flash('success', 'Hub put on hold. No bills are charged while it is on hold.');
     res.redirect('/admin/hubs');
@@ -5249,7 +5186,7 @@ adminController.hubResumePost = async (req, res) => {
   const { hubId } = req.body;
 
   try {
-    await require("../utils/hubBilling").resumeNow(db, hubId, { by: [req.session.firstName, req.session.lastName].filter(Boolean).join(' ') || 'Managira' });
+    await require("../utils/hubBilling").resumeNow(db, hubId, { by: adminName(req) });
 
     req.flash('success', 'Hub resumed. Billing continues.');
     res.redirect('/admin/hubs');
@@ -5823,8 +5760,6 @@ adminController.getOrgChart = async (req, res) => {
     res.render('admin/orgChart', {
       title: 'Team Org Chart',
       members,
-      currentUserId: req.session.userId,
-      currentAccountType: req.session.accountType,
       messages: req.flash(),
       showFooterTopSection: true,
     });

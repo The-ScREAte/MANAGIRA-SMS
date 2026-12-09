@@ -82,7 +82,3 @@ html[data-appearance="dark"] .adp-facts a { color: var(--ad-focus); }
   .adp-confirm .ad-field { max-width: none; }
   .adp-confirm .ad-btn { width: 100%; }
 }
-
-/* The shell paints every submit button neutral; a destructive submit keeps its red. */
-body.admin-area button[type="submit"].ad-btn.ad-btn--danger { color: var(--ad-danger) !important; border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)) !important; }
-body.admin-area button[type="submit"].ad-btn.ad-btn--danger:hover { background: var(--ad-danger-bg) !important; }

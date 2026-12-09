@@ -97,14 +97,8 @@ body.admin-area .admin-header-nav-list { background: var(--ad-surface-2); box-sh
    they take the same width without editing their markup. */
 .ad-page,
 body.admin-area .ah:not(.ah--float),
-body.admin-area .announcements-shell,
-body.admin-area .feedback-admin-page,
 body.admin-area .ade,
-body.admin-area .donations-container,
 body.admin-area .employment-container,
-body.admin-area .oc-page,
-body.admin-area .profile-page,
-body.admin-area .sup-page,
 body.admin-area .frq,
 body.admin-area .frr,
 body.admin-area .dashboard-wrapper,
@@ -124,8 +118,6 @@ body.admin-area .content-container {
 @media (max-width: 640px) { body.admin-area .content-container { padding: 16px; margin-top: 16px; } }
 /* Blocks inside a wrapper that carried their own centred max-width. */
 body.admin-area .dashboard-header,
-body.admin-area .stats-grid,
-body.admin-area .orgs-container,
 body.admin-area .iw-announcement,
 body.admin-area .iw-quicklinks,
 body.admin-area .iw-card,
@@ -133,34 +125,34 @@ body.admin-area .ann-dashboard-notices--admin,
 body.admin-area .applicants-panel {
   max-width: none;
 }
-body.admin-area .dashboard-actions { flex-wrap: wrap; }
+
 /* Small standalone forms (sign-in confirmation, an add form) stay compact, left aligned. */
 body.admin-area .ah.sh-confirm:not(.ah--float) { max-width: 460px; margin: 8vh auto 0; }
 .ad-page > *, body.admin-area .ah > * { min-width: 0; }
 
 /* ------------------------------------------------------------------ page header */
-.ad-crumbs, body.admin-area .ah-crumbs {
+.ad-crumbs {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
   margin: 0 0 10px; font-size: var(--ad-fs-sm); color: var(--ad-muted);
 }
-.ad-crumbs a, body.admin-area .ah-crumbs a { color: var(--ad-muted); text-decoration: none; }
-.ad-crumbs a:hover, body.admin-area .ah-crumbs a:hover { color: var(--ad-ink); text-decoration: underline; }
-.ad-crumbs span[aria-current], body.admin-area .ah-crumbs > span { color: var(--ad-ink); font-weight: 600; }
+.ad-crumbs a { color: var(--ad-muted); text-decoration: none; }
+.ad-crumbs a:hover { color: var(--ad-ink); text-decoration: underline; }
+.ad-crumbs span[aria-current] { color: var(--ad-ink); font-weight: 600; }
 
-.ad-head, body.admin-area .ah-head {
+.ad-head {
   display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap;
   gap: 12px var(--ad-gap); margin: 0 0 var(--ad-gap-lg);
 }
-.ad-head > div:first-child, body.admin-area .ah-head > div:first-child { min-width: 0; flex: 1 1 320px; }
-.ad-title, body.admin-area .ah-head__title {
+.ad-head > div:first-child { min-width: 0; flex: 1 1 320px; }
+.ad-title {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
   margin: 0; text-align: left; color: var(--ad-ink);
   font-size: var(--fs-title, 1.5rem); font-weight: 700; letter-spacing: -.012em; line-height: 1.2;
 }
-.ad-sub, body.admin-area .ah-head__sub {
+.ad-sub {
   margin: 6px 0 0; color: var(--ad-muted); font-size: var(--ad-fs); line-height: 1.45; max-width: 90ch;
 }
-.ad-actions, body.admin-area .ah-head__actions {
+.ad-actions {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto;
 }
 
@@ -170,11 +162,11 @@ body.admin-area .ah.sh-confirm:not(.ah--float) { max-width: 460px; margin: 8vh a
   box-shadow: var(--ad-shadow); overflow: hidden; margin: 0;
 }
 .ad-card + .ad-card, body.admin-area .ah-card + .ah-card { margin-top: var(--ad-gap); }
-.ad-card__head, body.admin-area .ah-card__bar {
+.ad-card__head {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px var(--ad-gap);
   padding: 14px 18px; border-bottom: 1px solid var(--ad-line-soft);
 }
-.ad-card__title, body.admin-area .ah-card__title { margin: 0; font-size: var(--ad-fs-lg); font-weight: 650; color: var(--ad-ink); letter-spacing: -.005em; }
+.ad-card__title { margin: 0; font-size: var(--ad-fs-lg); font-weight: 650; color: var(--ad-ink); letter-spacing: -.005em; }
 .ad-card__sub { margin: 3px 0 0; font-size: var(--ad-fs-sm); color: var(--ad-muted); line-height: 1.45; }
 .ad-card__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .ad-card__body { padding: 16px 18px; }
@@ -192,8 +184,8 @@ body.admin-area .ah.sh-confirm:not(.ah--float) { max-width: 460px; margin: 8vh a
 @media (max-width: 720px) { .ad-grid--2, .ad-grid--3 { grid-template-columns: minmax(0, 1fr); } }
 
 /* KPI strip */
-.ad-kpis, body.admin-area .ah-kpis { display: grid; gap: var(--ad-gap); grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 0 0 var(--ad-gap-lg); }
-.ad-kpi, body.admin-area .ah-kpi {
+.ad-kpis { display: grid; gap: var(--ad-gap); grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 0 0 var(--ad-gap-lg); }
+.ad-kpi {
   display: flex; align-items: center; gap: 14px; padding: 16px 18px;
   background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: var(--ad-radius); box-shadow: var(--ad-shadow);
 }
@@ -204,12 +196,12 @@ body.admin-area .ah.sh-confirm:not(.ah--float) { max-width: 460px; margin: 8vh a
 .ad-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 12px 18px; border-bottom: 1px solid var(--ad-line-soft); }
 .ad-toolbar--bare { padding: 0; border: 0; margin: 0 0 var(--ad-gap); }
 .ad-toolbar__spacer { flex: 1 1 auto; }
-.ad-search, body.admin-area .ah-search {
+.ad-search {
   display: flex; align-items: center; gap: 8px; height: var(--ad-control-h); min-width: 240px; padding: 0 12px;
   border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface); color: var(--ad-muted);
 }
-.ad-search:focus-within, body.admin-area .ah-search:focus-within { border-color: var(--ad-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ad-focus) 22%, transparent); }
-.ad-search input, body.admin-area .ah-search input {
+.ad-search:focus-within { border-color: var(--ad-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ad-focus) 22%, transparent); }
+.ad-search input {
   flex: 1; min-width: 0; width: 100%; height: 100%; margin: 0 !important; padding: 0 !important;
   border: 0 !important; outline: 0; box-shadow: none !important; background: transparent !important; color: var(--ad-ink); font: inherit; font-size: var(--ad-fs);
 }
@@ -219,23 +211,18 @@ body.admin-area .ah.sh-confirm:not(.ah--float) { max-width: 460px; margin: 8vh a
    card on a phone, never the page. Numeric columns: class "ad-num". Row actions: "ad-actions-cell". */
 .ad-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .ad-table-wrap--sticky { max-height: 70vh; overflow-y: auto; }
-table.ad-table,
-body.admin-area table.admin-table {
+table.ad-table {
   width: 100%; border-collapse: separate; border-spacing: 0; margin: 0; background: transparent; color: var(--ad-text);
   font-size: var(--ad-fs); line-height: 1.4;
 }
 table.ad-table th,
-table.ad-table td,
-body.admin-area table.admin-table th,
-body.admin-area table.admin-table td {
+table.ad-table td {
   padding: 0 16px !important; height: var(--ad-row-h); text-align: left; vertical-align: middle;
   border: 0 !important; border-bottom: 1px solid var(--ad-line-soft) !important; background: transparent;
   font-size: var(--ad-fs) !important; white-space: normal;
 }
-table.ad-table td,
-body.admin-area table.admin-table td { padding-top: 8px !important; padding-bottom: 8px !important; }
-table.ad-table th,
-body.admin-area table.admin-table th {
+table.ad-table td { padding-top: 8px !important; padding-bottom: 8px !important; }
+table.ad-table th {
   height: 40px; background: var(--ad-surface-2) !important; color: var(--ad-muted);
   font-size: var(--ad-fs-xs) !important; font-weight: 650 !important; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
   border-bottom: 1px solid var(--ad-line) !important;
@@ -261,15 +248,14 @@ body.admin-area table.admin-table th {
   }
 }
 .ad-table-wrap--sticky table.ad-table th { position: sticky; top: 0; z-index: 2; }
-table.ad-table tbody tr:hover > td, body.admin-area table.admin-table tbody tr:hover > td { background: var(--ad-hover); }
-table.ad-table tbody tr:last-child > td, body.admin-area table.admin-table tbody tr:last-child > td { border-bottom: 0 !important; }
+table.ad-table tbody tr:hover > td { background: var(--ad-hover); }
+table.ad-table tbody tr:last-child > td { border-bottom: 0 !important; }
 table.ad-table .ad-num, table.ad-table th.ad-num { text-align: right; font-variant-numeric: tabular-nums; }
 table.ad-table .ad-actions-cell { text-align: right; white-space: nowrap; width: 1%; }
 @media (min-width: 1101px) {
   body.admin-area .ah table.ah-table tbody tr:hover > td { background: var(--ad-hover); }
   body.admin-area .ah table.ah-table tbody tr:last-child > td { border-bottom: 0 !important; }
-  body.admin-area .ah table.ah-table td.ah-num, body.admin-area .ah table.ah-table th.ah-num { text-align: right; font-variant-numeric: tabular-nums; }
-  body.admin-area .ah table.ah-table td.ah-actions-cell { text-align: right; white-space: nowrap; width: 1%; }
+
 }
 table.ad-table a.ad-link, .ad-link { color: var(--ad-ink); font-weight: 600; text-decoration: none; }
 table.ad-table a.ad-link:hover, .ad-link:hover { text-decoration: underline; }
@@ -280,8 +266,7 @@ table.ad-table th[data-sort], table.ad-table th.sortable { cursor: pointer; user
 /* ------------------------------------------------------------------ buttons
    36px. Primary = one main action per page area; secondary = the default; quiet = text only. */
 body.admin-area .ad-btn,
-body.admin-area .ah .ah-btn,
-body.admin-area .admin-btn {
+body.admin-area .ah .ah-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   height: var(--ad-control-h); min-height: 0; padding: 0 14px; margin: 0; width: auto;
   border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface); color: var(--ad-ink);
@@ -289,45 +274,56 @@ body.admin-area .admin-btn {
   text-decoration: none; cursor: pointer; box-shadow: none; transform: none;
   transition: background .12s ease, border-color .12s ease, color .12s ease;
 }
-body.admin-area .ad-btn:hover, body.admin-area .ah .ah-btn:hover, body.admin-area .admin-btn:hover { background: var(--ad-hover); border-color: var(--ad-line); box-shadow: none; transform: none; }
-body.admin-area .ad-btn:active, body.admin-area .ah .ah-btn:active, body.admin-area .admin-btn:active { transform: none; box-shadow: none; }
-body.admin-area .ad-btn:focus-visible, body.admin-area .ah .ah-btn:focus-visible, body.admin-area .admin-btn:focus-visible,
-body.admin-area .ad-input:focus-visible, body.admin-area .ad-select:focus-visible, body.admin-area .ad-textarea:focus-visible,
-.ad-tab:focus-visible, .ad-menu > summary:focus-visible { outline: 2px solid var(--ad-focus); outline-offset: 2px; }
-body.admin-area .ad-btn[disabled], body.admin-area .ad-btn[aria-disabled="true"], body.admin-area .ah .ah-btn[disabled], body.admin-area .admin-btn[disabled] { opacity: .5; cursor: not-allowed; }
+body.admin-area .ad-btn:hover,
+body.admin-area .ah .ah-btn:hover { background: var(--ad-hover); border-color: var(--ad-line); box-shadow: none; transform: none; }
+body.admin-area .ad-btn:active,
+body.admin-area .ah .ah-btn:active { transform: none; box-shadow: none; }
+body.admin-area .ad-btn:focus-visible,
+body.admin-area .ah .ah-btn:focus-visible,
+body.admin-area .ad-input:focus-visible,
+body.admin-area .ad-select:focus-visible,
+body.admin-area .ad-textarea:focus-visible,
+.ad-tab:focus-visible,
+.ad-menu > summary:focus-visible { outline: 2px solid var(--ad-focus); outline-offset: 2px; }
+body.admin-area .ad-btn[disabled],
+body.admin-area .ad-btn[aria-disabled="true"],
+body.admin-area .ah .ah-btn[disabled] { opacity: .5; cursor: not-allowed; }
 /* buttons.css paints submit buttons in the theme colour with !important: take them back. */
-body.admin-area button[type="submit"].ad-btn, body.admin-area button[type="submit"].admin-btn {
+body.admin-area button[type="submit"].ad-btn {
   background: var(--ad-surface) !important; color: var(--ad-ink) !important; border: 1px solid var(--ad-line) !important;
   box-shadow: none !important; transform: none !important; padding: 0 14px !important;
 }
-body.admin-area .ad-btn--primary, body.admin-area .ah .ah-btn--primary, body.admin-area .admin-btn-primary, body.admin-area .admin-btn-success, body.admin-area .admin-btn-approve,
-body.admin-area button[type="submit"].ad-btn--primary, body.admin-area button[type="submit"].admin-btn-primary {
+body.admin-area .ad-btn--primary,
+body.admin-area .ah .ah-btn--primary,
+body.admin-area button[type="submit"].ad-btn--primary {
   background: var(--ad-brand) !important; border-color: var(--ad-brand) !important; color: var(--ad-on-brand) !important;
 }
-body.admin-area .ad-btn--primary:hover, body.admin-area .ah .ah-btn--primary:hover, body.admin-area .admin-btn-primary:hover, body.admin-area .admin-btn-success:hover, body.admin-area .admin-btn-approve:hover,
+body.admin-area .ad-btn--primary:hover,
+body.admin-area .ah .ah-btn--primary:hover,
 body.admin-area button[type="submit"].ad-btn--primary:hover { background: var(--ad-brand-hover) !important; border-color: var(--ad-brand-hover) !important; }
-body.admin-area .ad-btn--quiet, body.admin-area .ah .ah-btn--soft { background: transparent; border-color: transparent; color: var(--ad-text); }
-body.admin-area .ad-btn--quiet:hover, body.admin-area .ah .ah-btn--soft:hover { background: var(--ad-hover); border-color: transparent; }
-body.admin-area .ad-btn--danger, body.admin-area .ah .ah-btn--danger, body.admin-area .admin-btn-danger, body.admin-area .admin-btn-delete {
+body.admin-area .ad-btn--quiet { background: transparent; border-color: transparent; color: var(--ad-text); }
+body.admin-area .ad-btn--quiet:hover { background: var(--ad-hover); border-color: transparent; }
+body.admin-area .ad-btn--danger {
   color: var(--ad-danger); border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)); background: var(--ad-surface);
 }
-body.admin-area .ad-btn--danger:hover, body.admin-area .ah .ah-btn--danger:hover, body.admin-area .admin-btn-danger:hover, body.admin-area .admin-btn-delete:hover { background: var(--ad-danger-bg); }
+body.admin-area .ad-btn--danger:hover { background: var(--ad-danger-bg); }
 /* A submit button with the danger look keeps it (the neutral submit rule above is !important). */
-body.admin-area button[type="submit"].ad-btn--danger, body.admin-area button[type="submit"].admin-btn-danger, body.admin-area button[type="submit"].admin-btn-delete {
+body.admin-area button[type="submit"].ad-btn--danger {
   color: var(--ad-danger) !important; border-color: color-mix(in srgb, var(--ad-danger) 35%, var(--ad-line)) !important;
 }
-body.admin-area button[type="submit"].ad-btn--danger:hover, body.admin-area button[type="submit"].admin-btn-danger:hover, body.admin-area button[type="submit"].admin-btn-delete:hover { background: var(--ad-danger-bg) !important; }
+body.admin-area button[type="submit"].ad-btn--danger:hover { background: var(--ad-danger-bg) !important; }
 /* Cards side by side in a grid do not take the stacked-card top margin. */
 .ad-grid > .ad-card + .ad-card, .ad-grid--sidebar > .ad-card + .ad-card { margin-top: 0; }
 /* A form in two columns (one under 560px); a file input keeps its own height. */
 .ad-form-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 560px) { .ad-form-grid--2 { grid-template-columns: minmax(0, 1fr); } }
 .ad-input[type="file"] { height: auto; padding: 6px 8px; }
-body.admin-area .admin-btn-secondary, body.admin-area .admin-btn-neutral, body.admin-area .admin-btn-view, body.admin-area .admin-btn-details, body.admin-area .admin-btn-edit,
-body.admin-area .admin-btn-warning, body.admin-area .admin-btn-hold, body.admin-area .admin-btn-resume { background: var(--ad-surface); color: var(--ad-ink); border-color: var(--ad-line); }
-body.admin-area .ad-btn--sm, body.admin-area .ah .ah-btn--sm, body.admin-area .admin-btn-sm { height: 30px; padding: 0 10px; font-size: var(--ad-fs-sm) !important; }
-body.admin-area .admin-btn-lg { height: 40px; padding: 0 18px; }
-body.admin-area .ad-btn--icon, body.admin-area .ah .ah-btn--icon, body.admin-area .admin-btn-icon { width: var(--ad-control-h); padding: 0; }
+
+body.admin-area .ad-btn--sm,
+body.admin-area .ah .ah-btn--sm { height: 30px; padding: 0 10px; font-size: var(--ad-fs-sm) !important; }
+
+body.admin-area .ad-btn--icon,
+body.admin-area .ah .ah-btn--icon { width: var(--ad-control-h); padding: 0; }
 body.admin-area .ad-btn--sm.ad-btn--icon, body.admin-area .ah .ah-btn--sm.ah-btn--icon { width: 30px; }
 body.admin-area .ad-btn--block { width: 100%; }
 
@@ -341,18 +337,20 @@ body.admin-area .ad-btn--block { width: 100%; }
 
 /* ------------------------------------------------------------------ forms */
 .ad-field { display: grid; gap: 6px; margin: 0 0 14px; min-width: 0; }
-.ad-label, body.admin-area .admin-label { display: block; margin: 0; font-size: var(--ad-fs-sm); font-weight: 600; color: var(--ad-ink); }
+.ad-label { display: block; margin: 0; font-size: var(--ad-fs-sm); font-weight: 600; color: var(--ad-ink); }
 .ad-hint { margin: 0; font-size: var(--ad-fs-sm); color: var(--ad-muted); line-height: 1.4; }
 .ad-form-grid { display: grid; gap: 0 var(--ad-gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
-body.admin-area .ad-input, body.admin-area .ad-select, body.admin-area .ad-textarea,
-body.admin-area .admin-input, body.admin-area .admin-select, body.admin-area .admin-textarea {
+body.admin-area .ad-input,
+body.admin-area .ad-select,
+body.admin-area .ad-textarea {
   display: block; width: 100%; height: var(--ad-control-h); margin: 0; padding: 0 12px; box-sizing: border-box;
   border: 1px solid var(--ad-line); border-radius: var(--ad-radius-sm); background: var(--ad-surface); color: var(--ad-ink);
   font: inherit; font-size: var(--ad-fs); box-shadow: none; transition: border-color .12s ease, box-shadow .12s ease;
 }
-body.admin-area .ad-textarea, body.admin-area .admin-textarea { height: auto; min-height: 96px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
-body.admin-area .ad-input:focus, body.admin-area .ad-select:focus, body.admin-area .ad-textarea:focus,
-body.admin-area .admin-input:focus, body.admin-area .admin-select:focus, body.admin-area .admin-textarea:focus {
+body.admin-area .ad-textarea { height: auto; min-height: 96px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
+body.admin-area .ad-input:focus,
+body.admin-area .ad-select:focus,
+body.admin-area .ad-textarea:focus {
   outline: 0; border-color: var(--ad-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ad-focus) 22%, transparent);
 }
 body.admin-area .ad-input::placeholder, body.admin-area .ad-textarea::placeholder { color: var(--ad-muted); }
@@ -362,29 +360,29 @@ body.admin-area .ad-input[aria-invalid="true"], body.admin-area .ad-select[aria-
 
 /* ------------------------------------------------------------------ tabs and segmented controls
    <div class="ad-tabs" role="tablist"><button class="ad-tab is-on">…  (also <a>). */
-.ad-tabs, body.admin-area .ap-tabs {
+.ad-tabs {
   display: flex; gap: 4px; width: fit-content; max-width: 100%; overflow-x: auto; margin: 0 0 var(--ad-gap-lg); padding: 4px;
   border: 1px solid var(--ad-line); border-radius: 10px; background: var(--ad-surface-2);
 }
-.ad-tab, body.admin-area .ap-tab {
+.ad-tab {
   display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; margin: 0; border: 0; border-radius: 7px;
   background: transparent; color: var(--ad-muted); font: inherit; font-size: var(--ad-fs); font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer;
 }
-.ad-tab:hover, body.admin-area .ap-tab:hover { color: var(--ad-ink); }
-.ad-tab.is-on, body.admin-area .ap-tab.is-on { background: var(--ad-surface); color: var(--ad-ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
+.ad-tab:hover { color: var(--ad-ink); }
+.ad-tab.is-on { background: var(--ad-surface); color: var(--ad-ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
 .ad-tab__count, body.admin-area .ap-tab__count { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--ad-line); color: var(--ad-text); font-size: var(--ad-fs-xs); text-align: center; }
 
 /* ------------------------------------------------------------------ badges / status pills */
-.ad-badge, body.admin-area .admin-badge {
+.ad-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; white-space: nowrap;
   background: var(--ad-neutral-bg); color: var(--ad-neutral); font-size: var(--ad-fs-xs); font-weight: 600; line-height: 1.6;
 }
 .ad-badge--dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.ad-badge--ok, body.admin-area .admin-badge-success { background: var(--ad-ok-bg); color: var(--ad-ok); }
-.ad-badge--warn, body.admin-area .admin-badge-warning { background: var(--ad-warn-bg); color: var(--ad-warn); }
-.ad-badge--danger, body.admin-area .admin-badge-danger { background: var(--ad-danger-bg); color: var(--ad-danger); }
-.ad-badge--info, body.admin-area .admin-badge-info { background: var(--ad-info-bg); color: var(--ad-info); }
-.ad-badge--muted, body.admin-area .admin-badge-neutral { background: var(--ad-neutral-bg); color: var(--ad-neutral); }
+.ad-badge--ok { background: var(--ad-ok-bg); color: var(--ad-ok); }
+.ad-badge--warn { background: var(--ad-warn-bg); color: var(--ad-warn); }
+.ad-badge--danger { background: var(--ad-danger-bg); color: var(--ad-danger); }
+.ad-badge--info { background: var(--ad-info-bg); color: var(--ad-info); }
+.ad-badge--muted { background: var(--ad-neutral-bg); color: var(--ad-neutral); }
 
 /* ------------------------------------------------------------------ alerts, empty, loading, toasts */
 .ad-alert { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 var(--ad-gap); padding: 11px 14px; border: 1px solid transparent; border-radius: 10px; font-size: var(--ad-fs); line-height: 1.45; }
@@ -409,11 +407,6 @@ body.admin-area .ad-input[aria-invalid="true"], body.admin-area .ad-select[aria-
 .ad-toast--ok { border-left: 3px solid var(--ad-ok); }
 .ad-toast--error { border-left: 3px solid var(--ad-danger); }
 
-/* ------------------------------------------------------------------ older admin pages (admin.css cards)
-   Same card look for .admin-card without changing its markup. */
-body.admin-area .admin-card { border-radius: var(--ad-radius); border: 1px solid var(--ad-line); box-shadow: var(--ad-shadow); background: var(--ad-surface); }
-body.admin-area .admin-card-header, body.admin-area .admin-card-footer { background: var(--ad-surface-2); border-color: var(--ad-line-soft); }
-
 /* Migration queue and Backups (public/css/migration.css, shared with the school side, so only inside Admin). */
 body.admin-area .mg-head { margin: 0 0 var(--ad-gap-lg); }
 body.admin-area .mg-head h1 { margin: 0; font-size: var(--fs-title, 1.5rem); font-weight: 700; letter-spacing: -.012em; color: var(--ad-ink); }
@@ -426,16 +419,17 @@ body.admin-area .mg :is(p, code, li, td, dd) { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   :root { --ad-pad-y: 16px; --ad-gap-lg: 18px; --ad-row-h: 48px; }
   body.admin-area .admin-header-pro { margin: 8px var(--ad-gutter); padding: .5rem .75rem; }
-  .ad-head, body.admin-area .ah-head { align-items: flex-start; }
-  .ad-actions, body.admin-area .ah-head__actions { width: 100%; margin-left: 0; }
-  .ad-actions > .ad-btn, body.admin-area .ah-head__actions > .ah-btn { flex: 1 1 auto; }
-  .ad-title, body.admin-area .ah-head__title { font-size: 1.3rem; }
-  .ad-search, body.admin-area .ah-search { min-width: 0; width: 100%; }
-  .ad-card__head, body.admin-area .ah-card__bar, .ad-toolbar { padding: 12px 14px; }
+  .ad-head { align-items: flex-start; }
+  .ad-actions { width: 100%; margin-left: 0; }
+  .ad-actions > .ad-btn { flex: 1 1 auto; }
+  .ad-title { font-size: 1.3rem; }
+  .ad-search { min-width: 0; width: 100%; }
+  .ad-card__head,
+.ad-toolbar { padding: 12px 14px; }
   .ad-card__body { padding: 14px; }
   .ad-toasts, body.admin-area .ah-toasts { right: 16px; left: 16px; bottom: 16px; max-width: none; }
-  .ad-kpis, body.admin-area .ah-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ad-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* A table scrolls inside its card, never the page. */
   table.ad-table { min-width: 560px; }
 }
-@media (max-width: 380px) { .ad-kpis, body.admin-area .ah-kpis { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 380px) { .ad-kpis { grid-template-columns: minmax(0, 1fr); } }

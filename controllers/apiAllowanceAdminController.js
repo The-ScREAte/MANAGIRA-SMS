@@ -7,11 +7,7 @@ const orgPricing = require("../utils/orgPricing");
 const db = require("../config/db");
 
 const PAGE = "/admin/api-requests";
-const panelOnly = (req, res) => {
-  if (res.locals.drawer) return true;
-  res.redirect(`${PAGE}?drawer=${encodeURIComponent(req.originalUrl.split("?")[0])}`);
-  return false;
-};
+const panelOnly = (req, res) => require("../utils/adminPanel").panelOnly(req, res, PAGE);
 const findRequest = async (id) => (await allowance.adminListRequests()).find((r) => r.request_id === Number(id));
 
 module.exports = {
@@ -23,7 +19,6 @@ module.exports = {
         requests,
         allowances,
         standard: allowance.DEFAULT_ALLOWANCE,
-        standardPrice: await orgPricing.apiAllowanceStandardPrice(db),
         messages: req.flash(),
         showFooterTopSection: false,
       });
