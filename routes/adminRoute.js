@@ -222,7 +222,6 @@ module.exports = (db) => {
             req.flash('success', 'Returned to admin dashboard.');
             res.redirect(returnTo);
         } catch (error) {
-            // ...removed error log for clean background operation...
             req.flash('error', 'Failed to exit organization view.');
             res.redirect('/admin');
         }
@@ -238,7 +237,6 @@ module.exports = (db) => {
                 res.redirect('/account/login');
             }
         } catch (error) {
-            // ...removed error log for clean background operation...
             req.flash('error', 'An error occurred.');
             res.redirect('/account/login');
         }
@@ -295,7 +293,6 @@ module.exports = (db) => {
         try {
             await adminController.superAdminDashboard(req, res);
         } catch (error) {
-            // ...removed error log for clean background operation...
             req.flash('error', 'Failed to load the Super Admin Dashboard.');
             res.redirect('/admin');
         }
@@ -316,7 +313,6 @@ module.exports = (db) => {
         try {
             await adminController.superAdminSettings(req, res);
         } catch (error) {
-            // ...removed error log for clean background operation...
             req.flash('error', 'Failed to load the Super Admin Settings.');
             res.redirect('/admin');
         }
@@ -461,7 +457,6 @@ module.exports = (db) => {
         try {
             await adminController.helpMessages(req, res);
         } catch (error) {
-            // ...removed error log for clean background operation...
             req.flash('error', 'Failed to load help messages.');
             res.redirect('/admin');
         }
@@ -490,7 +485,6 @@ module.exports = (db) => {
         try {
             await adminController.helpHistory(req, res);
         } catch (error) {
-            // ...removed error log for clean background operation...
             req.flash('error', 'Failed to load help history.');
             res.redirect('/admin');
         }
@@ -568,14 +562,15 @@ module.exports = (db) => {
     router.post('/api-requests/:id(\\d+)/decline', ensureAdmin, apiRequests.decline);
     router.post('/api-requests/allowances/:orgId(\\d+)/reset', ensureAdmin, apiRequests.reset);
 
-    const hubForms = require('../controllers/hubBillingController');
-    router.get('/hubs/create', ensureAdmin, hubForms.adminHubCreateFormGet);
+    // Hub billing (contract, Stripe payment link, charges, holds), the hub forms and the add-on catalog.
+    const hubBilling = require('../controllers/hubBillingController');
+    router.get('/hubs/create', ensureAdmin, hubBilling.adminHubCreateFormGet);
     router.post('/hubs/create', ensureAdmin, adminController.hubCreatePost);
-    router.get('/hubs/:hubId(\\d+)/edit', ensureAdmin, hubForms.adminHubEditFormGet);
-    router.get('/hubs/:hubId(\\d+)/password', ensureAdmin, hubForms.adminHubPasswordFormGet);
-    router.get('/hubs/:hubId(\\d+)/organizations/:organizationId(\\d+)/licenses', ensureAdmin, hubForms.adminSchoolLicensesFormGet);
-    router.get('/hubs/:hubId(\\d+)/organizations/:organizationId(\\d+)/plan', ensureAdmin, hubForms.adminSchoolPlanFormGet);
-    router.post('/hubs/:hubId(\\d+)/organizations/:organizationId(\\d+)/plan', ensureAdmin, hubForms.adminSchoolPlanPost);
+    router.get('/hubs/:hubId(\\d+)/edit', ensureAdmin, hubBilling.adminHubEditFormGet);
+    router.get('/hubs/:hubId(\\d+)/password', ensureAdmin, hubBilling.adminHubPasswordFormGet);
+    router.get('/hubs/:hubId(\\d+)/organizations/:organizationId(\\d+)/licenses', ensureAdmin, hubBilling.adminSchoolLicensesFormGet);
+    router.get('/hubs/:hubId(\\d+)/organizations/:organizationId(\\d+)/plan', ensureAdmin, hubBilling.adminSchoolPlanFormGet);
+    router.post('/hubs/:hubId(\\d+)/organizations/:organizationId(\\d+)/plan', ensureAdmin, hubBilling.adminSchoolPlanPost);
     router.post('/hubs/:hubId/edit', ensureAdmin, adminController.hubEditPost);
     router.post('/hubs/hold', ensureAdmin, adminController.hubHoldPost);
     router.post('/hubs/resume', ensureAdmin, adminController.hubResumePost);
@@ -586,8 +581,6 @@ module.exports = (db) => {
     router.post('/hubs/permanently-delete/bulk', ensureAdmin, adminController.bulkPermanentlyDeleteHubs);
     router.post('/permanentDeleteMessage/bulk', ensureAdmin, adminController.bulkPermanentDeleteMessages);
     router.get('/hubs/:hubId/organizations', ensureAdmin, adminController.hubOrganizationsGet);
-    // Hub billing (contract, Stripe payment link, charges, holds) and the add-on catalog.
-    const hubBilling = require('../controllers/hubBillingController');
     router.get('/hubs/add-ons', ensureAdmin, (req, res) => res.redirect('/admin/billing-rules?tab=hubs'));
     router.get('/hubs/add-ons/new', ensureAdmin, hubBilling.adminAddonFormGet);
     router.get('/hubs/add-ons/:addonId(\\d+)/edit', ensureAdmin, hubBilling.adminAddonFormGet);
