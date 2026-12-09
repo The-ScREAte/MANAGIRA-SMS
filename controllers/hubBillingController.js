@@ -7,6 +7,7 @@ const billing = require('../utils/hubBilling');
 const { ensureHubAccessSchema, HUB_ROLES, actorCan } = require('../utils/hubAccess');
 const { parseLimit, hubLicense } = require('../utils/licenses');
 const { renderCleanEmail, sendEmailInBackground, escapeHtml } = require('../utils/emailHelper');
+const { panelOnly, panelMissing, adminName: adminLabel } = require('../utils/adminPanel');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INVITE_DAYS = 7;
@@ -15,7 +16,6 @@ const INVITE_DAYS = 7;
 // back to (the site they are on now, so they stay signed in).
 const appBase = (res) => String(res.locals.BASE_URL || process.env.BASE_URL_PRODUCTION || process.env.BASE_URL || 'https://managira.com').replace(/\/$/, '');
 const hereBase = (req) => `${req.protocol}://${req.get('host')}`;
-const adminLabel = (req) => [req.session.firstName, req.session.lastName].filter(Boolean).join(' ') || 'Managira';
 const hubActorLabel = (req) => {
   const a = req.hubActor;
   if (a && a.user) return `${a.user.first_name} ${a.user.last_name}`.trim();
@@ -170,15 +170,6 @@ async function extraGate(req, res, kind, back) {
   }
   return stop(`${text} Approve it from the form to continue.`);
 }
-
-// Side-panel forms (Admin › Hubs) are fetched with ?drawer=1. Opened any other
-// way, go to their page with the panel open.
-function panelOnly(req, res, page) {
-  if (res.locals.drawer) return true;
-  res.redirect(`${page}${page.includes('?') ? '&' : '?'}drawer=${encodeURIComponent(req.originalUrl.split('?')[0])}`);
-  return false;
-}
-const panelMissing = (res, text) => res.status(404).send(`<p class="ahd-missing">${text}</p>`);
 
 async function hubForPanel(hubId) {
   await require('../utils/hubPlans').ensureHubPlanSchema(db);
