@@ -2,6 +2,10 @@
 // accident, nothing of another school or any secret is ever in an archive, the files are written the way the manifest says,
 // and the queue, the routes and the download behave. The table checks read the local test database's catalog; the
 // archive checks make a second school here (with look-alike ids) and take it away again.
+// Signing a download link needs a client with credentials: made-up ones are enough for a link that is never opened.
+process.env.AWS_REGION = process.env.AWS_REGION || "us-east-1";
+process.env.AWS_ACCESS_KEY_ID = process.env.AWS_ACCESS_KEY_ID || "test";
+process.env.AWS_SECRET_ACCESS_KEY = process.env.AWS_SECRET_ACCESS_KEY || "test";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");

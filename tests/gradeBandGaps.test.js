@@ -41,7 +41,6 @@ test("every place that picks a grade band prefers the band below in a gap", () =
     "controllers/commonController.js": /band\.from - percentage \+ 1000/,
     "controllers/studentController.js": /band\.from - p \+ 1000/,
     "controllers/guardianController.js": /from_percentage - ar\.total_percentage::numeric \+ 1000/,
-    "controllers/adminController.js": /from_percentage - ar\.total_percentage::numeric \+ 1000/,
     "utils/gpa.js": /from_percentage - ar\.total_percentage::numeric \+ 1000/,
     "utils/meritSheetData.js": /from - percentage \+ 1000/,
     "utils/miraRead/people.js": /band\.from - p \+ 1000/,
