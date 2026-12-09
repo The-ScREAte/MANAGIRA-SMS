@@ -1655,6 +1655,34 @@ module.exports = {
     }
   },
 
+  // How far a Mail Room send (or a send again) has got: the rows it wrote, counted by status. Asked by the
+  // activity tray while any are pending. A class-limited person sees only their own sends.
+  mailroomProgress: async (req, res) => {
+    const orgId = req.session.organizationId;
+    if (!orgId) return res.status(401).json({ success: false, message: "Not authenticated." });
+    try {
+      const restricted = (await getMailroomAllowedClassIds(req)) !== null;
+      const actorUserId = Number(req.session.userId || req.session.user?.user_id) || null;
+      const ids = String(req.query.ids || "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 2000);
+      const batchId = safeString(req.query.batchId).slice(0, 80);
+      if (!ids.length && !batchId) return res.status(400).json({ success: false, message: "Missing message." });
+      const rows = (await db.query(
+        `SELECT status, metadata->>'error' AS error FROM delivery_audit_history
+         WHERE organization_id = $1 AND event_name = 'mailroom_send'
+           AND ($2::int IS NULL OR actor_user_id = $2)
+           AND (${ids.length ? "id = ANY($3::int[])" : "batch_id = $3"})
+         LIMIT 3000`,
+        [orgId, restricted ? actorUserId || -1 : null, ids.length ? ids : batchId]
+      )).rows;
+      const count = (status) => rows.filter((r) => safeString(r.status).toLowerCase() === status).length;
+      const reasons = [...new Set(rows.filter((r) => safeString(r.status).toLowerCase() === "failed" && r.error).map((r) => safeString(r.error).slice(0, 160)))].slice(0, 3);
+      res.set("Cache-Control", "no-store");
+      return res.json({ success: true, total: rows.length, sent: count("sent"), failed: count("failed"), pending: count("pending"), reasons });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: "Unable to check progress." });
+    }
+  },
+
   // Which guardian contacts (for the given students/channel/report) have
   // already been messaged — lets the "Edit contacts" drawer flag them and
   // default their "include" checkbox to unchecked, so re-sending a report
@@ -1922,16 +1950,21 @@ const sendReports = module.exports.broadcast;
 // shows progress, so 50 report cards never mean a minute of silence or a request held open. A quick send, an
 // error (wrong password, nothing selected) or one student answers at once, exactly as before.
 const QUICK_SEND_MS = Math.max(0, Number(process.env.REPORT_SEND_QUICK_MS) || 4000);
+// A page that shows the activity tray asks for `background: true`: it only waits long enough to hear an early
+// refusal (a wrong password, nothing selected), and every other send carries on as a job the tray follows.
+const BACKGROUND_QUICK_MS = Math.max(0, Number(process.env.SEND_BACKGROUND_QUICK_MS) || 1500);
 module.exports.broadcast = async (req, res) => {
   const body = req.body || {};
-  if (String(body.context || "").toLowerCase() !== "report") return sendReports(req, res);
-  const key = `${Number(req.session && req.session.organizationId) || 0}:${Number(body.classId) || 0}:${Number(body.termId) || 0}`;
-  if (reportSendsRunning.has(key)) {
+  const isReport = String(body.context || "").toLowerCase() === "report";
+  // One report send at a time per school, class and term; other messages have no such lock.
+  const key = isReport ? `${Number(req.session && req.session.organizationId) || 0}:${Number(body.classId) || 0}:${Number(body.termId) || 0}` : "";
+  if (key && reportSendsRunning.has(key)) {
     return res.status(409).json({ success: false, message: "This class's report cards are already being sent. Wait for it to finish." });
   }
-  reportSendsRunning.add(key);
+  if (key) reportSendsRunning.add(key);
   const sendJobs = require("../utils/sendJobs");
   const job = sendJobs.start({ organizationId: req.session && req.session.organizationId, userId: req.session && (req.session.userId || (req.session.user && req.session.user.user_id)) });
+  if (!isReport) sendJobs.setStage(job, "sending");
   req._sendJob = job;
   const out = { status: 200, body: null };
   const capture = {
@@ -1945,19 +1978,20 @@ module.exports.broadcast = async (req, res) => {
   const running = Promise.resolve()
     .then(() => sendReports(req, capture))
     .catch((error) => {
-      console.error("[reportSend] failed:", error && (error.stack || error.message));
+      console.error("[send] failed:", error && (error.stack || error.message));
       out.status = 500;
-      out.body = { success: false, message: "The send could not be finished. Check Report history to see what went out." };
+      out.body = { success: false, message: "The send could not be finished. Check the history to see what went out." };
     })
     .finally(() => {
-      if (!out.body) { out.status = 500; out.body = { success: false, message: "The send could not be finished. Check Report history to see what went out." }; }
-      reportSendsRunning.delete(key);
+      if (!out.body) { out.status = 500; out.body = { success: false, message: "The send could not be finished. Check the history to see what went out." }; }
+      if (key) reportSendsRunning.delete(key);
       sendJobs.finish(job, out);
     });
   let timer;
+  const wait = body.background === true ? BACKGROUND_QUICK_MS : QUICK_SEND_MS;
   const quick = await Promise.race([
     running.then(() => true),
-    new Promise((resolve) => { timer = setTimeout(() => resolve(false), QUICK_SEND_MS); }),
+    new Promise((resolve) => { timer = setTimeout(() => resolve(false), wait); }),
   ]);
   clearTimeout(timer);
   if (quick) return res.status(out.status).json(out.body);

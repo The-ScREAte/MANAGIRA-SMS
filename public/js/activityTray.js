@@ -307,7 +307,7 @@
 
     // ------------------------------------------------------------ server jobs
     var INTERPRET = {
-      // A report-card send that became a job (utils/sendJobs.js).
+      // A send that became a job (utils/sendJobs.js): report cards, a message to parents.
       'report-send': function (reply) {
         if (reply.state !== 'done') {
           var total = Number(reply.total) || 0;
@@ -320,6 +320,24 @@
         var ok = Number(reply.status) < 400 && result.success !== false;
         if (!lines.length && result.message) lines.push({ text: String(result.message), tone: ok ? 'ok' : 'fail' });
         return { state: ok ? 'done' : 'error', detail: ok ? 'Finished' : 'Not everything went through', lines: lines };
+      },
+      // A Mail Room send (or a send again): its history rows counted by status.
+      'mailroom': function (reply, spec) {
+        var total = Number(reply.total) || 0, pending = Number(reply.pending) || 0;
+        var sent = Number(reply.sent) || 0, failed = Number(reply.failed) || 0;
+        var stale = Date.now() - Number(spec.at || 0) > 15 * 60 * 1000;
+        if (total && pending > 0 && !stale) {
+          spec.most = Math.max(spec.most || 0, pending);
+          var settled = Math.max(0, (spec.most || pending) - pending);
+          return { state: 'running', progress: (spec.most ? settled / spec.most : null), detail: 'Sending... ' + (sent + failed) + ' of ' + total };
+        }
+        var lines = [];
+        if (sent) lines.push({ text: 'Sent to ' + sent + (sent === 1 ? ' person.' : ' people.'), tone: 'ok' });
+        if (failed) lines.push({ text: failed + (failed === 1 ? ' could not be sent.' : ' could not be sent.'), tone: 'fail' });
+        (reply.reasons || []).forEach(function (r) { lines.push({ text: String(r), tone: 'fail' }); });
+        if (pending) lines.push({ text: pending + ' still waiting. Check History in a moment.', tone: 'fail' });
+        if (!total) lines.push({ text: 'Nothing was found for this send. Check History.', tone: 'fail' });
+        return { state: failed || pending || !total ? 'error' : 'done', detail: failed || pending || !total ? 'Not everything went through' : 'Finished', lines: lines };
       }
     };
 
@@ -373,7 +391,7 @@
             return;
           }
           job.misses = 0;
-          var out = INTERPRET[job.spec.kind](a.reply);
+          var out = INTERPRET[job.spec.kind](a.reply, job.spec);
           if (out.state === 'running') job.handle.update({ detail: out.detail, progress: out.progress });
           else finishJob(job, out);
         });
@@ -556,7 +574,20 @@
       return handle;
     }
 
-    var api = { __v: 2, add: add, watch: watch, clear: clearFinished, upload: upload, download: download };
+    // A send that finished before the page needed the tray: one finished row, so every send is on record here.
+    function record(title, outcome) {
+      var h = add({ kind: 'job', title: title, detail: '', sticky: true });
+      if (outcome.state === 'error') h.fail(outcome.detail, { lines: outcome.lines });
+      else h.done(outcome.detail, { lines: outcome.lines, sticky: true });
+      return h;
+    }
+    // The same reading of a finished send answer the job path uses.
+    function recordSend(title, body, status) {
+      var out = INTERPRET['report-send']({ state: 'done', status: status || 200, result: body || {} });
+      return record(title, out);
+    }
+
+    var api = { __v: 2, add: add, watch: watch, clear: clearFinished, upload: upload, download: download, record: record, recordSend: recordSend };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mount(); resume(); });
     else { mount(); resume(); }
     return api;

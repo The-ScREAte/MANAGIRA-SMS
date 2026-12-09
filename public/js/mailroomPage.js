@@ -845,6 +845,14 @@
   }
   $('mrPreviewBtn').addEventListener('click', previewMessage);
 
+  // The activity tray follows each send (or send again): its rows counted by status until none is pending.
+  function trackInTray(title, query) {
+    try {
+      if (window.ManagiraTray && window.ManagiraTray.watch) window.ManagiraTray.watch({ kind: 'mailroom', title: title, detail: 'Sending...', url: '/account/messaging/mailroomProgress?' + query });
+    } catch (_) { /* the history still shows it */ }
+  }
+  const CHANNEL_WORDS = { email: 'emails', sms: 'text messages', whatsapp: 'WhatsApp messages' };
+
   let sending = false;
   async function submitSend({ perChannel, message, emailSubject, password }) {
     if (sending) return null;
@@ -885,6 +893,10 @@
       if (failure && !total) {
         showStatus(failure.message || 'Nothing was sent.', false);
       } else {
+        results.forEach((r, i) => {
+          const ids = (Array.isArray(r.rows) ? r.rows : []).map((row) => row.id).filter(Boolean);
+          if (ids.length) trackInTray('Sending ' + (CHANNEL_WORDS[(perChannel[i] || {}).channel] || 'messages') + ' to ' + plural(ids.length, 'person', 'people'), 'ids=' + ids.slice(0, 2000).join(','));
+        });
         historyState.lastBatch = new Set(results.flatMap((r) => (Array.isArray(r.rows) ? r.rows.map((row) => String(row.id)) : [])));
         historyState.lastShared = results.reduce((sum, r) => sum + (Number(r.sharedContacts) || 0), 0);
         showStatus(`Sending to ${plural(total, 'person', 'people')}...${skipped ? ` ${plural(skipped, 'person', 'people')} outside your mailroom access ${skipped === 1 ? 'was' : 'were'} skipped.` : ''}${failure ? ` Some could not be sent: ${failure.message}` : ''}`, !failure);
@@ -916,7 +928,8 @@
     return { res, data };
   }
 
-  function afterResend(password) {
+  function afterResend(password, query) {
+    if (query) trackInTray('Sending messages again', query);
     if (password) rememberVerification(15);
     showStatus('Sending again...', true);
     loadHistory();
@@ -937,7 +950,7 @@
           const { res, data } = await postResend({ id: Number(id) }, password);
           if (res.status === 401) return { needsPassword: true, message: data.message };
           if (!data.success) { showStatus(data.message || 'Could not send it again.', false); return null; }
-          afterResend(password);
+          afterResend(password, 'ids=' + Number(id));
         } catch (_) {
           showStatus('The connection was lost. Nothing was confirmed as sent, so check History before trying again.', false);
         }
@@ -969,6 +982,7 @@
             if (data.success) started += Number(data.count) || 0; else problem = data.message || problem;
           }
           if (!started) { showStatus(problem || 'Nothing needed sending again.', false); return null; }
+          ids.forEach((batchId) => trackInTray('Sending messages again', 'batchId=' + encodeURIComponent(batchId)));
           afterResend(password);
           if (problem) showStatus(`Sending ${plural(started, 'message', 'messages')} again. ${problem}`, false);
         } catch (_) {

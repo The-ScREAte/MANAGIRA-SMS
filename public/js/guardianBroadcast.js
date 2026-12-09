@@ -268,7 +268,7 @@
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(Object.assign({}, pendingContext, { channel: channel, password: $('gbPassword').value, message: message }))
+        body: JSON.stringify(Object.assign({}, pendingContext, { channel: channel, password: $('gbPassword').value, message: message, background: !!(window.ManagiraTray && window.ManagiraTray.watch) }))
       });
       var data = await res.json().catch(function () { return {}; });
       if (res.status === 401) {
@@ -277,6 +277,16 @@
         setError('gbError', data.message || 'That password is not right.');
         return;
       }
+      var tray = window.ManagiraTray;
+      var what = channel === 'sms' ? 'Sending text messages' : 'Sending WhatsApp messages';
+      // A long send carries on in the activity tray, so the person can close this and keep working.
+      if (res.status === 202 && data.queued && data.jobId && tray && tray.watch) {
+        tray.watch({ kind: 'report-send', title: what, detail: 'Sending...', url: '/account/messaging/send-status?jobId=' + encodeURIComponent(data.jobId) });
+        $('gbPassword').value = '';
+        closeGuardianBroadcast();
+        return;
+      }
+      if (tray && tray.recordSend && (data.sentCount || data.failedCount)) tray.recordSend(what, data, res.status);
       if (!res.ok && !data.sentCount && !data.failedCount) {
         setError('gbError2', data.message || 'Could not send. Nothing was sent.');
         return;

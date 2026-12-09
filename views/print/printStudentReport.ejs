@@ -6201,7 +6201,7 @@ function updateClass(studentId) {
             const res = await fetch('/account/messaging/broadcast', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ ...sendReportContext, channels, password, message, post, resend, emailOverrides, phoneOverrides, ...(protectShown ? { protect, codeMode, accessCode: codeMode === 'own' ? ownCode : '', includeCode } : {}) }),
+                body: JSON.stringify({ ...sendReportContext, channels, password, message, post, resend, emailOverrides, phoneOverrides, background: !!(window.ManagiraTray && window.ManagiraTray.watch), ...(protectShown ? { protect, codeMode, accessCode: codeMode === 'own' ? ownCode : '', includeCode } : {}) }),
             });
             let data = await res.json().catch(() => ({}));
             // A big send carries on in the background: the answer is a job id, and its progress is shown until it ends.
@@ -6217,6 +6217,10 @@ function updateClass(studentId) {
                 }
                 data = await followSendJob(data, statusEl);
                 if (data.gone) { statusEl.textContent = data.message; statusEl.style.color = '#b91c1c'; return; }
+            }
+            // Every send is on record in the activity tray, including one that finished at once.
+            if (window.ManagiraTray && window.ManagiraTray.recordSend && res.status !== 401 && ((Array.isArray(data.lines) && data.lines.length) || data.sentCount || data.failedCount)) {
+                window.ManagiraTray.recordSend('Sending report cards', data, res.status);
             }
             // A send that got as far as trying shows what happened to each way, line by line, and stays open until read.
             if (Array.isArray(data.lines) && data.lines.length) {

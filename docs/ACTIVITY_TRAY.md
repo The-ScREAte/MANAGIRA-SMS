@@ -62,6 +62,15 @@ Uploads and downloads the tray runs itself go three at a time (`MAX_AT_ONCE`); t
 - A page with its own busy screen listens for `managira:bg-upload` (started: hide it; failed: reset it).
 - Don't poll from the tray except for a running job; don't load it in print renders.
 
+## Every send of messages
+The Send report dialog, Notify parents and the Mail Room (email, text message, WhatsApp) all show in the
+tray. `broadcast` runs every context as a job; a page that shows the tray sends `background: true` and the
+server waits 1.5 seconds (`SEND_BACKGROUND_QUICK_MS`) only to hear an early refusal, which stays in the
+dialog; otherwise the answer is a job id and the tray follows it. A send that finished at once is still
+put in the tray as a finished row (`ManagiraTray.recordSend`). The Mail Room counts the rows of a send by
+status (`GET /account/messaging/mailroomProgress?ids=` or `?batchId=`, tray kind `mailroom`), and the same
+for a send again.
+
 ## Report sends
 A send that isn't finished in 4 seconds (`REPORT_SEND_QUICK_MS`) becomes a job: the dialog gets an id,
 hands it to the tray ("Making report cards 12 of 50", "Sending messages…", then the result lines;
