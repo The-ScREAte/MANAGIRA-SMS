@@ -296,8 +296,14 @@ address; GET lines carry none unless named. The Shards, Backups and Migration qu
 | POST | `/updatePaymentProviderSettings` | Admin | ensureAdmin | yes | payments.provider | Payment settings: platform fee, gateway, Paystack / Stripe live or test |
 | POST | `/updatePaystackSettings` | Admin | ensureAdmin | yes | payments.paystack_mode | Payment settings: platform fee, gateway, Paystack / Stripe live or test |
 | POST | `/updateStripeSettings` | Admin | ensureAdmin | yes | payments.stripe_mode | Payment settings: platform fee, gateway, Paystack / Stripe live or test |
-| GET | `/data-export` | Admin | ensureAdmin | yes |  | Exports one school's data (people, grades, contacts) |
-| POST | `/generate-organization-csv` | Admin | ensureAdmin | yes | school.data_export | Exports one school's data (people, grades, contacts) |
+| GET | `/data-export` | Admin | ensureAdmin |  |  | The old Data Export address: lands on Export a school's data |
+| GET | `/school-export` | Admin | ensureAdmin | yes |  | Export a school's data: the page |
+| POST | `/school-export` | Admin | ensureAdmin | yes | school_export.start | Starts one school's export (background job) |
+| POST | `/school-export/hub` | Admin | ensureAdmin | yes | school_export.start_hub | One export per school of a hub |
+| GET | `/school-export/:id(\d+)/status.json` | Admin | ensureAdmin | yes |  | Progress of an export |
+| POST | `/school-export/:id(\d+)/cancel` | Admin | ensureAdmin | yes | school_export.cancel | Cancels a queued or running export |
+| POST | `/school-export/:id(\d+)/delete` | Admin | ensureAdmin | yes | school_export.delete | Deletes a finished export and its stored file |
+| GET | `/school-export/:id(\d+)/download` | Admin | ensureAdmin | yes | school_export.download | A five-minute link to the archive, for the admin who started it only |
 | GET | `/hubs` | Admin, Mini Admin | ensureAdminOrMiniAdmin |  |  | Organizations list (schools and hubs) |
 | GET | `/organizations/:organizationId(\d+)` | Admin, Mini Admin | ensureAdminOrMiniAdmin |  |  | A school's details panel |
 | GET | `/organizations/:organizationId(\d+)/documents/:n([12])` | Admin, Mini Admin | ensureAdminOrMiniAdmin |  | school.open_document | Opens a school's sign-up document (signed link) |

@@ -1,0 +1,27 @@
+/* Admin › Export a school's data. Only what the admin shell (adminShell.css) lacks; colours are its tokens. */
+body.admin-area .sx-stack > * { margin: 0; }
+body.admin-area .sx code { padding: 1px 6px; border-radius: 5px; background: var(--ad-neutral-bg); color: var(--ad-ink); font-size: .85em; }
+body.admin-area .sx .ad-alert code { background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; }
+.sx-sub { border-top: 1px solid var(--ad-line-soft); margin-top: 8px; }
+.sx-form { margin: 0; }
+.sx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px 32px; align-items: start; }
+.sx-set { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.sx-set--wide { grid-column: 1 / -1; }
+.sx-set .ad-label { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 0; }
+.sx-set .ad-label .ad-btn { margin-left: 4px; }
+.sx-opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--ad-line); border-radius: 10px; background: var(--ad-surface); cursor: pointer; min-width: 0; }
+.sx-opt:hover { border-color: color-mix(in srgb, var(--ad-brand) 45%, var(--ad-line)); }
+.sx-opt:has(input:checked) { border-color: color-mix(in srgb, var(--ad-brand) 60%, var(--ad-line)); }
+.sx-opt input { margin: 3px 0 0; flex: none; }
+.sx-opt strong { display: block; color: var(--ad-ink); font-weight: 600; }
+.sx-opt small { display: block; color: var(--ad-muted); font-size: var(--ad-fs-sm); margin-top: 1px; line-height: 1.4; }
+.sx-opt--plain { border-style: dashed; padding: 7px 10px; color: var(--ad-text); font-size: var(--ad-fs-sm); }
+.sx-opt--files { margin-top: 6px; }
+.sx-opt[hidden] { display: none; }
+.sx-table td { vertical-align: top; }
+.sx-inline { display: inline; margin: 0; }
+.sx-progress { height: 6px; border-radius: 99px; background: var(--ad-neutral-bg); overflow: hidden; margin-top: 8px; min-width: 140px; }
+.sx-progress > span { display: block; height: 100%; background: var(--ad-brand); transition: width .4s ease; }
+.sx-bad { color: var(--ad-danger); max-width: 360px; white-space: normal; }
+@media (prefers-reduced-motion: reduce) { .sx-progress > span { transition: none; } }
+@media (max-width: 640px) { .sx-grid { gap: 16px; } .sx-opt { padding: 8px; } }

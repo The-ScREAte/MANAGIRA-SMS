@@ -1844,6 +1844,8 @@ const startServer = (port) => {
     require("./utils/currencyLocalization").warmExchangeRates();
     logStartupDbStatus();
     require("./utils/smsWebhookAuth").logIfSecretNeeded(db);
+    // An admin's school export a deploy interrupted is picked up again (utils/schoolExport/jobs.js).
+    require("./utils/schoolExport/jobs").wakeAfterStart(db);
   });
 
   server.on("error", (error) => {

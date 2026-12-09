@@ -291,6 +291,17 @@ if (shouldRunNotifications) {
     }
   });
 
+  // Nightly: a school data export (Admin › Export a school's data) is kept 7 days, then its file is removed
+  // from private storage (utils/schoolExport/jobs.js).
+  cron.schedule('50 3 * * *', 'school-export-purge', async () => {
+    try {
+      const summary = await require('../utils/schoolExport/jobs').purgeExpired(require('../config/db'));
+      if (summary.purged) console.log(`[School export] removed ${summary.purged} expired exports`);
+    } catch (error) {
+      console.error('[School export] Purge failed:', error.message);
+    }
+  });
+
   // Hourly digest window sweep; each organization policy controls weekday/hour send.
   cron.schedule('0 * * * *', 'weekly-digest', async () => {
     try {

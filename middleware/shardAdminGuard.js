@@ -35,7 +35,7 @@ async function requireSuperAdmin(req, res, next) {
 }
 
 // Where the password step may send someone back to: the Super Admin pages that ask for it, never any other address.
-const NEXT_PAGES = /^\/admin\/(shards|migrations|backups)(\/[\w/-]*)?(\?[\w=&%-]*)?$|^\/admin\/(data-export|superDashboard|superSettings|billing-rules|audit-log\.json|editAdminUser\/\d+)(\?[\w=&%.-]*)?$/;
+const NEXT_PAGES = /^\/admin\/(shards|migrations|backups)(\/[\w/-]*)?(\?[\w=&%-]*)?$|^\/admin\/(data-export|school-export(?:\/\d+\/download)?|superDashboard|superSettings|billing-rules|audit-log\.json|editAdminUser\/\d+)(\?[\w=&%.-]*)?$/;
 const safeNext = (value) => (NEXT_PAGES.test(String(value || "")) ? value : "/admin/shards");
 
 function isFresh(req) {

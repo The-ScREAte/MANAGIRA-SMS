@@ -1,0 +1,136 @@
+<%# Admin › Platform › Export a school's data (routes/adminRoute.js, controllers/schoolExportController.js, utils/schoolExport/, docs/SCHOOL_EXPORT.md). %>
+<%
+  const _when = (d) => d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  const _day = (d) => d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+  const _label = { queued: 'Queued', running: 'Running', ready: 'Ready', failed: 'Failed', cancelled: 'Cancelled', expired: 'Expired' };
+  const _tone = { queued: 'info', running: 'info', ready: 'ok', failed: 'danger', cancelled: 'muted', expired: 'muted' };
+  const _target = school || hub;
+%>
+<link rel="stylesheet" href="<%= assetUrl('/css/schoolExport.css') %>" />
+<div class="ad-page sx">
+  <nav class="ad-crumbs" aria-label="Breadcrumb">
+    <a href="/admin">Admin</a><span aria-hidden="true">/</span><span>Platform</span><span aria-hidden="true">/</span><span aria-current="page">Export a school's data</span>
+  </nav>
+
+  <header class="ad-head">
+    <div>
+      <h1 class="ad-title">Export a school's data</h1>
+      <p class="ad-sub">Everything a school has saved with Managira, as CSV or JSON files in one archive. For a school that is leaving, a request, or a district.</p>
+    </div>
+  </header>
+
+  <%- include('../partials/flash') %>
+
+  <% if (!ready) { %>
+    <p class="ad-alert ad-alert--warn">Exports need a database update first: run <code>2027-03-10_school_exports.sql</code>.</p>
+  <% } else if (!storage.ok) { %>
+    <p class="ad-alert ad-alert--warn"><%= storage.error %></p>
+  <% } %>
+
+  <div class="ad-stack sx-stack">
+    <% if (!_target) { %>
+    <section class="ad-card" aria-labelledby="sxFind">
+      <div class="ad-card__head">
+        <div><h2 class="ad-card__title" id="sxFind">1. Choose a school</h2><p class="ad-card__sub">Search by name, web address, email or school number. A school that has been removed can still be found.</p></div>
+      </div>
+      <form method="GET" action="/admin/school-export" class="ad-toolbar">
+        <label class="ad-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" name="q" value="<%= q %>" placeholder="School name, address, email or number" aria-label="Search schools" autofocus /></label>
+        <button type="submit" class="ad-btn ad-btn--primary">Search</button>
+      </form>
+      <% if (q && !results.length && !hubs.length) { %><div class="ad-empty ad-empty--sm"><p>No school or hub matches "<%= q %>".</p></div><% } %>
+      <% if (results.length) { %>
+      <div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>School</th><th class="ad-num">Number</th><th>Country</th><th>Status</th><th></th></tr></thead><tbody>
+        <% results.forEach((r) => { %><tr>
+          <td><%= r.organization_name %><% if (r.hub_id) { %> <span class="ad-cell-sub">in hub <%= r.hub_id %></span><% } %></td>
+          <td class="ad-num"><%= r.organization_id %></td><td><%= r.organization_country || '' %></td>
+          <td><% if (r.deleted) { %><span class="ad-badge ad-badge--muted">Removed</span><% } else if (r.on_hold) { %><span class="ad-badge ad-badge--warn">On hold</span><% } else { %><span class="ad-badge ad-badge--ok">Active</span><% } %></td>
+          <td class="ad-actions-cell"><a class="ad-btn ad-btn--sm" href="/admin/school-export?school=<%= r.organization_id %>">Choose</a></td>
+        </tr><% }) %>
+      </tbody></table></div>
+      <% } %>
+      <% if (hubs.length) { %>
+      <div class="ad-card__head sx-sub"><div><h3 class="ad-card__title">Hubs</h3><p class="ad-card__sub">A hub's schools are exported one by one: each is its own export.</p></div></div>
+      <div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Hub</th><th class="ad-num">Schools</th><th></th></tr></thead><tbody>
+        <% hubs.forEach((h) => { %><tr><td><%= h.hub_name %></td><td class="ad-num"><%= h.schools %></td><td class="ad-actions-cell"><a class="ad-btn ad-btn--sm" href="/admin/school-export?hub=<%= h.hub_id %>">Export all its schools</a></td></tr><% }) %>
+      </tbody></table></div>
+      <% } %>
+    </section>
+    <% } else { %>
+    <section class="ad-card" aria-labelledby="sxStart">
+      <div class="ad-card__head">
+        <div>
+          <h2 class="ad-card__title" id="sxStart">Export <%= school ? school.organization_name : hub.hub_name %></h2>
+          <p class="ad-card__sub"><% if (school) { %>School number <%= school.organization_id %><% if (school.deleted) { %> · removed<% } else if (school.on_hold) { %> · on hold<% } %><% } else { %>A hub: one export for each of its <%= hub.schools %> school<%= hub.schools === 1 ? '' : 's' %>, run one after another<% } %></p>
+        </div>
+        <div class="ad-card__actions"><a class="ad-btn ad-btn--quiet ad-btn--sm" href="/admin/school-export">Choose another</a></div>
+      </div>
+      <form method="POST" action="/admin/school-export<%= hub ? '/hub' : '' %>" class="sx-form" data-sx-form>
+        <div class="ad-card__body sx-grid">
+          <% if (school) { %><input type="hidden" name="organizationId" value="<%= school.organization_id %>" /><% } else { %><input type="hidden" name="hubId" value="<%= hub.hub_id %>" /><% } %>
+
+          <fieldset class="sx-set">
+            <legend class="ad-label">Format</legend>
+            <label class="sx-opt"><input type="radio" name="format" value="csv" checked data-sx-format /> <span><strong>CSV files in a ZIP</strong><small>One spreadsheet-ready file per table. Opens in Excel and Sheets.</small></span></label>
+            <label class="sx-opt"><input type="radio" name="format" value="json" data-sx-format /> <span><strong>JSON files in a ZIP</strong><small>One file per table, each a list of records.</small></span></label>
+            <label class="sx-opt"><input type="radio" name="format" value="ndjson" data-sx-format /> <span><strong>JSON lines (NDJSON)</strong><small>One record per line. Best for very large tables and for loading into another system.</small></span></label>
+            <label class="sx-opt sx-opt--plain" data-sx-bom><input type="checkbox" name="bom" value="1" checked /> <span>Add a byte order mark so Excel shows accents correctly</span></label>
+          </fieldset>
+
+          <fieldset class="sx-set">
+            <legend class="ad-label">What is included <button type="button" class="ad-btn ad-btn--quiet ad-btn--sm" data-sx-all="1">All</button><button type="button" class="ad-btn ad-btn--quiet ad-btn--sm" data-sx-all="0">None</button></legend>
+            <% areas.forEach((a) => { %>
+            <label class="sx-opt"><input type="checkbox" name="areas" value="<%= a.id %>" checked data-sx-area /> <span><strong><%= a.label %></strong><small><%= a.help %></small></span></label>
+            <% }) %>
+            <label class="sx-opt sx-opt--files"><input type="checkbox" name="includeFiles" value="1" /> <span><strong>Include the files themselves</strong><small>Photos, signatures, student files, report card PDFs, form answers. Up to <%= capGb %> GB goes into the archive; anything over that is listed with links that work for 7 days. The list of every file is always included.</small></span></label>
+          </fieldset>
+
+          <div class="sx-set sx-set--wide">
+            <div class="ad-field">
+              <label class="ad-label" for="sxReason">Reason or request reference</label>
+              <textarea class="ad-textarea" id="sxReason" name="reason" rows="2" maxlength="300" required minlength="5" placeholder="For example: Request 2027-114 from the school's principal, school is leaving Managira"></textarea>
+              <p class="ad-hint">Kept with the export and in the audit trail. 5 to 300 characters.</p>
+            </div>
+            <label class="sx-opt sx-opt--plain"><input type="checkbox" name="contactConfirmed" value="1" required /> <span>I confirm this export is released only to the school's authorised contact (the main manager on file), and that I verified who asked.</span></label>
+          </div>
+        </div>
+        <div class="ad-card__foot">
+          <span class="ad-hint">The export runs in the background and is kept for <%= keepDays %> days, then removed. Passwords, sign-in tokens, API keys and payment card tokens are never included.</span>
+          <button type="submit" class="ad-btn ad-btn--primary"<%= ready && storage.ok ? '' : ' disabled' %>>Start export</button>
+        </div>
+      </form>
+    </section>
+    <% } %>
+
+    <section class="ad-card" aria-labelledby="sxList">
+      <div class="ad-card__head"><div><h2 class="ad-card__title" id="sxList"><%= school ? 'Exports of this school' : 'Recent exports' %></h2><p class="ad-card__sub">A download works only for the admin who started it, after the password step, through a link that lasts five minutes.</p></div></div>
+      <% if (!exports.length) { %>
+        <div class="ad-empty ad-empty--sm"><p><%= school ? 'No export has been made for this school yet.' : 'No export has been made yet.' %></p></div>
+      <% } else { %>
+      <div class="ad-table-wrap"><table class="ad-table sx-table"><thead><tr><% if (!school) { %><th>School</th><% } %><th>Status</th><th>Started</th><th>By</th><th>What</th><th class="ad-num">Size</th><th class="ad-num">Rows</th><th>Expires</th><th></th></tr></thead><tbody>
+        <% exports.forEach((e) => { %>
+        <tr data-sx-row<%= e.open ? ' data-sx-open=' + e.id : '' %>>
+          <% if (!school) { %><td><a class="ad-link" href="/admin/school-export?school=<%= e.schoolId %>"><%= e.school %></a></td><% } %>
+          <td>
+            <span class="ad-badge ad-badge--dot ad-badge--<%= _tone[e.status] %>" data-sx-status><%= _label[e.status] %></span>
+            <% if (e.open) { %><div class="sx-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= e.percent %>"><span data-sx-bar style="width:<%= e.percent %>%"></span></div><div class="ad-cell-sub" data-sx-words><%= e.cancelling ? 'Cancelling…' : e.words %></div><% } %>
+            <% if (e.status === 'failed' && e.error) { %><div class="ad-cell-sub sx-bad"><%= e.error %></div><% } %>
+          </td>
+          <td><%= _when(e.created) %></td>
+          <td><%= e.by %></td>
+          <td><%= e.format %>, <%= e.areas %> area<%= e.areas === 1 ? '' : 's' %><%= e.includeFiles ? ', with files' : '' %><div class="ad-cell-sub" title="<%= e.reason %>"><%= e.reason.length > 60 ? e.reason.slice(0, 60) + '…' : e.reason %></div></td>
+          <td class="ad-num"><%= e.size %></td>
+          <td class="ad-num"><% if (e.status === 'ready') { %><%= e.rows.toLocaleString('en-US') %><div class="ad-cell-sub"><%= e.tables %> tables<% if (e.filesEmbedded || e.filesLinked) { %> · <%= e.filesEmbedded %> files<%= e.filesLinked ? ', ' + e.filesLinked + ' linked' : '' %><% } %></div><% } %></td>
+          <td><%= e.status === 'ready' ? _day(e.expires) : '' %></td>
+          <td class="ad-actions-cell">
+            <% if (e.status === 'ready' && e.mine) { %><a class="ad-btn ad-btn--sm ad-btn--primary" href="/admin/school-export/<%= e.id %>/download">Download</a><% } else if (e.status === 'ready') { %><span class="ad-cell-sub">Started by another admin</span><% } %>
+            <% if (e.open) { %><form method="POST" action="/admin/school-export/<%= e.id %>/cancel" class="sx-inline"><button class="ad-btn ad-btn--sm" type="submit"<%= e.cancelling ? ' disabled' : '' %>>Cancel</button></form><% } else { %>
+            <form method="POST" action="/admin/school-export/<%= e.id %>/delete" class="sx-inline" data-sx-confirm="Delete this export<%= e.status === 'ready' ? ' and its file' : '' %>?"><button class="ad-btn ad-btn--sm ad-btn--danger" type="submit">Delete</button></form><% } %>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody></table></div>
+      <% } %>
+    </section>
+  </div>
+</div>
+<script src="<%= assetUrl('/js/schoolExport.js') %>" defer></script>

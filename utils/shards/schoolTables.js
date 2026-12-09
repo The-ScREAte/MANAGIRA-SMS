@@ -49,6 +49,7 @@ const LINKED = {
   org_task_comments: via("task_id", "org_tasks"),
   org_task_reactions: via("task_id", "org_tasks"),
   pending_guardians: via("pending_id", "pending_students"),
+  pending_student_guardians: via("pending_student_id", "pending_students", "pending_id"),
   personal_event_tags: via("event_id", "personal_events", "id"),
   student_assessment_responses: via("attempt_id", "student_assessment_attempts"),
   user_classes: via("user_id", "users"),
@@ -107,6 +108,10 @@ const PLATFORM = new Set([
   "schema_migrations", "shards", "shard_schools", "shard_moves", "shard_releases", "shard_deployments", "shard_audit", "shard_hubs", "shard_feature_access",
   // The database's own nightly backups (utils/backups.js).
   "backup_runs",
+  // Admin › Export a school's data: the jobs and their audit (utils/schoolExport/). The archives are in private storage.
+  "school_exports",
+  // The search engines' ping state for public pages (utils/searchIndexSync.js).
+  "search_index_state",
 ]);
 
 // Rows shared by every shard inside otherwise school-owned tables: announcements to all

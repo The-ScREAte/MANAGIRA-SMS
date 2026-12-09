@@ -557,8 +557,16 @@ module.exports = (db) => {
     router.post('/updatePaystackSettings', ensureAdmin, adminController.updatePaystackSettings);
     router.post('/updateStripeSettings', ensureAdmin, adminController.updateStripeSettings);
 
-    router.get('/data-export', ensureAdmin, adminController.dataExportPage);
-    router.post('/generate-organization-csv', ensureAdmin, adminController.generateOrganizationCSV);
+    // Export a school's data (utils/schoolExport/): the one place; the old Data Export address lands on it.
+    const schoolExport = require('../controllers/schoolExportController');
+    router.get('/data-export', ensureAdmin, schoolExport.oldAddress);
+    router.get('/school-export', ensureAdmin, schoolExport.page);
+    router.post('/school-export', ensureAdmin, schoolExport.start);
+    router.post('/school-export/hub', ensureAdmin, schoolExport.startHub);
+    router.get('/school-export/:id(\\d+)/status.json', ensureAdmin, schoolExport.statusJson);
+    router.post('/school-export/:id(\\d+)/cancel', ensureAdmin, schoolExport.cancel);
+    router.post('/school-export/:id(\\d+)/delete', ensureAdmin, schoolExport.remove);
+    router.get('/school-export/:id(\\d+)/download', ensureAdmin, schoolExport.download);
 
     // Organizations, one page: single schools (their own pricing, details and licenses) and hubs.
     // Mini Admins see the schools; everything else is for Admins.

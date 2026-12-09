@@ -221,8 +221,8 @@ test("a job lock held elsewhere skips the run", async () => {
 test("job locks are named after the job, not its position", () => {
   const source = fs.readFileSync(path.resolve(__dirname, "../jobs/scheduler.js"), "utf8");
   const names = [...source.matchAll(/cron\.schedule\('[^']+', '([a-z-]+)', async/g)].map((m) => m[1]);
-  assert.equal(names.length, 35);
-  assert.equal(new Set(names).size, 35, "each name is unique");
+  assert.equal(names.length, 36);
+  assert.equal(new Set(names).size, 36, "each name is unique");
   assert.ok(names.includes("portal-close"), "portal accounts close after a student leaves, and families are emailed, from an hourly school-daytime job");
   assert.ok(names.includes("carpool-reminders"), "carpool families hear about rides with no driver from a job");
   assert.ok(names.includes("form-approval-reminders"), "a form-approval step waiting too long is reminded once by a job");
@@ -233,6 +233,7 @@ test("job locks are named after the job, not its position", () => {
   assert.ok(names.includes("discussion-uploads-cleanup"), "class discussion files nobody used are removed hourly, a bounded batch");
   assert.ok(names.includes("keep-students-enrolled"), "every student is kept in a term by a nightly job");
   assert.ok(names.includes("database-backup"), "the nightly backup is a job");
+  assert.ok(names.includes("school-export-purge"), "a school data export's file is removed after 7 days by a nightly job");
   assert.ok(names.includes("custom-form-reminders"), "custom form reminders go out from a job");
   assert.ok(names.includes("scheduled-promotions"));
   assert.ok(names.includes("calendar-sync"), "connected calendars are kept up to date by a job, not by whoever opens the page");

@@ -170,7 +170,7 @@
       '/admin/helpHistory',
       '/admin/billing-rules',
       '/admin/scheduled-holds',
-      '/admin/data-export',
+      '/admin/school-export',
       '/admin/hubs',
       '/admin/hubs/create',
       '/admin/editAdminUser',
