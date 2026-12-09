@@ -57,7 +57,6 @@
         function confirmReopen(event, ticketId) {
             event.preventDefault();
             const form = event.target;
-            const sender = event.submitter || null;
             window.appConfirm(`Reopen ticket #${ticketId}?`, { ok: 'Reopen' }).then((yes) => { if (yes) form.submit(); });
         }
 
