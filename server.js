@@ -751,10 +751,14 @@ app.get("/health", (req, res) => {
 // server's own computer or a caller sending the HEALTH_DETAIL_TOKEN header; everyone else sees a 404.
 const serverHealth = require("./utils/serverHealth");
 serverHealth.startMonitoring();
-app.get("/health/detail", (req, res) => {
+// The PDF browser (report cards, transcripts): checked once shortly after start and fetched in the background
+// when a deploy left it behind, so the first send doesn't fail for want of it.
+if (process.env.NODE_ENV === "production" || process.env.CHROME_CHECK === "on") require("./utils/chromeSetup").checkSoon();
+app.get("/health/detail", async (req, res) => {
   if (!serverHealth.mayReadDetail(req)) return res.sendStatus(404);
   res.set("Cache-Control", "no-store");
-  return res.json({ ...serverHealth.detail(db, require("./utils/cpuPool")), settingsKey: settingsKeyState() });
+  const pdf = await require("./utils/chromeSetup").status().catch(() => null);
+  return res.json({ ...serverHealth.detail(db, require("./utils/cpuPool")), settingsKey: settingsKeyState(), pdf });
 });
 
 // Static files with long-term caching should bypass session middleware.

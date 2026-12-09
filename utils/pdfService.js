@@ -28,6 +28,14 @@ const BROWSER_ARGS = [
   "--renderer-process-limit=2",
   "--js-flags=--max-old-space-size=256",
 ];
+// The second try after a failed start: fewer helper processes, so it fits when memory is tight.
+const LEAN_ARGS = [
+  ...BROWSER_ARGS.filter((arg) => !arg.startsWith("--renderer-process-limit")),
+  "--no-zygote",
+  "--renderer-process-limit=1",
+  "--disable-software-rasterizer",
+  "--disable-features=site-per-process,Translate,BackForwardCache",
+];
 // Chrome uses a lot of memory, so it closes soon after the last PDF.
 const BROWSER_IDLE_CLOSE_MS = Number(process.env.PDF_BROWSER_IDLE_CLOSE_MS) || 60 * 1000;
 // At most this many PDF pages render at once; more requests wait their turn
@@ -68,13 +76,17 @@ async function getBrowser() {
   }
 
   // puppeteer is an ES module: import() loads it on every Node version (require() needs Node 20.19+).
-  // Chrome sometimes fails to start the first time (memory spike, a stale process still closing):
-  // wait a moment and try once more. The real reason is always logged.
-  const launchOnce = () => import("puppeteer").then((mod) => (mod.default || mod).launch({ headless: true, args: BROWSER_ARGS }));
-  browserPromise = launchOnce().catch(async (firstError) => {
-    console.error("[pdfService] Chrome did not start, retrying once:", firstError && firstError.message);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    return launchOnce();
+  // Chrome sometimes fails to start the first time (memory spike, a stale process still closing, or the
+  // browser file itself missing after a deploy). Each failure is remembered with its real cause; a missing
+  // browser is downloaded (utils/chromeSetup.js) and the next try uses a leaner Chrome that needs less memory.
+  const chromeSetup = require("./chromeSetup");
+  const launchWith = (args) => import("puppeteer").then((mod) => (mod.default || mod).launch({ headless: true, args }));
+  browserPromise = launchWith(BROWSER_ARGS).catch(async (firstError) => {
+    chromeSetup.note(firstError);
+    console.error("[pdfService] Chrome did not start, retrying:", firstError && firstError.message);
+    if (!(await chromeSetup.present())) await chromeSetup.ensure();
+    else await new Promise((resolve) => setTimeout(resolve, 1500));
+    return launchWith(LEAN_ARGS);
   });
   try {
     const browser = await browserPromise;
@@ -84,10 +96,26 @@ async function getBrowser() {
     return browser;
   } catch (error) {
     browserPromise = null;
+    chromeSetup.note(error);
     console.error("[pdfService] Chrome could not be started:", error && error.message);
     throw error;
   }
 }
+
+// A browser that died or lost its connection mid-job: throw it away so the next page gets a fresh one.
+async function discardBrowser() {
+  const closing = browserPromise;
+  browserPromise = null;
+  if (!closing) return;
+  try {
+    const browser = await closing;
+    await Promise.race([browser.close(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+    const child = browser.process && browser.process();
+    if (child && !child.killed) child.kill("SIGKILL");
+  } catch (_) {}
+}
+
+const BROWSER_TROUBLE = /target closed|protocol error|connection closed|disconnected|session closed|crashed|browser (?:has )?(?:closed|disconnected)|failed to launch|could not find|spawn|enomem|econnreset/i;
 
 function scheduleIdleClose() {
   clearTimeout(idleCloseTimer);
@@ -155,7 +183,19 @@ async function closeIdleBrowser() {
 async function withPage(task) {
   await acquirePageSlot();
   try {
-    return await withPageUnlimited(task);
+    try {
+      return await withPageUnlimited(task);
+    } catch (error) {
+      // Chrome died or lost its connection (memory, a restart): one more go on a fresh browser.
+      if (error && !error.userMessage && BROWSER_TROUBLE.test(String(error.message || ""))) {
+        require("./chromeSetup").note(error);
+        console.error("[pdfService] The PDF browser failed mid-job, trying again on a fresh one:", error.message);
+        await discardBrowser();
+        return await withPageUnlimited(task);
+      }
+      if (error && !error.userMessage) require("./chromeSetup").note(error);
+      throw error;
+    }
   } finally {
     releasePageSlot();
   }

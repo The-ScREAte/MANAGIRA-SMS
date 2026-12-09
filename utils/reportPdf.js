@@ -10,6 +10,20 @@ const {
   sessionCookieFromHeader,
 } = require("./pdfService");
 
+// A Chrome that was still starting or died under load: one more try a moment later (a missing browser is
+// fetched by utils/chromeSetup.js while we wait). Our own plain messages and timeouts are never retried.
+async function retryOnce(run) {
+  try {
+    return await run();
+  } catch (error) {
+    const raw = String((error && error.message) || "");
+    if (!error || error.userMessage || /timeout|timed out|session|not found/i.test(raw) || !/launch|browser|chrome|chromium|target closed|protocol|disconnected|spawn|connection closed|could not find/i.test(raw)) throw error;
+    await require("./chromeSetup").ensure().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    return run();
+  }
+}
+
 let schemaReady = false;
 async function ensurePostedReportCardsTable(dbClient) {
   if (schemaReady) return;
@@ -62,14 +76,14 @@ async function ensureReportPdfLink(dbClient, req, { studentId, classId, termId, 
     const freeze = reportSnapshots.featureOn(organizationId) ? reportSnapshots.begin({ organizationId, classId, termId, studentIds: [studentId] }) : null;
     let buffer;
     try {
-      ({ buffer } = await renderReportCardsPdf({
+      ({ buffer } = await retryOnce(() => renderReportCardsPdf({
         baseUrl: `${String(req.protocol || "https").trim()}://${String(req.get("host") || "").trim()}`,
         sessionCookie,
         classId,
         termId,
         studentIds: [studentId],
         freeze,
-      }));
+      })));
     } catch (error) {
       if (freeze) reportSnapshots.finish(freeze);
       throw error;
@@ -136,7 +150,7 @@ function plainPdfReason(error) {
   if (/session/i.test(raw)) return "Your sign-in couldn't be used to make the PDF. Reload the page and try again.";
   if (/timeout|timed out|navigation/i.test(raw)) return "The report card took too long to prepare.";
   if (/not found|no report cards/i.test(raw)) return "No report card was found for this student in this class and term.";
-  if (/launch|browser|chrome|chromium|target closed|protocol error|disconnected/i.test(raw)) return "The PDF maker isn't available right now.";
+  if (/launch|browser|chrome|chromium|target closed|protocol error|disconnected|spawn|connection closed/i.test(raw)) return "The PDF maker was busy starting up.";
   if (/s3|bucket|storage|access ?denied|credentials|putobject/i.test(raw)) return "The PDF couldn't be saved. Please try again.";
   return "The report card couldn't be made.";
 }
