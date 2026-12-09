@@ -4,6 +4,10 @@
 // desktop menus and the phone menu are drawn from MENUS, so they never drift apart.
 const product = (category, item) => `/legal/product-category?category=${category}${item ? `&item=${item}` : ""}`;
 
+// The public Transportation page (views/home/transportation.ejs): linked from the menu, the footer,
+// the homepage and the signed-in header.
+const TRANSPORT = "/legal/transportation";
+
 const MENUS = [
   {
     key: "platform", label: "Platform", wide: true,
@@ -22,6 +26,7 @@ const MENUS = [
       ], all: { label: "Explore family engagement", href: product("family") } },
       { title: "Business operations", image: "/images/site/menu-operations.webp", links: [
         { label: "Finance & fee management", href: product("operational", "finance-management"), note: "Billing and payments with PayGira" },
+        { label: "Bus & carpool management", href: TRANSPORT, note: "Live bus tracking and parent carpools" },
         { label: "Staff management", href: product("operational", "employee-management"), note: "Staff records and roles" },
         { label: "Role-based access", href: product("operational", "role-based-access-control"), note: "The right access for every role" },
         { label: "District & network management", href: product("operational", "hub-management"), note: "Many schools, one view" },
@@ -84,6 +89,7 @@ const FOOTER = [
     ["Gradebook & report cards", DOCS("report-card")],
     ["Report card templates", DOCS("report-card-templates")],
     ["Online enrollment", product("family", "online-admissions")],
+    ["Bus & carpool management", TRANSPORT],
     ["Bus tracking", DOCS("live-bus-tracking")],
     ["Fees & payments", DOCS("set-up-paygira-bills-collections-and-guardian-payments")],
     ["School websites", DOCS("school-website")],
@@ -191,4 +197,4 @@ function brand(key, size = 20) {
   return `<span class="lp-brand">${art}<span>${name}</span></span>`;
 }
 
-module.exports = { MENUS, FOOTER, SIGN_IN, icon, product, brand };
+module.exports = { TRANSPORT, MENUS, FOOTER, SIGN_IN, icon, product, brand };

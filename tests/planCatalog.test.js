@@ -69,7 +69,7 @@ test("plan cards list only what each plan adds to the one before it", () => {
     { plan_id: 3, plan_name: "Premium", features: PREMIUM.map((feature_name) => ({ feature_name })) },
   ]);
   const labels = (list) => list.map((f) => f.feature_name);
-  assert.deepEqual(labels(plans[0].newFeatures), ["School dashboard", "Student and family records", "Attendance", "Gradebook and assessments",
+  assert.deepEqual(labels(plans[0].newFeatures), ["School dashboard", "Student and family records", "Attendance and lunch", "Gradebook and assessments",
     "Report cards and progress reports", "Parent portal", "Student portal", "Billing & Payments (PayGira)", "School analytics"]);
   assert.equal(plans[0].plusOf, null);
   assert.equal(plans[1].plusOf, "Starter");

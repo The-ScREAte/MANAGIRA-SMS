@@ -40,6 +40,22 @@ test("a subject is out of the sum of the school's weights, used exactly as typed
   assert.equal(run({ 1: 10, 2: 5 }, [{ ...two[0], weight: 100 }, { ...two[1], weight: 150 }]).maxScore, 250);
 });
 
+test("a category also carries the raw marks earned in it, and changes nothing else", () => {
+  const list = [
+    { assessment_id: 1, max_score: 20, weight: 10, category: "Class Assessment" },
+    { assessment_id: 2, max_score: 20, weight: 10, category: "Class Assessment" },
+    { assessment_id: 3, max_score: 20, weight: 10, category: "Class Assessment" },
+    { assessment_id: 4, max_score: 20, weight: 10, category: "Class Assessment" },
+    { assessment_id: 5, max_score: 100, weight: 50, category: "Exams Assessment" },
+  ];
+  const result = run({ 1: 20, 2: 20, 3: 20, 4: 15, 5: 90 }, list);
+  assert.deepEqual([result.categories.class.rawEarned, result.categories.class.rawMax], [75, 80]);
+  assert.deepEqual([result.categories.exams.rawEarned, result.categories.exams.rawMax], [90, 100]);
+  assert.equal(result.categories.exams.score, 45);
+  assert.equal(result.score, 82.5);
+  assert.equal(result.maxScore, 90);
+});
+
 test("a category's own score is out of that category's own total weight", () => {
   const two = [{ assessment_id: 1, max_score: 10, weight: 50, category: "Class Assessment" }, { assessment_id: 2, max_score: 10, weight: 50, category: "Exams Assessment" }];
   const result = run({ 1: 8, 2: 6 }, two);

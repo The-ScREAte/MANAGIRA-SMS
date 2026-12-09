@@ -1873,6 +1873,7 @@ const printController = (db) => ({
           overall: secVis.overall !== false,
           overallScore: secVis.overallScore !== false,
           overallPercent: secVis.overallPercent !== false,
+          wrapRawScore: secVis.wrapRawScore === true,
           paygiraBills: {
             enabled: paygiraBillsRaw.enabled === true,
             mode: paygiraBillsRaw.mode === 'manual' ? 'manual' : 'auto',
@@ -2195,11 +2196,16 @@ const printController = (db) => ({
           const totalScore = scored.score;
           const filteredMaxScore = scored.maxScore;
           // A category prints "-" until something in it is scored (a blank is not a zero); else its score and its own total.
+          // By default a category prints the raw marks earned in it (20 + 20 + 20 + 15 = 75, or 90 on a test out of
+          // 100); only "Wrap raw score to 100%" prints the category's own score out of its total weight. Nothing
+          // else (subject total, percentage, grade, position, overall) reads these cells.
+          const wrapRawScore = displaySettings.sections?.wrapRawScore === true;
           const categoryCell = (key) => {
             const part = scored.categories[key];
-            return part && part.hasScores
+            if (!(part && part.hasScores)) return { score: "-", max: part ? Number(termTotals.round2(part.max)) : null };
+            return wrapRawScore
               ? { score: termTotals.round2(part.score).toFixed(2), max: Number(termTotals.round2(part.max)) }
-              : { score: "-", max: part ? Number(termTotals.round2(part.max)) : null };
+              : { score: termTotals.round2(part.rawEarned).toFixed(2), max: Number(termTotals.round2(part.rawMax)) };
           };
           const classCell = categoryCell("class");
           const examsCell = categoryCell("exams");
@@ -3218,6 +3224,7 @@ const printController = (db) => ({
             overall: sec.overall !== false,
             overallScore: sec.overallScore !== false,
             overallPercent: sec.overallPercent !== false,
+            wrapRawScore: sec.wrapRawScore === true,
             paygiraBills: {
               enabled: paygiraBillsRaw.enabled === true,
               mode: paygiraBillsRaw.mode === 'manual' ? 'manual' : 'auto',
@@ -3420,6 +3427,7 @@ const printController = (db) => ({
           overall: secVis2.overall !== false,
           overallScore: secVis2.overallScore !== false,
           overallPercent: secVis2.overallPercent !== false,
+          wrapRawScore: secVis2.wrapRawScore === true,
           paygiraBills: {
             enabled: paygiraBillsRaw2.enabled === true,
             mode: paygiraBillsRaw2.mode === 'manual' ? 'manual' : 'auto',

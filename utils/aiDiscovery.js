@@ -16,6 +16,7 @@ const KEY_PAGES = [
   { path: "/", title: "Managira home", files: HOME_FILES },
   { path: "/account/service-plan", title: "Pricing and service plans", files: ["views/account/servicePlan.ejs"] },
   { path: "/legal/mira-ai-assistant", title: "Mira, the AI assistant built into Managira", files: ["views/home/mira.ejs", "views/home/partials"] },
+  { path: "/legal/transportation", title: "School bus and carpool management", files: ["views/home/transportation.ejs", "views/home/partials"] },
   { path: "/legal/faq", title: "Frequently asked questions", files: [LEGAL("FAQ"), "utils/managiraFAQ.js"] },
   { path: "/legal/user-documentation", title: "Help center and user documentation", files: [LEGAL("userDocumentation")], newestArticle: true },
   { path: "/legal/about-us", title: "About Managira", files: [LEGAL("AboutUs")] },

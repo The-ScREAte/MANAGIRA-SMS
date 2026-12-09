@@ -85,7 +85,8 @@ function compute({ assessments, scoreFor, base = null, categoryOf = null, now = 
     totalWeight += weight;
     rawMax += entry.maxScore;
     const key = String((categoryOf && categoryOf(entry.assessment)) || entry.assessment.category || "other");
-    const slot = byCategory[key] || (byCategory[key] = { score: 0, max: 0, graded: 0 });
+    const slot = byCategory[key] || (byCategory[key] = { score: 0, max: 0, graded: 0, rawEarned: 0, rawMax: 0 });
+    slot.rawMax += entry.maxScore;
     slot.max += weight;
     let raw = scoreFor(entry.assessment);
     if (isBlank(raw)) {
@@ -100,6 +101,7 @@ function compute({ assessments, scoreFor, base = null, categoryOf = null, now = 
     rawEarned += earned;
     gradedCount += 1;
     slot.score += part;
+    slot.rawEarned += earned;
     slot.graded += 1;
   }
 
@@ -109,7 +111,7 @@ function compute({ assessments, scoreFor, base = null, categoryOf = null, now = 
   const hasScores = gradedCount > 0;
   const categories = {};
   for (const [key, slot] of Object.entries(byCategory)) {
-    categories[key] = { score: slot.score, max: slot.max, hasScores: slot.graded > 0 };
+    categories[key] = { score: slot.score, max: slot.max, hasScores: slot.graded > 0, rawEarned: round2(slot.rawEarned), rawMax: round2(slot.rawMax) };
   }
   return {
     hasScores,

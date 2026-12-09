@@ -37,7 +37,10 @@ const STUDENT_FIELDS = [
 // contribution to the subject and counted only what was graded; version 2 prints each score out of the school's
 // own total weight (a blank adds 0 and keeps its weight).
 // A kept card keeps what it printed; the version only stops the old category numbers from looking "changed".
-const CALC_VERSION = 2;
+// Version 3 prints each category's raw marks (the sum earned), or the version-2 number out of its weight when
+// "Wrap raw score to 100%" is on; a card kept before 3 shows its category columns the live way.
+const CALC_VERSION = 3;
+const CATEGORY_FIELDS = ["classAssessmentScore", "examsAssessmentScore", "otherAssessmentScore", "classAssessmentMax", "examsAssessmentMax", "otherAssessmentMax"];
 
 const featureOn = (organizationId) => features.isOn(FEATURE, { organizationId: Number(organizationId) || null });
 const tableReady = (db) => alreadyThere(db, { tables: ["report_card_snapshots"] });
@@ -54,16 +57,23 @@ function extract(student) {
   return data;
 }
 
+function withoutOldCategories(kept, data) {
+  if (data.calc === CALC_VERSION) return kept;
+  const copy = { ...kept };
+  CATEGORY_FIELDS.forEach((key) => { delete copy[key]; });
+  return copy;
+}
+
 // Puts the kept numbers on a card (the subjects it lists now keep their order).
 function apply(student, data) {
   STUDENT_FIELDS.forEach((key) => { if (data[key] !== undefined) student[key] = data[key]; });
   (student.subjects || []).forEach((subject) => {
     const kept = data.subjects && data.subjects[String(subject.subject_id)];
-    if (kept) Object.assign(subject, kept);
+    if (kept) Object.assign(subject, withoutOldCategories(kept, data));
   });
   (student.templateSubjects || []).forEach((subject) => {
     const kept = data.subjects && data.subjects[String(subject.subject_id)];
-    if (kept) Object.assign(subject, kept);
+    if (kept) Object.assign(subject, withoutOldCategories(kept, data));
   });
 }
 

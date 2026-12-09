@@ -1,0 +1,254 @@
+<%#
+  managira.com/legal/transportation: school bus and carpools, in the homepage's look. The pictures
+  are drawn here (SVG and markup, no photos), so what they show can't drift from the product.
+  Everything said must be true of Transportation (see AGENTS.md: Transportation, School carpools).
+%><%
+  const icon = lp.icon;
+  const BUS = [
+    { icon: 'bus', title: 'Live bus tracking', text: 'Families and staff see the bus on its real route, with an arrival estimate measured along the road, not in a straight line.' },
+    { icon: 'bell', title: 'Arrival alerts', text: 'Parents hear when the bus is near and when it has arrived, in the app, by email or by text.' },
+    { icon: 'users', title: 'Not coming today', text: 'A parent taps once and the driver’s list updates, so the bus never waits for a child who is at home.' },
+    { icon: 'trip', title: 'Routes, stops and schedules', text: 'Build routes with stops in order, weekly runs and riders, or import your stops.' },
+  ];
+  const CARPOOL = [
+    { icon: 'home', title: 'Parents organize it', text: 'Families start or join a carpool for their own children, in a few taps.' },
+    { icon: 'shield', title: 'The school stays in charge', text: 'Switch carpools on, ask to approve each one, limit who may drive, and pause or suspend any carpool.' },
+    { icon: 'calendar', title: 'A weekly plan, one tap a day', text: 'Who drives is shown in a weekly strip. Can’t drive? Ask a member, and a substitute says yes.' },
+    { icon: 'lock', title: 'Private by design', text: 'No home addresses. Families meet at a pin, and phone numbers show only to members who choose to share.' },
+  ];
+  const PEOPLE = [
+    { icon: 'school', title: 'For the school', points: ['One place for buses, routes, stops, drivers and riders', 'See every carpool and who is riding today', 'Reports from drivers, shared with families only when you choose'] },
+    { icon: 'bus', title: 'For drivers', points: ['Nothing to set up: the day’s riders are already there', 'Only the exceptions to mark', 'Opens in Google Maps, Apple Maps or Waze'] },
+    { icon: 'heart', title: 'For parents', points: ['See the bus, get the alert, say “not coming today”', 'Start or join a carpool for the school run', 'One simple page for every child'] },
+  ];
+  const STEPS = [
+    { n: '01', title: 'Set it up once', text: 'Add buses, routes and stops, then assign riders. Turn carpools on if you want them.' },
+    { n: '02', title: 'Drivers just drive', text: 'The day’s riders are ready. A driver marks only who isn’t on board, and ending the trip is one tap.' },
+    { n: '03', title: 'Families stay in the loop', text: 'Parents follow the bus, hear when it’s close and answer for the day from their phone.' },
+  ];
+  const SAFE = [
+    { icon: 'lock', title: 'No home addresses', text: 'Carpools use meeting points. Other families see only a neighborhood, never an address or coordinates.' },
+    { icon: 'key', title: 'Parents only, their own children', text: 'Only a parent linked to a child can join for that child. The school sees every carpool.' },
+    { icon: 'clock', title: 'Locations end on their own', text: 'A driver chooses to share a live position for one ride. It is never stored and ends at Done, or after 90 minutes.' },
+    { icon: 'shield', title: 'Clear about our role', text: 'Managira connects families and keeps the record. It does not screen, insure or choose drivers.' },
+  ];
+  const FAQ = [
+    { q: 'Do we have to use both the bus and carpools?', a: 'No. Use the bus tools, carpools or both. Carpools are switched on by the school, and a school that doesn’t use them never sees them.' },
+    { q: 'Do drivers need to learn anything?', a: 'Very little. The day’s riders are already on their screen, a driver marks only the exceptions, and a bus driving off a stop counts as everyone on board.' },
+    { q: 'Can the school approve carpools first?', a: 'Yes. A school can let families organize freely, or require its approval for each carpool, and it can limit driving to parents it has approved.' },
+    { q: 'Is a child’s location shared?', a: 'No. Families see the bus, or a carpool driver who has chosen to share for that one ride. Nothing about a child’s home is shown to other families.' },
+    { q: 'Is Transportation part of every plan?', a: 'Transportation is an add-on a school switches on. See pricing for what it costs, or ask us for a demo.' },
+  ];
+%><%- include('partials/top') %>
+  <script nonce="<%= locals.cspNonce || '' %>" type="application/ld+json"><%- JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        name: 'School bus and carpool management | Managira',
+        description: locals.description,
+        url: 'https://managira.com/legal/transportation',
+        publisher: { '@type': 'Organization', name: 'Managira', legalName: 'scREAte Ltd.', url: 'https://managira.com', logo: 'https://managira.com/images/managira.png' },
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: FAQ.map((item) => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: item.a } })),
+      },
+    ],
+  }).replace(/</g, '\\u003c') %></script>
+</head>
+<body class="lp">
+<%- include('partials/header') %>
+  <main id="main">
+    <!-- Hero -->
+    <section class="lp-hero lp-hero--page lp-hero--tx">
+      <div class="lp-hero__glow" aria-hidden="true"></div>
+      <div class="lp-wrap lp-hero__inner">
+        <p class="lp-eyebrow lp-tone-aqua">Transportation</p>
+        <h1 class="lp-hero__title lp-hero__title--page">Every ride, <span class="lp-grad">accounted for.</span></h1>
+        <p class="lp-hero__lead">School buses and parent carpools in one calm place. Families see where the ride is, drivers have nothing to set up, and your school knows who is riding today.</p>
+        <div class="lp-hero__cta">
+          <a class="lp-btn lp-btn--light lp-btn--lg" href="/legal/request-demo">Request a demo</a>
+          <a class="lp-btn lp-btn--ghost lp-btn--lg" href="/account/service-plan">See pricing</a>
+        </div>
+
+        <div class="lp-tx-stage" data-reveal>
+          <div class="lp-glass lp-tx-map">
+            <div class="lp-tx-map__bar"><span class="lp-tx-live"><i></i> Live</span><b>Bus 12 · Maple route</b><span class="lp-chip lp-chip--aqua">On time</span></div>
+            <svg class="lp-tx-map__svg" viewBox="0 0 640 300" role="img" aria-label="A bus route with its stops and the bus on its way to the next one">
+              <defs>
+                <linearGradient id="txRoad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+              </defs>
+              <g stroke="rgba(255,255,255,0.05)" stroke-width="1">
+                <path d="M0 60H640M0 120H640M0 180H640M0 240H640M80 0V300M200 0V300M320 0V300M440 0V300M560 0V300"/>
+              </g>
+              <path d="M40 230C130 230 140 140 230 140S330 220 410 190 520 80 600 70" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="12" stroke-linecap="round"/>
+              <path d="M40 230C130 230 140 140 230 140S330 220 410 190" fill="none" stroke="url(#txRoad)" stroke-width="5" stroke-linecap="round"/>
+              <path d="M410 190C470 168 520 80 600 70" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>
+              <g fill="#031113" stroke="#5eead4" stroke-width="3"><circle cx="40" cy="230" r="8"/><circle cx="230" cy="140" r="8"/></g>
+              <g fill="#031113" stroke="rgba(255,255,255,0.5)" stroke-width="3"><circle cx="520" cy="112" r="8"/></g>
+              <g transform="translate(600 70)"><rect x="-13" y="-13" width="26" height="26" rx="7" fill="#e8b84a"/><path d="M-6 6V-3l6-5 6 5V6z" fill="#031113"/></g>
+              <g transform="translate(410 190)"><circle r="26" fill="rgba(34,211,238,0.16)"><animate attributeName="r" values="18;30;18" dur="2.4s" repeatCount="indefinite"/></circle><circle r="15" fill="#22d3ee"/><g stroke="#031113" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M-7-3h14M-7 3h14M-5-6.5h10"/></g></g>
+            </svg>
+            <div class="lp-tx-map__foot"><span>Next stop</span><b>Oak &amp; 5th</b><em>6 min</em></div>
+          </div>
+
+          <div class="lp-tx-side">
+            <div class="lp-glass lp-tx-note">
+              <span class="lp-tile__icon"><%- icon('bell', 18) %></span>
+              <div><b>The bus is near</b><p>Bus 12 will reach Oak &amp; 5th in about 6 minutes.</p></div>
+            </div>
+            <div class="lp-glass lp-tx-note">
+              <span class="lp-tile__icon"><%- icon('check', 18) %></span>
+              <div><b>Maya got on at Oak &amp; 5th</b><p>The driver marks only who is not on board.</p></div>
+            </div>
+            <div class="lp-glass lp-tx-note">
+              <span class="lp-tile__icon"><%- icon('users', 18) %></span>
+              <div><b>Carpool · Thursday</b><p>Dana is driving. Two seats left.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two ways to school -->
+    <section class="lp-section" id="ways">
+      <div class="lp-wrap">
+        <div class="lp-head" data-reveal>
+          <p class="lp-eyebrow">Two ways to school</p>
+          <h2 class="lp-h2">The bus. <span class="lp-grad">And the carpool.</span></h2>
+          <p class="lp-lead">Whichever way a child gets to school, the school and the family see the same ride.</p>
+        </div>
+        <div class="lp-tx-two">
+          <article class="lp-glass lp-tx-way" data-reveal>
+            <header><span class="lp-tile__icon"><%- icon('bus', 22) %></span><div><p class="lp-eyebrow lp-tone-aqua">School bus</p><h3>Know where the bus is.</h3></div></header>
+            <ul class="lp-tx-list">
+              <% BUS.forEach((item) => { %>
+                <li><span class="lp-tx-list__icon"><%- icon(item.icon, 18) %></span><div><b><%= item.title %></b><p><%= item.text %></p></div></li>
+              <% }) %>
+            </ul>
+          </article>
+          <article class="lp-glass lp-tx-way" data-reveal>
+            <header><span class="lp-tile__icon"><%- icon('users', 22) %></span><div><p class="lp-eyebrow lp-tone-gold">Carpools</p><h3>Families sharing the school run.</h3></div></header>
+            <ul class="lp-tx-list">
+              <% CARPOOL.forEach((item) => { %>
+                <li><span class="lp-tx-list__icon"><%- icon(item.icon, 18) %></span><div><b><%= item.title %></b><p><%= item.text %></p></div></li>
+              <% }) %>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Carpool week -->
+    <section class="lp-section lp-split lp-section--tight">
+      <div class="lp-wrap lp-split__inner">
+        <div class="lp-split__text" data-reveal>
+          <p class="lp-eyebrow lp-tone-gold">Carpools</p>
+          <h2 class="lp-h2">Who’s driving today? <span class="lp-grad">It’s right there.</span></h2>
+          <p class="lp-lead">A carpool is a weekly plan plus the days that differ. Parents answer for the day with one button, and the people in the car are told when the driver is on the way, has arrived and is done.</p>
+          <ul class="lp-checks">
+            <li><%- icon('check', 16) %> One answer per child, day and direction, so no child is on a bus and in a carpool for the same ride</li>
+            <li><%- icon('check', 16) %> A reminder when a day has no driver</li>
+            <li><%- icon('check', 16) %> Everything on the school’s own clock and calendar</li>
+          </ul>
+        </div>
+        <div class="lp-glass lp-tx-week" data-reveal aria-hidden="true">
+          <div class="lp-mock__head"><b>Oak Street carpool</b><span class="lp-chip lp-chip--aqua">3 families</span></div>
+          <div class="lp-tx-week__days">
+            <div><small>Mon</small><span class="is-on">Dana</span></div>
+            <div><small>Tue</small><span class="is-on">Priya</span></div>
+            <div class="is-today"><small>Wed</small><span class="is-on">Dana</span></div>
+            <div><small>Thu</small><span class="is-ask">Asked</span></div>
+            <div><small>Fri</small><span class="is-on">Marcus</span></div>
+          </div>
+          <div class="lp-tx-week__now"><span class="lp-tx-live"><i></i> On my way</span><p>Dana is driving to school. Pick-up at the Oak Street pin.</p></div>
+          <div class="lp-tx-week__btns"><span class="lp-btn lp-btn--light">Arrived</span><span class="lp-btn lp-btn--ghost">Can’t drive</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="lp-section">
+      <div class="lp-wrap">
+        <div class="lp-head" data-reveal>
+          <p class="lp-eyebrow">How it works</p>
+          <h2 class="lp-h2">Set up once. <span class="lp-grad">Runs every day.</span></h2>
+        </div>
+        <div class="lp-steps">
+          <% STEPS.forEach((step) => { %>
+            <div class="lp-glass lp-step" data-reveal><span class="lp-step__n"><%= step.n %></span><h3><%= step.title %></h3><p><%= step.text %></p></div>
+          <% }) %>
+        </div>
+      </div>
+    </section>
+
+    <!-- For everyone -->
+    <section class="lp-section lp-section--tight">
+      <div class="lp-wrap">
+        <div class="lp-head" data-reveal>
+          <p class="lp-eyebrow">For everyone on the ride</p>
+          <h2 class="lp-h2">Less to ask. Less to answer.</h2>
+        </div>
+        <div class="lp-tiles lp-tiles--3">
+          <% PEOPLE.forEach((item) => { %>
+            <div class="lp-glass lp-tile" data-reveal>
+              <span class="lp-tile__icon"><%- icon(item.icon, 20) %></span>
+              <h3><%= item.title %></h3>
+              <ul class="lp-checks lp-tx-checks">
+                <% item.points.forEach((point) => { %><li><%- icon('check', 14) %> <%= point %></li><% }) %>
+              </ul>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+    </section>
+
+    <!-- Safe by design -->
+    <section class="lp-section lp-section--tight">
+      <div class="lp-wrap">
+        <div class="lp-glass lp-safe" data-reveal>
+          <div class="lp-safe__head">
+            <p class="lp-eyebrow lp-tone-teal">Privacy and safety</p>
+            <h2 class="lp-h2">Built around children’s privacy.</h2>
+          </div>
+          <div class="lp-safe__grid">
+            <% SAFE.forEach((item) => { %>
+              <div><span class="lp-tile__icon"><%- icon(item.icon, 20) %></span><h3><%= item.title %></h3><p><%= item.text %></p></div>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Questions -->
+    <section class="lp-section lp-section--tight">
+      <div class="lp-wrap lp-faq">
+        <div class="lp-head" data-reveal>
+          <p class="lp-eyebrow">Questions</p>
+          <h2 class="lp-h2">Good to know.</h2>
+        </div>
+        <% FAQ.forEach((item, i) => { %>
+          <details class="lp-faq__item" data-reveal<%= i === 0 ? ' open' : '' %>>
+            <summary><%= item.q %> <%- icon('chevron', 18) %></summary>
+            <p><%= item.a %></p>
+          </details>
+        <% }) %>
+      </div>
+    </section>
+
+    <!-- Closing -->
+    <section class="lp-section lp-close">
+      <div class="lp-close__glow" aria-hidden="true"></div>
+      <div class="lp-wrap">
+        <h2 class="lp-h2 lp-close__title" data-reveal>Get every child there, <span class="lp-grad">and every family informed.</span></h2>
+        <div class="lp-hero__cta" data-reveal>
+          <a class="lp-btn lp-btn--light lp-btn--lg" href="/legal/request-demo">Request a demo</a>
+          <a class="lp-btn lp-btn--ghost lp-btn--lg" href="/account/service-plan">Get started</a>
+        </div>
+      </div>
+    </section>
+  </main>
+<%- include('partials/footer') %>
+</body>
+</html>

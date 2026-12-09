@@ -8695,6 +8695,10 @@
           otherScore: { on: ds.columns.otherScore, items: ds.columns.otherScore_items || {} },
         })}</div>
         <div class="rs-cols">${flatColsHtml}</div>
+        <label class="ds-adv-flat-lbl rs-opt" title="On: Class, Exams and Other scores print with what they are out of, like 43.50 / 50. Off: just the raw score, like 43.50.">
+          <input type="checkbox" id="ds-adv-wrapRawScore" ${ds.sections.wrapRawScore === true ? 'checked' : ''}>
+          <span class="rs-opt__text"><b>Wrap raw score to 100%</b></span>
+        </label>
         <div class="rs-overall-opts">
           <label class="ds-adv-flat-lbl rs-opt">
             <input type="checkbox" id="ds-adv-overall" ${ds.sections.overall !== false ? 'checked' : ''}>
@@ -9490,6 +9494,7 @@
       sections.overall = !!panel.querySelector('#ds-adv-overall')?.checked;
       sections.overallScore = !!panel.querySelector('#ds-adv-overallScore')?.checked;
       sections.overallPercent = !!panel.querySelector('#ds-adv-overallPercent')?.checked;
+      sections.wrapRawScore = !!panel.querySelector('#ds-adv-wrapRawScore')?.checked;
       if (sections.overall && !sections.overallScore && !sections.overallPercent) sections.overallPercent = true;
       if (turnOffAutoAttendanceCb && turnOffAutoAttendanceCb.dataset.svcOff) {
         sections.manualAttendanceOutOf = Number.isFinite(Number(savedSecs.manualAttendanceOutOf)) && Number(savedSecs.manualAttendanceOutOf) > 0 ? Number(savedSecs.manualAttendanceOutOf) : null;
@@ -9747,6 +9752,7 @@
         overall: !!document.getElementById('ds-adv-overall')?.checked,
         overallScore: !!document.getElementById('ds-adv-overallScore')?.checked,
         overallPercent: !!document.getElementById('ds-adv-overallPercent')?.checked,
+        wrapRawScore: !!document.getElementById('ds-adv-wrapRawScore')?.checked,
         promotion: !!document.getElementById('ds-adv-promotion')?.checked,
         paygiraBills: {
           enabled: !!document.getElementById('ds-adv-paygiraBills')?.checked,
@@ -9799,6 +9805,7 @@
           overall: secs.overall !== false,
           overallScore: secs.overallScore !== false,
           overallPercent: secs.overallPercent !== false,
+          wrapRawScore: secs.wrapRawScore === true,
           manualAttendanceOutOf: Number.isFinite(Number(secs.manualAttendanceOutOf)) && Number(secs.manualAttendanceOutOf) > 0
             ? Number(secs.manualAttendanceOutOf)
             : null,

@@ -481,6 +481,16 @@ const legalController = {
         res.render('home/mira', { ...seo, layout: false, lp: require('../utils/landing') });
     },
     
+    transportation: (req, res) => {
+        const seo = {
+            title: 'School bus and carpool management | Managira',
+            description: 'Live bus tracking, arrival alerts and parent carpools for K-12 schools. Drivers have nothing to set up, families see where the ride is, and the school sees every ride.',
+            keywords: 'school bus tracking, school carpool, student transportation software, school bus management, carpool for schools, bus arrival alerts',
+            canonicalUrl: 'https://managira.com/legal/transportation',
+        };
+        res.render('home/transportation', { ...seo, layout: false, lp: require('../utils/landing') });
+    },
+
     faq: (req, res) => {
         let faqEntries = [];
         let faqCategories = [];

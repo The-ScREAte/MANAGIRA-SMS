@@ -19,7 +19,7 @@ const TIERS = ["Starter", "Pro", "Premium"];
 const CORE = [
   { key: "dashboard", name: "Organization Dashboard", label: "School dashboard", headline: true },
   { key: "records", name: "Student and Guardian Profile", aliases: ["Student and Guadian Profile"], label: "Student and family records", headline: true },
-  { key: "attendance", name: "Attendance Tracking", aliases: ["Attendance tracking feature"], label: "Attendance", headline: true },
+  { key: "attendance", name: "Attendance Tracking", aliases: ["Attendance tracking feature"], label: "Attendance and lunch", headline: true },
   { key: "gradebook", name: "Assessment Tracking", aliases: ["Assessment tracking feature"], label: "Gradebook and assessments", headline: true },
   { key: "classes", label: "Classes, subjects and timetables" },
   { key: "admissions", label: "Admissions, enrollment and promotions" },
