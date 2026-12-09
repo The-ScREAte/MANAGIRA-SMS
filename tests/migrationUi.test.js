@@ -105,3 +105,11 @@ test("only a school's managers get as far as an upload is read, and one request 
   assert.match(routes, /const migrationGate = \[isAuthenticated, migration\.adminGate, migration\.codeGate\]/);
   assert.match(routes, /\/migration\/upload", \.\.\.migrationGate, migration\.sizeGate, migration\.uploadHandler/);
 });
+
+test("a teacher reaches an old record or document only for a student of their own classes", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "controllers/dataMigrationController.js"), "utf8");
+  assert.match(src, /archive\.student_id && !isOrgAdmin\(req\.session\) && !\(await require\("\.\.\/utils\/studentDocuments"\)\.inScope\(db, req, archive\.student_id\)\)/);
+  assert.match(src, /doc\.student_id && !isOrgAdmin\(req\.session\) && !\(await require\("\.\.\/utils\/studentDocuments"\)\.inScope\(db, req, doc\.student_id\)\)/);
+});

@@ -553,6 +553,8 @@ async function archivePage(req, res, db) {
   const { rows: [archive] } = await db.query("SELECT * FROM migration_archives WHERE organization_id = $1 AND archive_id = $2", [organizationId, toId(req.params.archiveId)]);
   // The school's own lists, and anything restricted, are for its admins, after their code.
   if (!archive || ((archive.sensitive || !archive.student_id) && !isOrgAdmin(req.session))) return res.status(404).send("Not found.");
+  // A teacher or supervisor reaches only students of their own classes (the student page's rule).
+  if (archive.student_id && !isOrgAdmin(req.session) && !(await require("../utils/studentDocuments").inScope(db, req, archive.student_id))) return res.status(404).send("Not found.");
   if (archive.sensitive && !mfa.passed(req)) return res.redirect(verifyUrl(req.originalUrl).replace("embed=workspace&", ""));
   const rows = Array.isArray(archive.content) ? archive.content : [];
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row || {})))];
@@ -606,6 +608,7 @@ async function documentFile(req, res, db) {
   const organizationId = orgOf(req);
   const { rows: [doc] } = await db.query("SELECT * FROM migration_documents WHERE organization_id = $1 AND document_id = $2", [organizationId, toId(req.params.documentId)]);
   if (!doc || ((doc.restricted || !doc.student_id) && !isOrgAdmin(req.session))) return res.status(404).send("Not found.");
+  if (doc.student_id && !isOrgAdmin(req.session) && !(await require("../utils/studentDocuments").inScope(db, req, doc.student_id))) return res.status(404).send("Not found.");
   if ((doc.restricted || !doc.student_id) && !mfa.passed(req)) return res.redirect(verifyUrl(req.originalUrl).replace("embed=workspace&", ""));
   const content = await require("../utils/migration/documents").read(doc);
   const inline = require("../utils/migration/documents").INLINE.has(doc.content_type) && req.query.download !== "1";
