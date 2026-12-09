@@ -2,9 +2,11 @@ const express = require("express");
 const { authRateLimit } = require("../utils/authRateLimit");
 const { requireSuperAdmin, requireFreshPassword, confirmPage, confirmPassword } = require("../middleware/shardAdminGuard");
 const shardAdmin = require("../controllers/shardAdminController");
+const adminGate = require("../middleware/adminGate");
 
 const router = express.Router();
 router.use(requireSuperAdmin);
+router.use(adminGate.standalone("shards"));
 
 router.get("/confirm", confirmPage);
 router.post("/confirm", authRateLimit("shard-confirm", { field: "next", perAccount: 20, perIp: 30 }), confirmPassword);

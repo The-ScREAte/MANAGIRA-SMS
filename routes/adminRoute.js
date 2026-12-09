@@ -3,6 +3,8 @@ module.exports = (db) => {
     const router = express.Router();
     const adminController = require('../controllers/adminController');
     const { isAuthenticated, fetchUserInfo, ensureAdmin, ensureAdminOrInternal } = require('../middleware/authMiddleware');
+    const adminGate = require('../middleware/adminGate');
+    const { signInGuard } = require('../utils/authRateLimit');
     const multer = require('multer');
     const upload = multer({ dest: 'uploads/', ...require('../utils/uploadSafety').safeUploadOptions({ maxMb: 25 }) });
 
@@ -44,6 +46,9 @@ module.exports = (db) => {
     // Middleware to ensure authentication and fetch user info (applies to all routes)
     router.use(isAuthenticated);
     router.use(fetchUserInfo);
+    // Every address here is looked up in utils/adminRouteMap.js: who may open it, whether it needs the
+    // password again, which ids must be plain numbers, and that it is audited (middleware/adminGate.js).
+    router.use(adminGate.middleware(router));
 
     const ensureAdminOrMiniAdmin = (req, res, next) => {
         const accountType = String(req.session?.accountType || '').trim().toLowerCase();
@@ -60,9 +65,11 @@ module.exports = (db) => {
         const accountType = req.session && req.session.accountType;
         if (accountType === 'Admin' || accountType === 'Mini Admin') return next();
 
+        // A grant only means something for one of Managira's own accounts: a school's staff never opens
+        // another school this way, whatever a row says.
         const organizationId = parseInt(req.params.organization_id, 10);
         const userId = req.session && req.session.userId;
-        if (userId && Number.isInteger(organizationId)) {
+        if (userId && Number.isInteger(organizationId) && accountType === 'Internal Worker') {
             try {
                 const grant = await db.query(
                     `SELECT 1 FROM user_extra_organizations WHERE user_id = $1 AND organization_id = $2 LIMIT 1`,
@@ -104,8 +111,11 @@ module.exports = (db) => {
         return /^\/admin(\/hubs(\/\d+\/organizations)?)?$/.test(v) ? v : null;
     };
 
+    // The password step before opening a school or a hub. Managira accounts only; wrong tries wait their turn
+    // (the same rule as signing in: nobody is refused, a right password always works).
+    const theirOwnAccount = (req, _res, next) => { req.body = req.body || {}; req.body.accountKey = `user:${req.session && req.session.userId}`; next(); };
     router.get('/confirm-password', adminController.orgSwitchConfirmGet);
-    router.post('/confirm-password', adminController.orgSwitchConfirmPost);
+    router.post('/confirm-password', theirOwnAccount, signInGuard('admin-confirm-password', { field: 'accountKey', failedWhen: /confirm-password/ }), adminController.orgSwitchConfirmPost);
 
     // Route: /org/:organization_id (for super admin to view org dashboard)
     // This route works in both development and production
@@ -274,15 +284,7 @@ module.exports = (db) => {
     router.post('/org-chart/:id', ensureAdmin, upload.single('profileImage'), adminController.updateOrgChartMember);
 
     // Self-service profile (any signed-in admin-side user)
-    router.get('/profile', (req, res, next) => {
-        console.log('[GET /admin/profile] session=', {
-            sid: req.sessionID,
-            userId: req.session && req.session.userId,
-            accountType: req.session && req.session.accountType,
-            userRole: req.session && req.session.userRole,
-        });
-        next();
-    }, ensureAdminOrInternal, adminController.getAdminProfile);
+    router.get('/profile', ensureAdminOrInternal, adminController.getAdminProfile);
     router.post('/profile', ensureAdminOrInternal, upload.single('profileImage'), adminController.updateAdminProfile);
     router.post('/profile/notifications', ensureAdminOrInternal, adminController.updateAdminNotificationPrefs);
 
@@ -311,6 +313,22 @@ module.exports = (db) => {
     // Soft-deleted internal contacts (referrals) — Super Admin only
     router.post('/contacts/restore', ensureAdmin, adminController.restoreInternalContact);
     router.post('/contacts/permanent-delete', ensureAdmin, adminController.permanentlyDeleteInternalContact);
+
+    // The admin audit trail: who did what, newest first. Read only; no body text is ever stored in it.
+    router.get('/audit-log.json', ensureAdmin, async (req, res) => {
+        try {
+            const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 100));
+            const { rows } = await require('../utils/shards/registry').controlDb().query(
+                `SELECT created_at, actor, action, target, detail, ip FROM shard_audit WHERE action LIKE 'admin.%' ORDER BY created_at DESC LIMIT $1`,
+                [limit]
+            );
+            res.set('Cache-Control', 'no-store');
+            res.json({ success: true, entries: rows });
+        } catch (error) {
+            console.error('[admin audit log]', error.message);
+            res.status(500).json({ success: false, message: 'The audit trail could not be read.' });
+        }
+    });
 
     router.get('/superSettings', ensureAdmin, async (req, res) => {
         try {

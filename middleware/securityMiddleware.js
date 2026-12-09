@@ -60,7 +60,7 @@ function securityHeaders(req, res, next) {
 // below covers them). The list stays as a backstop: should one ever be a GET again,
 // another website still can't trigger it by embedding the address.
 // Case-insensitive, as Express routes are (/common/DeleteSubject reaches /common/deleteSubject).
-const GET_ACTIONS_THAT_CHANGE_DATA = /^\/account\/(deleteImage|deleteText)\/|^\/common\/(deleteGraduationYearGroup|deleteSubject|deleteClass)(\/|$|\?)|^\/common\/deleteStudentImage\/|^\/print\/delete(StatusSettings|SignatureImage|SignatureForClass|EntireSignature|TranscriptSignatureForClass|EntireTranscriptSignature)(\/|$|\?)|^\/print\/(deleteRemark|deleteScoreRemark)\//i;
+const GET_ACTIONS_THAT_CHANGE_DATA = /^\/account\/(deleteImage|deleteText)\/|^\/common\/(deleteGraduationYearGroup|deleteSubject|deleteClass)(\/|$|\?)|^\/common\/deleteStudentImage\/|^\/print\/delete(StatusSettings|SignatureImage|SignatureForClass|EntireSignature|TranscriptSignatureForClass|EntireTranscriptSignature)(\/|$|\?)|^\/print\/(deleteRemark|deleteScoreRemark)\/|^\/admin\/(org|hub)\/\d+|^\/admin\/exit-(org|hub)\/?$|^\/admin\/employment\/applications\/\d+\/analyze\/?$/i;
 
 function fromAnotherSite(req) {
   const fetchSite = req.get("sec-fetch-site");

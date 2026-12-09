@@ -34,15 +34,35 @@ async function requireSuperAdmin(req, res, next) {
   }
 }
 
-const safeNext = (value) => (/^\/admin\/(shards|migrations|backups)(\/[\w/-]*)?(\?[\w=&%-]*)?$/.test(String(value || "")) ? value : "/admin/shards");
+// Where the password step may send someone back to: the Super Admin pages that ask for it, never any other address.
+const NEXT_PAGES = /^\/admin\/(shards|migrations|backups)(\/[\w/-]*)?(\?[\w=&%-]*)?$|^\/admin\/(data-export|superDashboard|superSettings|billing-rules|audit-log\.json|editAdminUser\/\d+)(\?[\w=&%.-]*)?$/;
+const safeNext = (value) => (NEXT_PAGES.test(String(value || "")) ? value : "/admin/shards");
+
+function isFresh(req) {
+  return Date.now() - Number(req.session && req.session.shardConfirmedAt || 0) < FRESH_MS;
+}
+
+// A page that needs the password step comes back to itself afterwards. A form that was posted can't be
+// replayed, so it goes back to the page the form was on (the Referer's path, when it is one of ours).
+function returnPathFor(req) {
+  if (req.method === "GET") return req.originalUrl;
+  try {
+    const ref = new URL(String(req.get("referer") || ""));
+    const path = ref.pathname + ref.search;
+    return NEXT_PAGES.test(path) ? path : "";
+  } catch (_) {
+    return "";
+  }
+}
 
 function requireFreshPassword(req, res, next) {
-  if (Date.now() - Number(req.session.shardConfirmedAt || 0) < FRESH_MS) return next();
-  if (wantsJson(req) || req.method !== "GET") {
-    if (wantsJson(req)) return res.status(401).json({ success: false, message: "Confirm your password first.", confirm: "/admin/shards/confirm" });
-    return res.redirect("/admin/shards/confirm");
+  if (isFresh(req)) return next();
+  const back = returnPathFor(req);
+  const confirm = back ? `/admin/shards/confirm?next=${encodeURIComponent(back)}` : "/admin/shards/confirm";
+  if (wantsJson(req) || (req.method !== "GET" && req.get("X-Admin-Ajax") === "1")) {
+    return res.status(401).json({ success: false, message: "Your password check has run out. Confirm your password again, then try once more.", confirm });
   }
-  return res.redirect(`/admin/shards/confirm?next=${encodeURIComponent(req.originalUrl)}`);
+  return res.redirect(confirm);
 }
 
 function confirmPage(req, res) {
@@ -66,4 +86,4 @@ async function confirmPassword(req, res, next) {
   }
 }
 
-module.exports = { requireSuperAdmin, requireFreshPassword, confirmPage, confirmPassword };
+module.exports = { requireSuperAdmin, requireFreshPassword, confirmPage, confirmPassword, isFresh, safeNext, FRESH_MS };
