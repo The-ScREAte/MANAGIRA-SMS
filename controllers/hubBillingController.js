@@ -210,7 +210,7 @@ const hubBillingController = {
     if (!panelOnly(req, res, '/admin/hubs')) return;
     const hub = await hubForPanel(hubIdParam(req));
     if (!hub) return panelMissing(res, 'This hub no longer exists.');
-    res.render('admin/forms/hubPassword', { hub, loginUrl: `${appBase(res)}/hub/login` });
+    res.render('admin/forms/hubPassword', { hub });
   },
 
   adminSchoolLicensesFormGet: async (req, res) => {
@@ -359,13 +359,12 @@ const hubBillingController = {
       const refreshing = billing.isStale(await billing.loadBilling(db, hubId), 20000);
       if (refreshing) billing.refreshInBackground(db, hubId);
       const data = await billing.overview(db, hubId);
-      const [people, addons, activity] = await Promise.all([
+      const [people, activity] = await Promise.all([
         db.query(
           `SELECT hub_user_id, first_name, last_name, email, role, permissions, on_hold, (password IS NOT NULL) AS has_password, last_login_at
              FROM hub_users WHERE hub_id = $1 ORDER BY CASE role WHEN 'hub_admin' THEN 0 ELSE 1 END, first_name`,
           [hubId]
         ).then((r) => r.rows),
-        billing.listAddons(db, { activeOnly: true }),
         db.query(
           `SELECT action_type, description, performed_by, created_at FROM hub_activity_logs
             WHERE hub_id = $1 AND action_type LIKE 'BILLING%' ORDER BY created_at DESC LIMIT 12`,
@@ -378,14 +377,11 @@ const hubBillingController = {
         title: `Billing · ${hub.hub_name}`,
         ...data,
         hub: { ...hub, has_password: !!hub_password },
-        extrasTotal: data.bill.lines.filter((l) => l.recurring && String(l.key).startsWith('charge:')).reduce((sum, l) => sum + l.amount, 0),
         people,
-        addons,
         activity,
         setupUrl: link,
         license: await hubLicense(db, hubId),
         b: billing,
-        hasSub: !!(data.billing && data.billing.stripe_subscription_id && !data.billing.ended_at),
         refreshing,
         messages: req.flash(),
         showFooterTopSection: false,

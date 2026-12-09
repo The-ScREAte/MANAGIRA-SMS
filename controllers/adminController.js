@@ -662,8 +662,6 @@ const adminController = {
         canAssignContacts,
         feedbackSummary,
         messages: req.flash(),
-        nodeEnv: process.env.NODE_ENV,
-        baseDomain: "managira.com",
         showFooterTopSection: true
       });
     } catch (error) {
@@ -684,8 +682,6 @@ const adminController = {
           averageRating: 0,
         },
         messages: req.flash(),
-        nodeEnv: process.env.NODE_ENV,
-        baseDomain: "managira.com",
         showFooterTopSection: true
       });
     }
@@ -2227,14 +2223,9 @@ const adminController = {
                      ORDER BY account_type, last_name, first_name`
       );
 
-      // Build a quick id->user map for rendering supervisor names in the table
-      const adminsById = {};
-      adminsResult.rows.forEach((u) => { adminsById[u.user_id] = u; });
-
       res.render("admin/superSettings", {
         title: "Super Admin Settings",
         admins: adminsResult.rows,
-        adminsById,
         messages: req.flash(),
         showFooterTopSection: true
       });
@@ -2243,7 +2234,6 @@ const adminController = {
       res.render("admin/superSettings", {
         title: "Super Admin Settings",
         admins: [],
-        adminsById: {},
         messages: req.flash(),
         showFooterTopSection: true
       });
@@ -5618,8 +5608,6 @@ adminController.getOrgChart = async (req, res) => {
     res.render('admin/orgChart', {
       title: 'Team Org Chart',
       members,
-      currentUserId: req.session.userId,
-      currentAccountType: req.session.accountType,
       messages: req.flash(),
       showFooterTopSection: true,
     });

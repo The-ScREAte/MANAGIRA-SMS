@@ -19,7 +19,6 @@ module.exports = {
         requests,
         allowances,
         standard: allowance.DEFAULT_ALLOWANCE,
-        standardPrice: await orgPricing.apiAllowanceStandardPrice(db),
         messages: req.flash(),
         showFooterTopSection: false,
       });
