@@ -137,7 +137,10 @@ A current list is available to schools on request. Bus maps use OpenStreetMap ti
 
 ## 12. Retention, return and deletion (NDPA Article IV, Section 6)
 
-- A school can export its data at any time.
+- A school can export its data at any time. On request, Managira also hands the school's authorised
+  contact a complete export of everything the school saved (CSV or JSON, with a data dictionary and
+  optionally its files), made by a platform administrator after a second password check, recorded in
+  the audit trail, kept 7 days in private storage and never emailed. Credentials are never included.
 - At the end of the agreement, or on the school's written request, student data is deleted from
   active systems **within 60 days**, after the school has had the chance to export it. Encrypted
   backups expire in their normal cycle (30 days). Deletion is confirmed in writing on request.

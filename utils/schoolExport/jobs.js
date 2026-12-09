@@ -160,7 +160,7 @@ async function run(db, job) {
         [job.export_id, key, v.bytes, v.sha256, JSON.stringify(v.tables), v.filesIncluded, v.filesLinked,
           JSON.stringify({ phase: "done", tablesDone: v.tables.length, tablesTotal: v.tables.length, rows: v.rows, filesTotal: v.filesListed, filesDone: v.filesListed, filesMissing: v.filesMissing }), KEEP_DAYS]
       );
-      audit(job.requested_by, "admin.school_export.finished", `school:${job.organization_id}`, { export: Number(job.export_id), tables: v.tables.length, rows: v.rows, bytes: v.bytes, files: v.filesListed, included: v.filesIncluded });
+      audit(`${job.requested_by} (Admin)`, "admin.school_export.finished", `school:${job.organization_id}`, { export: Number(job.export_id), tables: v.tables.length, rows: v.rows, bytes: v.bytes, files: v.filesListed, included: v.filesIncluded });
     } else {
       const error = result.error;
       await storage.remove(key).catch(() => {});
@@ -169,7 +169,7 @@ async function run(db, job) {
       } else {
         console.error(`[School export] export ${job.export_id} of school ${job.organization_id}:`, (error && error.cause && (error.cause.stack || error.cause.message)) || (error && (error.stack || error.message)));
         await db.query("UPDATE school_exports SET status = 'failed', finished_at = NOW(), heartbeat_at = NOW(), error = $2 WHERE export_id = $1", [job.export_id, plainFailure(error)]);
-        audit(job.requested_by, "admin.school_export.failed", `school:${job.organization_id}`, { export: Number(job.export_id), table: error && error.table || null });
+        audit(`${job.requested_by} (Admin)`, "admin.school_export.failed", `school:${job.organization_id}`, { export: Number(job.export_id), table: error && error.table || null });
       }
     }
   } catch (error) {

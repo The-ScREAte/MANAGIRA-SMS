@@ -15,8 +15,13 @@ after the school has had the chance to export its data, with written confirmatio
 
 - The school exports what it needs: student lists, grades and report cards, attendance, transcripts
   and documents (Reports, Report Builder exports, transcripts as PDF), and PayGira records.
-- Managira can also prepare a CSV export of the school's core records (the school, staff, school
-  years, classes, students, grades and attendance): Admin › Data export (`/admin/data-export`).
+- Managira can also prepare a complete export of everything the school saved with it, as CSV or
+  JSON files with a data dictionary (every table, or the areas the school asks for, and optionally its
+  stored files): Admin › Export a school's data (`/admin/school-export`, `docs/SCHOOL_EXPORT.md`). A
+  platform Admin makes it on the request of the school's authorised contact, with a written reason;
+  passwords, sign-in tokens, API keys and card tokens are never in it. It is kept in private storage for
+  7 days, can be downloaded only by the admin who made it (after a password check, through a link that
+  works for five minutes) and is then removed.
 - Agree the date the school confirms it has everything (or 30 days, whichever is first).
 
 ## 3. Delete

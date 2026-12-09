@@ -71,7 +71,7 @@ async function collectRefs(client, catalog, orgId, areas, { isCancelled = () => 
 }
 
 const clean = (text, fallback = "file") => {
-  const value = String(text || "").normalize("NFKD").replace(/[^\w.\- ]+/g, "_").replace(/^[. ]+/, "").replace(/\s+/g, " ").trim().slice(0, 90);
+  const value = String(text || "").normalize("NFKD").replace(/[^\w.\- ]+/g, "_").replace(/\.{2,}/g, ".").replace(/^[. ]+/, "").replace(/\s+/g, " ").trim().slice(0, 90);
   return value || fallback;
 };
 // A path made only of cleaned parts: no folder escapes, whatever the key or the name says.

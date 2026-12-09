@@ -78,10 +78,12 @@
 
           <fieldset class="sx-set">
             <legend class="ad-label">What is included <button type="button" class="ad-btn ad-btn--quiet ad-btn--sm" data-sx-all="1">All</button><button type="button" class="ad-btn ad-btn--quiet ad-btn--sm" data-sx-all="0">None</button></legend>
+            <div class="sx-areas">
             <% areas.forEach((a) => { %>
             <label class="sx-opt"><input type="checkbox" name="areas" value="<%= a.id %>" checked data-sx-area /> <span><strong><%= a.label %></strong><small><%= a.help %></small></span></label>
             <% }) %>
             <label class="sx-opt sx-opt--files"><input type="checkbox" name="includeFiles" value="1" /> <span><strong>Include the files themselves</strong><small>Photos, signatures, student files, report card PDFs, form answers. Up to <%= capGb %> GB goes into the archive; anything over that is listed with links that work for 7 days. The list of every file is always included.</small></span></label>
+            </div>
           </fieldset>
 
           <div class="sx-set sx-set--wide">
@@ -106,21 +108,22 @@
       <% if (!exports.length) { %>
         <div class="ad-empty ad-empty--sm"><p><%= school ? 'No export has been made for this school yet.' : 'No export has been made yet.' %></p></div>
       <% } else { %>
-      <div class="ad-table-wrap"><table class="ad-table sx-table"><thead><tr><% if (!school) { %><th>School</th><% } %><th>Status</th><th>Started</th><th>By</th><th>What</th><th class="ad-num">Size</th><th class="ad-num">Rows</th><th>Expires</th><th></th></tr></thead><tbody>
+      <div class="ad-table-wrap"><table class="ad-table sx-table"><thead><tr><% if (!school) { %><th>School</th><% } %><th>Status</th><th class="sx-sm">Started</th><th class="sx-sm">By</th><th class="sx-sm">What</th><th class="ad-num sx-sm">Size</th><th class="ad-num sx-sm">Rows</th><th class="sx-sm">Expires</th><th></th></tr></thead><tbody>
         <% exports.forEach((e) => { %>
         <tr data-sx-row<%= e.open ? ' data-sx-open=' + e.id : '' %>>
           <% if (!school) { %><td><a class="ad-link" href="/admin/school-export?school=<%= e.schoolId %>"><%= e.school %></a></td><% } %>
           <td>
             <span class="ad-badge ad-badge--dot ad-badge--<%= _tone[e.status] %>" data-sx-status><%= _label[e.status] %></span>
             <% if (e.open) { %><div class="sx-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= e.percent %>"><span data-sx-bar style="width:<%= e.percent %>%"></span></div><div class="ad-cell-sub" data-sx-words><%= e.cancelling ? 'Cancelling…' : e.words %></div><% } %>
+            <div class="ad-cell-sub sx-only-sm"><%= e.format %> · <%= e.size %><%= e.reason ? ' · ' + (e.reason.length > 40 ? e.reason.slice(0, 40) + '…' : e.reason) : '' %></div>
             <% if (e.status === 'failed' && e.error) { %><div class="ad-cell-sub sx-bad"><%= e.error %></div><% } %>
           </td>
-          <td><%= _when(e.created) %></td>
-          <td><%= e.by %></td>
-          <td><%= e.format %>, <%= e.areas %> area<%= e.areas === 1 ? '' : 's' %><%= e.includeFiles ? ', with files' : '' %><div class="ad-cell-sub" title="<%= e.reason %>"><%= e.reason.length > 60 ? e.reason.slice(0, 60) + '…' : e.reason %></div></td>
-          <td class="ad-num"><%= e.size %></td>
-          <td class="ad-num"><% if (e.status === 'ready') { %><%= e.rows.toLocaleString('en-US') %><div class="ad-cell-sub"><%= e.tables %> tables<% if (e.filesEmbedded || e.filesLinked) { %> · <%= e.filesEmbedded %> files<%= e.filesLinked ? ', ' + e.filesLinked + ' linked' : '' %><% } %></div><% } %></td>
-          <td><%= e.status === 'ready' ? _day(e.expires) : '' %></td>
+          <td class="sx-sm"><%= _when(e.created) %></td>
+          <td class="sx-sm"><%= e.by %></td>
+          <td class="sx-sm"><%= e.format %>, <%= e.areas %> area<%= e.areas === 1 ? '' : 's' %><%= e.includeFiles ? ', with files' : '' %><div class="ad-cell-sub" title="<%= e.reason %>"><%= e.reason.length > 60 ? e.reason.slice(0, 60) + '…' : e.reason %></div></td>
+          <td class="ad-num sx-sm"><%= e.size %></td>
+          <td class="ad-num sx-sm"><% if (e.status === 'ready') { %><%= e.rows.toLocaleString('en-US') %><div class="ad-cell-sub"><%= e.tables %> tables<% if (e.filesEmbedded || e.filesLinked) { %> · <%= e.filesEmbedded %> files<%= e.filesLinked ? ', ' + e.filesLinked + ' linked' : '' %><% } %></div><% } %></td>
+          <td class="sx-sm"><%= e.status === 'ready' ? _day(e.expires) : '' %></td>
           <td class="ad-actions-cell">
             <% if (e.status === 'ready' && e.mine) { %><a class="ad-btn ad-btn--sm ad-btn--primary" href="/admin/school-export/<%= e.id %>/download">Download</a><% } else if (e.status === 'ready') { %><span class="ad-cell-sub">Started by another admin</span><% } %>
             <% if (e.open) { %><form method="POST" action="/admin/school-export/<%= e.id %>/cancel" class="sx-inline"><button class="ad-btn ad-btn--sm" type="submit"<%= e.cancelling ? ' disabled' : '' %>>Cancel</button></form><% } else { %>

@@ -126,7 +126,7 @@ const SENSITIVE = [
   ["GET", "/admin/billing-rules", undefined, "admin"],
   ["GET", "/admin/employment", undefined, "admin"],
   ["GET", "/admin/api-requests", undefined, "admin"],
-  ["GET", "/admin/data-export", undefined, "admin"],
+  ["GET", "/admin/school-export", undefined, "admin"],
   ["GET", "/admin/superSettings", undefined, "admin"],
   ["GET", "/admin/superDashboard", undefined, "admin"],
   ["GET", "/admin/superDashboard/users/ajax", undefined, "admin"],
@@ -135,7 +135,7 @@ const SENSITIVE = [
   ["POST", "/admin/delete", { orgId: NOBODY_ID }, "admin"],
   ["POST", "/admin/permanentlyDelete", { orgId: NOBODY_ID }, "admin"],
   ["POST", "/admin/hubs/permanently-delete", { hubId: NOBODY_ID }, "admin"],
-  ["POST", "/admin/generate-organization-csv", { organizationId: NOBODY_ID, format: "csv" }, "admin"],
+  ["POST", "/admin/school-export", { organizationId: NOBODY_ID, format: "csv", reason: "adminsec probe", contactConfirmed: "1" }, "admin"],
   ["POST", "/admin/createAdmin", { firstName: "X", lastName: "Y", adminEmail: `${TAG}-nope@example.invalid`, adminRole: "Admin", adminUsername: "x" }, "admin"],
   ["POST", "/admin/editAdminUser/" + NOBODY_ID, { firstName: "X", lastName: "Y", email: `${TAG}-x@example.invalid`, accountType: "Admin" }, "admin"],
   ["POST", "/admin/deleteAdminUser/" + NOBODY_ID, {}, "admin"],
@@ -241,10 +241,10 @@ test("ids that aren't plain numbers never reach the database", async (t) => {
 test("a page that needs the password again asks for it, and goes back to itself", async (t) => {
   if (skipUnlessUp(t)) return;
   const bare = people.sessions.adminNoStepUp;
-  const page = await call(bare, "GET", "/admin/data-export", { json: false });
+  const page = await call(bare, "GET", "/admin/school-export", { json: false });
   assert.equal(page.status, 302);
-  assert.equal(page.location, "/admin/shards/confirm?next=%2Fadmin%2Fdata-export");
-  const post = await call(bare, "POST", "/admin/generate-organization-csv", { body: { organizationId: 63, format: "csv" } });
+  assert.equal(page.location, "/admin/shards/confirm?next=%2Fadmin%2Fschool-export");
+  const post = await call(bare, "POST", "/admin/school-export", { body: { organizationId: 63, format: "csv", reason: "adminsec probe", contactConfirmed: "1" } });
   assert.equal(post.status, 401);
   assert.match(post.text, /confirm/i);
   const form = await call(bare, "POST", "/admin/createAdmin", { body: { firstName: "A", lastName: "B", adminEmail: `${TAG}-q@example.invalid`, adminRole: "Admin" }, json: false });
@@ -258,7 +258,10 @@ test("a page that needs the password again asks for it, and goes back to itself"
     assert.ok(!/evil\.example|javascript:/.test(res.text.replace(/<script[\s\S]*?<\/script>/g, "")), `next=${next}`);
   }
   // With the password confirmed the same page opens.
-  assert.equal((await call(people.sessions.admin, "GET", "/admin/data-export", { json: false })).status, 200);
+  assert.equal((await call(people.sessions.admin, "GET", "/admin/school-export", { json: false })).status, 200);
+  const old = await call(people.sessions.admin, "GET", "/admin/data-export", { json: false });
+  assert.equal(old.status, 301);
+  assert.equal(old.location, "/admin/school-export");
 });
 
 test("the school-switch password step never sends anyone outside /admin, and a school's staff can't use it", async (t) => {
@@ -423,7 +426,7 @@ test("search boxes and filters are parameters, never SQL", async (t) => {
 test("admin pages carry no keys, secrets or database text, and errors show no stack", async (t) => {
   if (skipUnlessUp(t)) return;
   const admin = people.sessions.admin;
-  const pages = ["/admin", "/admin/billing-rules", "/admin/billing-rules?tab=payments", "/admin/hubs", "/admin/superDashboard", "/admin/superSettings", "/admin/data-export",
+  const pages = ["/admin", "/admin/billing-rules", "/admin/billing-rules?tab=payments", "/admin/hubs", "/admin/superDashboard", "/admin/superSettings", "/admin/school-export",
     "/admin/employment", "/admin/donations", "/admin/announcements", "/admin/api-requests", "/admin/app-demo", "/admin/org-chart", "/admin/profile", "/admin/shards",
     "/admin/shards/features", "/admin/shards/releases", "/admin/shards/new", "/admin/scheduled-holds", "/admin/email-suppressions", "/admin/feedback", "/admin/helpMessages",
     "/admin/helpHistory", "/admin/audit-log.json", "/admin/superDashboard/users/ajax", "/admin/backups", "/admin/migrations", "/admin/no-such-page", "/admin/hubs/abc/billing",
@@ -511,7 +514,7 @@ test("Mini Admin and Internal Worker keep to what they were given", async (t) =>
   assert.ok(!refused(await call(s.worker, "GET", "/admin/profile", { json: false })));
   assert.ok(!refused(await call(s.worker, "GET", "/admin", { json: false })));
   for (const path of ["/admin/helpMessages", "/admin/hubs", "/admin/feedback", `/admin/organizations/${NOBODY_ID}`]) assert.ok(refused(await call(s.worker, "GET", path)), `worker ${path}`);
-  for (const path of ["/admin/billing-rules", "/admin/superSettings", "/admin/data-export", "/admin/api-requests", "/admin/shards", "/admin/backups", "/admin/migrations"]) {
+  for (const path of ["/admin/billing-rules", "/admin/superSettings", "/admin/school-export", "/admin/api-requests", "/admin/shards", "/admin/backups", "/admin/migrations"]) {
     assert.ok(refused(await call(s.mini, "GET", path)) || (await call(s.mini, "GET", path, { json: false })).status === 302, `mini ${path}`);
   }
 });
