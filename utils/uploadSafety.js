@@ -92,6 +92,7 @@ function sniffArrivedFiles() {
           problem.message = message;
           problem.blockedType = true;
           problem.contentMismatch = true;
+          problem.fileName = String(file.originalname || "").replace(/\\/g, "/").split("/").pop().slice(0, 120);
           return problem;
         };
         if (info && Buffer.isBuffer(info.buffer)) {

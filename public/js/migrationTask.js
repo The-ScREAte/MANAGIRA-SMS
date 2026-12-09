@@ -34,6 +34,7 @@
     if (!card || card.getAttribute("data-open") !== "true") return;
     lockForms(true);
     var started = Date.now();
+    var misses = 0; // one failed look (a blip in the connection) isn't a reason to reload the page
     var poll = function () {
       if (gen !== generation) return;
       fetch("/common/migration/task", { headers: { accept: "application/json" }, credentials: "same-origin", cache: "no-store" })
@@ -49,10 +50,16 @@
           setText(card.querySelector("[data-task-step]"), t.step ? t.step + (t.total ? ": " + Number(t.done).toLocaleString("en-US") + " of " + Number(t.total).toLocaleString("en-US") : "") : "Getting ready");
           setText(card.querySelector("[data-task-meta]"), t.status === "queued" ? (t.ahead ? "Waiting its turn (" + t.ahead + " ahead)" : "Starting…") : (t.phases > 1 ? "Step " + t.phase + " of " + t.phases + " · " : "") + fmtSecs(t.seconds));
           if (gen !== generation) return;
+          misses = 0;
           if (!t.open) { forget(); go(body.next || window.location.pathname + window.location.search, false); return; }
           setTimeout(poll, Date.now() - started > 60000 ? 3000 : 1200);
         })
-        .catch(function () { window.location.reload(); });
+        .catch(function () {
+          if (gen !== generation) return;
+          misses += 1;
+          if (misses < 4) { setTimeout(poll, 3000); return; }
+          window.location.reload();
+        });
     };
     setTimeout(poll, 1000);
   }
@@ -385,6 +392,7 @@
     if (url) window.history[push ? "pushState" : "replaceState"]({ migration: true }, "", url);
     if (!quiet || push) window.scrollTo(0, 0);
     init(fresh);
+    if (push) { var intro = fresh.querySelector("#mg-stepintro"); if (intro) { intro.setAttribute("tabindex", "-1"); try { intro.focus({ preventScroll: true }); } catch (_e) { /* old browser */ } } }
     // The app's loading bar (public/js/pageLoading.js) is for leaving the page: a step shown here is done.
     if (window.ManagiraLoading) window.ManagiraLoading.stop();
     return true;
@@ -415,7 +423,8 @@
   }
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    var a = e.target.closest && e.target.closest("a[href]");
+ var a = e.target.closest && e.target.closest("a[href]");
+    if (a && /^#/.test(a.getAttribute("href") || "")) return; // a link to a place on this page
     if (!a || a.target === "_blank" || a.target === "_top" || a.hasAttribute("download") || a.hasAttribute("data-no-spa")) return;
     var url = migrationUrl(a.getAttribute("href"));
     if (!url) return;
@@ -439,7 +448,7 @@
   function toast(text, bad) {
     if (!text) return;
     var el = document.getElementById("mgToast");
-    if (!el) { el = document.createElement("div"); el.id = "mgToast"; el.className = "mg-toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    if (!el) { el = document.createElement("div"); el.id = "mgToast"; el.className = "mg-toast"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); document.body.appendChild(el); }
     el.textContent = text;
     el.classList.toggle("is-bad", Boolean(bad));
     el.classList.add("is-on");

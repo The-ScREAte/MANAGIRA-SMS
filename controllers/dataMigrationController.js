@@ -15,7 +15,13 @@ const { isOrgAdmin } = require("../middleware/migrationLock");
 const { isAllowedFile } = require("../utils/uploadSafety");
 // An old system's export: spreadsheets and text, .zip files of them, and the pictures and documents kept on a student.
 // A folder holds stray files (.DS_Store, Thumbs.db, scripts): anything else is left out rather than stopping the upload.
-const upload = multer({ storage: multer.memoryStorage(), preservePath: true, limits: { fileSize: m.MAX_FILE_BYTES, files: m.MAX_UPLOAD_FILES }, fileFilter: (req, file, cb) => cb(null, isAllowedFile(file, ["document", "image", "archive", "data"])) });
+// A file of a kind Managira doesn't read is left out, and the person is told which (req.skippedFiles).
+const upload = multer({ storage: multer.memoryStorage(), preservePath: true, limits: { fileSize: m.MAX_FILE_BYTES, files: m.MAX_UPLOAD_FILES }, fileFilter: (req, file, cb) => {
+  const ok = isAllowedFile(file, ["document", "image", "archive", "data"]);
+  if (!ok) (req.skippedFiles = req.skippedFiles || []).push(String(file.originalname || "file").replace(/\\/g, "/").split("/").pop().slice(0, 120));
+  return cb(null, ok);
+} });
+const skippedMessages = (req) => (req.skippedFiles || []).map((name) => `${name}: Managira doesn't read this kind of file. Send CSV, text, Excel, .zip, PDF, Word or picture files.`);
 const orgOf = (req) => Number(req.session.organizationId);
 const toId = (v) => { const n = Number.parseInt(v, 10); return Number.isInteger(n) && n > 0 ? n : null; };
 const userIdOf = (req) => req.session.userId || req.session.user?.user_id || null;
@@ -318,9 +324,28 @@ async function page(req, res, db) {
   });
 }
 
+// Only a school's managers reach the migration, and that is asked BEFORE a file is read: an upload is held in
+// memory while it is parsed, so anyone else signed in must not be able to start one. One request is at most
+// MAX_REQUEST_BYTES (the page sends 80 MB batches).
+const ARCHIVE_PAGE_ROWS = 1000;
+const MAX_REQUEST_BYTES = 200 * 1024 * 1024;
+const adminGate = (req, res, next) => {
+  if (isOrgAdmin(req.session)) return next();
+  if (wantsJson(req)) return res.status(403).json({ ok: false, error: "Data migration is for your school's managers." });
+  req.flash("error", "Data migration is for your school's managers.");
+  return res.redirect("/");
+};
+const sizeGate = (req, res, next) => {
+  if (Number(req.headers["content-length"] || 0) <= MAX_REQUEST_BYTES) return next();
+  const error = "That is too much to send at once. Send the files in smaller groups.";
+  if (wantsJson(req)) return res.status(413).json({ ok: false, error });
+  req.flash("error", error);
+  return back(req, res, "upload");
+};
 const uploadHandler = (req, res, next) => upload.array("files", m.MAX_UPLOAD_FILES)(req, res, (error) => {
   if (!error) return next();
-  const message = error.code === "LIMIT_FILE_SIZE" ? `Files can be up to ${m.MAX_FILE_BYTES / 1048576} MB each. Export a large list in parts.`
+  const message = error.contentMismatch ? `${error.fileName ? error.fileName + ": " : ""}${error.message} Check that it is the file your old system exported.`
+    : error.code === "LIMIT_FILE_SIZE" ? `Files can be up to ${m.MAX_FILE_BYTES / 1048576} MB each. Export a large list in parts.`
     : error.code === "LIMIT_FILE_COUNT" ? `Up to ${m.MAX_UPLOAD_FILES} files in one go without the page's script: choose them on the page, which sends any number.` : "The files couldn't be uploaded. Try again.";
   if (wantsJson(req)) return res.status(400).json({ ok: false, error: message });
   req.flash("error", message);
@@ -338,13 +363,15 @@ async function uploadPost(req, res, db) {
   if (!job) return reply(403, { ok: false, error: "There's no data migration open for your school." }, "upload");
   const step = job.status === "live" ? "live" : "upload";
   const files = req.files || [];
-  if (!files.length) return reply(400, { ok: false, error: "Choose the files to upload." }, step);
+  const skipped = skippedMessages(req);
+  if (!files.length) return reply(400, skipped.length ? { ok: false, error: skipped[0], refused: skipped.slice(1) } : { ok: false, error: "Choose the files to upload." }, step);
   // Files go on being read while more arrive; anything else running comes first.
   const open = await m.busyTask(db, job);
   if (open && open.kind !== "read_files") return reply(409, { ok: false, error: await waitFor(db, job) }, step);
   // Files the school chose together come in batches with one group: they're kept together.
   const group = /^[A-Za-z0-9-]{8,64}$/.test(String(req.body.group || "")) ? String(req.body.group) : null;
   const { stored, refused } = await m.storeUploads(db, job, files, { entity: req.body.entity, actor: actorOf(req), group });
+  refused.push(...skipped);
   if (!stored.length) return reply(400, { ok: false, error: refused[0] || "Nothing could be uploaded.", refused: refused.slice(1) }, step);
   if (!open) await m.startTask(db, job, "read_files", actorOf(req));
   const message = stored.length === 1 ? `Uploaded ${stored[0].file_name}. It's being read now.` : `Uploaded ${stored.length} files. They're being read now.`;
@@ -540,7 +567,8 @@ async function archivePage(req, res, db) {
   let student = null;
   if (archive.student_id) student = (await db.query("SELECT first_name, last_name FROM students WHERE organization_id = $1 AND student_id = $2", [organizationId, archive.student_id])).rows[0];
   await m.event(db, { organizationId, actor: actorOf(req), action: "archive_viewed", detail: { archiveId: archive.archive_id, sensitive: archive.sensitive }, ip: req.ip });
-  return res.render("migration/archive", { layout: false, archive, rows, columns, student });
+  // The page shows the first rows (a list can hold hundreds of thousands); the CSV has every one.
+  return res.render("migration/archive", { layout: false, archive, rows: rows.slice(0, ARCHIVE_PAGE_ROWS), total: rows.length, columns, student });
 }
 
 // Records from the old system that aren't one student's (lists kept for the school, documents
@@ -788,7 +816,7 @@ const wrap = (fn) => async (req, res, db) => {
 };
 module.exports = {
   codeGate, verifyPage: wrap(verifyPage), verifyPost: wrap(verifyPost),
-  page: wrap(page), optionPost: wrap(optionPost), listUsePost: wrap(listUsePost), schoolsPost: wrap(schoolsPost), matchPost: wrap(matchPost), customFieldsPost: wrap(customFieldsPost), requestPost: wrap(requestPost), withdrawPost: wrap(withdrawPost), uploadHandler, uploadPost: wrap(uploadPost), confirmPost: wrap(confirmPost), notesPost: wrap(notesPost), excludePost: wrap(excludePost),
+  adminGate, sizeGate, page: wrap(page), optionPost: wrap(optionPost), listUsePost: wrap(listUsePost), schoolsPost: wrap(schoolsPost), matchPost: wrap(matchPost), customFieldsPost: wrap(customFieldsPost), requestPost: wrap(requestPost), withdrawPost: wrap(withdrawPost), uploadHandler, uploadPost: wrap(uploadPost), confirmPost: wrap(confirmPost), notesPost: wrap(notesPost), excludePost: wrap(excludePost),
   legalPost: wrap(legalPost), importPost: wrap(importPost), approvePost: wrap(approvePost), signPost: wrap(signPost), goLivePost: wrap(goLivePost), catchUpPost: wrap(catchUpPost), taskPost: wrap(taskPost), invitePost: wrap(invitePost),
   roleConfirmPost: wrap(roleConfirmPost), roleNotesPost: wrap(roleNotesPost), roleApprovePost: wrap(roleApprovePost), roleReportFile: wrap(roleReportFile),
   archivePage: wrap(archivePage), documentFile: wrap(documentFile), oldRecords: wrap(oldRecords), studentOldSystem,

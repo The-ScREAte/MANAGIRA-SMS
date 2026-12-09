@@ -353,15 +353,15 @@ async function readUploads(db, job, task, progress = quiet) {
   progress({ done: read, total: read });
   const core = files.filter((f) => f.entity !== "other");
   const keptLists = files.length - core.length;
-  const words = core.map((f) => `${lastPart(f.name)} (${f.label}, ${f.rows.toLocaleString("en-US")} rows)`);
+  // One short line: each list's name and size are in the tables below it.
   const parts = [
-    core.length ? `Read ${words.join(", ")}` : null,
+    core.length ? `Read ${core.length.toLocaleString("en-US")} ${core.length === 1 ? "list" : "lists"} for Managira (${core.reduce((n, f) => n + f.rows, 0).toLocaleString("en-US")} rows)` : null,
     keptLists ? `${keptLists.toLocaleString("en-US")} other ${keptLists === 1 ? "list" : "lists"} to keep read-only` : null,
     documentCount ? `${documentCount.toLocaleString("en-US")} ${documentCount === 1 ? "document" : "documents"} kept` : null,
   ].filter(Boolean);
   return {
     files, problems, documents: documentCount,
-    message: parts.length ? `${parts.join("; ")}. ${core.length ? "Check the matches next." : "Import when you're ready."}` : "Nothing could be read from those files.",
+    message: parts.length ? `${parts.join("; ")}. ${core.length ? "Next: match columns." : "Import when you're ready."}` : "Nothing could be read from those files.",
     ...(files.length || documentCount ? {} : { error: problems.map((p) => `${p.name}: ${p.error}`).join(" ") || "Nothing could be read from those files." }),
   };
 }

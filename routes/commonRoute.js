@@ -1459,7 +1459,7 @@ module.exports = (db) => {
   // Data migration: the school's admins move their old system's data in,
   // confirming with an authenticator code every 30 minutes (codeGate).
   const migration = require("../controllers/dataMigrationController");
-  const migrationGate = [isAuthenticated, migration.codeGate];
+  const migrationGate = [isAuthenticated, migration.adminGate, migration.codeGate];
   router.get("/migration/verify", isAuthenticated, (req, res) => migration.verifyPage(req, res, db));
   router.post("/migration/verify", isAuthenticated, (req, res) => migration.verifyPost(req, res, db));
   // The page itself asks for the code only once Managira has opened the migration; before that it's the request form.
@@ -1468,7 +1468,7 @@ module.exports = (db) => {
   router.post("/migration/request/withdraw", isAuthenticated, (req, res) => migration.withdrawPost(req, res, db));
   // The school's sandbox switch (header menu): its managers turn it on or off, no code asked.
   router.post("/migration/sandbox", isAuthenticated, (req, res) => migration.sandboxPost(req, res, db));
-  router.post("/migration/upload", ...migrationGate, migration.uploadHandler, (req, res) => migration.uploadPost(req, res, db));
+  router.post("/migration/upload", ...migrationGate, migration.sizeGate, migration.uploadHandler, (req, res) => migration.uploadPost(req, res, db));
   router.get("/migration/task", ...migrationGate, (req, res) => migration.taskPost(req, res, db));
   router.post("/migration/import", ...migrationGate, (req, res) => migration.importPost(req, res, db));
   router.post("/migration/columns/:columnId(\\d+)/confirm", ...migrationGate, (req, res) => migration.confirmPost(req, res, db));

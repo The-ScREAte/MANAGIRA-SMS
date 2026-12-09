@@ -15,7 +15,7 @@
   ];
   const _left = _items.filter((i) => !i.done).length;
 %>
-<div class="mg-ready">
+<div class="mg-ready" id="mg-ready">
   <div class="mg-ready__head"><strong><%= heading %></strong><span><%= _items.length - _left %> of <%= _items.length %> done</span></div>
   <ul>
     <% _items.forEach((i) => { %>
