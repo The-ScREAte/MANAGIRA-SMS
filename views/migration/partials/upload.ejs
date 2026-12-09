@@ -24,15 +24,15 @@
     <ul class="mg-picked__list" data-picked-list></ul>
   </div>
   <div class="mg-upload__row">
-    <button class="mg-btn mg-btn--primary" type="submit"<%= locals.task && task.open && task.kind !== 'read_files' ? ' disabled' : '' %>>Upload</button>
+    <button class="mg-btn<%= locals.quiet ? '' : ' mg-btn--primary' %>" type="submit"<%= locals.task && task.open && task.kind !== 'read_files' ? ' disabled' : '' %>>Upload</button>
     <p class="mg-trust"><span class="mg-trust__icon" aria-hidden="true"></span><span>Private to your school. Nothing goes live until you sign off.</span></p>
   </div>
   <div class="mg-sending" data-sending hidden>
     <div class="mg-task__bar" role="progressbar" aria-label="Uploading" aria-valuemin="0" aria-valuemax="100"><span data-sending-bar style="width:0%"></span></div>
     <div class="mg-sending__row">
-      <p class="mg-task__step" data-sending-text>Uploading…</p>
+      <p class="mg-task__step" data-sending-text aria-live="polite">Uploading…</p>
       <button type="button" class="mg-link mg-link--quiet" data-sending-stop>Stop</button>
     </div>
   </div>
-  <p class="mg-bad" data-upload-error hidden></p>
+  <p class="mg-bad" data-upload-error role="alert" hidden></p>
 </form>

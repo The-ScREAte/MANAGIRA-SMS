@@ -16,7 +16,7 @@
   <% }) %>
 </div>
 <% if (apps.some((a) => a.connectLabels.length && !(a.has && !a.partly))) { %>
-<p class="mg-actions" style="margin-top:10px">
+<p class="mg-actions mg-gap-top">
   <a class="mg-btn mg-btn--sm" href="/common/management?panel=service-accounts&page=<%= encodeURIComponent('/api-access/service-accounts') %>&label=<%= encodeURIComponent('Service Accounts') %>" target="_top" data-no-spa>Connect an app</a>
   <% if (apps.some((a) => a.integration)) { %><a class="mg-btn mg-btn--sm" href="/common/management?panel=integrations&page=<%= encodeURIComponent('/account/integrations?tab=integrations') %>&label=<%= encodeURIComponent('Products & integrations') %>" target="_top" data-no-spa>Integrations</a><% } %>
 </p>

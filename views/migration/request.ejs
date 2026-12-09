@@ -49,8 +49,9 @@
     <p class="mg-notice">Our migration team couldn't start your last request (<%= _day(_declined.decided_at || _declined.updated_at) %>).<%= _declined.decision_note ? ' Their note: ' + _declined.decision_note : '' %> You can send a new one below.</p>
   <% } %>
   <section class="mg-card">
-    <h2>Request your move <span class="mg-help" tabindex="0" role="note" data-tip="Only managers see this. Nothing changes in your account until we open your migration together.">?</span></h2>
-        <form class="mg-form" method="POST" action="/common/migration/request" data-no-spa>
+    <h2>Request your move</h2>
+    <p class="mg-lede">Tell us about your current system and we will plan the move with you. Only managers see this page, and nothing changes in your account until we open your migration together.</p>
+    <form class="mg-form" method="POST" action="/common/migration/request" data-no-spa>
       <fieldset>
         <legend>Your current system</legend>
         <div class="mg-grid">

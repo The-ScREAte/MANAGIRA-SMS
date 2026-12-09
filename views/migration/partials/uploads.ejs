@@ -14,7 +14,7 @@
   });
   const _shown = _groups.slice(0, 12);
 %>
-<section class="mg-card" style="margin-top:14px">
+<section class="mg-card">
   <h2>Your uploads</h2>
   <div class="mg-scroll"><table class="mg-table"><thead><tr><th>Sent</th><th class="num">Size</th><th>Uploaded</th><th>Status</th><th>What it held</th></tr></thead><tbody>
     <% _shown.forEach((g) => {
@@ -31,13 +31,13 @@
          read.forEach((u) => { const r = u.result || {}; (r.lists || []).forEach((l) => { if (l.entity === 'other') kept += 1; else core += 1; }); docs += Number(r.documents || 0); (r.problems || []).forEach((p) => probs.push(p)); });
     %>
     <tr>
-      <td><strong><%= title %></strong><% if (items.length > 3) { %><small class="mg-samples" style="display:block"><%= _n(items.length) %> files</small><% } %></td>
+      <td><strong><%= title %></strong><% if (items.length > 3 && title !== _n(items.length) + ' files') { %><small class="mg-sub"><%= _n(items.length) %> files</small><% } %></td>
       <td class="num"><%= _size(bytes) %></td>
       <td class="mg-samples"><%= _at(items[items.length - 1].created_at) %><%= g.by ? ' · ' + g.by : '' %></td>
       <td><% if (!waiting && !failed.length) { %><span class="mg-pill mg-pill--live">Read</span><% } else if (waiting) { %><span class="mg-pill <%= _reading ? 'mg-pill--sandbox' : 'mg-pill--review' %>"><%= _reading ? 'Reading…' : 'Waiting' %><%= items.length > 1 ? ' ' + _n(read.length) + ' of ' + _n(items.length) : '' %></span><% } else { %><span class="mg-pill mg-pill--live">Read</span><% } %><% if (failed.length) { %> <span class="mg-pill mg-pill--sensitive"><%= failed.length === items.length && items.length === 1 ? "Couldn't be read" : _n(failed.length) + " couldn't be read" %></span><% } %></td>
       <td><% if (read.length) { %><%= core %> into Managira<%= kept ? ', ' + _n(kept) + ' kept read-only' : '' %><%= docs ? ', ' + _n(docs) + (docs === 1 ? ' document' : ' documents') : '' %><% } else { %>—<% } %>
-        <% if (failed.length) { %><small class="mg-bad" style="display:block"><%= failed.slice(0, 3).map((u) => String(u.file_name).split('/').pop() + ': ' + (u.error || "couldn't be read")).join(' · ') %><%= failed.length > 3 ? '…' : '' %></small><% } %>
-        <% if (probs.length) { %><small class="mg-warn" style="display:block"><%= probs.length %> <%= probs.length === 1 ? 'file' : 'files' %> not read: <%= probs.slice(0, 3).map((p) => String(p.name).split(/›|\//).pop().trim()).join(', ') %><%= probs.length > 3 ? '…' : '' %></small><% } %>
+        <% if (failed.length) { %><small class="mg-bad mg-block"><%= failed.slice(0, 3).map((u) => String(u.file_name).split('/').pop() + ': ' + (u.error || "couldn't be read")).join(' · ') %><%= failed.length > 3 ? '…' : '' %></small><% } %>
+        <% if (probs.length) { %><small class="mg-warn mg-block"><%= probs.length %> <%= probs.length === 1 ? 'file' : 'files' %> not read: <%= probs.slice(0, 3).map((p) => String(p.name).split(/›|\//).pop().trim()).join(', ') %><%= probs.length > 3 ? '…' : '' %></small><% } %>
       </td>
     </tr>
     <% }) %>

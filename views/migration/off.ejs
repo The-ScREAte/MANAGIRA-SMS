@@ -9,7 +9,13 @@
     </div>
   </header>
   <section class="mg-card mg-off">
-    <h2>Turn the sandbox on <span class="mg-help" tabindex="0" role="note" data-tip="While it is on, nothing new can be saved, so nothing is entered twice. Everyone can still sign in and look. Turn it off any time from the menu; uploads are kept.">?</span></h2>
+    <h2>Turn the sandbox on</h2>
+    <p class="mg-lede">Managira has opened your data migration. Turn the sandbox on to start.</p>
+    <ul>
+      <li>Nothing new can be saved while it is on, so nothing is entered twice.</li>
+      <li>Everyone can still sign in and look around.</li>
+      <li>Turn it off any time from the menu. Your uploads are kept.</li>
+    </ul>
     <form method="POST" action="/common/migration/sandbox" target="_top" data-no-spa>
       <input type="hidden" name="on" value="1">
       <button type="submit" class="mg-btn mg-btn--primary">Turn sandbox on</button>
