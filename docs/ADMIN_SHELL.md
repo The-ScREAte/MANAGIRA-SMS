@@ -6,8 +6,8 @@ One shared look for every Admin page: `public/css/adminShell.css`. It is linked 
 
 - Admin pages use `.ad-*` classes and `--ad-*` tokens. No per-page `max-width`, no `margin: 0 auto` on a page wrapper.
 - Colours come from tokens (`--ad-surface`, `--ad-line`, `--ad-ink`, `--ad-text`, `--ad-muted`, `--ad-brand`, status pairs `--ad-ok/-bg`, `--ad-warn/-bg`, `--ad-danger/-bg`, `--ad-info/-bg`). Dark is `html[data-appearance="dark"]` and the tokens already switch; do not write hex colours in new markup.
-- Existing names keep working and are mapped onto the shell: `.ah` (wrapper), `.ah-crumbs`, `.ah-head*`, `.ah-card`, `.ah-btn*`, `.ah-table`, `.ah-kpi*`, `.ap-tabs`/`.ap-tab`, `.admin-btn*`, `.admin-badge*`, `.admin-input`, `.admin-table`, `.admin-card`.
-- Legacy page wrappers are widened in the shell (`.announcements-shell`, `.feedback-admin-page`, `.ade`, `.donations-container`, `.employment-container`, `.oc-page`, `.profile-page`, `.sup-page`, `.frq`, `.frr`, `.dashboard-wrapper`, `.mg`; `.content-container` is a card wrapper with margin gutters). A new page uses `.ad-page`.
+- Names still in markup are mapped onto the shell: `.ah` (wrapper of the hub, billing and organization pages), `.ah-card`, `.ah-btn*`, `.ah-table`, `.ah-kpi--*` (icon colours inside `.ad-kpi`). The older `.admin-btn*`, `.admin-card`, `.admin-table`, `.admin-badge*`, `.admin-input`/`-select`/`-textarea`/`-label` and `.ah-head*`, `.ah-crumbs`, `.ah-search`, `.ap-tabs` classes had no markup left and were removed (see `docs/ADMIN_CLEANUP.md`): use the `.ad-*` classes below.
+- Legacy page wrappers still widened in the shell: `.ade`, `.employment-container`, `.frq`, `.frr`, `.dashboard-wrapper`, `.mg`; `.content-container` is a card wrapper with margin gutters. A new page uses `.ad-page`.
 
 ## Classes
 
