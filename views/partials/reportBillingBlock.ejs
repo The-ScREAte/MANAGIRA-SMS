@@ -1,0 +1,92 @@
+<%# The Billing block of a report card (Report Settings › What prints › Fees): drawn by the standard card and, under or inside a custom layout, by the template card. Needs student and displaySettings. %>
+<% if (displaySettings.sections.paygiraBills && displaySettings.sections.paygiraBills.enabled) { %>
+    <div class="paygira-print-block">
+        <div class="paygira-block-head">
+            <h5 style="margin:0;color:var(--primary);font-size:12px;">Billing</h5>
+            <% if (displaySettings.sections.paygiraBills.mode === 'manual') { %>
+                <button type="button" class="paygira-edit-btn" data-student-id="<%= student.student_id %>" aria-label="Edit billing" title="Edit billing">✎</button>
+            <% } %>
+        </div>
+        <% const manualMode = displaySettings.sections.paygiraBills.mode === 'manual'; %>
+        <% const paygiraManualFields = manualMode && Array.isArray(student.paygiraManualResolvedFields) ? student.paygiraManualResolvedFields : []; %>
+        <% const paygiraManualTotals = manualMode && Array.isArray(student.paygiraManualTotalsRows) ? student.paygiraManualTotalsRows : []; %>
+        <% const useTotalsColumns = manualMode && paygiraManualTotals.length > 0; %>
+        <table>
+            <thead>
+                <% if (useTotalsColumns) { %>
+                    <tr>
+                        <th>Item</th>
+                        <% paygiraManualTotals.forEach((totalCol) => { %>
+                            <th style="color:var(--primary);"><%= totalCol.label %></th>
+                        <% }); %>
+                    </tr>
+                <% } else { %>
+                    <tr><th>Item</th><th>Value</th></tr>
+                <% } %>
+            </thead>
+            <tbody>
+                <% if (!manualMode) { %>
+                    <% if (displaySettings.sections.paygiraBills.auto && displaySettings.sections.paygiraBills.auto.scope === 'future') { %>
+                        <% const futureCfg = displaySettings.sections.paygiraBills.auto.future || {}; %>
+                        <% if (futureCfg.action === 'custom' && futureCfg.billName) { %>
+                            <tr>
+                                <td>Future Bill</td>
+                                <td><%= futureCfg.billName %></td>
+                            </tr>
+                        <% } else { %>
+                            <tr>
+                                <td>Future Bill</td>
+                                <td>
+                                    <a href="<%= futureCfg.createLink || '/account/settings/finance' %>" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:600;text-decoration:underline;">Create Bill</a>
+                                </td>
+                            </tr>
+                        <% } %>
+                    <% } else { %>
+                        <% (student.paygiraAutoRows || []).forEach((row) => { %>
+                            <tr>
+                                <td><%= row.label %></td>
+                                <td><%= row.value %></td>
+                            </tr>
+                        <% }); %>
+                        <% if (!student.paygiraAutoRows || student.paygiraAutoRows.length === 0) { %>
+                            <tr><td colspan="2" style="color:#64748b;">No Paygira metrics selected.</td></tr>
+                        <% } %>
+                    <% } %>
+                <% } else if (useTotalsColumns) { %>
+                    <% paygiraManualFields.forEach((field) => { %>
+                        <% const displayValue = (field.value === undefined || field.value === null || field.value === '') ? '-' : String(field.value); %>
+                        <tr>
+                            <td><%= field.label %></td>
+                            <% paygiraManualTotals.forEach((totalCol) => { %>
+                                <% const selected = Array.isArray(totalCol.fieldKeys) ? totalCol.fieldKeys : []; %>
+                                <% const explicitTotalMatch = field.totalKey && field.totalKey === totalCol.key; %>
+                                <% const belongsToTotal = explicitTotalMatch || selected.includes(field.key); %>
+                                <td><%= belongsToTotal ? displayValue : '' %></td>
+                            <% }); %>
+                        </tr>
+                    <% }); %>
+                    <tr class="paygira-total-row-emphasis">
+                        <td>TOTAL</td>
+                        <% paygiraManualTotals.forEach((totalCol) => { %>
+                            <td><%= totalCol.value %></td>
+                        <% }); %>
+                    </tr>
+                    <% if (paygiraManualFields.length === 0) { %>
+                        <tr><td colspan="<%= paygiraManualTotals.length + 1 %>" style="color:#64748b;">No manual fields configured.</td></tr>
+                    <% } %>
+                <% } else { %>
+                    <% paygiraManualFields.forEach((field) => { %>
+                        <% const displayValue = (field.value === undefined || field.value === null || field.value === '') ? '-' : field.value; %>
+                        <tr>
+                            <td><%= field.label %></td>
+                            <td><%= displayValue %></td>
+                        </tr>
+                    <% }); %>
+                    <% if (paygiraManualFields.length === 0) { %>
+                        <tr><td colspan="2" style="color:#64748b;">No manual fields configured.</td></tr>
+                    <% } %>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+<% } %>

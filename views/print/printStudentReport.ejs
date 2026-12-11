@@ -2693,6 +2693,16 @@
         .rt-template .remark-line.rt-remark { position: relative; display: flex; align-items: flex-start; gap: 4px; margin: 0; padding: 0; border: 0; min-height: 0; background: none; }
         .rt-template .rt-remark textarea { flex: 1 1 auto; min-width: 0; width: 100%; height: auto; min-height: 17px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; line-height: inherit; resize: none; overflow: hidden; box-shadow: none; }
         .rt-template .rt-remark textarea:focus { outline: 1px dashed currentColor; outline-offset: 2px; }
+        /* Attendance typed by hand inside a layout cell: a small box that reads as part of the line and prints as its number. */
+        .rt-template .att-manual { display: inline-flex; align-items: center; gap: 4px; }
+        .rt-template .att-manual .attendance-manual-input { width: 4.2em; min-width: 0; height: auto; padding: 1px 4px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: inherit; font: inherit; text-align: center; }
+        .rt-template .att-manual .attendance-manual-input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+        /* The payment summary under a layout (or placed by {{fees.summary}}): the standard card's Billing box, kept together on the page. */
+        .rt-template .rt-billing { margin: 10px 14px 0; }
+        .rt-template .rt-billing .paygira-print-block { margin-top: 0; }
+        .rt-template .rt-sheet .paygira-print-block { margin: 4px 0; text-align: left; white-space: normal; }
+        .rt-template .paygira-print-block table { table-layout: auto; }
+        .rt-template .paygira-print-block th, .rt-template .paygira-print-block td { height: auto; padding: 5px 6px; border: 1px solid #d9e1ea; }
         .rt-template .rt-remark .remark-arrow { flex: none; font-size: 9px; line-height: 17px; opacity: .35; cursor: pointer; }
         .rt-template .rt-remark:hover .remark-arrow { opacity: .9; }
         @media print { .rt-template .rt-remark .remark-arrow { display: none !important; } }
@@ -2874,6 +2884,8 @@
             <div class="student-report-background rt-template">
                 <% if (session.logo) { %><img src="<%= publicImageUrl(session.logo, { public: true }) %>" alt="" class="print-watermark-img"><% } %>
                 <%- _tplCard.html %>
+                <%# The payment summary (Report Settings › What prints › Fees) shows under a layout that doesn't place a fee field itself. %>
+                <% if (!(typeof templateLayout !== 'undefined' && templateLayout && templateLayout.placesFees)) { %><div class="rt-billing"><%- include('../partials/reportBillingBlock', { student, displaySettings }) %></div><% } %>
                 <div class="rt-carried" hidden><%- _tplCard.carried %></div>
                 <div class="report-card-footer rt-footer">
                     <div class="report-card-footer-left"><% if (hasSchoolWebsite && schoolWebsiteHost) { %>School Website: <%= schoolWebsiteHost %><% } %></div>
@@ -3284,97 +3296,7 @@
                     </div>
                     <% } %>
 
-                    <% if (displaySettings.sections.paygiraBills && displaySettings.sections.paygiraBills.enabled) { %>
-                        <div class="paygira-print-block">
-                            <div class="paygira-block-head">
-                                <h5 style="margin:0;color:var(--primary);font-size:12px;">Billing</h5>
-                                <% if (displaySettings.sections.paygiraBills.mode === 'manual') { %>
-                                    <button type="button" class="paygira-edit-btn" data-student-id="<%= student.student_id %>" aria-label="Edit billing" title="Edit billing">✎</button>
-                                <% } %>
-                            </div>
-                            <% const manualMode = displaySettings.sections.paygiraBills.mode === 'manual'; %>
-                            <% const paygiraManualFields = manualMode && Array.isArray(student.paygiraManualResolvedFields) ? student.paygiraManualResolvedFields : []; %>
-                            <% const paygiraManualTotals = manualMode && Array.isArray(student.paygiraManualTotalsRows) ? student.paygiraManualTotalsRows : []; %>
-                            <% const useTotalsColumns = manualMode && paygiraManualTotals.length > 0; %>
-                            <table>
-                                <thead>
-                                    <% if (useTotalsColumns) { %>
-                                        <tr>
-                                            <th>Item</th>
-                                            <% paygiraManualTotals.forEach((totalCol) => { %>
-                                                <th style="color:var(--primary);"><%= totalCol.label %></th>
-                                            <% }); %>
-                                        </tr>
-                                    <% } else { %>
-                                        <tr><th>Item</th><th>Value</th></tr>
-                                    <% } %>
-                                </thead>
-                                <tbody>
-                                    <% if (!manualMode) { %>
-                                        <% if (displaySettings.sections.paygiraBills.auto && displaySettings.sections.paygiraBills.auto.scope === 'future') { %>
-                                            <% const futureCfg = displaySettings.sections.paygiraBills.auto.future || {}; %>
-                                            <% if (futureCfg.action === 'custom' && futureCfg.billName) { %>
-                                                <tr>
-                                                    <td>Future Bill</td>
-                                                    <td><%= futureCfg.billName %></td>
-                                                </tr>
-                                            <% } else { %>
-                                                <tr>
-                                                    <td>Future Bill</td>
-                                                    <td>
-                                                        <a href="<%= futureCfg.createLink || '/account/settings/finance' %>" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:600;text-decoration:underline;">Create Bill</a>
-                                                    </td>
-                                                </tr>
-                                            <% } %>
-                                        <% } else { %>
-                                            <% (student.paygiraAutoRows || []).forEach((row) => { %>
-                                                <tr>
-                                                    <td><%= row.label %></td>
-                                                    <td><%= row.value %></td>
-                                                </tr>
-                                            <% }); %>
-                                            <% if (!student.paygiraAutoRows || student.paygiraAutoRows.length === 0) { %>
-                                                <tr><td colspan="2" style="color:#64748b;">No Paygira metrics selected.</td></tr>
-                                            <% } %>
-                                        <% } %>
-                                    <% } else if (useTotalsColumns) { %>
-                                        <% paygiraManualFields.forEach((field) => { %>
-                                            <% const displayValue = (field.value === undefined || field.value === null || field.value === '') ? '-' : String(field.value); %>
-                                            <tr>
-                                                <td><%= field.label %></td>
-                                                <% paygiraManualTotals.forEach((totalCol) => { %>
-                                                    <% const selected = Array.isArray(totalCol.fieldKeys) ? totalCol.fieldKeys : []; %>
-                                                    <% const explicitTotalMatch = field.totalKey && field.totalKey === totalCol.key; %>
-                                                    <% const belongsToTotal = explicitTotalMatch || selected.includes(field.key); %>
-                                                    <td><%= belongsToTotal ? displayValue : '' %></td>
-                                                <% }); %>
-                                            </tr>
-                                        <% }); %>
-                                        <tr class="paygira-total-row-emphasis">
-                                            <td>TOTAL</td>
-                                            <% paygiraManualTotals.forEach((totalCol) => { %>
-                                                <td><%= totalCol.value %></td>
-                                            <% }); %>
-                                        </tr>
-                                        <% if (paygiraManualFields.length === 0) { %>
-                                            <tr><td colspan="<%= paygiraManualTotals.length + 1 %>" style="color:#64748b;">No manual fields configured.</td></tr>
-                                        <% } %>
-                                    <% } else { %>
-                                        <% paygiraManualFields.forEach((field) => { %>
-                                            <% const displayValue = (field.value === undefined || field.value === null || field.value === '') ? '-' : field.value; %>
-                                            <tr>
-                                                <td><%= field.label %></td>
-                                                <td><%= displayValue %></td>
-                                            </tr>
-                                        <% }); %>
-                                        <% if (paygiraManualFields.length === 0) { %>
-                                            <tr><td colspan="2" style="color:#64748b;">No manual fields configured.</td></tr>
-                                        <% } %>
-                                    <% } %>
-                                </tbody>
-                            </table>
-                        </div>
-                    <% } %>
+                    <%- include('../partials/reportBillingBlock', { student, displaySettings }) %>
 
                     <% if (teacherLines.length && !teachersInTable) { %>
                     <%# Teachers (Report Settings › What prints › Teachers): only when no Overall / Attendance table is printed to hold them. %>

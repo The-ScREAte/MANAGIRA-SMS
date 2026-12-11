@@ -3165,6 +3165,42 @@
     #reportLayoutCard .rl-row select { height: 34px; border: 1px solid var(--rs-line, var(--border)); border-radius: 8px; background-color: var(--ap-surface, #fff); color: inherit; font-size: 0.84rem; }
     #reportLayoutCard .rl-actions { justify-content: flex-end; }
     #reportLayoutCard .rl-note { font-size: 0.8rem; }
+    #reportLayoutCard .rl-top { display: flex; flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 14px; width: 100%; }
+    #reportLayoutCard .rl-top > div { flex: 1 1 auto; min-width: 0; }
+    #reportLayoutCard .rl-top h2 { margin-bottom: 2px; }
+    #reportLayoutCard .rl-top .rl-new { flex: 0 0 auto; width: auto; min-width: 0; margin: 0; white-space: nowrap; height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--primary); color: #fff; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+    #reportLayoutCard .rl-new:hover { filter: brightness(0.95); }
+    #reportLayoutCard .rl-layouts { margin: 12px 0 0; padding: 0; list-style: none; }
+    #reportLayoutCard .rl-layouts li { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 2px; border-top: 1px solid var(--rs-line, var(--border)); font-size: 0.88rem; }
+    #reportLayoutCard .rl-layouts__name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #reportLayoutCard .rl-layouts__n { color: var(--muted); font-size: 0.8rem; }
+    #reportLayoutCard .rl-layouts .rl-more { margin-left: 0; }
+    @media (max-width: 560px) { #reportLayoutCard .rl-top { flex-direction: column; } #reportLayoutCard .rl-top .rl-new { align-self: flex-start; } }
+    /* New layout pop-up (the shared dialog look) */
+    .rlw-designs { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 14px; padding: 0; border: 0; }
+    .rlw-design { position: relative; display: block; padding: 10px 12px; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; cursor: pointer; }
+    .rlw-design input { position: absolute; opacity: 0; pointer-events: none; }
+    .rlw-design strong { display: block; font-size: 0.88rem; }
+    .rlw-design span { display: block; margin-top: 2px; color: var(--muted, #64748b); font-size: 0.78rem; line-height: 1.35; }
+    .rlw-design:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .rlw-design:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .rlw-label { display: block; margin: 0 0 4px; font-size: 0.78rem; font-weight: 600; }
+    .rlw-name { width: 100%; height: 36px; margin: 0 0 14px; padding: 0 10px; border: 1px solid var(--border, #d1d5db); border-radius: 8px; font: inherit; }
+    .rlw-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 0 12px; max-height: 190px; overflow: auto; margin: 0; padding: 0; }
+    .rlw-class { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 0.86rem; }
+    .rlw-class input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
+    .rlw-class small { color: var(--muted, #64748b); }
+    .rlw-note { min-height: 18px; margin: 8px 0 0; color: var(--muted, #64748b); font-size: 0.8rem; }
+    @media (max-width: 560px) { .rlw-designs { grid-template-columns: 1fr; } }
+
+    /* A class that prints a layout: a quiet summary of what its layout takes from these settings */
+    .rs-layout-note { margin-top: 18px; padding: 12px 14px; border: 1px solid var(--rs-line, var(--border)); border-radius: 12px; background: #f8fafc; }
+    .rs-layout-note__title { margin: 0; font-size: 0.92rem; font-weight: 600; }
+    .rs-layout-note__sub { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
+    .rs-layout-note__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 18px; margin: 0; padding: 0; list-style: none; }
+    .rs-layout-note__list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 2px; border-top: 1px solid var(--rs-line, var(--border)); font-size: 0.84rem; }
+    .rs-layout-note__list li > span:last-child { text-align: right; color: var(--muted); }
+    .rs-layout-note__list li.is-on > span:last-child { color: var(--primary); font-weight: 600; }
 
     /* Transcript design: a quiet choice of four or five, the selected one marked with a tick */
     .rs-td-option input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -3641,6 +3677,9 @@
           </div>
             </div>
           </section>
+          <%# A class that prints a layout from Docs & sheets: what its layout takes from these settings (filled by rsLayoutNote). %>
+          <div id="rsLayoutNote" class="rs-layout-note" hidden></div>
+          <script nonce="<%= locals.cspNonce || '' %>">window.__rsLayoutInfo = <%- JSON.stringify({ templates: Object.fromEntries(((typeof reportTemplates !== 'undefined' && reportTemplates) || []).map((t) => [t.id, t.places || {}])), signatures: (typeof signatureByClass !== 'undefined' && signatureByClass) || {} }) %>;</script>
           <!-- ── Advanced Display Settings Accordion ── -->
           <div id="advancedDsAccordion" class="rs-adv">
             <div class="rs-fold__hrow">
@@ -3669,11 +3708,23 @@
     <div class="rs-stack">
       <% const _rtCount = ((typeof reportTemplates !== 'undefined' && reportTemplates) || []).length; %>
       <div class="card" id="reportLayoutCard" data-summary="<%= _rtCount ? _plural(_rtCount, 'template') : 'Standard' %>">
-        <h2>Report templates</h2>
+        <div class="rl-top">
+          <div>
+            <h2>Report templates</h2>
+            <p class="rl-empty">Every class prints the standard report card unless it has a layout of its own. Make a layout in three steps: pick a design, choose its classes, then adjust it.</p>
+          </div>
+          <button type="button" class="rl-new" id="rlNew">+ New layout</button>
+        </div>
         <% const _rtList = (typeof reportTemplates !== 'undefined' && reportTemplates) || []; const _rtMap = (typeof reportTemplateMap !== 'undefined' && reportTemplateMap) || {}; %>
-        <% if (!_rtList.length) { %>
-          <p class="rl-empty">Every class prints the standard report card. To make your own, open <a href="/documents" target="_blank" rel="noopener">Docs &amp; sheets</a>, add a Sheet, choose <strong>Fields</strong> and turn on <strong>Use as a report card</strong>.</p>
-        <% } else { %>
+        <% if (_rtList.length) { %>
+          <ul class="rl-layouts" aria-label="Your layouts">
+            <% _rtList.forEach((t) => { const _n = Object.keys(_rtMap).filter((k) => Number(_rtMap[k]) === Number(t.id)).length; %>
+              <li><span class="rl-layouts__name"><%= t.title %></span><span class="rl-layouts__n"><%= _n ? _plural(_n, 'class') : 'No class yet' %></span><a class="rl-more" href="/documents/edit/<%= t.id %>" target="_blank" rel="noopener">Edit layout</a></li>
+            <% }) %>
+          </ul>
+        <% } %>
+        <script nonce="<%= locals.cspNonce || '' %>" type="application/json" id="rlWizardData"><%- JSON.stringify({ classes: (enrolledClasses || []).map((c) => { const t = _rtList.find((x) => Number(x.id) === Number(_rtMap[c.class_id])); return { id: String(c.class_id), name: c.class_name, uses: t ? t.title : '' }; }) }).replace(/</g, '\\u003c') %></script>
+        <% if (_rtList.length) { %>
           <div class="rl-list">
             <% (enrolledClasses || []).forEach((cls) => { %>
               <label class="rl-row">
@@ -3688,7 +3739,7 @@
           <div class="rl-actions">
             <button type="button" class="rl-save" id="rlSave">Save templates</button>
             <span id="rlNote" class="rl-note"></span>
-            <a class="rl-more" href="/documents" target="_blank" rel="noopener">Make your own in Docs &amp; sheets</a>
+            <a class="rl-more" href="/documents" target="_blank" rel="noopener">Open Docs &amp; sheets</a>
           </div>
         <% } %>
       </div>
@@ -3727,11 +3778,89 @@
                 if (d.success) {
                   selects.forEach(function (sel) { if (assignments[sel.getAttribute('data-rl-class')]) sel.setAttribute('data-rl-saved', sel.value); });
                   note.textContent = 'Saved';
+                  try { var cid = document.getElementById('statusClassId') ? document.getElementById('statusClassId').value : ''; if (window.rsLayoutNote && cid) window.rsLayoutNote(cid); } catch (_) { /* a note only */ }
                 } else note.textContent = d.message || 'Could not save';
               })
               .catch(function () { note.textContent = 'Could not save. Check your connection.'; })
               .then(function () { save.disabled = false; });
           });
+        })();
+      </script>
+
+      <script nonce="<%= locals.cspNonce || '' %>">
+        // New layout: pick a design and classes; the layout is made and opened, already a template for them.
+        (function () {
+          var open = document.getElementById('rlNew');
+          if (!open) return;
+          var data = {};
+          try { data = JSON.parse(document.getElementById('rlWizardData').textContent) || {}; } catch (_) { data = {}; }
+          var DESIGNS = [
+            ['scores', 'Scores table', 'Subjects with class score, exam score, total, grade and remark.'],
+            ['ticks', 'Tick boxes', 'Subjects rated Excellent to Fail with a tick.'],
+            ['nursery', 'Kindergarten card', 'Skills ticked Yes or No, teacher lines, bills and signatures.']
+          ];
+          function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+          function openWizard() {
+            var overlay = el('div', 'dlg-overlay'), dlg = el('div', 'dlg dlg--md');
+            dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'New layout');
+            var head = el('div', 'dlg-head'); head.appendChild(el('h3', '', 'New report card layout'));
+            var x = el('button', 'dlg-close', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); head.appendChild(x);
+            var body = el('div', 'dlg-body');
+            body.appendChild(el('span', 'rlw-label', '1. Start from'));
+            var fs = el('fieldset', 'rlw-designs');
+            DESIGNS.forEach(function (d, i) {
+              var lab = el('label', 'rlw-design'), r = document.createElement('input');
+              r.type = 'radio'; r.name = 'rlwDesign'; r.value = d[0]; if (!i) r.checked = true;
+              lab.appendChild(r); lab.appendChild(el('strong', '', d[1])); lab.appendChild(el('span', '', d[2])); fs.appendChild(lab);
+            });
+            body.appendChild(fs);
+            body.appendChild(el('label', 'rlw-label', '2. Name')); body.lastChild.setAttribute('for', 'rlwName');
+            var name = document.createElement('input'); name.type = 'text'; name.id = 'rlwName'; name.className = 'rlw-name'; name.maxLength = 120; name.value = 'Report card layout'; body.appendChild(name);
+            body.appendChild(el('span', 'rlw-label', '3. Classes that print with it'));
+            var list = el('div', 'rlw-classes');
+            (data.classes || []).forEach(function (c) {
+              var lab = el('label', 'rlw-class'), cb = document.createElement('input');
+              cb.type = 'checkbox'; cb.value = c.id; lab.appendChild(cb);
+              lab.appendChild(document.createTextNode(c.name));
+              if (c.uses) lab.appendChild(el('small', '', ' uses \u201c' + c.uses + '\u201d'));
+              list.appendChild(lab);
+            });
+            body.appendChild(list);
+            var note = el('p', 'rlw-note', 'You can change the classes later. Classes that use another layout move to this one.'); body.appendChild(note);
+            var foot = el('div', 'dlg-foot');
+            var cancel = el('button', 'btn btn-secondary', 'Cancel'); cancel.type = 'button';
+            var go = el('button', 'btn btn-primary', 'Create and open'); go.type = 'button';
+            foot.appendChild(cancel); foot.appendChild(go);
+            dlg.appendChild(head); dlg.appendChild(body); dlg.appendChild(foot); overlay.appendChild(dlg); document.body.appendChild(overlay);
+            function close() { overlay.remove(); document.removeEventListener('keydown', onKey); open.focus(); }
+            function onKey(e) { if (e.key === 'Escape') close(); }
+            document.addEventListener('keydown', onKey);
+            x.addEventListener('click', close); cancel.addEventListener('click', close);
+            overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close(); });
+            name.focus(); name.select();
+            go.addEventListener('click', function () {
+              var design = (dlg.querySelector('input[name="rlwDesign"]:checked') || {}).value || 'scores';
+              var ids = Array.prototype.map.call(dlg.querySelectorAll('.rlw-classes input:checked'), function (c) { return c.value; });
+              // Opened now, on the person's click, so the browser allows it; sent to the layout once it exists.
+              var tab = window.open('', '_blank');
+              go.disabled = true; note.textContent = 'Making your layout\u2026';
+              fetch('/documents/reportLayout', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ title: name.value, start: design, classIds: ids }) })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                  if (!d.success) throw new Error(d.message || 'Could not make the layout.');
+                  if (tab) { tab.location.href = d.url; note.textContent = 'Your layout is open in a new tab. Reloading this page to show it here.'; }
+                  else { note.textContent = ''; var a = el('a', '', 'Open your layout'); a.href = d.url; a.target = '_blank'; a.rel = 'noopener'; note.appendChild(a); }
+                  setTimeout(function () { location.reload(); }, tab ? 1200 : 6000);
+                })
+                .catch(function (e) { if (tab) tab.close(); note.textContent = (e && e.message) || 'Could not make the layout.'; go.disabled = false; });
+            });
+          }
+          open.addEventListener('click', openWizard);
+          if (/[?&]newLayout=1/.test(location.search)) {
+            openWizard();
+            // Asked for by the address once: a reload must not open it again.
+            try { var clean = new URL(location.href); clean.searchParams.delete('newLayout'); history.replaceState(history.state, '', clean.pathname + clean.search + clean.hash); } catch (_) { /* the address only */ }
+          }
         })();
       </script>
 
@@ -5885,9 +6014,59 @@
       form.submit();
     });
 
+    // A class that prints a layout from Docs & sheets: its layout decides where things sit, while these settings
+    // still decide what is filled. Say which is which, so the person can see why a field shows or stays empty.
+    function rsLayoutNote(classId) {
+      var box = document.getElementById('rsLayoutNote');
+      if (!box) return;
+      var sel = document.querySelector('[data-rl-class="' + String(classId) + '"]');
+      var saved = sel ? (sel.getAttribute('data-rl-saved') || '') : '';
+      var opt = saved && sel ? Array.prototype.filter.call(sel.options, function (o) { return o.value === saved; })[0] : null;
+      box.textContent = '';
+      if (!opt) { box.hidden = true; return; }
+      var sec = ((allDisplaySettingsMap[String(classId)] || {}).sections) || {};
+      var bills = sec.paygiraBills || {};
+      var info = window.__rsLayoutInfo || {};
+      var places = (info.templates || {})[saved] || {};
+      var sig = (info.signatures || {})[String(classId)];
+      var sigState = sig && places.signature ? [true, 'Prints' + (sig.name ? ': ' + sig.name : '')]
+        : sig ? [false, 'Saved, but the layout has no signature field. Put \u201CSignature block\u201D in its signature box']
+        : places.signature ? [false, 'The layout has a signature field, but none is saved. Add one under Signatures']
+        : [false, 'None saved'];
+      var attState = sec.attendance === false ? [false, 'Off']
+        : sec.turnOffAutoAttendance ? (places.attendance ? [true, 'Typed by hand on each card'] : [false, 'Typed by hand, but the layout has no \u201CDays present\u201D field'])
+        : [true, 'Counted from the register'];
+      var rows = [
+        ['Attendance', attState],
+        ['Signature', sigState],
+        ['Overall score', sec.overall === false ? [false, 'Off'] : [true, 'On']],
+        ['Promoted / repeated', sec.promotion === false ? [false, 'Off'] : [true, 'On']],
+        ['Payment summary', bills.enabled ? [true, places.fees ? 'On, where the layout places it' : 'On, under the card'] : [false, 'Off. Turn on under Fees']],
+        ['Grade key', sec.gradeKey === false ? [false, 'Off'] : [true, 'On']],
+        ['GPA', sec.gpa === true ? [true, 'On'] : [false, 'Off']],
+        ['Overall lunch', sec.lunch === true ? [true, 'On'] : [false, 'Off']],
+        ['Choice results (Yes / No)', sec.choiceResults === false ? [false, 'Off'] : [true, 'On']]
+      ];
+      var title = document.createElement('p'); title.className = 'rs-layout-note__title';
+      title.textContent = 'This class prints the layout \u201C' + opt.textContent + '\u201D';
+      var sub = document.createElement('p'); sub.className = 'rs-layout-note__sub';
+      sub.textContent = 'The layout decides where things sit. What prints on report cards below still decides what is filled in:';
+      var ul = document.createElement('ul'); ul.className = 'rs-layout-note__list';
+      rows.forEach(function (r) {
+        var li = document.createElement('li'); if (r[1][0]) li.className = 'is-on';
+        var a = document.createElement('span'); a.textContent = r[0];
+        var b = document.createElement('span'); b.textContent = r[1][1];
+        li.appendChild(a); li.appendChild(b); ul.appendChild(li);
+      });
+      box.appendChild(title); box.appendChild(sub); box.appendChild(ul);
+      box.hidden = false;
+    }
+    window.rsLayoutNote = rsLayoutNote;
+
     function loadClassSettings(classId){
       closeGradeNumericConfigModal();
       classIdField.value = classId;
+      try { rsLayoutNote(classId); } catch (_) { /* a note only */ }
       try { if (classId) sessionStorage.setItem('mg-report-class', String(classId)); } catch (_) { /* optional */ }
       if (selectedStatusClasses) {
         selectedStatusClasses.value = String(classId || '');

@@ -2785,6 +2785,7 @@ const printController = (db) => ({
           ? (displaySettings.sections.customRemarksVisibility || {})[def.typeKey] === false
           : displaySettings.sections[def.rowKey] === false);
         const usedRemarks = new Map();
+        const usedAttendance = new Set();
         // A remark collected with the Custom editor shows read-only; the one saved here rides
         // along unseen so Save Changes keeps it.
         const savedRemark = (def, st) => (!st.savedRemarks ? def.value(st)
@@ -2810,6 +2811,19 @@ const printController = (db) => ({
           className: classData && classData.class_name,
           classSize: classStudentCount,
           date: (v) => (v instanceof Date ? formatDisplayDate(v, orgDateDisplayFormat, req.schoolTimeZone) : (v || '')),
+          // Attendance entered by hand (Report Settings › What prints › Attendance): the same number box the standard
+          // card has, so a layout's "Days present" is typed on the card and saved with Save Changes.
+          attendanceField: (student) => {
+            const sec = displaySettings.sections || {};
+            if (sec.attendance === false || sec.turnOffAutoAttendance !== true) return null;
+            const used = usedAttendance.has(student.student_id);
+            usedAttendance.add(student.student_id);
+            if (used) return null; // the box exists once per card (its id is how Save Changes finds it)
+            const typed = student.manualAttendancePresentDays;
+            return `<span class="att-manual"><input type="number" min="0" class="attendance-manual-input" id="manualAttendance-${Number(student.student_id)}" value="${typed !== null && typed !== undefined ? escHtml(typed) : ""}" aria-label="Days present"></span>`;
+          },
+          // The Billing block (Report Settings › What prints › Fees), the same one the standard card ends with.
+          billingBlock: (student) => reportTemplate.billingBlockHtml(reportLocals, student),
           remarkField: (key, student) => {
             const want = slugKey(key);
             const def = remarkDefs.find((d) => d.key === want || d.label === want);
@@ -2838,7 +2852,7 @@ const printController = (db) => ({
           templateCards[student.student_id] = { html, carried };
         });
         reportLocals.templateCards = templateCards;
-        reportLocals.templateLayout = { id: reportTemplateDoc.id, title: reportTemplateDoc.title, docType: reportTemplateDoc.doc_type };
+        reportLocals.templateLayout = { id: reportTemplateDoc.id, title: reportTemplateDoc.title, docType: reportTemplateDoc.doc_type, placesFees: reportTemplate.placesFees(reportTemplateDoc.content) };
       }
       res.render("print/printStudentReport", reportLocals);
     } catch (error) {
@@ -2957,9 +2971,11 @@ const printController = (db) => ({
       let resolvedClassId = classId;
       let resolvedTermId = termId;
 
+      // "New layout" (Docs & sheets links here with ?newLayout=1) must survive the redirect that picks a class and term.
+      const keepNewLayout = String(req.query.newLayout || "") === "1" ? "&newLayout=1" : "";
       if (!resolvedClassId || isNaN(resolvedClassId) || !resolvedTermId || isNaN(resolvedTermId)) {
         return res.redirect(
-          `/print/reportSettings?classId=${organizationClasses[0].class_id}&termId=${fallbackTermId}&remember=1${isEmbedded ? "&embed=workspace" : ""}`,
+          `/print/reportSettings?classId=${organizationClasses[0].class_id}&termId=${fallbackTermId}&remember=1${keepNewLayout}${isEmbedded ? "&embed=workspace" : ""}`,
         );
       }
 
@@ -2969,7 +2985,7 @@ const printController = (db) => ({
       // Validate that classId belongs to current organization
       if (!organizationClasses.some((cls) => Number(cls.class_id) === parsedClassId)) {
         // ClassId doesn't belong to this org, redirect to fallback
-        return res.redirect(`/print/reportSettings?classId=${organizationClasses[0].class_id}&termId=${parsedTermId}&remember=1${isEmbedded ? "&embed=workspace" : ""}`);
+        return res.redirect(`/print/reportSettings?classId=${organizationClasses[0].class_id}&termId=${parsedTermId}&remember=1${keepNewLayout}${isEmbedded ? "&embed=workspace" : ""}`);
       }
   
       // Fetch all classes with saved status settings for the given term
@@ -3467,7 +3483,7 @@ const printController = (db) => ({
       // Report card layouts: the school's templates and which class uses which.
       await reportTemplate.ensureReportTemplateSchema(db);
       const [reportTemplatesResult, reportTemplateMapResult] = await Promise.all([
-        db.query(`SELECT id, title, doc_type FROM documents WHERE organization_id = $1 AND report_template = TRUE AND is_deleted = FALSE ORDER BY title`, [organizationId]),
+        db.query(`SELECT id, title, doc_type, content FROM documents WHERE organization_id = $1 AND report_template = TRUE AND is_deleted = FALSE ORDER BY title`, [organizationId]),
         db.query(`SELECT class_id, document_id FROM report_template_classes WHERE organization_id = $1`, [organizationId]),
       ]);
 
@@ -3531,7 +3547,9 @@ const printController = (db) => ({
         hideGlobalHeader: isEmbedded,
         hideGlobalFooter: isEmbedded,
         hideGlobalChatbot: isEmbedded,
-        reportTemplates: reportTemplatesResult.rows,
+        // Title and what each layout places (never its content): Report Settings says what a layout is missing.
+        reportTemplates: reportTemplatesResult.rows.map((t) => ({ id: t.id, title: t.title, doc_type: t.doc_type, places: reportTemplate.placesOf(t.content) })),
+        signatureByClass: Object.fromEntries(signatureClassesResult.rows.map((row) => [row.class_id, { name: row.signature_name || "", title: row.signature_title || "" }])),
         reportTemplateMap: Object.fromEntries(reportTemplateMapResult.rows.map((r) => [r.class_id, r.document_id])),
         statusSettings: {},
         groupedStatusSettings,

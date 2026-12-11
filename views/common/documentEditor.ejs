@@ -43,6 +43,19 @@
     button, input, select { font: inherit; color: inherit; }
     [hidden] { display: none !important; }
 
+    /* Report layout guide: three plain steps under the top bar */
+    .ed-guide { flex: none; padding: 10px 16px 12px; background: var(--tint); border-bottom: 1px solid var(--line); }
+    .ed-guide__head { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .ed-guide__for { flex: 1 1 auto; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ed-guide__x { flex: none; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+    .ed-guide__x:hover { background: rgba(15,23,42,.06); color: var(--text); }
+    .ed-guide__steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 18px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }
+    .ed-guide__steps li { display: flex; gap: 8px; align-items: flex-start; }
+    .ed-guide__steps b { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 11px; font-weight: 700; }
+    .ed-guide__link { padding: 0; border: 0; background: none; color: var(--primary); font-weight: 600; text-decoration: underline; cursor: pointer; }
+    @media (max-width: 860px) { .ed-guide__steps { grid-template-columns: 1fr; } }
+    @media print { .ed-guide { display: none !important; } }
+
     /* Top bar */
     .ed-top { flex: none; display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 14px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 20; }
     .ed-iconbtn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; cursor: pointer; }
@@ -366,6 +379,21 @@
       <% } %>
     </div>
   </header>
+  <% if (canInsert) { %>
+  <%# Report layouts: three plain steps, so nobody has to guess what to do here. Shown while this file is a report template. %>
+  <section class="ed-guide" id="rtGuide" aria-label="How to build a report card layout" hidden>
+    <div class="ed-guide__head">
+      <strong>Report card layout</strong>
+      <span class="ed-guide__for" id="rtGuideFor"></span>
+      <button type="button" class="ed-guide__x" id="rtGuideHide" aria-label="Hide these steps" title="Hide these steps"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <ol class="ed-guide__steps">
+      <li><b>1</b><span>Click where something should go, then pick it in <button type="button" class="ed-guide__link" data-guide="fields">Fields</button>. It is placed for you.</span></li>
+      <li><b>2</b><span>Press <button type="button" class="ed-guide__link" data-guide="preview">Preview</button> to see a real student's card.</span></li>
+      <li><b>3</b><span>That is all: it saves by itself and the classes above print with it. Change them in <button type="button" class="ed-guide__link" data-guide="settings">Settings</button>.</span></li>
+    </ol>
+  </section>
+  <% } %>
 
   <main class="ed-main">
     <% if (isDoc) { %>
@@ -2052,6 +2080,50 @@
       if (dirty) { clearTimeout(saveTimer); await autoSave(); }
       window.open('/print/printStudentReport?classId=' + encodeURIComponent($('rtPreviewClass').value) + '&termId=' + RT.termId + '&template=' + DOC_ID, '_blank', 'noopener');
     });
+
+    // The three-step guide: shown while this file is a report template (and not hidden), with the classes it prints for.
+    (function () {
+      const guide = $('rtGuide');
+      if (!guide) return;
+      const KEY = 'mg:rtguide:hidden';
+      const read = () => { try { return localStorage.getItem(KEY) === '1'; } catch (_) { return false; } };
+      const labels = new Map(JSON.parse($('insClassesData').textContent).map((c) => [c.value, c.label]));
+      let hiddenByUser = read();
+      const sync = () => {
+        const on = $('rtOn').checked;
+        guide.hidden = !on || hiddenByUser;
+        const names = rtClasses.values().map((id) => labels.get(id)).filter(Boolean);
+        $('rtGuideFor').textContent = on ? (names.length ? 'Prints for ' + names.join(', ') : 'No class uses it yet: choose classes in Settings') : '';
+      };
+      $('rtGuideHide').addEventListener('click', () => { hiddenByUser = true; try { localStorage.setItem(KEY, '1'); } catch (_) { /* a remembered choice only */ } sync(); });
+      guide.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-guide]');
+        if (!b) return;
+        if (b.dataset.guide === 'fields') openPanel('fieldsPanel');
+        else if (b.dataset.guide === 'settings') openPanel('settingsPanel');
+        else $('rtPreview').click();
+      });
+      $('rtOn').addEventListener('change', sync);
+      $('rtSave').addEventListener('click', () => setTimeout(sync, 700));
+      // A layout started from Report settings always shows the steps the first time, whatever was hidden before.
+      if (new URLSearchParams(location.search).get('start')) hiddenByUser = false;
+      sync();
+    })();
+
+    // Started from Report settings with a design chosen (?start=scores|ticks|nursery): fill the empty sheet with it once.
+    <% if (!isDoc) { %>
+    (function () {
+      const params = new URLSearchParams(location.search);
+      const start = params.get('start');
+      if (!start) return;
+      if (['scores', 'ticks', 'nursery'].indexOf(start) !== -1 && !usedSize().rows) {
+        replaceSheet(sampleSheet(start));
+        toast('Your layout is ready. Change anything you like.');
+      }
+      params.delete('start');
+      try { history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : '') + location.hash); } catch (_) { /* the address only */ }
+    })();
+    <% } %>
     <% } %>
 
     <% if (canInsert) { %>

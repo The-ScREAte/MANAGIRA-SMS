@@ -1099,6 +1099,55 @@ const documentController = {
   // Get students and subjects for a class (for spreadsheet insertion)
   // Turn a Doc / Sheet into a report card template and choose its classes.
   // A class has one template; choosing it here moves it from another one.
+  // Report settings › "New layout": a new Sheet already a report template, assigned to the chosen classes, in one step.
+  // The design (scores / ticks / nursery) is filled in by the editor when it opens (?start=).
+  async createReportLayout(req, res, db) {
+    try {
+      const orgId = req.session.organizationId;
+      const userId = req.session.userId || req.session.user?.user_id || null;
+      const canManageRecords = await userHasPermission(db, sessionActor(req, { organizationId: orgId }), PERMISSIONS.MANAGE_RECORDS);
+      if (!canManageRecords) return res.status(403).json({ success: false, message: "You do not have permission to make report card layouts." });
+      await ensureDocumentsSchema(db);
+      await reportTemplate.ensureReportTemplateSchema(db);
+      const creatorUserId = await resolveCreatorUserId(db, { orgId, sessionUserId: userId, sessionAccountType: req.session.accountType });
+      if (!creatorUserId) return res.status(400).json({ success: false, message: "Unable to safely map this organization login to its manager profile. Ask admin to align manager email/name with organization account." });
+      const start = ["scores", "ticks", "nursery"].includes(req.body.start) ? req.body.start : "scores";
+      const title = String(req.body.title || "").replace(/\s+/g, " ").trim().slice(0, 120) || "Report card layout";
+      const wanted = (Array.isArray(req.body.classIds) ? req.body.classIds : []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+      const owned = wanted.length
+        ? (await db.query("SELECT class_id FROM classes WHERE class_id = ANY($1::int[]) AND organization_id = $2", [wanted, orgId])).rows.map((r) => r.class_id)
+        : [];
+      const client = await db.connect();
+      let documentId;
+      try {
+        await client.query("BEGIN");
+        const made = await client.query(
+          `INSERT INTO documents (organization_id, title, doc_type, content, created_by, report_template) VALUES ($1, $2, 'spreadsheet', $3, $4, TRUE) RETURNING id`,
+          [orgId, title, JSON.stringify({ cells: {}, colCount: 10, rowCount: 20 }), creatorUserId]
+        );
+        documentId = made.rows[0].id;
+        await client.query("INSERT INTO document_permissions (document_id, user_id, permission_level) VALUES ($1, $2, 'edit')", [documentId, creatorUserId]);
+        if (owned.length) {
+          await client.query(`
+            INSERT INTO report_template_classes (class_id, organization_id, document_id)
+            SELECT UNNEST($1::int[]), $2, $3
+            ON CONFLICT (class_id) DO UPDATE SET document_id = EXCLUDED.document_id, organization_id = EXCLUDED.organization_id, updated_at = NOW()
+          `, [owned, orgId, documentId]);
+        }
+        await client.query("COMMIT");
+      } catch (err) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+      res.json({ success: true, documentId, classIds: owned, url: `/common/management?panel=documents&page=${encodeURIComponent(`/documents/edit/${documentId}?start=${start}`)}&label=${encodeURIComponent("Docs & sheets")}` });
+    } catch (error) {
+      console.error("Error creating report layout:", error);
+      res.status(500).json({ success: false, message: "Could not make the layout. Try again." });
+    }
+  },
+
   async saveReportTemplate(req, res, db) {
     try {
       const docId = Number(req.params.id);

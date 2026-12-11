@@ -54,7 +54,7 @@ const FIELD_GROUPS = [
     ['student.total_max', 'Total possible'], ['student.average', 'Average %'], ['student.grade_total', 'Grade total (aggregate)'],
     ['student.promotion', 'Promoted / Repeated'], ['student.promoted_to', 'Promoted to (class)'],
   ] },
-  { group: 'Attendance', fields: [['attendance.present', 'Days present'], ['attendance.total', 'Days school opened'], ['attendance.absent', 'Days absent'], ['attendance.percent', 'Attendance %', '96%']] },
+  { group: 'Attendance', note: 'When Report settings › What prints › Attendance is set to “enter by hand”, “Days present” is a box you type in on the card.', fields: [['attendance.present', 'Days present'], ['attendance.total', 'Days school opened'], ['attendance.absent', 'Days absent'], ['attendance.percent', 'Attendance %', '96%']] },
   { group: 'Remarks', fields: [['remarks.teacher', "Teacher's remark"], ['remarks.conduct', 'Conduct'], ['remarks.attitude', 'Attitude'], ['remarks.interest', 'Interest']] },
   { group: 'Subjects (repeating row)', note: 'Put these in one row (or one line in a Doc). The row repeats for every subject.', fields: [
     ['subject.no', 'Row number'], ['subject.name', 'Subject'], ['subject.class_score', 'Class score'], ['subject.exam_score', 'Exam score'],
@@ -81,15 +81,16 @@ const FIELD_GROUPS = [
   { group: 'One subject', note: 'Use the subject’s name in brackets, e.g. a fixed row for Mathematics.', fields: [
     ['subject[Mathematics].total', 'Mathematics total'], ['subject[Mathematics].grade', 'Mathematics grade'], ['subject[Mathematics].mark:Very Good', '✓ when Mathematics is Very Good'],
   ] },
-  { group: 'Fees', note: 'Filled when “Paygira bills” is on in Report settings.', fields: [
+  { group: 'Fees', note: 'Filled when “Paygira bills” is on in Report settings. A layout that places none of these still shows the payment summary under the card.', fields: [
     ['fees.total_billed', 'Total billed'], ['fees.total_paid', 'Total paid'], ['fees.outstanding', 'Balance owed'], ['fees.credit_balance', 'Credit'], ['fees.last_payment_date', 'Last payment date'],
     ['fees.total', 'Total of the fee rows below'],
+    ['fees.summary', 'The whole payment summary as one clean box (the same Billing box the standard card ends with)'],
   ] },
   { group: 'Fee rows (repeating row)', note: 'Put these in one row. It repeats for every fee of the bill on the report card (Report settings › Advanced › Fees).', fields: [
     ['fee.name', 'Fee (e.g. Tuition)'], ['fee.amount', 'Amount (e.g. 450.00)'],
     ['fee[Canteen].amount', 'One fee placed by name (e.g. Canteen): shown here, and left out of the fee rows and the total'],
   ] },
-  { group: 'Signature', fields: [['signature.image', 'Signature (picture)'], ['signature.name', 'Signed by'], ['signature.title', 'Title'], ['signature.image:80', 'Signature, 80px tall']] },
+  { group: 'Signature', note: 'The signature saved for the class in Report settings › Signatures. Put “Signature block” in the empty box above a signature line: it prints the picture, the name and the title together.', fields: [['signature.block', 'Signature block (picture, name and title together)'], ['signature.image', 'Signature (picture only)'], ['signature.name', 'Signed by'], ['signature.title', 'Title'], ['signature.image:80', 'Signature, 80px tall']] },
   { group: 'Grades', fields: [['grades.remark:1', 'The class’s 1st grade word, best first (e.g. Excellent; :2, :3 … for the next). A column whose word the class doesn’t have is left out.'], ['grades.key', 'Interpretation of grades (e.g. A (90 to 100) = Excellent · …)'], ['grades.gpa', 'GPA for the term (4.0 scale; turn GPA on in Advanced)'], ['grades.gpa_weighted', 'Weighted GPA for the term (Honors and AP bonus)']] },
   { group: 'Footer', note: 'Every printed card already ends with the school website (if any) and a Managira line.', fields: [['school.copyright', 'School name @year all rights reserved']] },
 ];
@@ -321,7 +322,11 @@ function resolveField(token, ctx, student, subject, subjectNo) {
     case 'student.grade_total': return sec.gradePresentation && sec.gradePresentation.showNumberTotalOnReport && Number.isFinite(Number(student.totalGradeNumericScore)) ? Number(student.totalGradeNumericScore) : '';
     case 'student.promotion': return promotionOn ? clean(student.promotionStatus) : '';
     case 'student.promoted_to': return promotionOn ? clean(student.promotionClass) : '';
-    case 'attendance.present': return clean(present);
+    case 'attendance.present': {
+      // By hand, the number is typed on the card itself (one box per card, saved with Save Changes).
+      const box = byHand && attendanceOn && ctx.attendanceField ? ctx.attendanceField(student) : null;
+      return box ? { html: box } : clean(present);
+    }
     case 'attendance.total': return clean(total);
     case 'attendance.percent': return counted(present) && Number(total) > 0 ? Math.round((Number(present) / Number(total)) * 100) + '%' : '';
     case 'attendance.absent': return counted(present) && counted(total) && Number(total) > 0 ? Number(total) - Number(present) : '';
@@ -350,12 +355,20 @@ function resolveField(token, ctx, student, subject, subjectNo) {
     case 'choices.all':
       if (sec.choiceResults === false) return '';
       return (student.choiceResults || []).map((x) => x.subject + ' – ' + x.title + ': ' + x.choice).join('  ·  ');
+    case 'signature.block': {
+      // The picture, then the name and the title, as one centred stack: the easy way to fill a signature box.
+      const img = r.signatureImageUrl ? imgHtml({ img: ctx.image ? ctx.image(r.signatureImageUrl) : r.signatureImageUrl, size: Number(arg) || 55 }) : '';
+      const name = r.signatureName ? '<div style="font-weight:700">' + esc(r.signatureName) + '</div>' : '';
+      const title = r.signatureTitle ? '<div>' + esc(r.signatureTitle) + '</div>' : '';
+      return img || name || title ? { html: '<div style="text-align:center">' + img + name + title + '</div>' } : '';
+    }
     case 'signature.name': return r.signatureName;
     case 'signature.title': return r.signatureTitle;
     default:
       if (path.startsWith('remarks.')) return ctx.remarkField ? { html: ctx.remarkField(path.slice(8), student) } : remarkFrom(path.slice(8));
       if (path.startsWith('fees.')) {
         const want = slug(path.slice(5));
+        if (want === 'summary') return ctx.billingBlock ? { html: ctx.billingBlock(student) } : '';
         if (want === 'total') {
           const rows = feeRowsOf(ctx, student);
           const bills = (((ctx.locals || {}).displaySettings || {}).sections || {}).paygiraBills || {};
@@ -595,4 +608,25 @@ async function importXlsx(buffer) {
   return require('./cpuPool').run('importSheet', { buffer });
 }
 
-module.exports = { __resolve: resolveField, __itemsFor: itemsFor, ensureReportTemplateSchema, FIELD_GROUPS, fieldGroupsFor, renderTemplate, templateForClass, templateById, importXlsx };
+// Does the layout place any fee field itself? If not, the card shows the payment summary under it.
+// Which of the things a class's settings fill does this layout place? (Report Settings tells the person what is missing.)
+const placesOf = (content) => {
+  const text = JSON.stringify(content || '');
+  return { signature: /\{\{\s*signature\./.test(text), attendance: /\{\{\s*attendance\.present/.test(text), fees: placesFees(content) };
+};
+const placesFees = (content) => /\{\{\s*fees?[.\[]/.test(JSON.stringify(content || ''));
+
+// The Billing block of the standard card (views/partials/reportBillingBlock.ejs) as HTML, for {{fees.summary}}.
+let billingTemplate = null;
+function billingBlockHtml(locals, student) {
+  try {
+    const path = require('path');
+    if (!billingTemplate) billingTemplate = { file: path.join(__dirname, '..', 'views', 'partials', 'reportBillingBlock.ejs') };
+    return require('ejs').render(require('fs').readFileSync(billingTemplate.file, 'utf8'), { student, displaySettings: (locals && locals.displaySettings) || { sections: {} } }, { filename: billingTemplate.file });
+  } catch (error) {
+    console.error('[reportTemplate] Payment summary could not be drawn:', error && error.message);
+    return '';
+  }
+}
+
+module.exports = { placesFees, placesOf, billingBlockHtml, __resolve: resolveField, __itemsFor: itemsFor, ensureReportTemplateSchema, FIELD_GROUPS, fieldGroupsFor, renderTemplate, templateForClass, templateById, importXlsx };

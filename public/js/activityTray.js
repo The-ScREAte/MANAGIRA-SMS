@@ -21,7 +21,7 @@
   var rawFetch = window.fetch ? window.fetch.bind(window) : null;
   var OPEN_KEY = 'mg:tray:open';
   var JOBS_KEY = 'mg:tray:jobs';
-  var SHOW_AFTER_MS = 900;
+  var SHOW_AFTER_MS = 250;
   var DONE_LINGER_MS = 12000;
 
   function store(method, key, value) {
@@ -42,7 +42,7 @@
   };
 
   var CSS = [
-    '.mg-tray{position:fixed;left:16px;bottom:16px;z-index:12000;width:min(340px,calc(100vw - 32px));font:400 13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2937;background:#fff;border:1px solid rgba(15,23,42,.12);border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.18);overflow:hidden}',
+    '.mg-tray{position:fixed;inset:auto auto 16px 16px;margin:0;padding:0;z-index:2147483001;width:min(340px,calc(100vw - 32px));font:400 13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2937;background:#fff;border:1px solid rgba(15,23,42,.12);border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.18);overflow:hidden}',
     '.mg-tray[hidden],.mg-tray [hidden]{display:none!important}',
     '.mg-tray button{width:auto;min-width:0;min-height:0;margin:0;box-shadow:none;text-transform:none;letter-spacing:normal}',
     '.mg-tray .mg-tray__head{width:100%;border-radius:0}',
@@ -118,6 +118,8 @@
       }
       root = el('section', 'mg-tray');
       root.setAttribute('role', 'region');
+      // In the browser's top layer: above every pop-up, drawer and dialog, however they are layered.
+      root.setAttribute('popover', 'manual');
       root.setAttribute('aria-label', 'Uploads and downloads');
       root.hidden = true;
       head = el('button', 'mg-tray__head');
@@ -147,6 +149,17 @@
       document.body.appendChild(root);
       head.setAttribute('aria-expanded', String(!minimised));
       root.classList.toggle('is-min', minimised);
+    }
+
+    // Shown in the top layer, and lifted again whenever something newer opens there (a modal dialog), so the
+    // tray is always the topmost thing on the page.
+    function inTopLayer() {
+      try { return root.matches(':popover-open'); } catch (e) { return true; } // no popover support: nothing to lift
+    }
+    function lift() {
+      if (!root || root.hidden || !root.showPopover) return;
+      try { if (inTopLayer()) root.hidePopover(); } catch (e) { /* not open */ }
+      try { root.showPopover(); } catch (e) { /* the z-index still holds */ }
     }
 
     function setMin(value) {
@@ -211,7 +224,10 @@
       mount();
       if (!root) return;
       items.forEach(paintItem);
+      var wasHidden = root.hidden;
       root.hidden = !items.length;
+      if (!root.hidden && (wasHidden || !inTopLayer())) lift();
+      if (root.hidden && root.hidePopover) { try { root.hidePopover(); } catch (e) { /* not open */ } }
       var failed = items.some(function (i) { return i.status === 'error'; });
       root.classList.toggle('has-error', failed);
       titleEl.textContent = headline();
@@ -269,6 +285,7 @@
       items.push(it);
       list.appendChild(it.row);
       // A new task opens a minimised tray: people should see something started.
+      if (root && !root.hidden) lift();
       if (minimised && !opts.quiet) setMin(false);
       paintAll();
 
@@ -587,6 +604,37 @@
       return record(title, out);
     }
 
+    // A modal dialog makes everything outside it unclickable, the tray included. While one is open the tray
+    // moves inside it (and back when it closes), so it stays on top AND usable.
+    var watcher = null;
+    function stopWatch() { if (watcher) { watcher.disconnect(); watcher = null; } }
+    // Back to the page: when its dialog closed, or was taken out of the page while still open (then the tray
+    // went with it). Another modal dialog still open keeps it, so it is never left underneath one.
+    function home() {
+      if (!root || !document.body) return;
+      var host = root.parentNode;
+      var stuck = !root.isConnected || (host && host.nodeName === 'DIALOG' && !host.open);
+      if (!stuck) return;
+      var next = null;
+      try { var open = document.querySelectorAll('dialog:modal'); next = open.length ? open[open.length - 1] : null; } catch (e) { next = null; }
+      if (next && next !== host) { next.appendChild(root); } else { document.body.appendChild(root); stopWatch(); }
+      lift();
+    }
+    function dock(dialog) {
+      if (!root || !dialog || root.parentNode === dialog) return;
+      dialog.appendChild(root);
+      var back = function () { dialog.removeEventListener('close', back); home(); };
+      dialog.addEventListener('close', back);
+      // Watched only while docked: a dialog removed from the page while open takes the tray with it.
+      stopWatch();
+      if (window.MutationObserver) {
+        watcher = new MutationObserver(function () { if (!root.isConnected) home(); });
+        watcher.observe(document.documentElement, { childList: true, subtree: true });
+      }
+      lift();
+    }
+    window.__mgTrayDock = dock;
+    window.__mgTrayLift = lift;
     var api = { __v: 2, add: add, watch: watch, clear: clearFinished, upload: upload, download: download, record: record, recordSend: recordSend };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mount(); resume(); });
     else { mount(); resume(); }
@@ -600,6 +648,21 @@
   } catch (e) { api = null; }
   if (!api) api = buildTray();
   window.ManagiraTray = api;
+
+  // A modal dialog opened after the tray would sit above it in the top layer: lift the tray again.
+  if (window.HTMLDialogElement && HTMLDialogElement.prototype.showModal) {
+    var showModal = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = function () {
+      var result = showModal.apply(this, arguments);
+      var self = this;
+      try {
+        var host = window.top && window.top.__mgTrayDock ? window.top : window;
+        // A dialog in a frame is inside that frame, which the tray (in the top window) already covers.
+        if (host === window && window.__mgTrayDock) window.__mgTrayDock(self);
+      } catch (e) { /* the tray stays where it is */ }
+      return result;
+    };
+  }
 
   // ---------------------------------------------------------------- picking up uploads and downloads
   var live = []; // handles this window started: stopped if this window goes away

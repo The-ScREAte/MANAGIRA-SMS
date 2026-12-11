@@ -53,6 +53,11 @@ module.exports = (db) => {
     documentController.saveReportTemplate(req, res, db)
   );
 
+  // Report settings › New layout: a Sheet that is already a report template, for the chosen classes
+  router.post("/reportLayout", checkFeatureAccess, isAuthenticated, blockGuardians, express.json(), (req, res) =>
+    documentController.createReportLayout(req, res, db)
+  );
+
   // Read an Excel file (.xlsx) into a sheet: values, merges, colors, borders
   router.post("/importXlsx", checkFeatureAccess, isAuthenticated, blockGuardians, xlsxUpload.single("file"), (req, res) =>
     documentController.importXlsx(req, res, db)
