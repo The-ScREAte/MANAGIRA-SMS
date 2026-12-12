@@ -607,7 +607,7 @@
     var title = document.createElement("span");
     title.className = "mira-steps-title";
     title.setAttribute("aria-live", "polite");
-    title.textContent = "Analyzing your request\u2026";
+    title.textContent = "Understanding your request\u2026";
     var chevron = document.createElement("span");
     chevron.className = "mira-steps-chevron";
     chevron.innerHTML = CHEVRON;
@@ -1647,6 +1647,23 @@
   // A's data once it finally arrives.
   var loadChatRequestToken = 0;
 
+  // Changes still waiting for a Confirm (made by a background task, or left from an earlier turn): the
+  // same cards a live reply shows, under the last assistant message.
+  function showWaitingPreviews(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    var messages = thread.querySelectorAll(".mira-message-assistant");
+    var last = messages[messages.length - 1];
+    if (!last) return;
+    var holder = last.querySelector(".mira-previews");
+    if (!holder) {
+      holder = document.createElement("div");
+      holder.className = "mira-previews";
+      var bubbleEl = last.querySelector(".mira-message-bubble");
+      if (bubbleEl) bubbleEl.insertAdjacentElement("afterend", holder); else last.appendChild(holder);
+    }
+    list.forEach(function (data) { addPreviewCard(holder, data); });
+  }
+
   function loadChat(chatId) {
     var requestToken = ++loadChatRequestToken;
 
@@ -1671,6 +1688,7 @@
         updateChatTopbar(data.chat.title, data.chat.pinned);
         thread.innerHTML = "";
         (data.messages || []).forEach(renderStoredMessage);
+        showWaitingPreviews(data.previews);
         setActiveHistoryItem(currentChatId);
         var hasAssistantReply = (data.messages || []).some(function (m) { return m.role === "assistant"; });
         if (hasAssistantReply) showAiDisclaimer(); else hideAiDisclaimer();
@@ -1684,6 +1702,8 @@
   }
 
   // ---- New chat (called from mira-app.js's New chat button) ----
+  // Used by the Tasks window to open a task's own chat.
+  window.miraOpenChat = function (chatId) { loadChat(chatId); };
   window.miraStartNewChat = function () {
     currentChatId = null;
     touchLastChat(null);

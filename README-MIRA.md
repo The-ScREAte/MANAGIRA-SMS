@@ -183,3 +183,32 @@ silently skipped):
   absorb — noted as intentional scope in the approved plan).
 - No manual light/dark theme toggle UI yet — the CSS supports it
   (`data-theme` attribute hook), it's just not wired to a button.
+
+## Chat events (SSE contract)
+
+`POST /api/chat` answers as Server-Sent Events. Each event is `event: <name>` with a JSON `data:` line.
+A turn sends them in roughly this order; the answer's words (`token`) arrive only after the answer has
+been checked, in a few quick pieces.
+
+| Event | Payload | When |
+| --- | --- | --- |
+| `chat` | `{ chatId, title, pinned, userMessageCreatedAt }` | First: the chat this turn belongs to |
+| `step` | `{ id, label, status: "active" \| "done", detail? }` | Each stage Mira is in. Labels come from `services/stepLabels.js` ("Understanding your request", "Looking up ...", "Preparing the preview", "Verifying against your school's records") |
+| `plan` | `{ steps: string[] }` | The planner's short steps, when it ran (a request to change something, a question spanning two kinds of records) |
+| `skills` | `{ skills: [{ id, name, scope, why }] }` | Which saved skills this reply follows |
+| `tool_call` | `{ name, args, label }` | A lookup or change is starting; `label` is the plain-words step name |
+| `tool_result` | `{ name, status: "ok" \| "denied" \| "error", result }` | What it returned (secrets already removed) |
+| `preview` | `{ id, title, level, keyDetail, expiresAt }` | A change was prepared and waits for Confirm (nothing has changed) |
+| `preview_done` | `{ id, state: "done" \| "failed" \| "cancelled" }` | A waiting preview was confirmed, failed or cancelled |
+| `token` | `{ text }` | A piece of the checked answer |
+| `done` | `{ chatId, messageId, createdAt, classScope }` | The turn is over and saved |
+| `error` | `{ message }` | The turn could not be answered (no provider, budget reached) |
+| `task_update` | `{ taskId, title, summary, previewId?, at }` | A background task posted an update into this chat (see Tasks) |
+
+## How a change happens (one path)
+
+A change at Level 1-3 never runs from a model's call. `services/actions.js` is the only way in, for a chat
+turn and for a background task alike: `prepareChange` makes a signed, single-use preview (10 minutes in a
+chat, up to 24 hours when a task prepared it), and `runConfirmed` runs it only after the person's own
+Confirm or clear yes, with exactly the previewed details, then reads the records back before anything is
+called "done".

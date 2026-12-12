@@ -9,12 +9,16 @@ const argCheck = require("./argCheck");
 const { withFacts } = require("./facts");
 const readBack = require("./readBack");
 const { cleanReply } = require("./replyClean");
+const { shapeReply } = require("./replyShape");
 const REGISTRY_NAMES = new Set(Object.keys(REGISTRY));
 const { retrieveContext } = require("./ragService");
 const { checkBudget, recordUsage } = require("./usageLedger");
 const { callInternalApi } = require("../internalApiClient");
 const { loadAccess, checkTool, describeAccess } = require("./access");
 const { unsupportedFigures, wrongWeekdays, unsupportedDates, unsupportedNames, unsupportedClaims } = require("./grounding");
+const labels = require("./stepLabels").LABELS;
+const actions = require("./actions");
+const { previewTitle, DAILY_CONFIRMED_SENDS } = actions;
 const { needsPlan, planTurn, planForModel, toolStepLabel } = require("./planner");
 const { LOAD_TOOLS_NAME,
   selectAreas,
@@ -495,8 +499,11 @@ function searchDocs({ tenant, userText, history }) {
 // Names and parts are left unchecked only for an answer that really came from the help guides (a
 // how-to with a guide in front of Mira and no data lookups), never because a data question starts
 // with "what are".
+// A procedural question ("how do I...", "where do I...", "explain...", "steps to..."), not "what are...": the
+// latter is usually a question about data.
+const PROCEDURAL = /^\s*(how|where|explain|steps to|help me (to )?(set|add|find|change|turn|connect|use))\b|\bhow (do|can|to|does)\b/i;
 function answeredFromHelpGuides(userText, guideBlock, calls) {
-  return Boolean(guideBlock) && HOW_TO.test(stripAttachmentBlocks(userText))
+  return Boolean(guideBlock) && PROCEDURAL.test(stripAttachmentBlocks(userText))
     && (calls || []).every((c) => /^(search_help_guides|get_help_guide)$/.test(c.name || c));
 }
 
@@ -643,17 +650,6 @@ function followUp(text) {
 }
 
 // A day's ceiling on confirmed changes that reach people (Level 2 and 3) from Mira, per person.
-const DAILY_CONFIRMED_SENDS = Number(process.env.MIRA_DAILY_CONFIRMED_SENDS) || 50;
-async function confirmedSendsToday(tenant) {
-  const names = Object.keys(REGISTRY).filter((name) => (levelOf(name, REGISTRY[name]) || 0) >= 2);
-  const { rows } = await db.query(
-    `SELECT COUNT(*)::int AS n FROM mira_tool_call_log
-      WHERE tenant_id = $1 AND user_id = $2 AND created_at >= date_trunc('day', now()) AND status = 'ok'
-        AND result_summary LIKE 'Confirmed:%' AND tool_name = ANY($3::text[])`,
-    [tenant.organizationId, tenant.userId, names]
-  ).catch(() => ({ rows: [{ n: 0 }] }));
-  return rows[0].n;
-}
 
 // A tool's list that was cut short (truncated): its row count isn't the total, unless the
 // totals say the same number.
@@ -701,11 +697,6 @@ function uncheckedTopics(userText, reply, calls) {
   return topicsAsked(userText).filter((topic) => !topicCovered(topic, calls)).map((topic) => topic.label);
 }
 
-const actionLabel = (name) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-function previewTitle(name, args) {
-  const detail = confirmGate.keyDetail(args);
-  return detail ? `${actionLabel(name)}: ${detail}`.slice(0, 120) : actionLabel(name);
-}
 
 // What the model sees of a tool: no confirm switch (only the person confirms), and no
 // instructions to call again with confirm=true.
@@ -727,7 +718,6 @@ function waitingLine(previews) {
   return `Nothing has been done yet. ${typed.map((p) => `${p.label} can't be undone: to go ahead, type **${p.keyDetail}** (or press Confirm and type it).`).join(" ")}`;
 }
 // Over this many families, a message is confirmed by typing the recipient count.
-const TYPED_RECIPIENTS = 500;
 // Every tool name, for the last clean-up of a reply (replyClean.js).
 const REPLY_TOOL_NAMES = [...Object.keys(REGISTRY), LOAD_TOOLS_NAME];
 
@@ -903,7 +893,7 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
   // single-area lookup shows its steps from the tools as they run, at no cost.
   const planning = needsPlan(userText)
     && (asksForAction(userText, history.summary) || topicsAsked(userText).length >= 2 || areasMentioned(userText).length === 0);
-  if (planning) step("understand", "Analyzing your request", "active");
+  if (planning) step("understand", labels.understand, "active");
   // The plan helps, but never holds the answer up. When the person's words already say which
   // areas are needed, Mira waits at most PLAN_WAIT_SHORT_MS for it; otherwise (the plan chooses
   // the areas) at most PLAN_WAIT_MS. A plan that comes later still shows in the steps.
@@ -949,15 +939,15 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
   }
   if (planning) {
     if (plan) {
-      step("understand", "Analyzed your request", "done", plan.understanding);
+      step("understand", labels.understood, "done", plan.understanding);
       if (plan.steps.length) sse.send("plan", { steps: plan.steps });
       contextMessages.push({ role: "system", content: planForModel(plan) });
     } else {
-      step("understand", "Analyzed your request", "done");
+      step("understand", labels.understood, "done");
       // Mira didn't wait for it: a plan that arrives while Mira works still shows in the steps.
       planning$.then((late) => {
         if (!late || turnOver || (sse.closed && sse.closed())) return;
-        step("understand", "Analyzed your request", "done", late.understanding);
+        step("understand", labels.understood, "done", late.understanding);
         if (late.steps.length) sse.send("plan", { steps: late.steps });
       }).catch(() => {});
     }
@@ -1064,68 +1054,27 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
   // How each confirmed change ended, from the records (readBack.js): done | not_checked | failed | missing | skipped.
   const changeOutcomes = [];
   if (decision.run.length) {
-    const sendsToday = decision.run.some((p) => p.level >= 2) ? await confirmedSendsToday(tenant) : 0;
-    const confirmedCalls = [];
-    const confirmedResults = [];
-    const notes = [];
-    for (const p of decision.run) {
-      if (p.level >= 2 && sendsToday + confirmedCalls.length >= DAILY_CONFIRMED_SENDS) {
-        notes.push(`Not done: ${p.label} - you've reached today's limit of ${DAILY_CONFIRMED_SENDS} confirmed changes that reach people from Mira. It can be done on its page in Managira.`);
-        changeOutcomes.push({ label: p.label, state: "skipped", why: `today's limit of ${DAILY_CONFIRMED_SENDS} confirmed changes that reach people from Mira is reached; it can be done on its page in Managira` });
-        await confirmGate.mark(p, "cancelled");
-        sse.send("preview_done", { id: p.id, state: "failed" });
-        break;
-      }
-      // Single use, claimed before it runs: in the database too, so a restart or a second
-      // server can't run the same preview twice.
-      if (!(await confirmGate.claim(p))) {
-        changeOutcomes.push({ label: p.label, state: "skipped", why: "it was already confirmed" });
-        sse.send("preview_done", { id: p.id, state: "done" });
-        continue;
-      }
-      const tool = REGISTRY[p.tool];
-      const takesConfirm = Boolean(tool && tool.parameters && tool.parameters.properties && tool.parameters.properties.confirm);
-      const args = takesConfirm ? { ...p.args, confirm: true } : { ...p.args };
-      const label = toolStepLabel(p.tool, args);
-      sse.send("tool_call", { name: p.tool, args, label });
-      const { status, result } = await runTool(p.tool, args, tenant, { images: toolImages, classScope, access, timeZone });
-      logToolCall({ tenant, chatId: chat.id, toolName: p.tool, args, status, resultSummary: `Confirmed: ${summarizeToolResult(p.tool, result)}`.slice(0, 500) });
-      sse.send("tool_result", { name: p.tool, status, result });
-      const failed = status !== "ok" || (result && typeof result === "object" && /^(error|blocked|failed|needs_info|not_found|ambiguous)$/.test(String(result.status || "")));
-      // Read back: the record must show the change before Mira says it's done (readBack.js).
-      const check = failed ? null : await readBack.verify(p.tool, p.args, (name, lookupArgs) => runTool(name, lookupArgs, tenant, { classScope, access, timeZone }), result);
-      const why = failed ? String((result && (result.message || result.error_message || result.reason)) || (typeof result === "string" ? result : "") || "Managira couldn't make the change").slice(0, 300) : "";
-      changeOutcomes.push(failed
-        ? { label: p.label, state: "failed", why }
-        : check.state === "missing"
-          ? { label: p.label, state: "missing", why: `Managira said it worked, but the records don't show it (${check.missing.join("; ")}). Check it on its page.` }
-          : { label: p.label, state: check.state === "confirmed" ? "done" : "not_checked" });
-      sse.send("preview_done", { id: p.id, state: failed || (check && check.state === "missing") ? "failed" : "done" });
-      const id = `confirmed_${confirmedCalls.length}`;
-      const content = compactToolResult(result, 24000);
-      confirmedCalls.push({ id, name: p.tool, args });
-      confirmedResults.push({ toolCallId: id, content });
-      evidence.push(content);
-      countEvidence.push(content);
-      toolCallsThisTurn.push({ name: p.tool, args, status, result: compactToolResult(result, TOOL_RESULT_MAX_CHARS), label, confirmed: true });
-      callsThisTurn.add(`${p.tool}:${JSON.stringify(args)}`);
-      if (failed) {
-        const rest = decision.run.slice(decision.run.indexOf(p) + 1);
-        for (const q of rest) {
-          await confirmGate.mark(q, "cancelled");
-          sse.send("preview_done", { id: q.id, state: "cancelled" });
-          changeOutcomes.push({ label: q.label, state: "skipped", why: "stopped because the change before it went wrong" });
-        }
-        if (rest.length) notes.push(`Stopped after this one went wrong; not done: ${rest.map((q) => q.label).join("; ")}.`);
-        break;
-      }
-    }
-    if (confirmedCalls.length) {
-      workingMessages.push({ role: "assistant", content: null, toolCalls: confirmedCalls }, { role: "tool_results", results: confirmedResults });
+    // The one path for confirmed changes (actions.js): claim, run, read back; a failure stops the rest.
+    const ran = await actions.runConfirmed(decision.run, {
+      tenant, chatId: chat.id, access,
+      context: { images: toolImages, classScope, timeZone },
+      emit: (name, data) => sse.send(name, data),
+      log: (entry) => logToolCall({ tenant, chatId: chat.id, ...entry }),
+      compact: (value) => compactToolResult(value, TOOL_RESULT_TO_MODEL_MAX_CHARS),
+    });
+    changeOutcomes.push(...ran.outcomes);
+    ran.executed.forEach((done) => {
+      evidence.push(done.content);
+      countEvidence.push(done.content);
+      toolCallsThisTurn.push({ name: done.name, args: done.args, status: done.status, result: compactToolResult(done.result, TOOL_RESULT_MAX_CHARS), label: done.label, confirmed: true });
+      callsThisTurn.add(`${done.name}:${JSON.stringify(done.args)}`);
+    });
+    if (ran.calls.length) {
+      workingMessages.push({ role: "assistant", content: null, toolCalls: ran.calls }, { role: "tool_results", results: ran.results });
     }
     workingMessages.push({
       role: "system",
-      content: `The person confirmed, and Managira carried out the confirmed change${confirmedCalls.length === 1 ? "" : "s"} above with the previewed details, then looked the records up again. What the records show (use exactly this; say "done" only for what's done):\n${changeOutcomes.map((o) => `- ${o.label}: ${o.state === "done" ? "done - the records show it" : o.state === "not_checked" ? "Managira reported it done" : `NOT done - ${o.why}`}`).join("\n")}\nReport what happened: what was done, how many, where to see it, and how to undo it if that's possible. Don't call these changes again.${notes.length ? ` ${notes.join(" ")}` : ""}`,
+      content: `The person confirmed, and Managira carried out the confirmed change${ran.calls.length === 1 ? "" : "s"} above with the previewed details, then looked the records up again. What the records show (use exactly this; say "done" only for what's done):\n${changeOutcomes.map((o) => `- ${o.label}: ${o.state === "done" ? "done - the records show it" : o.state === "not_checked" ? "Managira reported it done" : `NOT done - ${o.why}`}`).join("\n")}\nReport what happened: what was done, how many, where to see it, and how to undo it if that's possible. Don't call these changes again.${ran.notes.length ? ` ${ran.notes.join(" ")}` : ""}`,
     });
   }
 
@@ -1145,7 +1094,7 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
           assistantText += text;
           if (!writing) {
             writing = true;
-            step(`write-${round}`, "Composing the answer", "active");
+            step(`write-${round}`, labels.compose, "active");
           }
         },
         // A provider that fails after its first word: nothing is on screen yet (the answer is shown
@@ -1190,7 +1139,8 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
       // "All paid" / "no one absent" needs a lookup that found none (not for reports of a change).
       // Only real lookups count: this turn's, and the earlier ones replayed in the history.
       const lookedUp = [...toolTexts, ...(history.forModel || []).filter((m) => m.role === "tool_results").map((m) => JSON.stringify(m.results || []))];
-      const claims = !changing && !decision.run.length ? unsupportedClaims(assistantText, lookedUp) : [];
+      // A how-to answered from the guides describes how a screen works ("each bill is paid on its own line"), it makes no claim about this school's records.
+      const claims = !changing && !decision.run.length && !answeredFromGuides(toolCallsThisTurn) ? unsupportedClaims(assistantText, lookedUp) : [];
       // Every part of a question must have been looked up (a question, not a request or a how-to).
       const partsChecked = checking && !asksForAction(userText, history.summary) && !(answeredFromGuides(toolCallsThisTurn) && topicsAsked(userText).length === 0) && !decision.run.length;
       const lastCalls = followUp(userText) ? [...(history.summary || [])].reverse().find((m) => m.role === "assistant" && (m.toolCalls || []).length)?.toolCalls || [] : [];
@@ -1202,7 +1152,7 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
       const fakePreview = checking && !saidDone && previewsThisTurn === 0 && (notPrepared.length > 0 || changing) && requestSense.presentsPreview(assistantText);
       const namedDates = checking ? requestSense.unresolvedNamedDates(userText, history.summary || [], toolTexts, assistantText) : [];
       if (shortListed.length) unsupported.push(...shortListed.map((n) => `${n} (only the rows shown from a list that was cut short: give the total from the tool's totals instead)`));
-      if (writing) step(`write-${round}`, revised ? "Rebuilt the answer from verified school records" : "Composed the answer", "done");
+      if (writing) step(`write-${round}`, revised ? labels.rebuilt : labels.composed, "done");
       // The facts, checked on every draft; the rest (parts looked up, previews, calendar names)
       // only on the first, as before.
       const factProblems = [
@@ -1215,7 +1165,7 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
       ];
       const processProblems = checking ? [...unchecked, ...(fakePreview ? ["preview"] : []), ...namedDates] : [];
       if (!factProblems.length && !processProblems.length) {
-        step("check", "Verified every figure and name against your school's records", "done");
+        step("check", labels.checked, "done");
         break;
       }
       if (!checking) {
@@ -1223,7 +1173,7 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
         if (factProblems.length) {
           console.warn(`[mira/orchestrator] corrected reply still unbacked, showing the records: ${factProblems.join(", ")}`);
           await logReplyCheck(tenant, chat.id, userText, 2, factProblems);
-          step("check", "Showed the school's records instead of an answer that couldn't be confirmed", "done");
+          step("check", labels.records, "done");
           assistantText = saidDone && factProblems.length === 1
             ? previewsThisTurn > 0
               ? waitingLine(confirmGate.waiting(tenant, chat.id).filter((p) => p.turn === Number(userMessage.id)))
@@ -1323,18 +1273,20 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
       sse.send("tool_call", { name: toolCallInfo.name, args: toolCallInfo.args, label });
       let status;
       let result;
-      // Before any preview: where it goes, nothing invented, the calendar checked when asked.
-      const sense = level >= 1 ? senseOf(toolCallInfo.name, toolCallInfo.args) : null;
-      if (sense) {
-        status = "ok";
-        result = sense;
-      } else if (level >= 1 && !confirmGate.NATIVE_PREVIEW.has(toolCallInfo.name)) {
-        // Nothing runs: Managira previews the exact details, after the same access check.
-        const gate = checkTool(toolCallInfo.name, tenant, access);
-        status = gate.allowed ? "ok" : "denied";
-        result = gate.allowed
-          ? { status: "confirm", nothing_changed_yet: true, action: actionLabel(toolCallInfo.name), details: confirmGate.detailsOf(toolCallInfo.args), ...(requestSense.WHO_SEES[toolCallInfo.name] ? { who_sees_it: requestSense.WHO_SEES[toolCallInfo.name] } : {}) }
-          : gate.reason;
+      if (level >= 1) {
+        // A change never runs here: it becomes a preview (actions.js), after where it goes, nothing
+        // invented and the calendar checked when asked.
+        const prepared = await actions.prepareChange({
+          tenant, chatId: chat.id, turn: userMessage.id, tool: toolCallInfo.name, args: toolCallInfo.args, access,
+          context: { images: toolImages, classScope, timeZone }, sense: senseOf,
+        });
+        ({ status, result } = prepared);
+        changeAttempts.push({ name: toolCallInfo.name, outcome: prepared.outcome });
+        if (prepared.preview) {
+          level = prepared.level;
+          sse.send("preview", { id: prepared.preview.id, title: prepared.preview.label, level, keyDetail: prepared.preview.keyDetail, expiresAt: prepared.preview.expiresAt });
+          previewsThisTurn += 1;
+        }
       } else {
         // Images attached to this turn reach tools through `context`, never
         // as model-typed arguments (see tools/index.js runTool).
@@ -1342,24 +1294,6 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
         ({ status, result } = early && early.key === `${toolCallInfo.name}:${JSON.stringify(toolCallInfo.args || {})}`
           ? await early.promise
           : await runTool(toolCallInfo.name, toolCallInfo.args, tenant, { images: toolImages, classScope, access, timeZone }));
-      }
-      if (level >= 1) changeAttempts.push({ name: toolCallInfo.name, outcome: status === "ok" && confirmGate.looksLikePreview(result) && !sense ? "preview" : (result && result.status) || status });
-      if (level >= 1 && status === "ok" && !sense && confirmGate.looksLikePreview(result)) {
-        // A message reaching more than this many families is confirmed by typing how many.
-        const reach = toolCallInfo.name === "send_message" && result && Number(result.contactCount) > TYPED_RECIPIENTS ? Number(result.contactCount) : 0;
-        if (reach) level = 3;
-        const preview = confirmGate.create({ tenant, chatId: chat.id, turn: userMessage.id, tool: toolCallInfo.name, args: toolCallInfo.args, level, label: previewTitle(toolCallInfo.name, toolCallInfo.args), typeToConfirm: reach ? String(reach) : null });
-        await confirmGate.save(preview);
-        result = {
-          ...result,
-          preview_id: preview.id,
-          level,
-          how_it_runs: level >= 3
-            ? `Nothing has changed. Show the full impact and the gentler option if there is one. It runs only when the person confirms by typing "${preview.keyDetail}" (or presses Confirm and types it).`
-            : "Nothing has changed. Show this preview in full (what, who and how many, when, whether it can be undone) and ask the person to confirm. It runs only when they press Confirm or reply yes.",
-        };
-        sse.send("preview", { id: preview.id, title: preview.label, level, keyDetail: preview.keyDetail, expiresAt: preview.expiresAt });
-        previewsThisTurn += 1;
       }
       const summary = summarizeToolResult(toolCallInfo.name, result);
       logToolCall({ tenant, chatId: chat.id, toolName: toolCallInfo.name, args: toolCallInfo.args, status, resultSummary: summary });
@@ -1434,6 +1368,7 @@ async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope
   }
 
   // Last, whatever the model wrote: no tool names, raw record IDs or emojis (replyClean.js).
+  assistantText = shapeReply(assistantText, { changeConfirmed: changeOutcomes.some((o) => o.state === "done" || o.state === "not_checked") });
   assistantText = cleanReply(assistantText, REPLY_TOOL_NAMES);
 
   // The checked answer is given in quick pieces, so it still reads as it arrives.

@@ -15,12 +15,15 @@ const crypto = require("crypto");
 
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 const STORE_MAX = 5000;
+// A longer lifetime is for previews a background task prepares for the person (a day); never more.
+const MAX_TTL_MS = 24 * 60 * 60 * 1000;
 const SECRET = process.env.MIRA_PREVIEW_SECRET || process.env.SESSION_SECRET || process.env.MIRA_SERVICE_TOKEN || crypto.randomBytes(32).toString("hex");
 
 // Tools whose call without confirm only previews (checked by reading each one: the server answers
 // "confirmation_required" or the tool returns before writing). Every other change is previewed by
 // Managira from its details, and runs only after the person confirms.
 const NATIVE_PREVIEW = new Set([
+  "create_task", "pause_task", "resume_task", "cancel_task",
   "remind_form_outstanding", "send_message", "post_or_send_report_cards", "set_enrollment_roster", "create_employee",
   "delete_enrollment", "schedule_promotion", "apply_scheduled_promotion", "cancel_scheduled_promotion", "reverse_promotion",
   "delete_reversed_promotion", "approve_pending_admission", "reject_pending_admission", "unarchive_students",
@@ -111,19 +114,19 @@ const sign = (p) => crypto.createHmac("sha256", SECRET)
   .digest("base64url").slice(0, 22);
 
 function prune(now = Date.now()) {
-  for (const [id, p] of store) if (p.expiresAt < now - PREVIEW_TTL_MS) store.delete(id);
+  for (const [id, p] of store) if (p.expiresAt < now - 60 * 1000) store.delete(id);
   while (store.size > STORE_MAX) store.delete(store.keys().next().value);
 }
 
 // `typeToConfirm`: what the person must type for this preview (a Level 3 change's own detail, or
 // e.g. a message's recipient count when it reaches a whole school).
-function create({ tenant, chatId, turn, tool, args, level, label, typeToConfirm = null }) {
+function create({ tenant, chatId, turn, tool, args, level, label, typeToConfirm = null, ttlMs = PREVIEW_TTL_MS }) {
   prune();
   const nonce = crypto.randomBytes(12).toString("base64url");
   const p = {
     nonce, organizationId: Number(tenant.organizationId), userId: Number(tenant.userId), chatId: Number(chatId), turn: Number(turn) || 0,
     tool, args: detailsOf(args), key: detailsKey(args), level, label: label || tool,
-    keyDetail: level >= 3 ? String(typeToConfirm || keyDetail(args)) : "", createdAt: Date.now(), expiresAt: Date.now() + PREVIEW_TTL_MS, state: "waiting",
+    keyDetail: level >= 3 ? String(typeToConfirm || keyDetail(args)) : "", createdAt: Date.now(), expiresAt: Date.now() + Math.max(60 * 1000, Math.min(Number(ttlMs) || PREVIEW_TTL_MS, MAX_TTL_MS)), state: "waiting",
   };
   p.id = `${nonce}.${sign(p)}`;
   store.set(p.id, p);
@@ -132,14 +135,20 @@ function create({ tenant, chatId, turn, tool, args, level, label, typeToConfirm 
 
 const mine = (p, tenant, chatId) => p && p.organizationId === Number(tenant.organizationId) && p.userId === Number(tenant.userId) && p.chatId === Number(chatId);
 
+// "10 minutes", "24 hours": how long this preview was good for.
+function lifeOf(p) {
+  const minutes = Math.round((p.expiresAt - p.createdAt) / 60000);
+  return minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} minutes`;
+}
+
 function verify(id, tenant, chatId, now = Date.now()) {
   const p = store.get(String(id || ""));
-  if (!p || !mine(p, tenant, chatId)) return { ok: false, reason: "That preview is no longer waiting (previews last 10 minutes). Nothing was changed. Ask Mira to prepare it again." };
+  if (!p || !mine(p, tenant, chatId)) return { ok: false, reason: "That preview is no longer waiting (a preview lasts only a short while). Nothing was changed. Ask Mira to prepare it again." };
   const expected = sign(p);
   const given = String(id).split(".")[1] || "";
   if (given.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected))) return { ok: false, reason: "That preview couldn't be verified." };
   if (p.state !== "waiting") return { ok: false, reason: p.state === "done" ? "That change was already made." : "That preview was cancelled." };
-  if (p.expiresAt < now) return { ok: false, reason: "That preview has expired (previews last 10 minutes). Ask Mira to prepare it again." };
+  if (p.expiresAt < now) return { ok: false, reason: `That preview has expired (it lasted ${lifeOf(p)}). Ask Mira to prepare it again.` };
   return { ok: true, preview: p };
 }
 
