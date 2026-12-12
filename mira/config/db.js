@@ -10,6 +10,10 @@
 require("dotenv").config({ path: require("path").resolve(__dirname, "../../.env") });
 const { Pool } = require("pg");
 
+// Under Node's test runner (any test run, even one started by hand on a single file) the database must be
+// the local copy: see tests/_guard.js.
+if (process.env.NODE_TEST_CONTEXT) require("../tests/_guard");
+
 const rawConnectionString = process.env.MIRA_DB_CONNECTION_STRING || process.env.DB_CONNECTION_STRING;
 
 if (!rawConnectionString) {
