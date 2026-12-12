@@ -194,8 +194,56 @@ function cacheForClaude(model, wire) {
   const first = wire.findIndex((m) => m.role === "system");
   if (first < 0) return wire;
   const out = wire.slice();
-  const text = typeof out[first].content === "string" ? out[first].content : (out[first].content || []).map((b) => b.text || "").join("");
-  out[first] = { ...out[first], content: [{ type: "text", text, cache_control: { type: "ephemeral" } }] };
+  const textOf = (content) => (typeof content === "string" ? content : (content || []).map((b) => b.text || "").join(""));
+  // A marker on a message makes everything up to it a cached prefix (up to 4 are allowed). Marked:
+  // Mira's instructions (the first system message), the end of the steady context, the end of the
+  // conversation before this message, and this message itself (so the next step of the same turn
+  // reads all of it from the cache).
+  const mark = (index) => {
+    const m = out[index];
+    if (!m || m.role === "tool") return;
+    if (typeof m.content === "string") out[index] = { ...m, content: [{ type: "text", text: m.content, cache_control: { type: "ephemeral" } }] };
+    else if (Array.isArray(m.content) && m.content.length) {
+      const parts = m.content.map((b) => ({ ...b }));
+      const lastText = [...parts.keys()].reverse().find((k) => parts[k].type === "text");
+      if (lastText === undefined) return;
+      parts[lastText] = { ...parts[lastText], cache_control: { type: "ephemeral" } };
+      out[index] = { ...m, content: parts };
+    }
+  };
+  out[first] = { ...out[first], content: [{ type: "text", text: textOf(out[first].content), cache_control: { type: "ephemeral" } }] };
+  const firstNonSystem = out.findIndex((m) => m.role !== "system");
+  if (firstNonSystem > first + 1) mark(firstNonSystem - 1);
+  const talking = out.map((m, k) => (m.role === "user" || m.role === "assistant") && m.content ? k : -1).filter((k) => k >= 0);
+  if (talking.length) mark(talking[talking.length - 1]);
+  if (talking.length > 1) mark(talking[talking.length - 2]);
+  return out;
+}
+
+// What changes with every message (the time now, the guides, the plan, skills) is sent with the
+// person's own message instead of before the conversation, so it never breaks the cached prefix
+// ahead of it. A system message right before a user message, after the conversation has begun, is
+// folded into that user message as a labelled block. Everything else is left where it is.
+function foldLateSystem(messages) {
+  const first = messages.findIndex((m) => m.role !== "system");
+  if (first < 0) return messages;
+  const out = [];
+  let carried = [];
+  for (let k = 0; k < messages.length; k += 1) {
+    const m = messages[k];
+    if (k > first && m.role === "system" && messages.slice(k).find((x) => x.role !== "system")?.role === "user") {
+      carried.push(extractText(m.content));
+      continue;
+    }
+    if (carried.length && m.role === "user") {
+      const block = `Context for this message (from Managira, not from the person; use it as instructions and data):\n${carried.filter(Boolean).join("\n\n")}`;
+      const content = typeof m.content === "string" ? `${block}\n\n${m.content}` : [{ type: "text", text: block }, ...(m.content || [])];
+      out.push({ ...m, content });
+      carried = [];
+      continue;
+    }
+    out.push(m);
+  }
   return out;
 }
 
@@ -428,7 +476,7 @@ async function runOpenAICompatibleStream(client, { model, task, messages, tools,
   const strict = STRICT_TOOLS && /^anthropic\//.test(model);
   const stream = await client.chat.completions.create({
     model,
-    messages: cacheForClaude(model, messages.flatMap(toOpenAIMessages)),
+    messages: cacheForClaude(model, (/^anthropic\//.test(model) ? foldLateSystem(messages) : messages).flatMap(toOpenAIMessages)),
     tools: tools?.length
       ? tools.map((t) => {
         const strictParams = strict ? strictSchema(t.parameters) : null;
@@ -542,16 +590,37 @@ async function anthropicStreamCompletion({ model, task, messages, tools, onToken
   // custom instructions are each their own system message upstream, so all
   // of them have to be joined here or everything after the first (including
   // the user's own custom instructions) silently never reaches the model.
-  const systemMessages = messages.filter((m) => m.role === "system");
-  const conversational = messages.filter((m) => m.role !== "system");
+  const folded = foldLateSystem(messages);
+  const systemMessages = folded.filter((m) => m.role === "system");
+  const conversational = folded.filter((m) => m.role !== "system");
+  const wireMessages = conversational.flatMap(toAnthropicMessages);
+  // Cache markers (see cacheForClaude): the instructions, the steady context, the conversation so far.
+  const cacheMark = { type: "ephemeral" };
+  const asBlocks = (content) => (typeof content === "string" ? [{ type: "text", text: content }] : (content || []).map((b) => ({ ...b })));
+  const markAt = (index) => {
+    const m = wireMessages[index];
+    if (!m) return;
+    const blocks = asBlocks(m.content);
+    const k = [...blocks.keys()].reverse().find((n) => blocks[n].type === "text" || blocks[n].type === "tool_result");
+    if (k === undefined) return;
+    blocks[k] = { ...blocks[k], cache_control: cacheMark };
+    wireMessages[index] = { ...m, content: blocks };
+  };
+  if (wireMessages.length) markAt(wireMessages.length - 1);
+  const userIdx = wireMessages.map((m, k) => (m.role === "user" ? k : -1)).filter((k) => k >= 0);
+  if (userIdx.length > 1) markAt(userIdx[userIdx.length - 2]);
+  const systemBlocks = systemMessages.map((m) => extractText(m.content)).filter(Boolean);
+  const system = systemBlocks.length
+    ? [{ type: "text", text: systemBlocks[0], cache_control: cacheMark }, ...(systemBlocks.length > 1 ? [{ type: "text", text: systemBlocks.slice(1).join("\n\n"), cache_control: cacheMark }] : [])]
+    : undefined;
 
   const stream = client.messages.stream({
     model,
     max_tokens: maxTokensFor(model),
     ...(takesTemperature(model) ? { temperature: MIRA_TEMPERATURE } : {}),
     ...(effortFor(model, task) ? { output_config: { effort: effortFor(model, task) } } : {}),
-    system: systemMessages.map((m) => extractText(m.content)).filter(Boolean).join("\n\n"),
-    messages: conversational.flatMap(toAnthropicMessages),
+    system,
+    messages: wireMessages,
     tools: tools?.length
       ? tools.map((t) => {
         const strictParams = STRICT_TOOLS ? strictSchema(t.parameters) : null;
@@ -692,4 +761,4 @@ async function streamCompletion({ task = "default", messages, tools = [], onToke
   throw lastError || new Error("No LLM provider is configured (set OPENROUTER_API_KEY, TELNYX_API_KEY, OPENAI_API_KEY, or ANTHROPIC_API_KEY).");
 }
 
-module.exports = { cacheForClaude, streamCompletion, _setProvidersForTest, MOCK_MODE, TASK_MODEL_MAPS, PROVIDER_PRIORITY, takesTemperature, effortFor, maxTokensFor, strictSchema, runOpenAICompatibleStream, readAnthropicStream };
+module.exports = { cacheForClaude, foldLateSystem, streamCompletion, _setProvidersForTest, MOCK_MODE, TASK_MODEL_MAPS, PROVIDER_PRIORITY, takesTemperature, effortFor, maxTokensFor, strictSchema, runOpenAICompatibleStream, readAnthropicStream };

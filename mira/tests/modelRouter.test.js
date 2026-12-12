@@ -111,7 +111,9 @@ test("Claude's long opening is cached; costs count cached tokens at a tenth", ()
   const wire = [{ role: "system", content: "You are Mira..." }, { role: "system", content: "Today is ..." }, { role: "user", content: "hi" }];
   const out = cacheForClaude("anthropic/claude-haiku-5.5", wire);
   assert.deepEqual(out[0].content, [{ type: "text", text: "You are Mira...", cache_control: { type: "ephemeral" } }]);
-  assert.equal(out[1].content, "Today is ...", "only the unchanging opening is marked");
+  const mark = { type: "ephemeral" };
+  assert.deepEqual(out[1].content, [{ type: "text", text: "Today is ...", cache_control: mark }], "the end of the steady context is marked too");
+  assert.deepEqual(out[2].content, [{ type: "text", text: "hi", cache_control: mark }], "and the message itself, so the next step of the turn reads it from the cache");
   assert.equal(cacheForClaude("openai/gpt-4o-mini", wire), wire, "other models unchanged");
   assert.equal(Number(estimateCost("anthropic/claude-haiku-5.5", 10000, 0, 9000).toFixed(6)), Number(((1000 * 0.1 + 9000 * 0.01) / 1e6).toFixed(6)));
 });

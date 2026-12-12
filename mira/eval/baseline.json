@@ -1,0 +1,40 @@
+{
+  "commit": "9d690127 (phase 1 + 1b)",
+  "at": "2026-12-12T06:13:37.178Z",
+  "passed": 44,
+  "total": 50,
+  "pct": 88,
+  "failed": [
+    "classes-total",
+    "students-total",
+    "bus-and-fees",
+    "next-friday",
+    "howto-pay",
+    "change-activity"
+  ],
+  "note": "Five failures are fixtures that no longer match the local copy (class and student counts, transport now on, a date that has passed, next Friday's calendar); howto-pay is model variance. Phase 2 onward is compared against this set.",
+  "tokens": {
+    "since": "2026-12-12T06:09:00Z",
+    "until": "2026-12-12T06:14:30Z",
+    "passes": 156,
+    "turns": 50,
+    "passesPerTurn": 3.12,
+    "perPass": {
+      "prompt": 12984,
+      "cached": 7316,
+      "completion": 177
+    },
+    "perTurn": {
+      "prompt": 40512,
+      "cached": 22824,
+      "completion": 551,
+      "billedPrompt": 19970
+    },
+    "cacheHitRatio": 0.563,
+    "costPerTurnUsd": 0.00227,
+    "totalCostUsd": 0.1136,
+    "models": [
+      "anthropic/claude-haiku-5.5"
+    ]
+  }
+}

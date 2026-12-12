@@ -5,7 +5,7 @@ module.exports = {
   name: "get_calendar_sync_status",
   description:
     "Whether the signed-in person's calendar is connected to their personal Google or Outlook calendar, when it last synced, and whether it needs attention. " +
-    "Connecting is something only they can do, by signing in themselves on the page this returns. Mira never handles passwords or sign-in codes. Read-only.",
+    "Connecting is something only they can do, by signing in themselves on the page this returns. Mira never handles passwords or sign-in codes. Read-only. People connect Google or Outlook themselves at [Sync & share](/common/calendar?sync=1); never ask for a password, code, certificate or secret.",
   parameters: { type: "object", properties: {}, required: [] },
   async handler(_args, tenant) {
     assertIsStaff(tenant, "view calendar sync");

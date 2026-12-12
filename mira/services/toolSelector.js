@@ -231,7 +231,10 @@ function selectToolSchemas(allSchemas, areas, allowed = () => true, { writes = t
   const writeNames = writeAreas ? toolNamesForAreas(writeAreas) : null;
   const { LEVELS } = require("./levels");
   const offered = (name) => writes || !((LEVELS[name] || 0) >= 1) || (writeNames && writeNames.has(name));
-  return [...allSchemas.filter((schema) => names.has(schema.name) && allowed(schema.name) && offered(schema.name)), LOAD_TOOLS_SCHEMA];
+  // By name, so the list is the same bytes from one message to the next (the provider caches it).
+  const chosen = allSchemas.filter((schema) => names.has(schema.name) && allowed(schema.name) && offered(schema.name))
+    .sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+  return [...chosen, LOAD_TOOLS_SCHEMA];
 }
 
 // Whether the person asks Mira to change something. A word counts as a request only where it's

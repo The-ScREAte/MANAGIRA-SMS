@@ -87,3 +87,81 @@ test("F4: without onRestart a failure after the first token stands", async () =>
   try { await assert.rejects(router.streamCompletion({ messages: [], onToken: () => {} }), /dropped/); }
   finally { console.error = quiet; router._setProvidersForTest(null); }
 });
+
+// ---- Phase 2: caching order and wire shape ----
+const { foldLateSystem, cacheForClaude } = router;
+test("T1: the volatile context is folded into the person's message, never before the conversation", () => {
+  const messages = [
+    { role: "system", content: "Instructions" },
+    { role: "system", content: "Person and access" },
+    { role: "user", content: "earlier question" },
+    { role: "assistant", content: "earlier answer" },
+    { role: "system", content: "It's 10:43 PM. Coming days: ..." },
+    { role: "system", content: "Plan: ..." },
+    { role: "user", content: "today's question" },
+  ];
+  const out = foldLateSystem(messages);
+  assert.deepEqual(out.map((m) => m.role), ["system", "system", "user", "assistant", "user"]);
+  assert.match(out[4].content, /^Context for this message[\s\S]*Coming days[\s\S]*Plan: [\s\S]*today's question$/);
+  assert.equal(out[2].content, "earlier question", "the conversation is untouched, so its cache holds");
+});
+test("T1: the cached prefix is the same bytes when only the volatile part changes", () => {
+  const base = (time, question) => [
+    { role: "system", content: "Instructions" }, { role: "system", content: "Person and access" },
+    { role: "user", content: "earlier question" }, { role: "assistant", content: "earlier answer" },
+    { role: "system", content: `It's ${time}` }, { role: "user", content: question },
+  ];
+  const a = cacheForClaude("anthropic/claude-haiku-5.5", foldLateSystem(base("10:43 PM", "one")));
+  const b = cacheForClaude("anthropic/claude-haiku-5.5", foldLateSystem(base("10:44 PM", "two")));
+  assert.deepEqual(a.slice(0, 4), b.slice(0, 4));
+  assert.notDeepEqual(a[4], b[4]);
+  const marked = a.filter((m) => Array.isArray(m.content) && m.content.some((c) => c.cache_control)).length;
+  assert.ok(marked >= 3 && marked <= 4, `markers: ${marked}`);
+});
+test("T1: a chat keeps the areas it used for 30 minutes, and they only grow", () => {
+  const t0 = 1_000_000;
+  orchestrator.rememberAreas(77, new Set(["attendance_and_lunch"]), t0);
+  const next = orchestrator.rememberAreas(77, new Set(["paygira"]), t0 + 60_000);
+  assert.deepEqual([...next].sort(), ["attendance_and_lunch", "paygira"]);
+  const later = orchestrator.rememberAreas(77, new Set(["website"]), t0 + 40 * 60_000);
+  assert.deepEqual([...later], ["website"], "after 30 quiet minutes the chat starts again");
+});
+test("T1: tool schemas are offered in name order", () => {
+  const { selectToolSchemas } = require("../services/toolSelector");
+  const names = selectToolSchemas([{ name: "zeta" }, { name: "alpha" }, { name: "get_term" }], new Set(), () => true, { writes: false }).map((s) => s.name);
+  const core = names.filter((n) => n !== "load_tools");
+  assert.deepEqual(core, [...core].sort());
+});
+test("T3: a plain single-area lookup needs no planner call", () => {
+  const { needsPlan } = require("../services/planner");
+  const { asksForAction, areasMentioned } = require("../services/toolSelector");
+  const text = "how many students are absent today";
+  assert.equal(needsPlan(text), true);
+  assert.equal(asksForAction(text, []), false);
+  assert.ok(areasMentioned(text).length >= 1);
+});
+
+// ---- Speed: the lookups of one round start together ----
+test("lookups of one round start together; changes, repeats and bad details are left to the loop", async () => {
+  const calls = [
+    { name: "work_out_date", args: { from: "2026-12-14", add_days: 3 }, id: "a" },
+    { name: "work_out_date", args: { from: "2026-12-14", add_weeks: 1 }, id: "b" },
+    { name: "work_out_date", args: { from: "2026-12-14", add_days: 3 }, id: "c" }, // a repeat of the first
+    { name: "create_event", args: { title: "Sports day" }, id: "d" },               // a change
+    { name: "work_out_date", args: { from: 5 }, id: "e" },                          // details that don't fit
+    { name: "not_a_tool", args: {}, id: "f" },
+  ];
+  const started = orchestrator.startReads(calls, { allowed: () => true, callsThisTurn: new Set(), tenant, runWith: {} });
+  assert.deepEqual([...started.keys()].map((c) => c.id), ["a", "b"]);
+  const results = await Promise.all([...started.values()].map((e) => e.promise));
+  assert.equal(results[0].status, "ok");
+  assert.match(JSON.stringify(results[0].result), /2026-12-17|December 17/);
+  assert.match(JSON.stringify(results[1].result), /2026-12-21|December 21/);
+});
+test("a lookup already made this message is not started again, and the ceiling on calls holds", () => {
+  const used = new Set(["work_out_date:" + JSON.stringify({ from: "2026-12-14", add_days: 3 })]);
+  const started = orchestrator.startReads([{ name: "work_out_date", args: { from: "2026-12-14", add_days: 3 }, id: "a" }], { allowed: () => true, callsThisTurn: used, tenant, runWith: {} });
+  assert.equal(started.size, 0);
+  const full = new Set(Array.from({ length: 12 }, (_, k) => `x${k}`));
+  assert.equal(orchestrator.startReads([{ name: "work_out_date", args: { from: "2026-12-14" }, id: "z" }], { allowed: () => true, callsThisTurn: full, tenant, runWith: {} }).size, 0);
+});

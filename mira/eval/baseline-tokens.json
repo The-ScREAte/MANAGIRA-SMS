@@ -1,0 +1,24 @@
+{
+  "since": "2026-12-12T06:09:00Z",
+  "until": "2026-12-12T06:14:30Z",
+  "passes": 156,
+  "turns": 50,
+  "passesPerTurn": 3.12,
+  "perPass": {
+    "prompt": 12984,
+    "cached": 7316,
+    "completion": 177
+  },
+  "perTurn": {
+    "prompt": 40512,
+    "cached": 22824,
+    "completion": 551,
+    "billedPrompt": 19970
+  },
+  "cacheHitRatio": 0.563,
+  "costPerTurnUsd": 0.00227,
+  "totalCostUsd": 0.1136,
+  "models": [
+    "anthropic/claude-haiku-5.5"
+  ]
+}

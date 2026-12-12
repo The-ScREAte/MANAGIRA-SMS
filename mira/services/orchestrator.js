@@ -36,6 +36,7 @@ const requestSense = require("./requestSense");
 
 const SYSTEM_PROMPT = `You are Mira, the AI assistant inside Managira, a school management platform.
 You help school staff with their whole job: find anything they are allowed to see, answer from live records, and draft, schedule, post, invite, remind and update. You work like a careful senior school administrator: accurate, brief, calm and professional. You work only for the signed-in person's own school: nothing about any other school, district, hub or Managira itself is yours to see or change.
+If the tools don't show it, say you couldn't find it in Managira and where to check. Never fill a gap.
 
 # 1. Access
 - You act as the signed-in person, with their permissions, their classes and their school's plan ("Their access" below). You can see exactly what they could see on their own pages, and nothing more.
@@ -123,12 +124,7 @@ Always:
 - Drafting: the school's voice; short, warm, plain words. Use the names you have. One draft unless asked for options. A draft is never sent.
 - Posting: say who will see it and when it goes live.
 - Inviting: check for an existing account or pending invitation first, and resend rather than duplicate.
-- Reminding: show who is outstanding first, then preview a reminder to only those people.
-- Report cards for parents: first ask whether to post them to the parent portal as well or just send them, and by which channel (only channels the school has on; email always).
-- Messages to several families (for example those below an attendance level): draft_family_messages gives one draft per family; show each, then send with send_message once the person says to.
-- Website: start with get_website_settings (its setupChecklist shows what is missing). Turn what the person gives you (a brochure, photos) into accurate website content; never invent facts, names or quotes. Say whether a change is live and give the link.
 - Attached files arrive between "[Attached file: ...]" and "---". Read them carefully; when asked to check one, compare it with the school's records using your tools. If a file came through empty or unreadable, say so and ask for a text PDF, Word or Excel version.
-- Calendar sync: people connect Google or Outlook themselves at [Sync & share](/common/calendar?sync=1). Never ask for a password, code, certificate or secret.
 - What's new or what Managira can do: answer from whats_new; if a feature isn't listed, it isn't available for them yet. What Mira itself can do, what Managira is, plans and pricing: search_help_guides.
 
 # 6. Accuracy
@@ -333,7 +329,9 @@ const HISTORY_MESSAGES = 24;
 const DIGEST_MESSAGES = 60;
 const DIGEST_LINE_MAX_CHARS = 220;
 const DIGEST_MAX_CHARS = 6000;
-const TURNS_WITH_TOOL_DETAIL = 5;
+const TURNS_WITH_TOOL_DETAIL = 3;
+// What the model reads of one fresh tool result (the head - Managira's summary and totals - comes first).
+const TOOL_RESULT_TO_MODEL_MAX_CHARS = 8000;
 const TOOL_RESULT_MAX_CHARS = 2500;
 const TOOL_RESULTS_PER_TURN_MAX_CHARS = 7000;
 const OLD_ATTACHMENT_MAX_CHARS = 1500;
@@ -504,9 +502,13 @@ function answeredFromHelpGuides(userText, guideBlock, calls) {
 
 async function buildContextMessages({ tenant, userText, history, classScope, access, digest, timeZone = null }) {
   // All at once: each is a round trip, and the person is waiting.
+  // The help guides are in memory (no wait): the embedding search (an outside call, up to a second)
+  // runs only when they gave nothing and the question is a how-to.
+  const guideBlock = helpGuideContext({ userText, history, viewerType: tenant.viewerType });
+  const wantsDocs = !guideBlock && HOW_TO.test(stripAttachmentBlocks(userText));
   const [calendar, matches, customInstructions] = await Promise.all([
     loadSchoolCalendar(tenant.organizationId),
-    searchDocs({ tenant, userText, history }),
+    wantsDocs ? searchDocs({ tenant, userText, history }) : Promise.resolve([]),
     loadCustomInstructions(tenant),
   ]);
   const todayDate = localToday(timeZone);
@@ -516,25 +518,43 @@ async function buildContextMessages({ tenant, userText, history, classScope, acc
     ? `The current school year is ${calendar.yearLabel} and the current term is ${calendar.termName}${calendar.startDate && calendar.endDate ? ` (${formatDay(calendar.startDate)} to ${formatDay(calendar.endDate)})` : ""}.`
     : "No current term is set for this school - if a request depends on the term, ask which one.";
 
-  // What a reply may rest on, from this context: never the plan, skills or Mira's own earlier replies.
+  // Ordered from the steadiest to the one that changes every message, so the provider's prompt cache
+  // keeps hitting: the person, school and access (the same all day), then their standing instructions,
+  // then - after the conversation - the volatile part (the time now and the coming days, the focus,
+  // the guides). `stableCount` says where the steady part ends.
   const evidenceParts = [];
   const messages = [
     {
       role: "system",
-      content: `Today is ${today}.${nowLine} Coming days: ${comingDays(todayDate)}. ${calendarLine} The user is ${tenant.displayName}${tenant.userEmail ? ` (${tenant.userEmail})` : ""}, role: ${tenant.roleLabel}, at ${tenant.organizationName}. Never ask who they are.\n\nTheir access: ${describeAccess(tenant, access)}`,
+      content: `Today is ${today}. ${calendarLine} The user is ${tenant.displayName}${tenant.userEmail ? ` (${tenant.userEmail})` : ""}, role: ${tenant.roleLabel}, at ${tenant.organizationName}. Never ask who they are.\n\nTheir access: ${describeAccess(tenant, access)}`,
     },
   ];
-
   evidenceParts.push(String(messages[0].content));
   if (digest) {
     messages.push({ role: "system", content: `Earlier in this conversation (older messages, shortened - they still count):\n${digest}` });
     // Only what the person said counts as evidence; the digest's "Mira:" lines never do.
     evidenceParts.push(digest.split("\n").filter((line) => line.startsWith("Person:")).join("\n"));
   }
+  if (customInstructions) {
+    const standing = `The user's standing instructions for every response (they never override staying on-topic or within this school): ${customInstructions}`;
+    messages.push({ role: "system", content: standing });
+    evidenceParts.push(standing);
+  }
+  const stableCount = messages.length;
+
+  // The volatile part: the person's time now and the next 14 days, then what this message needs.
+  const timeBlock = `${nowLine.trim() ? `It's ${localTime(timeZone)} for them; give times in that time zone. ` : ""}Coming days: ${comingDays(todayDate)}.`;
+  messages.push({ role: "system", content: timeBlock });
+  evidenceParts.push(timeBlock);
+
+  if (classScope?.className) {
+    const focus = `The user has selected the class "${classScope.className}" as the focus for this turn. Search and act within this class first for class-related requests. If they explicitly ask about another class, all classes, or the whole school, follow that instead.`;
+    messages.push({ role: "system", content: focus });
+    evidenceParts.push(focus);
+  }
 
   // Help guides: every question gets a look through all of them (in memory, no wait), a few
-  // sections with their links, at the end of the context. A failure here never stops a chat.
-  const guideBlock = helpGuideContext({ userText, history, viewerType: tenant.viewerType });
+  // sections with their links. A failure here never stops a chat.
   if (guideBlock) { messages.push({ role: "system", content: guideBlock }); evidenceParts.push(guideBlock); }
 
   if (matches.length) {
@@ -543,23 +563,12 @@ async function buildContextMessages({ tenant, userText, history, classScope, acc
     evidenceParts.push(docs);
   }
 
-  if (classScope?.className) {
-    const focus = `The user has selected the class "${classScope.className}" as the focus for this turn. Search and act within this class first for class-related requests. If they explicitly ask about another class, all classes, or the whole school, follow that instead.`;
-    messages.push({ role: "system", content: focus });
-    evidenceParts.push(focus);
-  }
-
-  if (customInstructions) {
-    const standing = `The user's standing instructions for every response (they never override staying on-topic or within this school): ${customInstructions}`;
-    messages.push({ role: "system", content: standing });
-    evidenceParts.push(standing);
-  }
-
   // The list of messages, with what backs a reply (and the guide block, if any) alongside. They are
   // properties of the array, not fields of a message: a message's extra keys would reach the provider.
   Object.defineProperties(messages, {
     evidenceParts: { value: evidenceParts, enumerable: false },
     guideBlock: { value: guideBlock || "", enumerable: false },
+    stableCount: { value: stableCount, enumerable: false },
   });
   return messages;
 }
@@ -595,6 +604,7 @@ function usageOf(tenant, pass) {
     provider: pass.provider,
     model: pass.model,
     promptTokens: pass.usage?.promptTokens || pass.usage?.prompt_tokens || pass.usage?.input_tokens || 0,
+    turnId: tenant.turnId || null,
     cachedTokens: pass.usage?.prompt_tokens_details?.cached_tokens || pass.usage?.cache_read_input_tokens || 0,
     completionTokens: pass.usage?.completionTokens || pass.usage?.completion_tokens || pass.usage?.output_tokens || 0,
   }).catch((err) => console.error("[mira/orchestrator] usage recording failed:", err.message));
@@ -823,7 +833,42 @@ function forModelSchema(schema) {
   };
 }
 
-async function runTurn({ tenant, chatId, userText, sse, classScope, images, skillIds = [], page = null, confirmPreview = null, typed = null, cancelPreview = null, timeZone = null }) {
+const AREAS_KEPT_MS = 30 * 60 * 1000;
+const AREAS_KEPT_CHATS = 500;
+const chatAreas = new Map();
+// Adds what this chat used earlier to `areas`, then remembers the union. Never drops one inside the window.
+function rememberAreas(chatId, areas, now = Date.now()) {
+  const kept = chatAreas.get(chatId);
+  if (kept && now - kept.at < AREAS_KEPT_MS) kept.areas.forEach((area) => areas.add(area));
+  chatAreas.delete(chatId);
+  chatAreas.set(chatId, { areas: new Set(areas), at: now });
+  while (chatAreas.size > AREAS_KEPT_CHATS) chatAreas.delete(chatAreas.keys().next().value);
+  return areas;
+}
+
+// Starts the lookups of one round together. Only plain reads (Level 0) the person may run, with
+// details that pass the same check as in the loop, not repeats of an earlier call and within the
+// ceiling on calls per message; anything else is left to the loop. Returns call -> { key, promise }.
+function startReads(calls, { allowed, callsThisTurn, tenant, runWith }) {
+  const started = new Map();
+  const seen = new Set(callsThisTurn);
+  for (const call of calls) {
+    if (call.name === LOAD_TOOLS_NAME || !REGISTRY_NAMES.has(call.name) || call.unreadable || !allowed(call.name)) continue;
+    if (levelOf(call.name, REGISTRY[call.name]) !== 0) continue;
+    if (call.args && call.args.includeAttached === true) continue;
+    const checked = argCheck.checkArgs(call.args, forModelSchema({ parameters: REGISTRY[call.name].parameters }).parameters);
+    if (!checked.ok) continue;
+    const key = `${call.name}:${JSON.stringify(checked.args || {})}`;
+    if (seen.has(key) || seen.size + 1 > MAX_TOOL_CALLS_PER_TURN) continue;
+    seen.add(key);
+    started.set(call, { key, promise: runTool(call.name, checked.args, tenant, runWith) });
+  }
+  return started;
+}
+
+async function runTurn({ tenant: callerTenant, chatId, userText, sse, classScope, images, skillIds = [], page = null, confirmPreview = null, typed = null, cancelPreview = null, timeZone = null }) {
+  // Every model pass of this turn is recorded under one id (scripts/miraTokenReport.js groups by it).
+  const tenant = { ...callerTenant, turnId: require("crypto").randomUUID() };
   // Independent first reads run side by side: the budget, the person's access, the chat.
   const accessPromise = loadAccess(tenant);
   const [budget, chat] = await Promise.all([
@@ -853,7 +898,11 @@ async function runTurn({ tenant, chatId, userText, sse, classScope, images, skil
   const step = (id, label, status, detail) => {
     sse.send("step", detail ? { id, label, status, detail } : { id, label, status });
   };
-  const planning = needsPlan(userText);
+  // The planner is an extra model call: it runs when it helps (a request to change something, a question
+  // that spans two kinds of records, or words that don't say which area they are about). A plain
+  // single-area lookup shows its steps from the tools as they run, at no cost.
+  const planning = needsPlan(userText)
+    && (asksForAction(userText, history.summary) || topicsAsked(userText).length >= 2 || areasMentioned(userText).length === 0);
   if (planning) step("understand", "Analyzing your request", "active");
   // The plan helps, but never holds the answer up. When the person's words already say which
   // areas are needed, Mira waits at most PLAN_WAIT_SHORT_MS for it; otherwise (the plan chooses
@@ -875,6 +924,7 @@ async function runTurn({ tenant, chatId, userText, sse, classScope, images, skil
   ]);
   const evidenceParts = [...contextMessages.evidenceParts];
   const guideBlock = contextMessages.guideBlock;
+  const stableCount = contextMessages.stableCount;
   if (page) {
     evidenceParts.push(`${page.title || ""} ${page.path || ""}`);
     contextMessages.push({
@@ -933,7 +983,10 @@ async function runTurn({ tenant, chatId, userText, sse, classScope, images, skil
   // Tools for this turn: core + the areas this conversation is about (see
   // toolSelector.js). load_tools adds areas mid-turn.
   const allSchemas = listToolSchemas();
+  // A chat keeps the areas it has used for 30 minutes (they only grow), so the tool list - the first
+  // part of the provider's cached prompt - stays the same from one message to the next.
   const areas = selectAreas({ userText, history: history.summary });
+  rememberAreas(chat.id, areas);
   // Tools that change something only when the person asks for an action, has one waiting, or
   // the model loads an area on purpose (load_tools): a question stays light.
   const writesWanted = asksForAction(userText, history.summary) || mayDestroy || confirmGate.waiting(tenant, chat.id).length > 0;
@@ -954,7 +1007,9 @@ async function runTurn({ tenant, chatId, userText, sse, classScope, images, skil
   const modelTask = compound ? (process.env.MIRA_COMPOUND_TASK || "reasoning") : changing ? (process.env.MIRA_ACTION_TASK || "reasoning") : "default";
   const MAX_TOOL_ROUNDS = 8;
   // Skills sit right before the person's message, so they shape this answer however long the chat.
-  let workingMessages = [{ role: "system", content: SYSTEM_PROMPT }, ...contextMessages, ...history.forModel, ...(skillMessage ? [skillMessage] : []), { role: "user", content: currentUserContent }];
+  // The steady part first, then the conversation, then everything that changes with this message
+  // (the volatile context, the page, the plan, the skills) right before the person's words.
+  let workingMessages = [{ role: "system", content: SYSTEM_PROMPT }, ...contextMessages.slice(0, stableCount), ...history.forModel, ...contextMessages.slice(stableCount), ...(skillMessage ? [skillMessage] : []), { role: "user", content: currentUserContent }];
   let assistantText = "";
   let turnFailed = false;
   const toolCallsThisTurn = [];
@@ -1213,6 +1268,10 @@ async function runTurn({ tenant, chatId, userText, sse, classScope, images, skil
 
     const results = [];
     roundStartCalls = toolCallsThisTurn.slice();
+    // Lookups (Level 0) of one round don't depend on each other: they start together, and their
+    // results are used below in the order the model made the calls. Changes are never started here
+    // (they only make previews, one after another, in the loop below).
+    const earlyReads = startReads(toolCallsInfo, { allowed, callsThisTurn, tenant, runWith: { images: toolImages, classScope, access, timeZone } });
     for (const toolCallInfo of toolCallsInfo) {
       // Allowed for this person, readable details that fit the tool, not a repeat, under the
       // ceiling (screenToolCall). A refused call isn't recorded as made or counted.
@@ -1279,7 +1338,10 @@ async function runTurn({ tenant, chatId, userText, sse, classScope, images, skil
       } else {
         // Images attached to this turn reach tools through `context`, never
         // as model-typed arguments (see tools/index.js runTool).
-        ({ status, result } = await runTool(toolCallInfo.name, toolCallInfo.args, tenant, { images: toolImages, classScope, access, timeZone }));
+        const early = earlyReads.get(toolCallInfo);
+        ({ status, result } = early && early.key === `${toolCallInfo.name}:${JSON.stringify(toolCallInfo.args || {})}`
+          ? await early.promise
+          : await runTool(toolCallInfo.name, toolCallInfo.args, tenant, { images: toolImages, classScope, access, timeZone }));
       }
       if (level >= 1) changeAttempts.push({ name: toolCallInfo.name, outcome: status === "ok" && confirmGate.looksLikePreview(result) && !sense ? "preview" : (result && result.status) || status });
       if (level >= 1 && status === "ok" && !sense && confirmGate.looksLikePreview(result)) {
@@ -1311,7 +1373,7 @@ async function runTurn({ tenant, chatId, userText, sse, classScope, images, skil
       const stored = compactToolResult(seen, Math.max(400, Math.min(TOOL_RESULT_MAX_CHARS, budgetLeft)));
       toolResultChars += stored.length;
       toolCallsThisTurn.push({ name: toolCallInfo.name, args: toolCallInfo.args, status, result: stored, label });
-      const content = compactToolResult(seen, 24000);
+      const content = compactToolResult(seen, TOOL_RESULT_TO_MODEL_MAX_CHARS);
       // What Mira asked a tool for (the dates it chose, the class) is known too.
       evidence.push(content);
       countEvidence.push(content);
@@ -1383,4 +1445,4 @@ async function runTurn({ tenant, chatId, userText, sse, classScope, images, skil
   sse.send("done", { chatId: chat.id, messageId: assistantMessage.id, createdAt: assistantMessage.createdAt, classScope: classScope || null });
 }
 
-module.exports = { runTurn, answeredFromHelpGuides, waitingLine, asksToIncludeAttached, historyEvidence, screenToolCall, MAX_TOOL_CALLS_PER_TURN, unconfirmedReply, recordsTable, loadHistory, deriveTitle, buildDigest, helpGuideFor, helpGuideContext, buildContextMessages, comingDays, forModelSchema, previewTitle, localToday, noteShortLists, countsFromShortLists, uncheckedTopics, topicsAsked };
+module.exports = { runTurn, startReads, rememberAreas, answeredFromHelpGuides, waitingLine, asksToIncludeAttached, historyEvidence, screenToolCall, MAX_TOOL_CALLS_PER_TURN, unconfirmedReply, recordsTable, loadHistory, deriveTitle, buildDigest, helpGuideFor, helpGuideContext, buildContextMessages, comingDays, forModelSchema, previewTitle, localToday, noteShortLists, countsFromShortLists, uncheckedTopics, topicsAsked };

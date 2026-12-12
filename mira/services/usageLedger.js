@@ -78,13 +78,13 @@ async function checkBudget(tenantId) {
   return { allowed: true };
 }
 
-async function recordUsage({ tenantId, userId, provider, model, promptTokens = 0, completionTokens = 0, cachedTokens = 0 }) {
+async function recordUsage({ tenantId, userId, provider, model, promptTokens = 0, completionTokens = 0, cachedTokens = 0, turnId = null }) {
   await ensureMiraSchema(db);
   const cost = estimateCost(model, promptTokens, completionTokens, cachedTokens);
   await db.query(
-    `INSERT INTO mira_usage_ledger (tenant_id, user_id, provider, model, prompt_tokens, completion_tokens, estimated_cost_usd, cached_tokens)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [tenantId, userId, provider || "unknown", model || "unknown", promptTokens, completionTokens, cost, Math.max(0, cachedTokens || 0)]
+    `INSERT INTO mira_usage_ledger (tenant_id, user_id, provider, model, prompt_tokens, completion_tokens, estimated_cost_usd, cached_tokens, turn_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [tenantId, userId, provider || "unknown", model || "unknown", promptTokens, completionTokens, cost, Math.max(0, cachedTokens || 0), turnId]
   );
   return { cost };
 }

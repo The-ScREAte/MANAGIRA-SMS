@@ -89,7 +89,8 @@ test("email problems are for managers and supervisors only", () => {
 test("the access summary lists what they hold and what they don't, without driver-only items", () => {
   const text = describeAccess(teacher, access(["manage_students", "manage_reports", "reports_builder"], { classes: ["7th Grade"] }));
   assert.match(text, /holds: Manage Students; Manage Reports\/Printing \(Report Builder\)/);
-  assert.match(text, /do NOT have.*Mailroom - Send SMS/);
+  assert.match(text, /do NOT have.*Mailroom/);
+  assert.doesNotMatch(text, /Send SMS/, "names only: the description is the tool's to give");
   assert.match(text, /7th Grade/);
   assert.doesNotMatch(text, /Any Route/);
   const summary = accessSummary(teacher, access(["manage_students"]));

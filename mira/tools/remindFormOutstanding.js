@@ -13,7 +13,7 @@ module.exports = {
   description:
     "Send a reminder to the parents who haven't completed a form the school asked them to fill in (only those still outstanding). " +
     "Call WITHOUT confirm first and show the person the preview exactly as returned (form, classes, number of families, the message, how it's sent); " +
-    "call again with the same arguments and confirm=true only after their clear yes.",
+    "call again with the same arguments and confirm=true only after their clear yes. Show who is outstanding first, then preview a reminder to only those people.",
   parameters: {
     type: "object",
     properties: {

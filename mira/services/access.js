@@ -239,8 +239,8 @@ function describeAccess(tenant, access) {
     const parts = childrenHeld(p.key);
     return parts.length ? `${p.label} (${parts.join(", ")})` : p.label;
   });
-  const describe = (p) => (p.description ? `${p.label} - ${p.description}` : p.label);
-  const notHeld = top.filter((p) => !access.held.has(p.key) && !access.notInPlan.has(p.key)).map(describe);
+  // Names only: a permission's own description is what Mira can read from the tool that needs it.
+  const notHeld = top.filter((p) => !access.held.has(p.key) && !access.notInPlan.has(p.key)).map((p) => p.label);
   const notInPlan = top.filter((p) => access.notInPlan.has(p.key)).map((p) => p.label);
   const parts = [
     `Permissions ${tenant.displayName} holds: ${held.length ? held.join("; ") : "none beyond using Mira"}.`,
