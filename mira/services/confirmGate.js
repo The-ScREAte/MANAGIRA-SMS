@@ -50,6 +50,16 @@ function isYes(text) {
   return YES.test(words);
 }
 
+const YES_G = new RegExp(YES.source, "gi");
+const FILLERS = /\b(please|pls|kindly|thanks?|thank you|mira|now|then|it|this|that|them|those|these|one|ones|all|both|every|each|everything|to|the|preview|change|changes|right away|asap|ahead|for|me)\b/gi;
+
+// What is left of a reply once the yes-words and filler are removed. "" means a plain yes;
+// anything else is a new detail ("add the time 3pm"), which is an edit, not a confirmation.
+function leftoverAfterYes(text) {
+  return clean(text).toLowerCase().replace(YES_G, " ").replace(FILLERS, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
 function isNo(text) {
   const words = clean(text);
   return Boolean(words) && words.length <= 200 && (NO_START.test(words) || /^\s*(cancel|never ?mind|forget it|leave it)\b/i.test(words));
@@ -252,6 +262,12 @@ function decide({ tenant, chatId, userText, confirmId, typed, cancelId }) {
     out.refusal = `${batch.length} changes are waiting for a yes. Ask the person to press Confirm on each one, or to reply "yes to all". Nothing was changed.`;
     return out;
   }
+  // A reply that carries new details is an edit: nothing runs and the model makes a new preview.
+  // For a Level 3 change the leftover may only be its key detail ("delete Grade 6A").
+  const rest = leftoverAfterYes(userText);
+  const onlyKeyDetail = rest && chosen.every((p) => p.level >= 3 && p.keyDetail
+    && rest.split(" ").every((w) => String(p.keyDetail).toLowerCase().includes(w)));
+  if (rest && !onlyKeyDetail) return out;
   const untyped = chosen.filter((p) => p.level >= 3 && !typedDetail(userText, p.keyDetail));
   if (untyped.length) {
     out.refusal = `This can't be undone, so the person must type what it is about to confirm: ${untyped.map((p) => `"${p.keyDetail}"`).join(", ")}. Nothing was changed.`;
@@ -271,7 +287,7 @@ function looksLikePreview(result) {
 
 module.exports = {
   PREVIEW_TTL_MS, NATIVE_PREVIEW, MODEL_CONFIRM_REFUSAL,
-  isYes, isNo, detailsKey, detailsOf, keyDetail, typedDetail,
+  isYes, isNo, leftoverAfterYes, detailsKey, detailsOf, keyDetail, typedDetail,
   create, verify, waiting, mark, claim, decide, looksLikePreview, useDb, save, load,
   _store: store,
 };

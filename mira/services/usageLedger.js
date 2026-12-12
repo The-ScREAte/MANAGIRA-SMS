@@ -11,6 +11,9 @@ const { ensureMiraSchema } = require("../db/schema");
 const PRICING_PER_MILLION = {
   "gpt-4o-mini": { prompt: 0.15, completion: 0.6 },
   "claude-sonnet-4-5": { prompt: 3, completion: 15 },
+  // gpt-4o was missing, so its turns were costed at nothing.
+  "gpt-4o": { prompt: 2.5, completion: 10 },
+  "openai/gpt-4o": { prompt: 2.5, completion: 10 },
   "openai/gpt-4o-mini": { prompt: 0.15, completion: 0.6 },
   "anthropic/claude-3.5-sonnet": { prompt: 3, completion: 15 },
   // The models Mira runs on (OpenRouter's /api/v1/models prices, 2026-11-22); Sonnet 4.5 was
@@ -79,9 +82,9 @@ async function recordUsage({ tenantId, userId, provider, model, promptTokens = 0
   await ensureMiraSchema(db);
   const cost = estimateCost(model, promptTokens, completionTokens, cachedTokens);
   await db.query(
-    `INSERT INTO mira_usage_ledger (tenant_id, user_id, provider, model, prompt_tokens, completion_tokens, estimated_cost_usd)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [tenantId, userId, provider || "unknown", model || "unknown", promptTokens, completionTokens, cost]
+    `INSERT INTO mira_usage_ledger (tenant_id, user_id, provider, model, prompt_tokens, completion_tokens, estimated_cost_usd, cached_tokens)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [tenantId, userId, provider || "unknown", model || "unknown", promptTokens, completionTokens, cost, Math.max(0, cachedTokens || 0)]
   );
   return { cost };
 }

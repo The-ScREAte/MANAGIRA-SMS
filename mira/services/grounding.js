@@ -75,8 +75,20 @@ function evidenceValues(pool) {
   return [...years, ...(cleaned.match(WHOLE_VALUE) || [])];
 }
 
-function unsupportedFigures(reply, evidence) {
-  const found = figuresIn(withoutDates(reply)).filter((figure) => toNumber(figure) >= 10);
+// A single digit next to what it counts ("3 students owe fees") is a claim too; a bare 1 to 9
+// (list numbering, "step 2") is not.
+const COUNT_NOUN = /(?<![\d.,])([1-9])\s+(students?|pupils?|families|parents?|guardians?|classes|teachers?|staff|forms?|buses|drivers?|days?|absences?|events?|messages?)\b/gi;
+function smallCounts(text) {
+  const out = [];
+  let m;
+  const re = new RegExp(COUNT_NOUN.source, "gi");
+  while ((m = re.exec(String(text || "")))) out.push(m[1]);
+  return out;
+}
+
+function unsupportedFigures(reply, evidence, countEvidence = evidence) {
+  const small = smallCounts(withoutDates(reply));
+  const found = [...figuresIn(withoutDates(reply)).filter((figure) => toNumber(figure) >= 10), ...small];
   if (!found.length) return [];
   const pool = (Array.isArray(evidence) ? evidence : [evidence]).map((part) => String(part || "")).join("\n");
   const known = new Set();
@@ -86,8 +98,12 @@ function unsupportedFigures(reply, evidence) {
     values.push(toNumber(figure));
   });
   evidenceIds(pool).forEach((id) => known.add(id));
+  const smallKnown = new Set();
+  evidenceValues((Array.isArray(countEvidence) ? countEvidence : [countEvidence]).map((part) => String(part || "")).join("\n")).forEach((figure) => smallKnown.add(String(figure).replace(/,/g, "")));
   const supported = (figure) => {
     const plain = String(figure).replace(/,/g, "");
+    // A small count is backed only by the person's words and tool results, given exactly.
+    if (/^[1-9]$/.test(plain)) return smallKnown.has(plain);
     if (known.has(plain)) return true;
     const value = toNumber(figure);
     // Rounded from a figure the tools gave (to whole numbers or one decimal).

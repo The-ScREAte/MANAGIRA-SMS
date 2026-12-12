@@ -11,7 +11,7 @@ const CORE = ["mira_chats", "mira_chats_tenant_user_idx", "mira_chat_messages", 
   "mira_tool_call_log", "mira_tool_call_log_tenant_idx", "mira_usage_ledger", "mira_usage_ledger_tenant_day_idx",
   "mira_tenant_limits", "mira_user_preferences", "mira_previews", "mira_previews_chat_idx"];
 const VECTOR = ["mira_embeddings", "mira_embeddings_tenant_idx", "mira_embeddings_vector_idx"];
-const COLUMNS = [["mira_chats", "pinned"], ["mira_chat_messages", "class_scope"], ["mira_chat_messages", "feedback"]];
+const COLUMNS = [["mira_chats", "pinned"], ["mira_chat_messages", "class_scope"], ["mira_chat_messages", "feedback"], ["mira_usage_ledger", "cached_tokens"]];
 
 async function alreadySetUp(db) {
   try {
@@ -98,6 +98,7 @@ async function ensureMiraSchema(db) {
       created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
     )
   `);
+  await db.query(`ALTER TABLE mira_usage_ledger ADD COLUMN IF NOT EXISTS cached_tokens INTEGER NOT NULL DEFAULT 0`);
   await db.query(`CREATE INDEX IF NOT EXISTS mira_usage_ledger_tenant_day_idx ON mira_usage_ledger(tenant_id, created_at)`);
 
   await db.query(`

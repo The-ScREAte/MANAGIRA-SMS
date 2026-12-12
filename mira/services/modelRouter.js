@@ -641,15 +641,20 @@ function restFor(error) {
   return [400, 401, 402, 403, 413].includes(status) ? 10 * 60 * 1000 : 60 * 1000;
 }
 
-async function streamCompletion({ task = "default", messages, tools = [], onToken, onToolCall }) {
-  if (MOCK_MODE) {
+// Tests only: stand-ins for the providers, so the fallback loop below can be run outside mock mode.
+// `names` is the order to try; `call(provider, options)` replaces callProvider.
+let testProviders = null;
+function _setProvidersForTest(hook) { testProviders = hook || null; }
+
+async function streamCompletion({ task = "default", messages, tools = [], onToken, onToolCall, onRestart }) {
+  if (MOCK_MODE && !testProviders) {
     return mockStreamCompletion({ messages, tools, onToken, onToolCall });
   }
 
   // Every request tries OpenRouter first. (A check that sent prompts over ~10,500 tokens to
   // Telnyx first was removed 2026-11-22: that OpenRouter limit no longer applies - it serves
   // 18,000-token prompts - so large requests were waiting on Telnyx for nothing.)
-  const configuredProviders = PROVIDER_PRIORITY.filter(isProviderConfigured);
+  const configuredProviders = testProviders ? testProviders.names : PROVIDER_PRIORITY.filter(isProviderConfigured);
 
   // One that just failed waits at the back of the queue for a while, so nobody sits through
   // the same failure on every step of every reply. It's still tried if nothing else answers.
@@ -663,7 +668,7 @@ async function streamCompletion({ task = "default", messages, tools = [], onToke
     try {
       const taskMap = TASK_MODEL_MAPS[provider];
       const model = taskMap[task] || taskMap.default;
-      const result = await callProvider(provider, {
+      const result = await (testProviders ? testProviders.call : callProvider)(provider, {
         model, task, messages, tools, onToolCall,
         onToken: (text) => { started = true; onToken(text); },
       });
@@ -673,11 +678,18 @@ async function streamCompletion({ task = "default", messages, tools = [], onToke
       console.error(`[mira/modelRouter] ${provider} failed, will try fallback if available:`, error.message);
       lastError = error;
       restingUntil.set(provider, Date.now() + restFor(error));
-      // Words already on the person's screen can't be taken back by starting over elsewhere.
-      if (started) throw error;
+      // The caller buffers the answer until it is checked, so nothing is on the person's screen yet:
+      // it clears what it collected and the next provider starts clean. A caller that streams
+      // straight to the screen passes no onRestart, and the failure stands. (Tool calls are emitted
+      // only when a stream completes, so a half-finished call is never run.)
+      if (started) {
+        if (typeof onRestart !== "function") throw error;
+        onRestart();
+        started = false;
+      }
     }
   }
   throw lastError || new Error("No LLM provider is configured (set OPENROUTER_API_KEY, TELNYX_API_KEY, OPENAI_API_KEY, or ANTHROPIC_API_KEY).");
 }
 
-module.exports = { cacheForClaude, streamCompletion, MOCK_MODE, TASK_MODEL_MAPS, PROVIDER_PRIORITY, takesTemperature, effortFor, maxTokensFor, strictSchema, runOpenAICompatibleStream, readAnthropicStream };
+module.exports = { cacheForClaude, streamCompletion, _setProvidersForTest, MOCK_MODE, TASK_MODEL_MAPS, PROVIDER_PRIORITY, takesTemperature, effortFor, maxTokensFor, strictSchema, runOpenAICompatibleStream, readAnthropicStream };

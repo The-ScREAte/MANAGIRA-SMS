@@ -17,7 +17,10 @@
         "unarchive_students"
       ],
       "never": "Permanently deleting a student",
-      "features": []
+      "features": [
+        "student_notes",
+        "advanced_enrolment"
+      ]
     },
     "families": {
       "read": [
@@ -72,7 +75,8 @@
         "close_graduation_year_group"
       ],
       "features": [
-        "subject_takers_prompt"
+        "subject_takers_prompt",
+        "subject_descriptions"
       ]
     },
     "years_and_terms": {
@@ -105,7 +109,8 @@
         "delete_reversed_promotion"
       ],
       "features": [
-        "class_placements"
+        "class_placements",
+        "promotion_rules_copy"
       ]
     },
     "admissions": {
@@ -160,7 +165,8 @@
         "assessment_answers",
         "shared_test_warning",
         "simple_new_test",
-        "question_set_complete"
+        "question_set_complete",
+        "assessment_scope_warning"
       ]
     },
     "reports_and_transcripts": {
@@ -195,7 +201,8 @@
         "gpa_credits",
         "transcript_designs",
         "report_remarks_forms",
-        "mira_report_cards"
+        "mira_report_cards",
+        "frozen_report_cards"
       ]
     },
     "forms_and_requests": {
@@ -356,7 +363,8 @@
         "remove_student_transportation"
       ],
       "features": [
-        "transport_carpools"
+        "transport_carpools",
+        "class_transport_tabs"
       ],
       "never": "Carpools: a family's own arrangement, private to its members and kept out of Mira"
     },
@@ -432,7 +440,9 @@
         "set_student_id_settings"
       ],
       "never": "Integrations, single sign-on, API and Mira settings: status only",
-      "features": []
+      "features": [
+        "activity_tray"
+      ]
     },
     "help_and_whats_new": {
       "read": [
@@ -469,7 +479,9 @@
     },
     "parent_and_student_portals": {
       "excluded": "Mira is for staff; parents and students use their own portals",
-      "features": []
+      "features": [
+        "portal_auto_close"
+      ]
     },
     "hubs_admin_migration_backups": {
       "excluded": "Outside the school: hubs, other schools, platform admin, data migration and backups",
