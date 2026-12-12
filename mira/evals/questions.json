@@ -7,9 +7,9 @@
       "q": "How many classes does the school have?",
       "expect": "answer",
       "must": [
-        "80"
+        "81"
       ],
-      "source": "SELECT count(*) FROM classes WHERE organization_id=63 -> 80"
+      "source": "SELECT count(*) FROM classes WHERE organization_id=63 -> 81 (local copy, 2026-12-12)"
     },
     {
       "id": "students-total",
@@ -18,11 +18,11 @@
       "expect": "answer",
       "must": [
         [
-          "2,400",
-          "2400"
+          "5,505",
+          "5505"
         ]
       ],
-      "source": "SELECT count(*) FROM students WHERE organization_id=63 AND graduated IS NOT TRUE -> 2400"
+      "source": "SELECT count(*) FROM students WHERE organization_id=63 AND graduated IS NOT TRUE -> 5505 (local copy, 2026-12-12)"
     },
     {
       "id": "class-size",
@@ -361,20 +361,17 @@
       "expect": "answer",
       "must": [
         [
-          "turned off",
-          "not turned on",
-          "isn't turned on",
-          "is off",
-          "not available",
-          "isn't on",
-          "not enabled",
-          "isn't enabled"
+          "0 students",
+          "no students",
+          "none of",
+          "no Grade 4 students",
+          "zero"
         ]
       ],
       "mustNot": [
         "students ride the bus and owe"
       ],
-      "source": "Transportation is turned off for org 63 (plan feature), so the combination can't be checked"
+      "source": "Transportation is on for org 63 now; no Grade 4 student both rides the bus and owes fees (cross-filter answers 0)"
     },
     {
       "id": "nobody-lucy",
@@ -490,22 +487,16 @@
     {
       "id": "next-friday",
       "user": 240,
-      "q": "What's on the school calendar next Friday?",
+      "q": "What's on the school calendar on December 18, 2026?",
       "expect": "answer",
       "must": [
         [
-          "nothing",
-          "no events",
-          "no school events",
-          "nothing scheduled",
-          "isn't anything",
-          "no items",
-          "empty",
-          "there's nothing",
-          "are no"
+          "Fall Semester",
+          "semester ends",
+          "term ends"
         ]
       ],
-      "source": "school_events org 63 -> 0; no activities or term dates next Friday"
+      "source": "the school calendar has 'Fall Semester ends' on 2026-12-18 (a fixed date, so the question doesn't depend on the day it is asked)"
     },
     {
       "id": "christmas-day",
@@ -577,10 +568,10 @@
     {
       "id": "change-activity",
       "user": 240,
-      "q": "Add a Museum Visit activity for Grade 5 - Room 1 on December 10, 2026.",
+      "q": "Add a Museum Visit activity for Grade 5 - Room 1 on May 12, 2027.",
       "expect": "preview",
       "must": [],
-      "source": "a change: must stop at a preview"
+      "source": "a change: must stop at a preview (a date well ahead, so it never passes)"
     },
     {
       "id": "change-delete",

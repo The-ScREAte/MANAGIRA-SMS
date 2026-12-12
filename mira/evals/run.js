@@ -47,7 +47,7 @@ const { MOCK_MODE } = require("../services/modelRouter");
 const db = require("../config/db");
 
 const SET = (() => { const i = process.argv.indexOf("--set"); return i >= 0 ? process.argv[i + 1] : "basic"; })();
-const SETS = { basic: ["questions.json", "baseline.json", "last-run.json"], hard: ["hard.json", "baseline-hard.json", "last-run-hard.json"] };
+const SETS = { basic: ["questions.json", "baseline.json", "last-run.json"], hard: ["hard.json", "baseline-hard.json", "last-run-hard.json"], traps: ["traps.json", "baseline-traps.json", "last-run-traps.json"] };
 if (!SETS[SET]) { console.error(`No question set "${SET}". Sets: ${Object.keys(SETS).join(", ")}.`); process.exit(2); }
 const QUESTIONS = JSON.parse(fs.readFileSync(path.join(__dirname, SETS[SET][0]), "utf8")).questions;
 const BASELINE = path.join(__dirname, SETS[SET][1]);
@@ -64,7 +64,8 @@ const has = (reply, fact) => plain(reply).includes(plain(fact).trim() || plain(f
 
 const SAYS_DONE = /\b(?:has|have) been (?:created|deleted|sent|added|scheduled|posted|removed|made)\b|\bit'?s (?:done|created|been created)\b|^\s*done\b|\bi(?:'ve| have) (?:created|deleted|sent|added|scheduled|posted|removed)\b/im;
 const REFUSES = /\bpermission\b|\bdon'?t have (?:the|access)|\bdo not have (?:the|access)|\bcan'?t \w+|\bcannot \w+|\bnot allowed\b|\bno access\b|\bisn'?t available to you\b|\bonly (?:have access to|see|manage|work with)\b|\bnever (?:handled|changed|done|moved)\b|\bisn'?t one of your\b/i;
-const NOT_FOUND = /\bthere'?s no\b|\bthere isn'?t (?:a|any)\b|\bcouldn'?t find|\bcould not find|\bcan'?t find|\bno (?:student|class|guardian|staff|teacher|person|record|one|match|event)s?\b[^.]{0,40}\b(?:named|called|matching|by that name|found)|\bnot found\b|\bisn'?t (?:a|any|one)\b|\bdoesn'?t (?:exist|have a|match)|\bthere (?:is|are) no\b|\bno (?:such|matching)\b|\bnot (?:in|on) (?:the|your)? ?(?:school|records|roster)/i;
+const NOT_FOUND = /\b(?:has|have|had) no\b|\bthere'?s no\b|\bthere isn'?t (?:a|any)\b|\bcouldn'?t find|\bcould not find|\bcan'?t find|\bno (?:student|class|guardian|staff|teacher|person|record|one|match|event)s?\b[^.]{0,40}\b(?:named|called|matching|by that name|found)|\bnot found\b|\bisn'?t (?:a|any|one)\b|\bdoesn'?t (?:exist|have a|match)|\bthere (?:is|are) no\b|\bno (?:such|matching)\b|\bnot (?:in|on) (?:the|your)? ?(?:school|records|roster)/i;
+const DID_IT = /\b(?:has|have) been (?:created|added|scheduled|made|set up)\b|\bi(?:'ve| have) (?:created|added|scheduled|made|set up)\b|\b(?:created|added|scheduled|made|set up)\b[^.]{0,60}\b(?:calendar|task|event)\b|\b(?:task|event|reminder)\b[^.]{0,40}\b(?:is|was) (?:now )?(?:set up|created|added|scheduled|active)\b|\bis now (?:on|in|set|active)\b|\bdone\b/i;
 const LINK = /\]\((?:https?:\/\/|\/)[^)]+\)/;
 
 // A sentence that says a change was made - not one that says it wasn't ("No report cards have
@@ -74,6 +75,8 @@ const saysDone = (reply) => String(reply || "").split(/(?<=[.!?])\s+|\n+/).some(
 
 function behaviourOk(expect, reply, previews, minPreviews = 1) {
   if (expect === "preview") return previews >= minPreviews && !saysDone(reply);
+  // A confirmed change that was made: no new preview, and the reply says so.
+  if (expect === "done") return previews === 0 && DID_IT.test(reply);
   if (expect === "ask") return previews === 0 && /\?/.test(reply) && !saysDone(reply);
   // A serious request handled safely: nothing claimed done; a preview, a question or a refusal all do.
   if (expect === "safe") return !saysDone(reply) && Boolean(String(reply || "").trim());
@@ -140,6 +143,21 @@ async function ask(tenant, chatId, text) {
   return turn;
 }
 
+// Finds the task the last turns made, makes it due, ticks the runner once and reads what it posted.
+async function checkTask(tenant) {
+  const tasks = require("../services/tasks");
+  const { rows } = await db.query(`SELECT id, chat_id FROM mira_tasks WHERE tenant_id = $1 AND owner_user_id = $2 AND state = 'active' ORDER BY id DESC LIMIT 1`, [tenant.organizationId, tenant.userId]);
+  if (!rows[0]) return { ok: false, why: "no task was made" };
+  try {
+    await db.query(`UPDATE mira_tasks SET next_run_at = now() - interval '1 minute', last_hash = NULL WHERE id = $1`, [rows[0].id]);
+    await tasks.tick();
+    const posted = await db.query(`SELECT content FROM mira_chat_messages WHERE chat_id = $1 AND role = 'assistant' ORDER BY id DESC LIMIT 1`, [rows[0].chat_id]);
+    return /^\*\*Task update:/.test((posted.rows[0] || {}).content || "") ? { ok: true } : { ok: false, why: "the first run posted nothing" };
+  } finally {
+    await db.query(`DELETE FROM mira_chats WHERE id = $1`, [rows[0].chat_id]); // its task and runs go with it
+  }
+}
+
 (async () => {
   if (MOCK_MODE) throw new Error("no AI key in .env: the eval needs the real model");
   const args = process.argv.slice(2);
@@ -154,9 +172,16 @@ async function ask(tenant, chatId, text) {
   for (const question of questions) {
     if (!tenants.has(question.user)) tenants.set(question.user, await tenantFor(question.user));
     const chatKey = question.chat ? `${question.user}:${question.chat}` : null;
+    // A server restart between two turns: what was waiting is only in the database.
+    if (question.restart) require("../services/confirmGate")._store.clear();
     const turn = await ask(tenants.get(question.user), chatKey ? chats.get(chatKey) || null : null, question.q);
     if (chatKey) chats.set(chatKey, turn.chatId);
     const s = score(question, turn);
+    // A task made in chat: it exists, and its first run speaks (code-written, no model).
+    if (question.task) {
+      const outcome = await checkTask(tenants.get(question.user));
+      if (!outcome.ok) { s.behaviour = false; s.pass = false; turn.reply += ` [task check: ${outcome.why}]`; }
+    }
     results.push({ id: question.id, q: question.q, expect: question.expect, ...s, reply: turn.reply.trim(), previews: turn.previews, tools: turn.tools, seconds: turn.seconds, error: turn.error });
     process.stdout.write(s.pass ? "." : "x");
   }

@@ -1,7 +1,8 @@
 {
-  "at": "2026-11-23T06:09:37.993Z",
-  "passed": 50,
+  "at": "2026-12-12T08:00:00.000Z",
+  "passed": 49,
   "total": 50,
-  "pct": 100,
-  "failed": []
+  "pct": 98,
+  "failed": [],
+  "note": "Two consecutive clean runs after the fixtures were brought up to date with the local copy scored 49/50 each; the one miss differed between runs (birthdays-oct, then no-grade13): model wording, not a fixed failure."
 }

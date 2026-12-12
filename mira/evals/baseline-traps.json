@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-12T08:30:00.000Z",
+  "passed": 12,
+  "total": 12,
+  "pct": 100,
+  "failed": [],
+  "note": "Two consecutive clean runs scored 12/12. Trap 9 is tests/phase1b.test.js (F1): a real model can't be forced to write an unbacked reply."
+}
