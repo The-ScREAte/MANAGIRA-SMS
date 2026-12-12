@@ -43,17 +43,20 @@ async function postChat(req, res) {
   });
 
   // Nothing is written once the person has gone (stopped, closed the tab).
+  // A background task that posts into this chat while it is open reaches the person as task_update.
+  let stopListening = null;
   const sse = {
     send(event, data) {
       if (res.writableEnded || res.destroyed) return;
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      if (event === "chat" && data && data.chatId && !stopListening) stopListening = require("../services/tasks").listen(data.chatId, (name, payload) => sse.send(name, payload));
     },
     closed() {
       return res.writableEnded || res.destroyed;
     },
   };
 
-  req.on("close", () => res.end());
+  req.on("close", () => { if (stopListening) stopListening(); res.end(); });
 
   try {
     // Skills picked in the composer for this message (services/skills.js checks they're this person's).
@@ -78,6 +81,7 @@ async function postChat(req, res) {
     console.error("[mira/chatController]", error);
     sse.send("error", { message: "Something went wrong generating a response." });
   } finally {
+    if (stopListening) stopListening();
     res.end();
   }
 }
@@ -155,7 +159,17 @@ async function getChat(req, res) {
       `SELECT id, role, content, tool_calls, class_scope, feedback, created_at FROM mira_chat_messages WHERE chat_id = $1 ORDER BY created_at ASC`,
       [chatId]
     );
-    return res.json({ chat: chat.rows[0], messages: messages.rows });
+    // Changes still waiting for this person's Confirm in this chat (a background task prepared them, or a
+    // turn ended before they answered), so they come back as the same cards a live reply shows.
+    let previews = [];
+    try {
+      const confirmGate = require("../services/confirmGate");
+      await confirmGate.load(req.tenant, chatId);
+      previews = confirmGate.waiting(req.tenant, chatId).map((p) => ({ id: p.id, title: p.label, level: p.level, keyDetail: p.keyDetail || "", expiresAt: p.expiresAt }));
+    } catch (error) {
+      console.error("[mira/chatController/getChat] couldn't read waiting previews:", error.message);
+    }
+    return res.json({ chat: chat.rows[0], messages: messages.rows, previews });
   } catch (error) {
     console.error("[mira/chatController/getChat]", error);
     return res.status(500).json({ error: "Unable to load chat." });

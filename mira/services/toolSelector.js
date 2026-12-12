@@ -105,11 +105,16 @@ const AREAS = {
     label: "Messages to guardians (Mailroom: email/text/WhatsApp, and a draft for each family to review), events, class activities, the calendar, announcements, failed emails, notification preferences",
     keywords: /\b(activit(y|ies)|field trips?|clubs?|events?|announce\w*|notices?|messages?|emails?|notify|notifications?|send|famil(y|ies)|write to|reach out|calendars?|agenda|schedule|sync|synced|outlook|holidays?|bounced?|failed|draft|mailroom|text|sms|whatsapp|remind\w*)\b/,
     tools: [
-      "get_my_calendar", "get_calendar_sync_status", "list_activities", "create_activity", "list_events", "create_event", "update_event", "delete_event", "list_school_announcements", "create_school_announcement",
+      "get_my_calendar", "get_calendar_sync_status", "find_free_time", "add_to_my_calendar", "list_activities", "create_activity", "list_events", "create_event", "update_event", "delete_event", "list_school_announcements", "create_school_announcement",
       "update_school_announcement", "delete_school_announcement", "create_announcement", "draft_message", "draft_family_messages", "list_failed_emails",
       "check_email_availability", "fix_failed_email", "send_message", "list_sent_messages", "get_notification_preferences", "set_notification_preferences",
       "set_organization_notification_preferences",
     ],
+  },
+  tasks: {
+    label: "Mira tasks: jobs Mira does on its own on a schedule (\"every weekday at 7am tell me ...\", \"keep an eye on ...\"), listing, pausing, resuming and cancelling them",
+    keywords: /\b(tasks?|every (?:day|weekday|morning|week|monday|tuesday|wednesday|thursday|friday|month)|each (?:day|morning|week)|daily|weekly|on a schedule|keep an eye on|watch (?:for|the)|let me know (?:when|if)|tell me (?:when|if) (?:there|any|it)|remind me every|recurring|repeat(?:ing)?)\b/,
+    tools: ["create_task", "list_tasks", "pause_task", "resume_task", "cancel_task"],
   },
   website: {
     label: "Public school website (setup checklist, sections: quick facts, programs & facilities, leadership, testimonials, FAQ, contact form and its messages; gallery, articles, about us, theme, layout, online registration)",

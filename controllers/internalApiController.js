@@ -474,7 +474,7 @@ async function getMiraActivationStatusApi(req, res) {
 // can't do, and why: not given to them, or not in the school's plan.
 // Parents and students hold no staff permission.
 // The features Mira needs to know about (its own, and the ones some of its read tools depend on).
-const MIRA_FEATURES = ["mira_skills", "mira_forms", "mira_read_more", "weekly_briefing", "class_settings", "mira_report_cards", "school_trends"];
+const MIRA_FEATURES = ["mira_skills", "mira_forms", "mira_read_more", "weekly_briefing", "class_settings", "mira_report_cards", "school_trends", "mira_tasks"];
 async function getMiraAccessApi(req, res) {
   try {
     const organizationId = parseInt(req.query.organizationId, 10);
@@ -529,6 +529,56 @@ async function getMiraAccessApi(req, res) {
   } catch (error) {
     console.error("[internalApi/getMiraAccessApi]", error);
     return res.status(500).json({ error: "Unable to load this person's access." });
+  }
+}
+
+// GET /internal/api/mira/owner?organizationId=&userId=&accountType=
+// Whether the person who gave Mira a background task is still who they were: still a member of this
+// school's staff and not on hold, still holding Use Mira, with the school's Mira still on. The task
+// runner asks before every run, so a change of access pauses the task at once.
+async function getMiraTaskOwnerApi(req, res) {
+  try {
+    const organizationId = parseInt(req.query.organizationId, 10);
+    const userId = parseInt(req.query.userId, 10);
+    if (!Number.isInteger(organizationId) || !Number.isInteger(userId)) return res.status(400).json({ error: "organizationId and userId are required." });
+    const status = await getMiraIntegrationStatus(db, organizationId);
+    const activated = !!status.activated;
+    const isSchoolAccount = String(req.query.accountType || "").trim().toLowerCase() === "organization";
+    let stillStaff = isSchoolAccount;
+    if (!isSchoolAccount) {
+      const { rows } = await db.query(`SELECT on_hold FROM users WHERE organization_id = $1 AND user_id = $2`, [organizationId, userId]);
+      stillStaff = Boolean(rows[0]) && rows[0].on_hold !== true;
+    }
+    const permissions = activated && stillStaff ? await getUserPermissions(db, userId, organizationId) : [];
+    return res.json({ activated, stillStaff, canUse: permissions.includes(PERMISSIONS.USE_MIRA), isSchoolAccount });
+  } catch (error) {
+    console.error("[internalApi/getMiraTaskOwnerApi]", error);
+    return res.status(500).json({ error: "Unable to check who owns this task." });
+  }
+}
+
+// POST /internal/api/mira/notify { organizationId, userId, title, body, link, refId }
+// A background task's update, on the bell of the member of staff who gave Mira the task. Only a
+// member of this school's staff (never another school's, never a parent or student) can receive it.
+async function postMiraNotifyApi(req, res) {
+  try {
+    const organizationId = parseInt(req.body && req.body.organizationId, 10);
+    const userId = parseInt(req.body && req.body.userId, 10);
+    const title = String((req.body && req.body.title) || "").trim().slice(0, 160);
+    if (!Number.isInteger(organizationId) || !Number.isInteger(userId) || !title) return res.status(400).json({ error: "organizationId, userId and title are required." });
+    const { rows } = await db.query(`SELECT 1 FROM users WHERE organization_id = $1 AND user_id = $2 AND on_hold IS NOT TRUE`, [organizationId, userId]);
+    if (!rows[0]) return res.status(404).json({ error: "That person isn't a member of this school's staff." });
+    const link = String((req.body && req.body.link) || "");
+    const made = await notifSvc.createNotification(db, {
+      orgId: organizationId, recipientType: "staff", recipientId: userId, type: "mira_task", title,
+      body: String((req.body && req.body.body) || "").slice(0, 400) || null,
+      link: link.startsWith("/") && !link.startsWith("//") ? link : null,
+      refId: String((req.body && req.body.refId) || "").slice(0, 60) || null,
+    });
+    return res.json({ ok: Boolean(made) });
+  } catch (error) {
+    console.error("[internalApi/postMiraNotifyApi]", error);
+    return res.status(500).json({ error: "Unable to send the notification." });
   }
 }
 
@@ -10297,6 +10347,8 @@ module.exports = {
   getIntegrationsStatusApi,
   getMiraActivationStatusApi,
   getMiraAccessApi,
+  getMiraTaskOwnerApi,
+  postMiraNotifyApi,
   listFailedEmailsApi,
   checkEmailAvailabilityApi,
   fixFailedEmailApi,

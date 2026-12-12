@@ -191,6 +191,11 @@ async function enhanceDraft({ draft, history, classScope, onUsage }) {
 // ---- Steps, in plain words ----
 
 const TOOL_STEPS = {
+  create_task: "Preparing the task",
+  list_tasks: "Looking up your tasks",
+  pause_task: "Preparing the preview",
+  resume_task: "Preparing the preview",
+  cancel_task: "Preparing the preview",
   work_out_date: "Working out the exact date",
   find_students: "Cross-checking students across records",
   get_class_readiness: "Auditing report card readiness across classes",

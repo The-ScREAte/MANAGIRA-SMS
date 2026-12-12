@@ -390,11 +390,13 @@ const ALL_TOOLS = [
 
 // Read tools in one shape (tools/read/: utils/miraRead on the main app).
 const READ_TOOLS = require("./read").tools;
+// Mira tasks (make, list, pause, resume, cancel): see services/tasks.js.
+const TASK_TOOLS = require("./taskTools");
 // Deletes check what's attached first, and never delete a record that has records attached unless
 // the person asked for that (tools/_attached.js).
 const { wrap: checkAttached } = require("./_attached");
-const REGISTRY = Object.fromEntries([...ALL_TOOLS, ...READ_TOOLS].map((t) => checkAttached(t)).map((t) => [t.name, t]));
-if (Object.keys(REGISTRY).length !== ALL_TOOLS.length + READ_TOOLS.length) throw new Error("A Mira tool name is registered twice.");
+const REGISTRY = Object.fromEntries([...ALL_TOOLS, ...READ_TOOLS, ...TASK_TOOLS].map((t) => checkAttached(t)).map((t) => [t.name, t]));
+if (Object.keys(REGISTRY).length !== ALL_TOOLS.length + READ_TOOLS.length + TASK_TOOLS.length) throw new Error("A Mira tool name is registered twice.");
 
 function listToolSchemas() {
   return Object.values(REGISTRY).map((t) => ({ name: t.name, description: t.description, parameters: t.parameters }));

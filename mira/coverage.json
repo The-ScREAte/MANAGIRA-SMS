@@ -500,6 +500,20 @@
       "features": [
         "state_reporting"
       ]
+    },
+    "background_tasks": {
+      "read": [
+        "list_tasks"
+      ],
+      "change": [
+        "create_task",
+        "pause_task",
+        "resume_task",
+        "cancel_task"
+      ],
+      "features": [
+        "mira_tasks"
+      ]
     }
   }
 }

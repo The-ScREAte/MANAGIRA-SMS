@@ -164,6 +164,8 @@ router.post("/documents/delete", internalApiController.deleteDocumentApi);
 router.get("/integrations", internalApiController.getIntegrationsStatusApi);
 router.get("/mira/activation-status", internalApiController.getMiraActivationStatusApi);
 router.get("/mira/access", internalApiController.getMiraAccessApi);
+router.get("/mira/owner", internalApiController.getMiraTaskOwnerApi);
+router.post("/mira/notify", internalApiController.postMiraNotifyApi);
 router.get("/email-issues", internalApiController.listFailedEmailsApi);
 router.get("/email-issues/check", internalApiController.checkEmailAvailabilityApi);
 router.post("/email-issues/fix", internalApiController.fixFailedEmailApi);

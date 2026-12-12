@@ -102,6 +102,8 @@ need(P.sso, ["get_sso_status"]);
   "unassign_document_from_class", "delete_document", "get_upcoming_birthdays", "get_notification_preferences",
   "set_notification_preferences", "submit_feedback",
 ].forEach((tool) => { if (!rules[tool]) rules[tool] = { open: true }; });
+// Mira tasks: any member of staff, for their own tasks (the lookup inside a task is checked against their permissions every run).
+["create_task", "list_tasks", "pause_task", "resume_task", "cancel_task"].forEach((tool) => { rules[tool] = { open: true, feature: "mira_tasks" }; });
 // The report page keeps everyone but managers to their own classes (controllers/miraReportsApi.js).
 ["list_student_remarks", "set_student_remarks"].forEach((tool) => { rules[tool] = { open: true, feature: "mira_report_cards" }; });
 

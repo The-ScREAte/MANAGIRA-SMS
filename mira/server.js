@@ -88,6 +88,8 @@ app.get("/", pageAuth, tenantScope, requireMiraActivated, async (req, res) => {
     access,
     // Skills (feature mira_skills, services/skills.js).
     miraSkills: Boolean(fullAccess.features && fullAccess.features.mira_skills),
+    // Tasks (feature mira_tasks, services/tasks.js).
+    miraTasks: Boolean(fullAccess.features && fullAccess.features.mira_tasks),
     mainAppUrl: MAIN_APP_PUBLIC_URL,
   });
 });
@@ -98,6 +100,7 @@ app.use("/api/classes", ssoAuth, tenantScope, requireMiraActivated, require("./r
 app.use("/api/upload", ssoAuth, tenantScope, requireMiraActivated, require("./routes/uploadRoute"));
 app.use("/api/preferences", ssoAuth, tenantScope, requireMiraActivated, require("./routes/preferencesRoute"));
 app.use("/api/skills", ssoAuth, tenantScope, requireMiraActivated, require("./routes/skillsRoute"));
+app.use("/api/tasks", ssoAuth, tenantScope, requireMiraActivated, require("./routes/tasksRoute"));
 
 app.use((req, res) => {
   res.status(404).json({ error: "Not found." });
@@ -147,6 +150,12 @@ async function start() {
   const { ensureMiraSchema } = require("./db/schema");
 
   await ensureSchemaWithRetry(db, ensureMiraSchema);
+
+  // Mira tasks tick once a minute. Like the main app's scheduled jobs, a development server runs none
+  // (unreleased code must never message real schools) unless RUN_SCHEDULED_JOBS=true.
+  if (process.env.NODE_ENV === "production" || process.env.RUN_SCHEDULED_JOBS === "true") {
+    require("./services/tasks").startTicker().catch((error) => console.error("[Mira] tasks couldn't start:", error.message));
+  }
 
   return new Promise((resolve, reject) => {
     const server = app.listen(PORT, () => {

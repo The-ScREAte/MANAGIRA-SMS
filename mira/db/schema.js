@@ -9,7 +9,8 @@ let schemaReady = false;
 // when there is nothing to do, and every new server used to run all of them.
 const CORE = ["mira_chats", "mira_chats_tenant_user_idx", "mira_chat_messages", "mira_chat_messages_chat_idx",
   "mira_tool_call_log", "mira_tool_call_log_tenant_idx", "mira_usage_ledger", "mira_usage_ledger_tenant_day_idx",
-  "mira_tenant_limits", "mira_user_preferences", "mira_previews", "mira_previews_chat_idx"];
+  "mira_tenant_limits", "mira_user_preferences", "mira_previews", "mira_previews_chat_idx",
+  "mira_tasks", "mira_tasks_due_idx", "mira_tasks_owner_idx", "mira_task_runs", "mira_task_runs_task_idx"];
 const VECTOR = ["mira_embeddings", "mira_embeddings_tenant_idx", "mira_embeddings_vector_idx"];
 const COLUMNS = [["mira_chats", "pinned"], ["mira_chat_messages", "class_scope"], ["mira_chat_messages", "feedback"], ["mira_usage_ledger", "cached_tokens"], ["mira_usage_ledger", "turn_id"]];
 
@@ -101,6 +102,50 @@ async function ensureMiraSchema(db) {
   await db.query(`ALTER TABLE mira_usage_ledger ADD COLUMN IF NOT EXISTS cached_tokens INTEGER NOT NULL DEFAULT 0`);
   await db.query(`ALTER TABLE mira_usage_ledger ADD COLUMN IF NOT EXISTS turn_id VARCHAR(36) NULL`);
   await db.query(`CREATE INDEX IF NOT EXISTS mira_usage_ledger_tenant_day_idx ON mira_usage_ledger(tenant_id, created_at)`);
+
+  // Mira tasks (services/tasks.js): jobs a person gave Mira in words, run by code on a schedule.
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS mira_tasks (
+      id              SERIAL PRIMARY KEY,
+      tenant_id       INTEGER NOT NULL,
+      owner_user_id   INTEGER NOT NULL,
+      chat_id         INTEGER NOT NULL REFERENCES mira_chats(id) ON DELETE CASCADE,
+      title           VARCHAR(160) NOT NULL,
+      kind            VARCHAR(16) NOT NULL CHECK (kind IN ('watch','digest','reminder','chase')),
+      spec            JSONB NOT NULL,
+      schedule        JSONB NOT NULL,
+      owner           JSONB NOT NULL DEFAULT '{}'::jsonb,
+      time_zone       VARCHAR(64) NULL,
+      state           VARCHAR(16) NOT NULL DEFAULT 'active' CHECK (state IN ('active','paused','done','cancelled','failed')),
+      next_run_at     TIMESTAMPTZ NULL,
+      last_run_at     TIMESTAMPTZ NULL,
+      last_hash       TEXT NULL,
+      last_summary    TEXT NULL,
+      last_notified_at TIMESTAMPTZ NULL,
+      runs            INTEGER NOT NULL DEFAULT 0,
+      fail_count      INTEGER NOT NULL DEFAULT 0,
+      ends_notice_sent BOOLEAN NOT NULL DEFAULT FALSE,
+      ends_at         TIMESTAMPTZ NOT NULL DEFAULT now() + interval '90 days',
+      created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `);
+  await db.query(`CREATE INDEX IF NOT EXISTS mira_tasks_due_idx ON mira_tasks(state, next_run_at)`);
+  await db.query(`CREATE INDEX IF NOT EXISTS mira_tasks_owner_idx ON mira_tasks(tenant_id, owner_user_id)`);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS mira_task_runs (
+      id          SERIAL PRIMARY KEY,
+      task_id     INTEGER NOT NULL REFERENCES mira_tasks(id) ON DELETE CASCADE,
+      started_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+      finished_at TIMESTAMPTZ NULL,
+      status      VARCHAR(16) NOT NULL CHECK (status IN ('ok','error','skipped','paused')),
+      summary     TEXT NULL,
+      changed     BOOLEAN NULL,
+      preview_id  TEXT NULL,
+      tokens      INTEGER NOT NULL DEFAULT 0
+    )
+  `);
+  await db.query(`CREATE INDEX IF NOT EXISTS mira_task_runs_task_idx ON mira_task_runs(task_id, started_at DESC)`);
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS mira_tenant_limits (

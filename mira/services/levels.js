@@ -9,11 +9,12 @@
 // Every tool has a level: a new tool without one fails tests/actions.test.js. Read tools in
 // tools/read/ are level 0 by construction.
 const L0 = [
-  "work_out_date",
+  "work_out_date", "list_tasks",
   "report_builder_catalog", "run_report", "export_report", "draft_message", "draft_family_messages",
   "generate_report_card_summary", "generate_report_pdf", "generate_merit_sheet_pdf",
 ];
 const L1 = [
+  "create_task", "pause_task", "resume_task", "cancel_task",
   "save_report", "favorite_saved_report", "import_report_template", "add_to_my_calendar", "create_activity",
   "create_school_year", "rename_school_year", "add_term_to_school_year", "create_classes", "rename_class", "reorder_classes",
   "create_subject", "assign_subject_to_classes", "rename_subject", "create_graduation_year_group", "rename_graduation_year_group",

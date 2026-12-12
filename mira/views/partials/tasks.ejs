@@ -1,0 +1,15 @@
+<%# Mira tasks (feature mira_tasks): the Tasks window (public/js/mira-tasks.js, services/tasks.js). %>
+<div class="mira-modal-overlay" id="miraTasksOverlay" hidden>
+  <div class="mira-modal mira-skills-modal" role="dialog" aria-modal="true" aria-labelledby="miraTasksTitle">
+    <div class="mira-modal-header">
+      <h2 id="miraTasksTitle">Tasks</h2>
+      <button type="button" class="mira-icon-btn" id="miraTasksClose" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="mira-modal-body mira-skills-body">
+      <p class="mira-skills-intro">Jobs Mira does on its own and tells you about. Ask for one in the chat, for example &ldquo;every weekday at 7am tell me who is below 90% attendance in Grade 6&rdquo;. A change it suggests always waits for your Confirm.</p>
+      <div class="mira-skills-pane" data-tk-pane aria-live="polite"><p class="mira-skills-empty">Loading…</p></div>
+    </div>
+  </div>
+</div>
